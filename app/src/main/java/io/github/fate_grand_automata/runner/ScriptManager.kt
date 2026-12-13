@@ -9,11 +9,11 @@ import dagger.hilt.EntryPoints
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.scopes.ServiceScoped
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.accessibility.TapperService
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.battlelog.BattleLogRepository
 import io.github.fate_grand_automata.battlelog.BattleLogSource
 import io.github.fate_grand_automata.battlelog.shouldRecordBattleLog
-import io.github.fate_grand_automata.accessibility.TapperService
 import io.github.fate_grand_automata.capture.CaptureAutoStart
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.captureSafely
@@ -30,11 +30,11 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoLottery
 import io.github.fate_grand_automata.scripts.entrypoints.AutoServantLevel
 import io.github.fate_grand_automata.scripts.entrypoints.AutoWeeklyRoute
 import io.github.fate_grand_automata.scripts.entrypoints.SkillLevelScript
-import io.github.fate_grand_automata.scripts.modules.SkillLevelStep
-import io.github.fate_grand_automata.scripts.modules.SlotStop
 import io.github.fate_grand_automata.scripts.entrypoints.SupportImageMaker
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
+import io.github.fate_grand_automata.scripts.modules.SkillLevelStep
+import io.github.fate_grand_automata.scripts.modules.SlotStop
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.ui.exit.BattleExit
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncher
@@ -46,16 +46,16 @@ import io.github.fate_grand_automata.ui.support_img_namer.showSupportImageNamer
 import io.github.fate_grand_automata.util.FakedComposeView
 import io.github.fate_grand_automata.util.ImageLoader
 import io.github.fate_grand_automata.util.KnownException
-import io.github.fate_grand_automata.util.displayText
 import io.github.fate_grand_automata.util.ScriptMessages
 import io.github.fate_grand_automata.util.ScriptState
 import io.github.fate_grand_automata.util.StorageProvider
 import io.github.fate_grand_automata.util.WEEKLY_ROUTE_TAG
+import io.github.fate_grand_automata.util.displayText
 import io.github.fate_grand_automata.util.messageAndStackTrace
 import io.github.fate_grand_automata.util.set
+import io.github.fate_grand_automata.util.showOverlayDialog
 import io.github.fate_grand_automata.util.skillLevelStepMessage
 import io.github.fate_grand_automata.util.skillLevelSummary
-import io.github.fate_grand_automata.util.showOverlayDialog
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ScreenshotService
 import io.github.lib_automata.ScriptAbortException
@@ -90,7 +90,7 @@ class ScriptManager @Inject constructor(
     private val weeklyRoute: WeeklyRouteFlow,
     private val gameAreaPreview: GameAreaPreviewManager,
     private val battleLog: BattleLogRepository,
-    private val ownerTestScripts: OwnerTestScripts
+    private val ownerTestScripts: OwnerTestScripts,
 ) {
     var scriptState: ScriptState = ScriptState.Stopped
         private set
@@ -102,27 +102,38 @@ class ScriptManager @Inject constructor(
 
     private fun StringBuilder.appendWeeklyResults(
         context: Context,
-        results: List<io.github.fate_grand_automata.scripts.weekly.StopResult>
+        results: List<io.github.fate_grand_automata.scripts.weekly.StopResult>,
     ) {
         results.forEach { result ->
             val status = when (result.status) {
                 io.github.fate_grand_automata.scripts.weekly.StopStatus.Done ->
                     context.getString(R.string.weekly_route_status_done)
+
                 io.github.fate_grand_automata.scripts.weekly.StopStatus.NotFound -> context.getString(
                     R.string.weekly_route_status_not_found,
-                    context.getString(R.string.weekly_route_check_log)
+                    context.getString(R.string.weekly_route_check_log),
                 )
+
                 io.github.fate_grand_automata.scripts.weekly.StopStatus.Aborted -> context.getString(
                     R.string.weekly_route_status_aborted,
-                    context.getString(R.string.weekly_route_check_log)
+                    context.getString(R.string.weekly_route_check_log),
                 )
+
                 io.github.fate_grand_automata.scripts.weekly.StopStatus.NotRun ->
                     context.getString(R.string.weekly_route_status_not_run)
             }
             append("\n")
             append(
-                context.getString(R.string.weekly_route_summary_line, result.item.quest.chapter, result.item.quest.name,
-                result.item.quest.ap, result.done, result.item.count, status))
+                context.getString(
+                    R.string.weekly_route_summary_line,
+                    result.item.quest.chapter,
+                    result.item.quest.name,
+                    result.item.quest.ap,
+                    result.done,
+                    result.item.count,
+                    status,
+                ),
+            )
         }
     }
 
@@ -134,28 +145,40 @@ class ScriptManager @Inject constructor(
         val saved = runCatching {
             storageProvider.writeDiagnosticFile(path, "text/csv") { out ->
                 out.write(
-                    io.github.fate_grand_automata.scripts.weekly.WeeklyProbe.csv(results).toByteArray(Charsets.UTF_8)
+                    io.github.fate_grand_automata.scripts.weekly.WeeklyProbe.csv(results).toByteArray(Charsets.UTF_8),
                 )
             }
         }.onFailure { Timber.tag(WEEKLY_ROUTE_TAG).w(it, "mode=probe csv write failed path=%s", path) }.isSuccess
-        weeklyRoute.rememberProbeSucceeded(reason.server, results.filter {
-            it.status == io.github.fate_grand_automata.scripts.weekly.ProbeStatus.Success
-        }.map { it.quest.id })
+        weeklyRoute.rememberProbeSucceeded(
+            reason.server,
+            results.filter {
+                it.status == io.github.fate_grand_automata.scripts.weekly.ProbeStatus.Success
+            }.map { it.quest.id },
+        )
         Timber.tag(WEEKLY_ROUTE_TAG).i(
-            "mode=probe summary quests=${results.size} csv=${if (saved) "diagnostics/$path" else "failed"}"
+            "mode=probe summary quests=${results.size} csv=${if (saved) "diagnostics/$path" else "failed"}",
         )
         return buildString {
             append(
                 context.getString(
-                    if (reason.userStopped) R.string.weekly_probe_summary_user
-                        else R.string.weekly_probe_summary_finished
-                )
+                    if (reason.userStopped) {
+                        R.string.weekly_probe_summary_user
+                    } else {
+                        R.string.weekly_probe_summary_finished
+                    },
+                ),
             )
             for (status in io.github.fate_grand_automata.scripts.weekly.ProbeStatus.entries) {
                 val count = results.count { it.status == status }
-                if (count > 0) append("\n").append(
-                    context.getString(R.string.weekly_probe_count, context.getString(probeStatusName(status)), count)
-                )
+                if (count > 0) {
+                    append("\n").append(
+                        context.getString(
+                            R.string.weekly_probe_count,
+                            context.getString(probeStatusName(status)),
+                            count,
+                        ),
+                    )
+                }
             }
             val failures = results.filter {
                 it.status != io.github.fate_grand_automata.scripts.weekly.ProbeStatus.Success &&
@@ -163,16 +186,27 @@ class ScriptManager @Inject constructor(
             }
             failures.take(PROBE_SUMMARY_LINES).forEach {
                 append("\n").append(
-                    context.getString(R.string.weekly_probe_line, it.quest.chapter.replace('\n', ' '), it.quest.name,
-                    context.getString(probeStatusName(it.status))))
-            }
-            if (failures.size > PROBE_SUMMARY_LINES) append("\n").append(
-                context.getString(R.string.weekly_probe_more, failures.size - PROBE_SUMMARY_LINES)
-            )
-            append("\n").append(
-                if (saved) context.getString(R.string.weekly_probe_csv, "diagnostics/$path") else context.getString(
-                    R.string.weekly_probe_csv_failed
+                    context.getString(
+                        R.string.weekly_probe_line,
+                        it.quest.chapter.replace('\n', ' '),
+                        it.quest.name,
+                        context.getString(probeStatusName(it.status)),
+                    ),
                 )
+            }
+            if (failures.size > PROBE_SUMMARY_LINES) {
+                append("\n").append(
+                    context.getString(R.string.weekly_probe_more, failures.size - PROBE_SUMMARY_LINES),
+                )
+            }
+            append("\n").append(
+                if (saved) {
+                    context.getString(R.string.weekly_probe_csv, "diagnostics/$path")
+                } else {
+                    context.getString(
+                        R.string.weekly_probe_csv_failed,
+                    )
+                },
             )
         }
     }
@@ -193,45 +227,45 @@ class ScriptManager @Inject constructor(
         }
         captureSafely("recordBattleExit") {
             // Capture before another run or a settings edit can change the selected config.
-            val entry = CaptureTracker.finishRun(BattleLogEntry.snapshot(
-                exception = exception,
-                configName = preferences.selectedBattleConfig.name,
-                reasonText = exception.reason.displayText(context),
-                refillEnabled = preferences.selectedServerConfigPref.resources.isNotEmpty(),
-            ))
+            val entry = CaptureTracker.finishRun(
+                BattleLogEntry.snapshot(
+                    exception = exception,
+                    configName = preferences.selectedBattleConfig.name,
+                    reasonText = exception.reason.displayText(context),
+                    refillEnabled = preferences.selectedServerConfigPref.resources.isNotEmpty(),
+                ),
+            )
             scope.launch { battleLog.add(entry) }
         }
     }
 
-    private suspend fun showBattleExit(
-        context: Context,
-        exception: AutoBattle.ExitException
-    ) = withContext(Dispatchers.Main) {
-        suspendCancellableCoroutine<Unit> { continuation ->
-            var dialog: DialogInterface? = null
+    private suspend fun showBattleExit(context: Context, exception: AutoBattle.ExitException) =
+        withContext(Dispatchers.Main) {
+            suspendCancellableCoroutine<Unit> { continuation ->
+                var dialog: DialogInterface? = null
 
-            val composeView = FakedComposeView(context) {
-                BattleExit(
-                    exception = exception,
-                    prefs = preferences,
-                    prefsCore = prefsCore,
-                    onClose = { dialog?.dismiss() },
-                    onCopy = {
-                        clipboardManager.set(context, exception)
+                val composeView = FakedComposeView(context) {
+                    BattleExit(
+                        exception = exception,
+                        prefs = preferences,
+                        prefsCore = prefsCore,
+                        onClose = { dialog?.dismiss() },
+                        onCopy = {
+                            clipboardManager.set(context, exception)
+                        },
+                    )
+                }
+
+                dialog = showOverlayDialog(context) {
+                    setView(composeView.view)
+
+                    setOnDismissListener {
+                        composeView.close()
+                        continuation.resume(Unit)
                     }
-                )
-            }
-
-            dialog = showOverlayDialog(context) {
-                setView(composeView.view)
-
-                setOnDismissListener {
-                    composeView.close()
-                    continuation.resume(Unit)
                 }
             }
         }
-    }
 
     private fun onScriptExit(e: Exception) = scope.launch {
         withContext(Dispatchers.Main) { gameAreaPreview.endScript() }
@@ -242,7 +276,7 @@ class ScriptManager @Inject constructor(
                 uiStateHolder.isPlayButtonEnabled = false
                 imageLoader.clearSupportCache()
                 releaseEngines()
-            }
+            },
         )
 
         // Stop recording
@@ -269,7 +303,7 @@ class ScriptManager @Inject constructor(
                         val msg = context.getString(R.string.cannot_stop_recording)
                         Timber.e(e, msg)
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(service, "${msg}: ${e.message}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(service, "$msg: ${e.message}", Toast.LENGTH_SHORT).show()
                         }
                     }
 
@@ -285,240 +319,284 @@ class ScriptManager @Inject constructor(
         if (ownerTestMessage != null) {
             messages.notify(ownerTestMessage)
             messageBox.show(scriptExitedString, ownerTestMessage)
-        } else when (e) {
-            is SupportImageMaker.ExitException -> {
-                when (e.reason) {
-                    SupportImageMaker.ExitReason.NotFound -> {
-                        val msg = context.getString(R.string.support_img_maker_not_found)
+        } else {
+            when (e) {
+                is SupportImageMaker.ExitException -> {
+                    when (e.reason) {
+                        SupportImageMaker.ExitReason.NotFound -> {
+                            val msg = context.getString(R.string.support_img_maker_not_found)
 
-                        messages.notify(msg)
-                        messageBox.show(scriptExitedString, msg)
-                    }
-
-                    SupportImageMaker.ExitReason.Success -> showSupportImageNamer(context, storageProvider, preferences)
-                }
-            }
-
-            is AutoLottery.ExitException -> {
-                val msg = when (e.reason) {
-                    AutoLottery.ExitReason.PresentBoxFull -> context.getString(R.string.present_box_full)
-                    AutoLottery.ExitReason.RanOutOfCurrency -> context.getString(R.string.lottery_currency_depleted)
-                }
-
-                messages.notify(msg)
-                messageBox.show(scriptExitedString, msg)
-            }
-
-            is AutoGiftBox.ExitException -> {
-                val msg = when (val reason = e.reason) {
-                    is AutoGiftBox.ExitReason.CannotSelectAnyMore -> context.getString(
-                        R.string.picked_exp_stacks,
-                        reason.pickedStacks,
-                        reason.pickedGoldEmbers
-                    )
-
-                    AutoGiftBox.ExitReason.NoEmbersFound -> context.getString(R.string.no_embers_found)
-                }
-
-                messages.notify(msg)
-                messageBox.show(scriptExitedString, msg)
-            }
-
-            is AutoFriendGacha.ExitException -> {
-                val msg = when (val reason = e.reason) {
-                    AutoFriendGacha.ExitReason.InventoryFull -> context.getString(R.string.inventory_full)
-                    AutoFriendGacha.ExitReason.InventoryFullNothingToSell -> context.getString(R.string.fp_sell_nothing)
-                    AutoFriendGacha.ExitReason.InventoryFullNotServant ->
-                        context.getString(R.string.fp_sell_not_servant)
-                    is AutoFriendGacha.ExitReason.BannerReturnStopped -> context.getString(when (reason) {
-                        AutoFriendGacha.ExitReason.WorkshopNotReached -> R.string.fp_sell_return_workshop
-                        AutoFriendGacha.ExitReason.WorkshopMenuFailed -> R.string.fp_sell_return_menu
-                        AutoFriendGacha.ExitReason.SummonMenuFailed -> R.string.fp_sell_return_summon
-                        AutoFriendGacha.ExitReason.FpBannerNotAtPosition -> R.string.fp_sell_return_position
-                    })
-                    AutoFriendGacha.ExitReason.SellScreenUnknown -> context.getString(R.string.fp_sell_screen_unknown)
-                    is AutoFriendGacha.ExitReason.SellStopped -> {
-                        val text = when (reason) {
-                            is AutoFriendGacha.ExitReason.SellEntryFailed -> R.string.fp_sell_stop_entry
-                            is AutoFriendGacha.ExitReason.ColumnSwitchFailed -> R.string.fp_sell_stop_columns
-                            is AutoFriendGacha.ExitReason.SelectionScreenLost -> R.string.fp_sell_stop_grid
-                            is AutoFriendGacha.ExitReason.SellFlowFailed -> R.string.fp_sell_stop_flow
+                            messages.notify(msg)
+                            messageBox.show(scriptExitedString, msg)
                         }
-                        val state = context.getString(
-                            if (reason.dryRun) R.string.fp_sell_state_on else R.string.fp_sell_state_off
-                        )
-                        context.getString(text) + "\n" + context.getString(
-                            R.string.fp_sell_stop_state,
-                            state,
-                            reason.selected,
-                            reason.unknownLock
-                        )
-                    }
-                    is AutoFriendGacha.ExitReason.SellDryRunDone ->
-                        context.getString(R.string.fp_sell_dry_done) + "\n" +
-                        io.github.fate_grand_automata.util.fpSellSummary(context, reason.summary)
-                    is AutoFriendGacha.ExitReason.Limit -> context.getString(R.string.times_rolled, reason.count)
-                }
 
-                messages.notify(msg)
-                messageBox.show(scriptExitedString, msg)
-            }
-
-            is AutoBattle.ExitException -> {
-                recordBattleExit(e, BattleLogSource.BattleExit)
-                preferences.hidePlayButton = false
-
-                if (e.reason !is AutoBattle.ExitReason.Abort) {
-                    messages.notify(scriptExitedString)
-                }
-
-                showBattleExit(service, e)
-            }
-            is AutoServantLevel.ExitException -> {
-                val msg = when (val reason = e.reason) {
-                    AutoServantLevel.ExitReason.NoServantSelected ->
-                        context.getString(R.string.servant_enhancement_none_selected)
-
-                    is AutoServantLevel.ExitReason.Unexpected -> {
-                        e.let {
-                            "${context.getString(R.string.unexpected_error)}: ${reason.exception.message}"
-                        }
-                    }
-
-                    AutoServantLevel.ExitReason.MaxLevelAchieved ->
-                        context.getString(R.string.servant_enhancement_max_level)
-
-                    AutoServantLevel.ExitReason.NoEmbersOrQPLeft ->
-                        context.getString(R.string.servant_enhancement_no_embers_or_qp_left)
-
-                    AutoServantLevel.ExitReason.Abort ->
-                        context.getString(R.string.servant_enhancement_aborted)
-
-                    AutoServantLevel.ExitReason.RedirectAscension ->
-                        context.getString(R.string.servant_enhancement_redirect_ascension_success)
-                    AutoServantLevel.ExitReason.RedirectGrail ->
-                        context.getString(R.string.servant_enhancement_redirect_grail_success)
-
-                    AutoServantLevel.ExitReason.UnableToPerformAscension ->
-                        context.getString(R.string.servant_enhancement_perform_ascension_failed)
-                }
-                messageBox.show(scriptExitedString, msg)
-            }
-
-            is SkillLevelScript.ExitException -> {
-                val msg = when (val reason = e.reason) {
-                    is SkillLevelScript.ExitReason.Done ->
-                        context.getString(
-                            if (reason.results.any {
-                                    it.stop == SlotStop.Stuck || it.stop == SlotStop.ConnectionError
-                                }
-                            ) {
-                                R.string.skill_level_stopped
-                            } else {
-                                R.string.skill_level_done
-                            }
-                        ) + "\n" + skillLevelSummary(context, reason.results)
-
-                    SkillLevelScript.ExitReason.NoServantSelected ->
-                        context.getString(R.string.skill_level_select_servant)
-                    SkillLevelScript.ExitReason.WrongScreen -> context.getString(R.string.skill_level_wrong_screen)
-                    SkillLevelScript.ExitReason.UnsupportedServer ->
-                        context.getString(R.string.skill_level_unsupported_server)
-                    SkillLevelScript.ExitReason.NothingSelected ->
-                        context.getString(R.string.skill_level_nothing_selected)
-                    is SkillLevelScript.ExitReason.EngineUnavailable ->
-                        context.getString(R.string.skill_level_engine_unavailable, reason.reason) + "\n" +
-                            skillLevelSummary(context, reason.results)
-
-                    is SkillLevelScript.ExitReason.Abort ->
-                        context.getString(R.string.skill_level_aborted) + "\n" + skillLevelSummary(
+                        SupportImageMaker.ExitReason.Success -> showSupportImageNamer(
                             context,
-                            reason.results
+                            storageProvider,
+                            preferences,
                         )
-
-                    is SkillLevelScript.ExitReason.Unexpected ->
-                        "${context.getString(R.string.unexpected_error)}: ${reason.exception.message}\n" +
-                            skillLevelSummary(context, reason.results)
+                    }
                 }
 
-                val stagedMessage = skillLevelStepMessage(context, e.step, msg)
-                messages.notify(stagedMessage)
-                messageBox.show(scriptExitedString, stagedMessage)
-            }
-
-            is AutoWeeklyRoute.ExitException -> {
-                (e.reason as? AutoWeeklyRoute.ExitReason.Finished)?.stop?.let {
-                    recordBattleExit(it, BattleLogSource.WeeklyRouteFinished)
-                } ?: captureSafely("weeklyRouteDiscard") { CaptureTracker.discardRun() }
-                val msg = when (val reason = e.reason) {
-                    AutoWeeklyRoute.ExitReason.NoRoute -> context.getString(R.string.weekly_route_stop_no_route)
-                    AutoWeeklyRoute.ExitReason.NotOnMainScreen -> context.getString(R.string.weekly_route_stop_not_main)
-                    is AutoWeeklyRoute.ExitReason.EngineUnavailable -> buildString {
-                        append(context.getString(R.string.weekly_route_stop_engine_unavailable, reason.reason))
-                        appendWeeklyResults(context, reason.results)
+                is AutoLottery.ExitException -> {
+                    val msg = when (e.reason) {
+                        AutoLottery.ExitReason.PresentBoxFull -> context.getString(R.string.present_box_full)
+                        AutoLottery.ExitReason.RanOutOfCurrency -> context.getString(R.string.lottery_currency_depleted)
                     }
-                    is AutoWeeklyRoute.ExitReason.Probed -> probeSummary(context, reason)
-                    is AutoWeeklyRoute.ExitReason.Finished -> buildString {
-                        append(context.getString(when {
-                            reason.userStopped -> R.string.weekly_route_summary_user
-                            reason.stop != null -> R.string.weekly_route_summary_battle
-                            reason.results.any {
-                                it.status in setOf(
-                                    io.github.fate_grand_automata.scripts.weekly.StopStatus.Aborted,
-                                    io.github.fate_grand_automata.scripts.weekly.StopStatus.NotRun
-                                )
-                            } ->
-                                R.string.weekly_route_summary_stopped
-                            else -> R.string.weekly_route_summary_finished
-                        }))
-                        appendWeeklyResults(context, reason.results)
-                        if(reason.manual.isNotEmpty()) append(
-                            "\n"+context.getString(
-                                R.string.weekly_route_summary_manual,
-                                reason.manual.joinToString("\n")
+
+                    messages.notify(msg)
+                    messageBox.show(scriptExitedString, msg)
+                }
+
+                is AutoGiftBox.ExitException -> {
+                    val msg = when (val reason = e.reason) {
+                        is AutoGiftBox.ExitReason.CannotSelectAnyMore -> context.getString(
+                            R.string.picked_exp_stacks,
+                            reason.pickedStacks,
+                            reason.pickedGoldEmbers,
+                        )
+
+                        AutoGiftBox.ExitReason.NoEmbersFound -> context.getString(R.string.no_embers_found)
+                    }
+
+                    messages.notify(msg)
+                    messageBox.show(scriptExitedString, msg)
+                }
+
+                is AutoFriendGacha.ExitException -> {
+                    val msg = when (val reason = e.reason) {
+                        AutoFriendGacha.ExitReason.InventoryFull -> context.getString(R.string.inventory_full)
+
+                        AutoFriendGacha.ExitReason.InventoryFullNothingToSell -> context.getString(
+                            R.string.fp_sell_nothing,
+                        )
+
+                        AutoFriendGacha.ExitReason.InventoryFullNotServant ->
+                            context.getString(R.string.fp_sell_not_servant)
+
+                        is AutoFriendGacha.ExitReason.BannerReturnStopped -> context.getString(
+                            when (reason) {
+                                AutoFriendGacha.ExitReason.WorkshopNotReached -> R.string.fp_sell_return_workshop
+                                AutoFriendGacha.ExitReason.WorkshopMenuFailed -> R.string.fp_sell_return_menu
+                                AutoFriendGacha.ExitReason.SummonMenuFailed -> R.string.fp_sell_return_summon
+                                AutoFriendGacha.ExitReason.FpBannerNotAtPosition -> R.string.fp_sell_return_position
+                            },
+                        )
+
+                        AutoFriendGacha.ExitReason.SellScreenUnknown -> context.getString(
+                            R.string.fp_sell_screen_unknown,
+                        )
+
+                        is AutoFriendGacha.ExitReason.SellStopped -> {
+                            val text = when (reason) {
+                                is AutoFriendGacha.ExitReason.SellEntryFailed -> R.string.fp_sell_stop_entry
+                                is AutoFriendGacha.ExitReason.ColumnSwitchFailed -> R.string.fp_sell_stop_columns
+                                is AutoFriendGacha.ExitReason.SelectionScreenLost -> R.string.fp_sell_stop_grid
+                                is AutoFriendGacha.ExitReason.SellFlowFailed -> R.string.fp_sell_stop_flow
+                            }
+                            val state = context.getString(
+                                if (reason.dryRun) R.string.fp_sell_state_on else R.string.fp_sell_state_off,
                             )
+                            context.getString(text) + "\n" + context.getString(
+                                R.string.fp_sell_stop_state,
+                                state,
+                                reason.selected,
+                                reason.unknownLock,
+                            )
+                        }
+
+                        is AutoFriendGacha.ExitReason.SellDryRunDone ->
+                            context.getString(R.string.fp_sell_dry_done) + "\n" +
+                                io.github.fate_grand_automata.util.fpSellSummary(context, reason.summary)
+
+                        is AutoFriendGacha.ExitReason.Limit -> context.getString(R.string.times_rolled, reason.count)
+                    }
+
+                    messages.notify(msg)
+                    messageBox.show(scriptExitedString, msg)
+                }
+
+                is AutoBattle.ExitException -> {
+                    recordBattleExit(e, BattleLogSource.BattleExit)
+                    preferences.hidePlayButton = false
+
+                    if (e.reason !is AutoBattle.ExitReason.Abort) {
+                        messages.notify(scriptExitedString)
+                    }
+
+                    showBattleExit(service, e)
+                }
+
+                is AutoServantLevel.ExitException -> {
+                    val msg = when (val reason = e.reason) {
+                        AutoServantLevel.ExitReason.NoServantSelected ->
+                            context.getString(R.string.servant_enhancement_none_selected)
+
+                        is AutoServantLevel.ExitReason.Unexpected -> {
+                            e.let {
+                                "${context.getString(R.string.unexpected_error)}: ${reason.exception.message}"
+                            }
+                        }
+
+                        AutoServantLevel.ExitReason.MaxLevelAchieved ->
+                            context.getString(R.string.servant_enhancement_max_level)
+
+                        AutoServantLevel.ExitReason.NoEmbersOrQPLeft ->
+                            context.getString(R.string.servant_enhancement_no_embers_or_qp_left)
+
+                        AutoServantLevel.ExitReason.Abort ->
+                            context.getString(R.string.servant_enhancement_aborted)
+
+                        AutoServantLevel.ExitReason.RedirectAscension ->
+                            context.getString(R.string.servant_enhancement_redirect_ascension_success)
+
+                        AutoServantLevel.ExitReason.RedirectGrail ->
+                            context.getString(R.string.servant_enhancement_redirect_grail_success)
+
+                        AutoServantLevel.ExitReason.UnableToPerformAscension ->
+                            context.getString(R.string.servant_enhancement_perform_ascension_failed)
+                    }
+                    messageBox.show(scriptExitedString, msg)
+                }
+
+                is SkillLevelScript.ExitException -> {
+                    val msg = when (val reason = e.reason) {
+                        is SkillLevelScript.ExitReason.Done ->
+                            context.getString(
+                                if (reason.results.any {
+                                        it.stop == SlotStop.Stuck || it.stop == SlotStop.ConnectionError
+                                    }
+                                ) {
+                                    R.string.skill_level_stopped
+                                } else {
+                                    R.string.skill_level_done
+                                },
+                            ) + "\n" + skillLevelSummary(context, reason.results)
+
+                        SkillLevelScript.ExitReason.NoServantSelected ->
+                            context.getString(R.string.skill_level_select_servant)
+
+                        SkillLevelScript.ExitReason.WrongScreen -> context.getString(R.string.skill_level_wrong_screen)
+
+                        SkillLevelScript.ExitReason.UnsupportedServer ->
+                            context.getString(R.string.skill_level_unsupported_server)
+
+                        SkillLevelScript.ExitReason.NothingSelected ->
+                            context.getString(R.string.skill_level_nothing_selected)
+
+                        is SkillLevelScript.ExitReason.EngineUnavailable ->
+                            context.getString(R.string.skill_level_engine_unavailable, reason.reason) + "\n" +
+                                skillLevelSummary(context, reason.results)
+
+                        is SkillLevelScript.ExitReason.Abort ->
+                            context.getString(R.string.skill_level_aborted) + "\n" + skillLevelSummary(
+                                context,
+                                reason.results,
+                            )
+
+                        is SkillLevelScript.ExitReason.Unexpected ->
+                            "${context.getString(R.string.unexpected_error)}: ${reason.exception.message}\n" +
+                                skillLevelSummary(context, reason.results)
+                    }
+
+                    val stagedMessage = skillLevelStepMessage(context, e.step, msg)
+                    messages.notify(stagedMessage)
+                    messageBox.show(scriptExitedString, stagedMessage)
+                }
+
+                is AutoWeeklyRoute.ExitException -> {
+                    (e.reason as? AutoWeeklyRoute.ExitReason.Finished)?.stop?.let {
+                        recordBattleExit(it, BattleLogSource.WeeklyRouteFinished)
+                    } ?: captureSafely("weeklyRouteDiscard") { CaptureTracker.discardRun() }
+                    val msg = when (val reason = e.reason) {
+                        AutoWeeklyRoute.ExitReason.NoRoute -> context.getString(R.string.weekly_route_stop_no_route)
+
+                        AutoWeeklyRoute.ExitReason.NotOnMainScreen -> context.getString(
+                            R.string.weekly_route_stop_not_main,
                         )
+
+                        is AutoWeeklyRoute.ExitReason.EngineUnavailable -> buildString {
+                            append(context.getString(R.string.weekly_route_stop_engine_unavailable, reason.reason))
+                            appendWeeklyResults(context, reason.results)
+                        }
+
+                        is AutoWeeklyRoute.ExitReason.Probed -> probeSummary(context, reason)
+
+                        is AutoWeeklyRoute.ExitReason.Finished -> buildString {
+                            append(
+                                context.getString(
+                                    when {
+                                        reason.userStopped -> R.string.weekly_route_summary_user
+
+                                        reason.stop != null -> R.string.weekly_route_summary_battle
+
+                                        reason.results.any {
+                                            it.status in setOf(
+                                                io.github.fate_grand_automata.scripts.weekly.StopStatus.Aborted,
+                                                io.github.fate_grand_automata.scripts.weekly.StopStatus.NotRun,
+                                            )
+                                        } ->
+                                            R.string.weekly_route_summary_stopped
+
+                                        else -> R.string.weekly_route_summary_finished
+                                    },
+                                ),
+                            )
+                            appendWeeklyResults(context, reason.results)
+                            if (reason.manual.isNotEmpty()) {
+                                append(
+                                    "\n" + context.getString(
+                                        R.string.weekly_route_summary_manual,
+                                        reason.manual.joinToString("\n"),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    messages.notify(msg)
+                    messageBox.show(scriptExitedString, msg)
+                    (e.reason as? AutoWeeklyRoute.ExitReason.Finished)?.stop?.let {
+                        showBattleExit(context, it)
                     }
                 }
-                messages.notify(msg)
-                messageBox.show(scriptExitedString,msg)
-                (e.reason as? AutoWeeklyRoute.ExitReason.Finished)?.stop?.let {
-                    showBattleExit(context, it)
-                }
-            }
 
-            is ScriptAbortException -> {
-                // user aborted. do nothing
-            }
-
-            is AutoCEEnhance.ExitException -> {
-                val msg = when (val reason = e.reason) {
-                    AutoCEEnhance.ExitReason.MaxLevel -> context.getString(R.string.ce_enhance_max_level)
-                    AutoCEEnhance.ExitReason.NoMatchingCE -> context.getString(R.string.ce_enhance_no_matching_ce)
-                    AutoCEEnhance.ExitReason.NoMaterialsOrQP ->
-                        context.getString(R.string.ce_enhance_no_materials_or_qp)
-                    AutoCEEnhance.ExitReason.Abort -> context.getString(R.string.ce_enhance_aborted)
-                    is AutoCEEnhance.ExitReason.Unexpected ->
-                        context.getString(R.string.unexpected_error) + ": " + reason.exception.message
+                is ScriptAbortException -> {
+                    // user aborted. do nothing
                 }
 
-                messages.notify(msg)
-                messageBox.show(scriptExitedString, msg)
-            }
+                is AutoCEEnhance.ExitException -> {
+                    val msg = when (val reason = e.reason) {
+                        AutoCEEnhance.ExitReason.MaxLevel -> context.getString(R.string.ce_enhance_max_level)
 
-            is KnownException -> {
-                messages.notify(scriptExitedString)
+                        AutoCEEnhance.ExitReason.NoMatchingCE -> context.getString(R.string.ce_enhance_no_matching_ce)
 
-                messageBox.show(scriptExitedString, e.reason.msg(context))
-            }
+                        AutoCEEnhance.ExitReason.NoMaterialsOrQP ->
+                            context.getString(R.string.ce_enhance_no_materials_or_qp)
 
-            else -> {
-                println(e.messageAndStackTrace)
+                        AutoCEEnhance.ExitReason.Abort -> context.getString(R.string.ce_enhance_aborted)
 
-                val msg = context.getString(R.string.unexpected_error)
-                messages.notify(msg)
+                        is AutoCEEnhance.ExitReason.Unexpected ->
+                            context.getString(R.string.unexpected_error) + ": " + reason.exception.message
+                    }
 
-                messageBox.show(msg, e.messageAndStackTrace, e)
+                    messages.notify(msg)
+                    messageBox.show(scriptExitedString, msg)
+                }
+
+                is KnownException -> {
+                    messages.notify(scriptExitedString)
+
+                    messageBox.show(scriptExitedString, e.reason.msg(context))
+                }
+
+                else -> {
+                    println(e.messageAndStackTrace)
+
+                    val msg = context.getString(R.string.unexpected_error)
+                    messages.notify(msg)
+
+                    messageBox.show(msg, e.messageAndStackTrace, e)
+                }
             }
         }
 
@@ -527,22 +605,23 @@ class ScriptManager @Inject constructor(
         uiStateHolder.isPlayButtonEnabled = true
     }
 
-    private fun getEntryPoint(entryPoint: ScriptEntryPoint): EntryPoint =
-        when (preferences.scriptMode) {
-            ScriptModeEnum.Battle -> entryPoint.battle()
-            ScriptModeEnum.FP -> entryPoint.fp()
-            ScriptModeEnum.Lottery -> entryPoint.lottery()
-            ScriptModeEnum.PresentBox -> entryPoint.giftBox()
-            ScriptModeEnum.SupportImageMaker -> entryPoint.supportImageMaker()
-            ScriptModeEnum.CEEnhance -> entryPoint.ceEnhance()
-            ScriptModeEnum.ServantLevel -> entryPoint.servantLevel()
-            ScriptModeEnum.SkillLevel -> entryPoint.skillLevel()
-            ScriptModeEnum.AppendLevel -> entryPoint.appendLevel()
-            ScriptModeEnum.WeeklyRoute -> entryPoint.weeklyRoute()
-        }
+    private fun getEntryPoint(entryPoint: ScriptEntryPoint): EntryPoint = when (preferences.scriptMode) {
+        ScriptModeEnum.Battle -> entryPoint.battle()
+        ScriptModeEnum.FP -> entryPoint.fp()
+        ScriptModeEnum.Lottery -> entryPoint.lottery()
+        ScriptModeEnum.PresentBox -> entryPoint.giftBox()
+        ScriptModeEnum.SupportImageMaker -> entryPoint.supportImageMaker()
+        ScriptModeEnum.CEEnhance -> entryPoint.ceEnhance()
+        ScriptModeEnum.ServantLevel -> entryPoint.servantLevel()
+        ScriptModeEnum.SkillLevel -> entryPoint.skillLevel()
+        ScriptModeEnum.AppendLevel -> entryPoint.appendLevel()
+        ScriptModeEnum.WeeklyRoute -> entryPoint.weeklyRoute()
+    }
 
     enum class PauseAction {
-        Pause, Resume, Toggle
+        Pause,
+        Resume,
+        Toggle,
     }
 
     fun pause(action: PauseAction): Boolean {
@@ -602,11 +681,7 @@ class ScriptManager @Inject constructor(
         return true
     }
 
-    fun startScript(
-        context: Context,
-        screenshotService: ScreenshotService,
-        componentBuilder: ScriptComponentBuilder
-    ) {
+    fun startScript(context: Context, screenshotService: ScreenshotService, componentBuilder: ScriptComponentBuilder) {
         val isGameServerKnown = updateGameServer()
 
         if (scriptState !is ScriptState.Stopped) {
@@ -623,8 +698,8 @@ class ScriptManager @Inject constructor(
                         R.string.error_game_server_not_detected,
                         context.getString(R.string.p_more_options),
                         context.getString(R.string.p_script_mode_battle),
-                        context.getString(R.string.p_game_server)
-                    )
+                        context.getString(R.string.p_game_server),
+                    ),
                 )
             }
 
@@ -657,9 +732,11 @@ class ScriptManager @Inject constructor(
                 } catch (e: Exception) {
                     Timber.e(e, "Screen detection failed")
 
-                    val msg = if (e is KnownException)
+                    val msg = if (e is KnownException) {
                         e.reason.msg(context)
-                    else "${context.getString(R.string.unexpected_error)}: ${e.message}"
+                    } else {
+                        "${context.getString(R.string.unexpected_error)}: ${e.message}"
+                    }
 
                     uiStateHolder.isPlayButtonEnabled = true
                     releaseEngines()
@@ -681,8 +758,8 @@ class ScriptManager @Inject constructor(
                         skillLevelStepMessage(
                             context,
                             SkillLevelStep.Select,
-                            context.getString(R.string.skill_level_select_servant)
-                        )
+                            context.getString(R.string.skill_level_select_servant),
+                        ),
                     )
 
                     return@launch
@@ -696,7 +773,9 @@ class ScriptManager @Inject constructor(
 
                 if (effectiveResp !is ScriptLauncherResponse.Cancel) {
                     CaptureAutoStart.onScriptStart(
-                        context, prefsCore, preferences.gameServer,
+                        context,
+                        prefsCore,
+                        preferences.gameServer,
                         battle = effectiveResp is ScriptLauncherResponse.Battle ||
                             effectiveResp is ScriptLauncherResponse.WeeklyRoute,
                     )
@@ -706,7 +785,7 @@ class ScriptManager @Inject constructor(
                         entryPointProvider = {
                             (effectiveResp as? ScriptLauncherResponse.OwnerTest)?.script?.entryPoint(scriptComponent)
                                 ?: getEntryPoint(hiltEntryPoint)
-                        }
+                        },
                     )
                 } else {
                     // onScriptExit never runs on this path
@@ -740,12 +819,14 @@ class ScriptManager @Inject constructor(
                 withContext(Dispatchers.Main) {
                     screenshotService.startRecording()
                 }
-            } else null
+            } else {
+                null
+            }
         } catch (e: Exception) {
             val msg = context.getString(R.string.cannot_start_recording)
             Timber.e(e, msg)
             withContext(Dispatchers.Main) {
-                Toast.makeText(service, "${msg}: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(service, "$msg: ${e.message}", Toast.LENGTH_SHORT).show()
             }
 
             null
@@ -765,10 +846,7 @@ class ScriptManager @Inject constructor(
         entryPoint.run()
     }
 
-    private suspend fun scriptPicker(
-        context: Context,
-        detectedMode: ScriptModeEnum
-    ) = withContext(Dispatchers.Main) {
+    private suspend fun scriptPicker(context: Context, detectedMode: ScriptModeEnum) = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine<ScriptLauncherResponse> { continuation ->
 
             var dialog: DialogInterface? = null
@@ -795,15 +873,22 @@ class ScriptManager @Inject constructor(
                             val available = service.resources.displayMetrics.widthPixels
                             window?.setLayout(
                                 if (widen > 1f) minOf(available - 24, (base * widen).toInt()) else base,
-                                android.view.WindowManager.LayoutParams.WRAP_CONTENT
+                                android.view.WindowManager.LayoutParams.WRAP_CONTENT,
                             )
                         } else if (decor != null && widen > 1f) {
                             // A panel restored open (#708) asks before the window has its first layout: the width it
                             // has then is the unwidened one, which later widening and closing need as the base.
                             decor.addOnLayoutChangeListener(object : android.view.View.OnLayoutChangeListener {
                                 override fun onLayoutChange(
-                                    v: android.view.View, l: Int, t: Int, r: Int, b: Int,
-                                    ol: Int, ot: Int, or: Int, ob: Int
+                                    v: android.view.View,
+                                    l: Int,
+                                    t: Int,
+                                    r: Int,
+                                    b: Int,
+                                    ol: Int,
+                                    ot: Int,
+                                    or: Int,
+                                    ob: Int,
                                 ) {
                                     if (v.width <= 0) return
                                     v.removeOnLayoutChangeListener(this)
@@ -811,12 +896,12 @@ class ScriptManager @Inject constructor(
                                     val available = service.resources.displayMetrics.widthPixels
                                     window.setLayout(
                                         minOf(available - 24, (v.width * widen).toInt()),
-                                        android.view.WindowManager.LayoutParams.WRAP_CONTENT
+                                        android.view.WindowManager.LayoutParams.WRAP_CONTENT,
                                     )
                                 }
                             })
                         }
-                    }
+                    },
                 )
             }
 
@@ -851,7 +936,8 @@ internal fun performScriptExitCaptureAndCleanup(
 ) {
     captureSafely("onScriptEnd") { onScriptEnd() }
     if (e !is AutoBattle.ExitException &&
-        (e !is AutoWeeklyRoute.ExitException || e.reason !is AutoWeeklyRoute.ExitReason.Finished)) {
+        (e !is AutoWeeklyRoute.ExitException || e.reason !is AutoWeeklyRoute.ExitReason.Finished)
+    ) {
         captureSafely("onScriptExitDiscard") { discardRun() }
     }
     cleanup()

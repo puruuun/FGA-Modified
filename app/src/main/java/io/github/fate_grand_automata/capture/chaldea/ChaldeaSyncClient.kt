@@ -46,7 +46,7 @@ object ShizukuProviderReset {
             pm.setComponentEnabledSetting(
                 component,
                 PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
-                PackageManager.DONT_KILL_APP
+                PackageManager.DONT_KILL_APP,
             )
             true
         } else {
@@ -81,7 +81,7 @@ object ShizukuStateReader {
                 binderAlive = true,
                 serverOutdated = Shizuku.isPreV11(),
                 permissionGranted =
-                    !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED,
+                !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED,
                 permissionDenied = !Shizuku.isPreV11() && Shizuku.shouldShowRequestPermissionRationale(),
             ).state()
         } catch (t: Throwable) {
@@ -97,10 +97,8 @@ object ShizukuStateReader {
 class ChaldeaSyncClient(private val context: Context) {
     private val args by lazy { userServiceArgs(context.packageName, BuildConfig.DEBUG, BuildConfig.VERSION_CODE) }
 
-    class Session internal constructor(
-        private val service: IChaldeaSyncService,
-        private val release: () -> Unit
-    ) : ChaldeaSyncSession {
+    class Session internal constructor(private val service: IChaldeaSyncService, private val release: () -> Unit) :
+        ChaldeaSyncSession {
         override suspend fun state(): ChaldeaStateResult =
             withContext(Dispatchers.IO) { ChaldeaStateResult.fromJson(service.state()) }
 
@@ -113,30 +111,34 @@ class ChaldeaSyncClient(private val context: Context) {
          */
         override suspend fun prepare(sink: OutputStream): ChaldeaSyncSession.PrepareOutcome =
             withContext(Dispatchers.IO) {
-            val pipe = ParcelFileDescriptor.createPipe()
-            val readSide = pipe[0]
-            val writeSide = pipe[1]
-            val received = CompletableDeferred<Result<ChaldeaBackupReceiver.Received>>()
-            val reader = Thread({
-                received.complete(
-                    runCatching {
-                        ParcelFileDescriptor.AutoCloseInputStream(readSide).use {
-                            ChaldeaBackupReceiver.receive(it, sink)
-                        }
-                    },
+                val pipe = ParcelFileDescriptor.createPipe()
+                val readSide = pipe[0]
+                val writeSide = pipe[1]
+                val received = CompletableDeferred<Result<ChaldeaBackupReceiver.Received>>()
+                val reader = Thread({
+                    received.complete(
+                        runCatching {
+                            ParcelFileDescriptor.AutoCloseInputStream(readSide).use {
+                                ChaldeaBackupReceiver.receive(it, sink)
+                            }
+                        },
+                    )
+                }, "ChaldeaBackupReader")
+                reader.start()
+                val text = try {
+                    service.prepare(writeSide)
+                } finally {
+                    // The service holds its own copy; closing ours lets the reader see end-of-stream.
+                    runCatching { writeSide.close() }
+                }
+                val result = ChaldeaSyncResult.fromJson(text)
+                val got = received.await().getOrNull()
+                ChaldeaSyncSession.PrepareOutcome(
+                    result,
+                    got,
+                    got != null && ChaldeaBackupReceiver.matches(got, result),
                 )
-            }, "ChaldeaBackupReader")
-            reader.start()
-            val text = try {
-                service.prepare(writeSide)
-            } finally {
-                // The service holds its own copy; closing ours lets the reader see end-of-stream.
-                runCatching { writeSide.close() }
             }
-            val result = ChaldeaSyncResult.fromJson(text)
-            val got = received.await().getOrNull()
-            ChaldeaSyncSession.PrepareOutcome(result, got, got != null && ChaldeaBackupReceiver.matches(got, result))
-        }
 
         override suspend fun commit(
             patch: ChaldeaPatch,
@@ -144,12 +146,11 @@ class ChaldeaSyncClient(private val context: Context) {
             allowCreate: Boolean,
             expectedPackage: String,
             expectedBundleSha256: String,
-        ): ChaldeaSyncResult =
-            withContext(Dispatchers.IO) {
-                ChaldeaSyncResult.fromJson(
-                    service.commit(patch.toJson(), expectedSha256, allowCreate, expectedPackage, expectedBundleSha256)
-                )
-            }
+        ): ChaldeaSyncResult = withContext(Dispatchers.IO) {
+            ChaldeaSyncResult.fromJson(
+                service.commit(patch.toJson(), expectedSha256, allowCreate, expectedPackage, expectedBundleSha256),
+            )
+        }
 
         override suspend fun restore(bundle: File, sha256: String, packageName: String): ChaldeaSyncResult =
             withContext(Dispatchers.IO) {
@@ -170,27 +171,25 @@ class ChaldeaSyncClient(private val context: Context) {
                 ChaldeaSyncResult.fromJson(text)
             }
 
-        override suspend fun gameData(knownVersion: String?): ChaldeaGameDataResult =
-            withContext(Dispatchers.IO) {
-                try {
-                    ChaldeaGameDataReader.parseResponse(service.gameData(knownVersion))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (t: Throwable) {
-                    ChaldeaGameDataResult.Error(ChaldeaSyncCode.ServiceError.name)
-                }
+        override suspend fun gameData(knownVersion: String?): ChaldeaGameDataResult = withContext(Dispatchers.IO) {
+            try {
+                ChaldeaGameDataReader.parseResponse(service.gameData(knownVersion))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                ChaldeaGameDataResult.Error(ChaldeaSyncCode.ServiceError.name)
             }
+        }
 
-        override suspend fun gameVisible(): Boolean =
-            withContext(Dispatchers.IO) {
-                try {
-                    ChaldeaGameStateResult.fromJson(service.gameState()).visible
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (t: Throwable) {
-                    false
-                }
+        override suspend fun gameVisible(): Boolean = withContext(Dispatchers.IO) {
+            try {
+                ChaldeaGameStateResult.fromJson(service.gameState()).visible
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                false
             }
+        }
 
         /** Unbinds and tells the service to exit. Safe to call twice. */
         override fun close() = release()
@@ -236,7 +235,7 @@ class ChaldeaSyncClient(private val context: Context) {
         internal fun userServiceArgs(
             packageName: String,
             debuggable: Boolean,
-            versionCode: Int
+            versionCode: Int,
         ): Shizuku.UserServiceArgs =
             Shizuku.UserServiceArgs(ComponentName(packageName, ChaldeaSyncService::class.java.name))
                 .processNameSuffix(PROCESS_SUFFIX)

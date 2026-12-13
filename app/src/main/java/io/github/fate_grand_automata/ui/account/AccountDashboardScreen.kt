@@ -2,52 +2,52 @@ package io.github.fate_grand_automata.ui.account
 
 import android.content.res.Configuration
 import android.os.Build
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.ui.unit.sp
-import io.github.fate_grand_automata.ui.LocalNavigateBack
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
-import io.github.fate_grand_automata.ui.CappedWidth
-import io.github.fate_grand_automata.ui.rememberChaldeaAccountExport
-import kotlinx.coroutines.delay
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import io.github.fate_grand_automata.capture.CaptureTracker
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.foundation.layout.Column
-import androidx.compose.runtime.Composable
 import io.github.fate_grand_automata.capture.DashboardData
 import io.github.fate_grand_automata.capture.DashboardProgress
 import io.github.fate_grand_automata.capture.GameNameMap
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.MaterialTheme
 import io.github.fate_grand_automata.capture.OutsideLogEntry
 import io.github.fate_grand_automata.capture.OutsideLogRepository
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.remember
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.setValue
+import io.github.fate_grand_automata.ui.CappedWidth
+import io.github.fate_grand_automata.ui.LocalNavigateBack
+import io.github.fate_grand_automata.ui.rememberChaldeaAccountExport
+import kotlinx.coroutines.delay
 
 @Composable
 fun AccountDashboardScreen(
@@ -55,7 +55,8 @@ fun AccountDashboardScreen(
     openSettings: () -> Unit,
     openLogs: () -> Unit,
     openFriends: (String) -> Unit = {},
-    vm: AccountDashboardViewModel = hiltViewModel()) {
+    vm: AccountDashboardViewModel = hiltViewModel(),
+) {
     val version by remember(vm, userId) { vm.account(userId) }.collectAsStateWithLifecycle()
     val names by vm.names.collectAsStateWithLifecycle()
     val battles by vm.battles.collectAsStateWithLifecycle()
@@ -70,21 +71,42 @@ fun AccountDashboardScreen(
     val questRecords = remember(vm, userId) { QuestRecordsSource({ vm.questRecords(userId) }, vm::retryQuestNames) }
     val shopRecords = remember(vm, userId) { ShopRecordsSource({ vm.shopRecords(userId) }, vm::retryShopNames) }
     val eventMissions = remember(vm, userId) { vm.eventMissions(userId) }
-    AccountDashboardContent(version.data, names, version.displayName, openSettings, openLogs, battle, recentOutside,
+    AccountDashboardContent(
+        version.data, names, version.displayName, openSettings, openLogs, battle, recentOutside,
         userId = userId, exportAccount = export, friendCount = version.friendCount, openFriends = openFriends,
         server = version.server, loading = version.loading, progress = progress, questRecords = questRecords,
-        shopRecords = shopRecords, eventMissions = eventMissions)
+        shopRecords = shopRecords, eventMissions = eventMissions,
+    )
 }
 
 @Composable
-internal fun AccountDashboardContent(data: DashboardData?, names: GameNameMap, displayName: String?,
-    openSettings: () -> Unit, openLogs: () -> Unit, battle: BattleLogEntry? = null, outside: OutsideLogEntry? = null,
-    initialSection: Int = 0, userId: String = "", exportAccount: (String?) -> Unit = {}, friendCount: Int? = null,
-    openFriends: (String) -> Unit = {}, server: String = "KR", loading: Boolean = false,
-    progress: DashboardProgress = DashboardProgress(), questRecords: QuestRecordsSource? = null,
-    shopRecords: ShopRecordsSource? = null, eventMissions: EventMissionsSource? = null) {
+internal fun AccountDashboardContent(
+    data: DashboardData?,
+    names: GameNameMap,
+    displayName: String?,
+    openSettings: () -> Unit,
+    openLogs: () -> Unit,
+    battle: BattleLogEntry? = null,
+    outside: OutsideLogEntry? = null,
+    initialSection: Int = 0,
+    userId: String = "",
+    exportAccount: (String?) -> Unit = {},
+    friendCount: Int? = null,
+    openFriends: (String) -> Unit = {},
+    server: String = "KR",
+    loading: Boolean = false,
+    progress: DashboardProgress = DashboardProgress(),
+    questRecords: QuestRecordsSource? = null,
+    shopRecords: ShopRecordsSource? = null,
+    eventMissions: EventMissionsSource? = null,
+) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis() / 1000; delay(60_000) } }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis() / 1000
+            delay(60_000)
+        }
+    }
     CappedWidth {
         Column(Modifier.fillMaxSize()) {
             BoxWithConstraints {
@@ -93,7 +115,7 @@ internal fun AccountDashboardContent(data: DashboardData?, names: GameNameMap, d
                 val back = LocalNavigateBack.current
                 Row(
                     Modifier.padding(vertical = 16.dp).padding(start = if (back != null) 4.dp else 16.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     back?.let {
                         IconButton(onClick = it) {
@@ -105,20 +127,24 @@ internal fun AccountDashboardContent(data: DashboardData?, names: GameNameMap, d
                         Text(
                             title.uppercase(),
                             Modifier.weight(1f).testTag("dashboard-title"),
-                            style = MaterialTheme.typography.titleSmall
+                            style = MaterialTheme.typography.titleSmall,
                         )
-                    } else Text(
-                        title,
-                        Modifier.weight(1f).testTag("dashboard-title"),
-                        style = MaterialTheme.typography.headlineMedium,
-                        maxLines = 1, autoSize = TextAutoSize.StepBased(
-                            minFontSize = 14.sp,
-                            maxFontSize = MaterialTheme.typography.headlineMedium.fontSize
-                        ))
+                    } else {
+                        Text(
+                            title,
+                            Modifier.weight(1f).testTag("dashboard-title"),
+                            style = MaterialTheme.typography.headlineMedium,
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = 14.sp,
+                                maxFontSize = MaterialTheme.typography.headlineMedium.fontSize,
+                            ),
+                        )
+                    }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         IconButton(
                             onClick = { exportAccount(userId) },
-                            modifier = iconModifier.testTag("dashboard-export")
+                            modifier = iconModifier.testTag("dashboard-export"),
                         ) {
                             Icon(Icons.Default.FileUpload, stringResource(R.string.capture_chaldea_create))
                         }
@@ -126,7 +152,7 @@ internal fun AccountDashboardContent(data: DashboardData?, names: GameNameMap, d
                     if (friendCount != null) {
                         IconButton(
                             onClick = { openFriends(userId) },
-                            modifier = iconModifier.testTag("dashboard-friends")
+                            modifier = iconModifier.testTag("dashboard-friends"),
                         ) {
                             Icon(Icons.Default.People, stringResource(R.string.friends_title))
                         }
@@ -140,13 +166,16 @@ internal fun AccountDashboardContent(data: DashboardData?, names: GameNameMap, d
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.testTag("dashboard-loading"))
                 }
-            } else if (data == null) Text(stringResource(R.string.dashboard_no_data), Modifier.padding(16.dp))
-            else BoxWithConstraints(Modifier.weight(1f)) {
-                DashboardNavigation(
-                    data, names, displayName, battle, outside, initialSection, friendCount, server, now,
-                    wide = maxWidth >= 840.dp, openLogs = openLogs, progress = progress, questRecords = questRecords,
-                    shopRecords = shopRecords, eventMissions = eventMissions,
-                )
+            } else if (data == null) {
+                Text(stringResource(R.string.dashboard_no_data), Modifier.padding(16.dp))
+            } else {
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    DashboardNavigation(
+                        data, names, displayName, battle, outside, initialSection, friendCount, server, now,
+                        wide = maxWidth >= 840.dp, openLogs = openLogs, progress = progress, questRecords = questRecords,
+                        shopRecords = shopRecords, eventMissions = eventMissions,
+                    )
+                }
             }
         }
     }

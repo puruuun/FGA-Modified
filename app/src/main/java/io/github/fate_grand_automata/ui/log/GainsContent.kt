@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -21,8 +23,6 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.scripts.capture.BattleGains
 import io.github.fate_grand_automata.scripts.capture.RunGains
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.produceState
 import io.github.fate_grand_automata.util.grouped
 import java.text.DateFormat
 import java.util.Date
@@ -32,23 +32,27 @@ internal fun LazyListScope.gainsContent(
     gains: RunGains,
     names: GameNameMap,
     loadBattles: (suspend () -> List<BattleGains>?)? = null,
-    entryId: String? = null
+    entryId: String? = null,
 ) {
     item {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.capture_gains_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.capture_gains_battles, gains.capturedBattles.toLong().grouped()))
-            if (gains.missingBattles > 0) Text(
-                stringResource(R.string.capture_gains_missing, gains.missingBattles.toLong().grouped()),
-                color = MaterialTheme.colorScheme.error,
-            )
+            if (gains.missingBattles > 0) {
+                Text(
+                    stringResource(R.string.capture_gains_missing, gains.missingBattles.toLong().grouped()),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             ResourceGroups(battleResources(gains), names)
             GainLine(stringResource(R.string.capture_gains_exp), gains.masterExp)
             val bondRows = gains.displayBond()
-            if (bondRows.isNotEmpty()) Text(
-                stringResource(R.string.capture_gains_bond),
-                style = MaterialTheme.typography.titleSmall
-            )
+            if (bondRows.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.capture_gains_bond),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
             bondRows.forEach { GainLine(names.servant(it.svtId), it.points, max = it.max) }
             BattleBreakdown(gains, names, loadBattles, entryId)
         }
@@ -69,7 +73,7 @@ private fun BattleBreakdown(
     gains: RunGains,
     names: GameNameMap,
     loadBattles: (suspend () -> List<BattleGains>?)?,
-    entryId: String?
+    entryId: String?,
 ) {
     // Keyed by entry: the two-pane layout reuses this composable when another entry is selected.
     var expanded by rememberSaveable(entryId) { mutableStateOf(false) }
@@ -82,17 +86,31 @@ private fun BattleBreakdown(
         value = Loaded(if (loadBattles == null) gains.battles else loadBattles())
     }
     val battles = loaded?.battles
-    if (loaded == null) CircularProgressIndicator(Modifier.padding(8.dp))
-    else if (battles == null) Text(stringResource(R.string.capture_gains_unknown))
-    else battles.forEachIndexed { index, battle ->
-        Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.capture_gains_battle, (index + 1).toLong().grouped(),
-                battle.questId?.toString() ?: stringResource(R.string.capture_gains_unknown)),
-                style = MaterialTheme.typography.titleSmall)
-            Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(battle.time * 1000)))
-            ResourceGroups(battleResources(RunGains(items = battle.items, qp = battle.qp)), names)
-            GainLine(stringResource(R.string.capture_gains_exp), battle.masterExp)
-            battle.displayBond().forEach { GainLine(names.servant(it.svtId), it.points, max = it.max) }
+    if (loaded == null) {
+        CircularProgressIndicator(Modifier.padding(8.dp))
+    } else if (battles == null) {
+        Text(stringResource(R.string.capture_gains_unknown))
+    } else {
+        battles.forEachIndexed { index, battle ->
+            Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    stringResource(
+                        R.string.capture_gains_battle,
+                        (index + 1).toLong().grouped(),
+                        battle.questId?.toString() ?: stringResource(R.string.capture_gains_unknown),
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    DateFormat.getDateTimeInstance(
+                        DateFormat.SHORT,
+                        DateFormat.MEDIUM,
+                    ).format(Date(battle.time * 1000)),
+                )
+                ResourceGroups(battleResources(RunGains(items = battle.items, qp = battle.qp)), names)
+                GainLine(stringResource(R.string.capture_gains_exp), battle.masterExp)
+                battle.displayBond().forEach { GainLine(names.servant(it.svtId), it.points, max = it.max) }
+            }
         }
     }
 }

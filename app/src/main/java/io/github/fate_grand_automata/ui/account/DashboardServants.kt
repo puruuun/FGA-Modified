@@ -2,23 +2,49 @@ package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -29,39 +55,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.DashboardServant
+import io.github.fate_grand_automata.capture.ServantSort
+import io.github.fate_grand_automata.capture.selectServants
 import io.github.fate_grand_automata.util.grouped
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.material3.ColorScheme
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.runtime.Composable
-import io.github.fate_grand_automata.capture.DashboardData
-import io.github.fate_grand_automata.capture.DashboardServant
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.Row
-import io.github.fate_grand_automata.capture.ServantSort
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import io.github.fate_grand_automata.capture.selectServants
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.getValue
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.setValue
 
 /** Servants section. Its content and helpers stay inside this file so the servant rewrite touches nothing else. */
 @Composable
@@ -144,17 +144,24 @@ private fun ServantSummaryLine(summary: ServantSummary, modifier: Modifier) {
         "dashboard-servant-owned" to owned,
         "dashboard-servant-star5-np" to part(
             stringResource(R.string.dashboard_stat_star5_np),
-            summary.star5Np.toString()
+            summary.star5Np.toString(),
         ),
         "dashboard-servant-all-np" to part(stringResource(R.string.dashboard_stat_all_np), summary.allNp.toString()),
     )
     FlowRow(modifier.testTag("dashboard-servant-count"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         parts.forEachIndexed { index, (tag, text) ->
             Text(
-                if (index < parts.lastIndex) buildAnnotatedString {
-                    append(text); withStyle(SpanStyle(color = muted)) { append(" · ") }
-                } else text,
-                Modifier.testTag(tag), style = MaterialTheme.typography.titleSmall.merge(numeric), softWrap = false,
+                if (index < parts.lastIndex) {
+                    buildAnnotatedString {
+                        append(text)
+                        withStyle(SpanStyle(color = muted)) { append(" · ") }
+                    }
+                } else {
+                    text
+                },
+                Modifier.testTag(tag),
+                style = MaterialTheme.typography.titleSmall.merge(numeric),
+                softWrap = false,
             )
         }
     }
@@ -169,7 +176,7 @@ private val CLASS_ORDER = listOf(
 /** Class chips deduplicated by the displayed label, so beast variants and raw fallback names share one chip. */
 internal fun classGroups(servantClasses: List<String>, label: (String) -> String): Map<String, Set<String>> {
     val ordered = servantClasses.sortedWith(
-        compareBy<String> { CLASS_ORDER.indexOf(it).let { i -> if (i < 0) CLASS_ORDER.size else i } }.thenBy { it }
+        compareBy<String> { CLASS_ORDER.indexOf(it).let { i -> if (i < 0) CLASS_ORDER.size else i } }.thenBy { it },
     )
     val groups = linkedMapOf<String, MutableSet<String>>()
     ordered.forEach { name -> groups.getOrPut(label(name)) { linkedSetOf() }.add(name) }
@@ -178,6 +185,7 @@ internal fun classGroups(servantClasses: List<String>, label: (String) -> String
 
 /** The face, the seven sortable columns and the gaps take 508dp; this leaves the name column at least 170dp. */
 private val TABLE_MIN_WIDTH = 680.dp
+
 /** Below this the two extra columns (command codes, card boost) do not leave the name enough room and join the class line. */
 private val EXTRA_COLUMNS_MIN_WIDTH = 880.dp
 private val CodesWidth = 52.dp
@@ -199,7 +207,12 @@ internal fun ColumnScope.Servants(data: DashboardData) {
     var sort by rememberSaveable { mutableStateOf(ServantSort.Bond) }
     var descending by rememberSaveable { mutableStateOf(ServantSort.Bond.firstTapDescending) }
     val onSort = { column: ServantSort ->
-        if (column == sort) descending = !descending else { sort = column; descending = column.firstTapDescending }
+        if (column == sort) {
+            descending = !descending
+        } else {
+            sort = column
+            descending = column.firstTapDescending
+        }
     }
     var classLabel by rememberSaveable { mutableStateOf<String?>(null) }
     val labels = data.servantClasses.associateWith { dashboardClass(it) }
@@ -225,19 +238,20 @@ internal fun ColumnScope.Servants(data: DashboardData) {
             if (!table) SortChips(sort, descending, onSort)
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("dashboard-class-chips"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
                     selected = classLabel == null,
                     onClick = { classLabel = null },
                     modifier = Modifier.testTag("dashboard-class:all"),
-                    label = { Text(stringResource(R.string.dashboard_filter_all)) })
+                    label = { Text(stringResource(R.string.dashboard_filter_all)) },
+                )
                 classes.keys.forEach { label ->
                     FilterChip(
                         selected = classLabel == label,
                         onClick = { classLabel = label },
                         modifier = Modifier.testTag("dashboard-class:$label"),
-                        label = { Text(label) }
+                        label = { Text(label) },
                     )
                 }
             }
@@ -254,15 +268,17 @@ internal fun ColumnScope.Servants(data: DashboardData) {
 }
 
 @Composable
-private fun ServantSort.label(): String = stringResource(when (this) {
-    ServantSort.Name -> R.string.dashboard_col_name
-    ServantSort.Cost -> R.string.dashboard_sort_cost
-    ServantSort.Level -> R.string.dashboard_sort_level
-    ServantSort.Bond -> R.string.dashboard_sort_bond
-    ServantSort.Np -> R.string.dashboard_col_np
-    ServantSort.Skills -> R.string.dashboard_col_skills
-    ServantSort.Appends -> R.string.dashboard_col_appends
-})
+private fun ServantSort.label(): String = stringResource(
+    when (this) {
+        ServantSort.Name -> R.string.dashboard_col_name
+        ServantSort.Cost -> R.string.dashboard_sort_cost
+        ServantSort.Level -> R.string.dashboard_sort_level
+        ServantSort.Bond -> R.string.dashboard_sort_bond
+        ServantSort.Np -> R.string.dashboard_col_np
+        ServantSort.Skills -> R.string.dashboard_col_skills
+        ServantSort.Appends -> R.string.dashboard_col_appends
+    },
+)
 
 /** The column and, for the active one, its direction; this is what a screen reader announces. */
 @Composable
@@ -278,7 +294,7 @@ private fun SortArrow(descending: Boolean, tint: Color) {
         if (descending) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
         null,
         Modifier.size(14.dp).testTag("dashboard-sort-arrow"),
-        tint = tint
+        tint = tint,
     )
 }
 
@@ -289,7 +305,7 @@ private fun HeaderCell(
     active: Boolean,
     descending: Boolean,
     onSort: (ServantSort) -> Unit,
-    modifier: Modifier
+    modifier: Modifier,
 ) {
     val alignEnd = column != ServantSort.Name
     val color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
@@ -297,11 +313,14 @@ private fun HeaderCell(
     Row(
         modifier.heightIn(min = HeaderHeight).testTag("dashboard-sort:${column.name}")
             .semantics(mergeDescendants = true) {
-                contentDescription = description; selected = active; role = Role.Button
+                contentDescription = description
+                selected = active
+                role = Role.Button
             }
             .clickable { onSort(column) },
         horizontalArrangement =
-            if (alignEnd) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.CenterVertically,
+        if (alignEnd) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (active && alignEnd) SortArrow(descending, color)
         Text(
@@ -309,7 +328,7 @@ private fun HeaderCell(
             style = MaterialTheme.typography.labelMedium,
             color = color,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
         )
         if (active && !alignEnd) SortArrow(descending, color)
     }
@@ -320,18 +339,19 @@ private fun HeaderCell(
 private fun SortChips(sort: ServantSort, descending: Boolean, onSort: (ServantSort) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("dashboard-sort-chips"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ServantSort.entries.forEach { column ->
             val active = sort == column
             val description = sortDescription(column, active, descending)
             FilterChip(
-                selected = active, onClick = { onSort(column) },
+                selected = active,
+                onClick = { onSort(column) },
                 modifier =
-                    Modifier.testTag("dashboard-sort:${column.name}").semantics { contentDescription = description },
+                Modifier.testTag("dashboard-sort:${column.name}").semantics { contentDescription = description },
                 label = { Text(column.label()) },
                 trailingIcon =
-                    if (active) ({ SortArrow(descending, MaterialTheme.colorScheme.onSecondaryContainer) }) else null,
+                if (active) ({ SortArrow(descending, MaterialTheme.colorScheme.onSecondaryContainer) }) else null,
             )
         }
     }
@@ -341,12 +361,13 @@ private fun SortChips(sort: ServantSort, descending: Boolean, onSort: (ServantSo
 private fun TableHeader(extraColumns: Boolean, sort: ServantSort, descending: Boolean, onSort: (ServantSort) -> Unit) {
     val style = MaterialTheme.typography.labelMedium
     val color = MaterialTheme.colorScheme.onSurfaceVariant
+
     @Composable
     fun cell(column: ServantSort, modifier: Modifier) = HeaderCell(column, sort == column, descending, onSort, modifier)
     Row(
         Modifier.fillMaxWidth().testTag("dashboard-servant-header"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(FaceSize))
         cell(ServantSort.Name, Modifier.weight(1f))
@@ -363,7 +384,7 @@ private fun TableHeader(extraColumns: Boolean, sort: ServantSort, descending: Bo
                 style = style,
                 color = color,
                 textAlign = TextAlign.End,
-                maxLines = 1
+                maxLines = 1,
             )
             Text(
                 stringResource(R.string.dashboard_col_card_boost),
@@ -371,7 +392,7 @@ private fun TableHeader(extraColumns: Boolean, sort: ServantSort, descending: Bo
                 style = style,
                 color = color,
                 textAlign = TextAlign.End,
-                maxLines = 1
+                maxLines = 1,
             )
         }
     }
@@ -390,7 +411,7 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("dashboard-servant-row"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         AtlasIcon("servants", servant.id, servant.atlas?.icon, size = FaceSize)
         Column(Modifier.weight(1f)) {
@@ -398,11 +419,11 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
                 servant.name,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             val line = (
                 listOf(classAndRarity(servant)) + if (extraColumns) emptyList() else servantExtras(servant)
-            ).filter { it.isNotEmpty() }.joinToString(" · ")
+                ).filter { it.isNotEmpty() }.joinToString(" · ")
             if (line.isNotEmpty()) {
                 Text(
                     line,
@@ -410,7 +431,7 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -419,28 +440,28 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
             Modifier.width(CostWidth).testTag("dashboard-servant-cost"),
             style = body,
             textAlign = TextAlign.End,
-            maxLines = 1
+            maxLines = 1,
         )
         Text(
             levelText(servant.level, servant.maxLevel),
             Modifier.width(LevelWidth),
             style = body,
             textAlign = TextAlign.End,
-            maxLines = 1
+            maxLines = 1,
         )
         Text(
             servant.bond?.toString() ?: LOCKED_TEXT,
             Modifier.width(BondWidth),
             style = body,
             textAlign = TextAlign.End,
-            maxLines = 1
+            maxLines = 1,
         )
         Text(
             servant.np?.toString() ?: LOCKED_TEXT,
             Modifier.width(NpWidth),
             style = body,
             textAlign = TextAlign.End,
-            maxLines = 1
+            maxLines = 1,
         )
         Text(
             annotatedCells(servant.skillCells(), scheme),
@@ -448,7 +469,7 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
             style = body,
             textAlign = TextAlign.End,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
         )
         Text(
             annotatedCells(servant.appendCells(), scheme),
@@ -456,7 +477,7 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
             style = body,
             textAlign = TextAlign.End,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
         )
         if (extraColumns) {
             Text(
@@ -465,7 +486,7 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
                 style = body,
                 textAlign = TextAlign.End,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
             )
             Text(
                 servant.boostText() ?: "",
@@ -473,7 +494,7 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
                 style = body,
                 textAlign = TextAlign.End,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
             )
         }
     }
@@ -491,31 +512,43 @@ private fun servantExtras(servant: DashboardServant): List<String> = listOfNotNu
 private fun NarrowRow(servant: DashboardServant) {
     val scheme = MaterialTheme.colorScheme
     val muted = scheme.onSurfaceVariant
-    val stats = joinSegments(listOf(
-        AnnotatedString(stringResource(R.string.dashboard_sort_cost) + " " + (servant.cost?.toString() ?: LOCKED_TEXT)),
-        AnnotatedString(
-            stringResource(R.string.dashboard_sort_level) + " " + levelText(servant.level, servant.maxLevel)
+    val stats = joinSegments(
+        listOf(
+            AnnotatedString(
+                stringResource(R.string.dashboard_sort_cost) + " " + (servant.cost?.toString() ?: LOCKED_TEXT),
+            ),
+            AnnotatedString(
+                stringResource(R.string.dashboard_sort_level) + " " + levelText(servant.level, servant.maxLevel),
+            ),
+            AnnotatedString(
+                stringResource(R.string.dashboard_sort_bond) + " " + (servant.bond?.toString() ?: LOCKED_TEXT),
+            ),
+            AnnotatedString(stringResource(R.string.dashboard_col_np) + " " + (servant.np?.toString() ?: LOCKED_TEXT)),
         ),
-        AnnotatedString(stringResource(R.string.dashboard_sort_bond) + " " + (servant.bond?.toString() ?: LOCKED_TEXT)),
-        AnnotatedString(stringResource(R.string.dashboard_col_np) + " " + (servant.np?.toString() ?: LOCKED_TEXT)),
-    ), muted)
-    val levels = joinSegments(listOf(
-        buildAnnotatedString {
-            append(stringResource(R.string.dashboard_col_skills) + " "); append(
-                annotatedCells(servant.skillCells(), scheme)
-            )
-        },
-        buildAnnotatedString {
-            append(stringResource(R.string.dashboard_col_appends) + " "); append(
-                annotatedCells(servant.appendCells(), scheme)
-            )
-        },
-    ), muted)
+        muted,
+    )
+    val levels = joinSegments(
+        listOf(
+            buildAnnotatedString {
+                append(stringResource(R.string.dashboard_col_skills) + " ")
+                append(
+                    annotatedCells(servant.skillCells(), scheme),
+                )
+            },
+            buildAnnotatedString {
+                append(stringResource(R.string.dashboard_col_appends) + " ")
+                append(
+                    annotatedCells(servant.appendCells(), scheme),
+                )
+            },
+        ),
+        muted,
+    )
     val extras = servantExtras(servant).joinToString(" · ")
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 4.dp).testTag("dashboard-servant-row"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         AtlasIcon("servants", servant.id, servant.atlas?.icon, size = FaceSize)
         Column(Modifier.weight(1f)) {
@@ -525,7 +558,7 @@ private fun NarrowRow(servant: DashboardServant) {
                     Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 classAndRarity(servant).takeIf { it.isNotEmpty() }?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1, softWrap = false)
@@ -538,7 +571,7 @@ private fun NarrowRow(servant: DashboardServant) {
                 style = detail,
                 color = scheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 levels,
@@ -546,17 +579,19 @@ private fun NarrowRow(servant: DashboardServant) {
                 style = detail,
                 color = scheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             // Command codes and card boost do not fit the third line at 360dp, so servants that have them get a fourth.
-            if (extras.isNotEmpty()) Text(
-                extras,
-                Modifier.testTag("dashboard-servant-extras"),
-                style = detail,
-                color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (extras.isNotEmpty()) {
+                Text(
+                    extras,
+                    Modifier.testTag("dashboard-servant-extras"),
+                    style = detail,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

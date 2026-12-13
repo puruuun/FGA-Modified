@@ -3,6 +3,20 @@ package io.github.fate_grand_automata.ui.account
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -10,7 +24,21 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -29,42 +57,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.capture.DashboardItem
+import io.github.fate_grand_automata.capture.GameNameMap
+import io.github.fate_grand_automata.capture.InventoryGroup
 import io.github.fate_grand_automata.ui.log.ResourceIcon
 import io.github.fate_grand_automata.ui.log.resourceName
 import io.github.fate_grand_automata.util.grouped
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.runtime.Composable
-import io.github.fate_grand_automata.capture.DashboardItem
-import io.github.fate_grand_automata.capture.GameNameMap
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import io.github.fate_grand_automata.capture.InventoryGroup
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.remember
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 /** Items section. Its content and helpers stay in the Items files so nothing else in the dashboard is touched. */
 @Composable
@@ -73,25 +73,36 @@ internal fun DashboardItemsSection(items: List<DashboardItem>, names: GameNameMa
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     DashboardBlock(
-        DashboardBlockId.ITEMS, stringResource(R.string.dashboard_items),
+        DashboardBlockId.ITEMS,
+        stringResource(R.string.dashboard_items),
         actions = {
-            if (!searching) IconButton(
-                onClick = { searching = true },
-                modifier = Modifier.testTag("items-search-open")
-            ) {
-                Icon(Icons.Default.Search, stringResource(R.string.dashboard_items_search_open))
+            if (!searching) {
+                IconButton(
+                    onClick = { searching = true },
+                    modifier = Modifier.testTag("items-search-open"),
+                ) {
+                    Icon(Icons.Default.Search, stringResource(R.string.dashboard_items_search_open))
+                }
             }
         },
     ) {
-        Inventory(items, names, searching, query, { query = it }, { query = ""; searching = false })
+        Inventory(items, names, searching, query, { query = it }, {
+            query = ""
+            searching = false
+        })
     }
 }
 
 private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
 
 @Composable private fun Inventory(
-    items: List<DashboardItem>, names: GameNameMap, searching: Boolean, searchText: String, onQuery: (String) ->
-        Unit, onCloseSearch: () -> Unit,
+    items: List<DashboardItem>,
+    names: GameNameMap,
+    searching: Boolean,
+    searchText: String,
+    onQuery: (String) ->
+    Unit,
+    onCloseSearch: () -> Unit,
 ) {
     val query = if (searching) searchText else ""
     var groups by remember { mutableStateOf(emptyMap<InventoryGroup, List<DashboardItem>>()) }
@@ -107,23 +118,27 @@ private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
             if (searching) ItemSearchField(searchText, onQuery, onCloseSearch)
             if (query.isNotBlank() && views.isEmpty()) {
                 Text(
-                    stringResource(R.string.dashboard_items_no_match), Modifier.padding(vertical = 12.dp).testTag(
-                        "items-no-match"
+                    stringResource(R.string.dashboard_items_no_match),
+                    Modifier.padding(vertical = 12.dp).testTag(
+                        "items-no-match",
                     ),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            views.forEachIndexed { index, view -> key(view.group) {
-                ItemGroupSection(
-                    view, query, names, widthDp,
-                    // The block title already draws a line above the first group; the search field, when open, sits between.
-                    topDivider = index > 0 || searching,
-                    flipped = view.group.name in flipped.split(','),
-                    onFlip = { flipped = toggleName(flipped, view.group.name) },
-                    showAll = view.group.name in expandedAll.split(','),
-                    onShowAll = { expandedAll = toggleName(expandedAll, view.group.name) },
-                )
-            } }
+            views.forEachIndexed { index, view ->
+                key(view.group) {
+                    ItemGroupSection(
+                        view, query, names, widthDp,
+                        // The block title already draws a line above the first group; the search field, when open, sits between.
+                        topDivider = index > 0 || searching,
+                        flipped = view.group.name in flipped.split(','),
+                        onFlip = { flipped = toggleName(flipped, view.group.name) },
+                        showAll = view.group.name in expandedAll.split(','),
+                        onShowAll = { expandedAll = toggleName(expandedAll, view.group.name) },
+                    )
+                }
+            }
         }
     }
 }
@@ -135,7 +150,10 @@ private fun toggleName(list: String, name: String): String =
     val focus = LocalFocusManager.current
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { requester.requestFocus(); keyboard?.show() }
+    LaunchedEffect(Unit) {
+        requester.requestFocus()
+        keyboard?.show()
+    }
     OutlinedTextField(
         value = query, onValueChange = onChange, singleLine = true,
         placeholder = { Text(stringResource(R.string.dashboard_items_search)) },
@@ -152,49 +170,81 @@ private fun toggleName(list: String, name: String): String =
 }
 
 @Composable private fun ItemGroupSection(
-    view: ItemGroupView, query: String, names: GameNameMap, widthDp: Float, topDivider: Boolean,
-    flipped: Boolean, onFlip: () -> Unit, showAll: Boolean, onShowAll: () -> Unit,
+    view: ItemGroupView,
+    query: String,
+    names: GameNameMap,
+    widthDp: Float,
+    topDivider: Boolean,
+    flipped: Boolean,
+    onFlip: () -> Unit,
+    showAll: Boolean,
+    onShowAll: () -> Unit,
 ) {
     val group = view.group
     val openByUser = (group !in ITEM_GROUPS_COLLAPSED_AT_START) != flipped
     val searching = query.isNotBlank()
     val open = isItemGroupOpen(query, openByUser)
     Column(Modifier.fillMaxWidth().testTag("items-group:${group.name}")) {
-        if (topDivider) HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant,
-            modifier = Modifier.testTag("items-group-divider:${group.name}")
-        )
+        if (topDivider) {
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.testTag("items-group-divider:${group.name}"),
+            )
+        }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !searching, role = Role.Button) {
                 onFlip()
             }
                 .testTag("items-group-header:${group.name}"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(group.label()), style = MaterialTheme.typography.titleSmall)
             Text(
                 pluralStringResource(R.plurals.dashboard_items_count, view.matches.size, view.matches.size),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
-            if (!searching) Icon(
-                if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                contentDescription = null
-            )
+            if (!searching) {
+                Icon(
+                    if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                )
+            }
         }
-        if (open) when (group) {
-            InventoryGroup.Gems -> ItemTableView(ItemTableKind.Gems, view, searching, names, widthDp)
-            InventoryGroup.Pieces -> ItemTableView(ItemTableKind.Pieces, view, searching, names, widthDp)
-            InventoryGroup.Grails -> ItemList(view.matches, 1, Int.MAX_VALUE, showAll, onShowAll, group, names)
-            else ->
-                ItemList(view.matches, itemListColumns(widthDp), itemListLimit(group), showAll, onShowAll, group, names)
+        if (open) {
+            when (group) {
+                InventoryGroup.Gems -> ItemTableView(ItemTableKind.Gems, view, searching, names, widthDp)
+
+                InventoryGroup.Pieces -> ItemTableView(ItemTableKind.Pieces, view, searching, names, widthDp)
+
+                InventoryGroup.Grails -> ItemList(view.matches, 1, Int.MAX_VALUE, showAll, onShowAll, group, names)
+
+                else ->
+                    ItemList(
+                        view.matches,
+                        itemListColumns(widthDp),
+                        itemListLimit(group),
+                        showAll,
+                        onShowAll,
+                        group,
+                        names,
+                    )
+            }
         }
     }
 }
 
 @Composable private fun ItemList(
-    rows: List<DashboardItem>, columns: Int, limit: Int, showAll: Boolean, onShowAll: () ->
-        Unit, group: InventoryGroup, names: GameNameMap,
+    rows: List<DashboardItem>,
+    columns: Int,
+    limit: Int,
+    showAll: Boolean,
+    onShowAll: () ->
+    Unit,
+    group: InventoryGroup,
+    names: GameNameMap,
 ) {
     val shown = if (showAll) rows else rows.take(limit)
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -204,11 +254,13 @@ private fun toggleName(list: String, name: String): String =
                 repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        if (shown.size < rows.size) TextButton(
-            onClick = onShowAll,
-            modifier = Modifier.testTag("items-more:${group.name}")
-        ) {
-            Text(stringResource(R.string.dashboard_items_show_more, rows.size - shown.size))
+        if (shown.size < rows.size) {
+            TextButton(
+                onClick = onShowAll,
+                modifier = Modifier.testTag("items-more:${group.name}"),
+            ) {
+                Text(stringResource(R.string.dashboard_items_show_more, rows.size - shown.size))
+            }
         }
     }
 }
@@ -219,7 +271,8 @@ private fun toggleName(list: String, name: String): String =
         modifier.heightIn(min = 36.dp).testTag("item-row:${item.id}").semantics(mergeDescendants = true) {
             contentDescription = "$name, ${item.count.grouped()}"
         },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.size(32.dp)) { ResourceIcon(2, item.id, names) }
         Text(
@@ -227,14 +280,14 @@ private fun toggleName(list: String, name: String): String =
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             item.count.grouped(),
             style = MaterialTheme.typography.bodyLarge.tabular(),
             textAlign = TextAlign.End,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
         )
     }
 }
@@ -244,7 +297,9 @@ private val CLASS_LABELS = listOf(
     R.string.p_support_class_archer,
     R.string.p_support_class_lancer,
     R.string.p_support_class_rider,
-    R.string.p_support_class_caster, R.string.p_support_class_assassin, R.string.p_support_class_berserker,
+    R.string.p_support_class_caster,
+    R.string.p_support_class_assassin,
+    R.string.p_support_class_berserker,
 )
 private val CLASS_SHORT_LABELS = listOf(
     R.string.dashboard_item_class_short_saber,
@@ -274,7 +329,7 @@ private fun ItemTableView(
     view: ItemGroupView,
     searching: Boolean,
     names: GameNameMap,
-    widthDp: Float
+    widthDp: Float,
 ) {
     val table = remember(kind, view.all) { buildItemTable(kind, view.all) }
     val matchIds =
@@ -298,11 +353,16 @@ private fun ItemTableView(
                     else -> full.take(2)
                 }
                 Text(
-                    shown, Modifier.weight(1f).padding(end = 4.dp).semantics { contentDescription = full }.testTag(
-                        "item-table-header:${kind.name}:$suffix"
+                    shown,
+                    Modifier.weight(1f).padding(end = 4.dp).semantics { contentDescription = full }.testTag(
+                        "item-table-header:${kind.name}:$suffix",
                     ),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
                 )
             }
         }
@@ -311,8 +371,11 @@ private fun ItemTableView(
             val rowText = stringResource(rowLabel(row.base))
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    rowText, Modifier.width(labelWidth), style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    rowText,
+                    Modifier.width(labelWidth),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 table.suffixes.forEachIndexed { index, suffix ->
                     val id = tableItemId(row.base, suffix)
@@ -345,28 +408,46 @@ private fun ItemTableView(
     val name = if (count == null) slotName else names.item(id)
     Box(
         modifier.heightIn(min = 32.dp).padding(horizontal = 1.dp).testTag("item-cell:$id").semantics(
-            mergeDescendants = true
+            mergeDescendants = true,
         ) {
             contentDescription = "$name, ${count?.grouped() ?: none}"
         }.then(
-            if (highlighted) Modifier.background(
-                MaterialTheme.colorScheme.secondaryContainer,
-                MaterialTheme.shapes.extraSmall
-            ) else Modifier
+            if (highlighted) {
+                Modifier.background(
+                    MaterialTheme.colorScheme.secondaryContainer,
+                    MaterialTheme.shapes.extraSmall,
+                )
+            } else {
+                Modifier
+            },
         ),
         contentAlignment = Alignment.CenterEnd,
     ) {
-        if (count == null) Text(
-            "–",
-            Modifier.padding(end = 4.dp),
-            style = style,
-            color = MaterialTheme.colorScheme.outline,
-            maxLines = 1
-        )
-        else Text(
-            count.grouped(), Modifier.padding(end = 4.dp), style = style, maxLines = 1, softWrap = false,
-            color = if (isLowItemCount(count)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-        )
+        if (count == null) {
+            Text(
+                "–",
+                Modifier.padding(end = 4.dp),
+                style = style,
+                color = MaterialTheme.colorScheme.outline,
+                maxLines = 1,
+            )
+        } else {
+            Text(
+                count.grouped(),
+                Modifier.padding(end = 4.dp),
+                style = style,
+                maxLines = 1,
+                softWrap = false,
+                color = if (isLowItemCount(
+                        count,
+                    )
+                ) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+        }
     }
 }
 

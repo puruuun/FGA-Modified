@@ -6,6 +6,20 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -16,8 +30,40 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,37 +77,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.GameNameMap
-import io.github.fate_grand_automata.ui.dialog.ChipFlow
-import io.github.fate_grand_automata.ui.dialog.FaceChip
-import io.github.fate_grand_automata.ui.CappedWidth
-import io.github.fate_grand_automata.ui.PLAYER_NAME_MARKER
-import io.github.fate_grand_automata.ui.PlayerNameText
-import io.github.fate_grand_automata.ui.playerNameInFormat
-import io.github.fate_grand_automata.ui.Heading
-import io.github.fate_grand_automata.ui.account.dashboardClass
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.AssistChip
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.material3.Button
-import androidx.compose.foundation.layout.Column
-import androidx.compose.runtime.Composable
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import io.github.fate_grand_automata.scripts.capture.FRIEND_BOND_20_CE_IDS
 import io.github.fate_grand_automata.scripts.capture.FRIEND_INACTIVE_DEFAULT
 import io.github.fate_grand_automata.scripts.capture.FRIEND_INACTIVE_MAX
 import io.github.fate_grand_automata.scripts.capture.FRIEND_INACTIVE_MIN
 import io.github.fate_grand_automata.scripts.capture.FRIEND_TEATIME_CE_ID
-import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.layout.FlowRow
 import io.github.fate_grand_automata.scripts.capture.FriendBondEffect
 import io.github.fate_grand_automata.scripts.capture.FriendCeLimit
 import io.github.fate_grand_automata.scripts.capture.FriendFilter
@@ -72,44 +92,24 @@ import io.github.fate_grand_automata.scripts.capture.FriendOption
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
 import io.github.fate_grand_automata.scripts.capture.FriendRow
 import io.github.fate_grand_automata.scripts.capture.FriendSkillLevel
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
-import androidx.compose.runtime.LaunchedEffect
 import io.github.fate_grand_automata.scripts.capture.LoginUnit
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import io.github.fate_grand_automata.scripts.capture.friendCeOptions
 import io.github.fate_grand_automata.scripts.capture.friendServantOptions
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import io.github.fate_grand_automata.ui.CappedWidth
+import io.github.fate_grand_automata.ui.Heading
+import io.github.fate_grand_automata.ui.PLAYER_NAME_MARKER
+import io.github.fate_grand_automata.ui.PlayerNameText
+import io.github.fate_grand_automata.ui.account.dashboardClass
+import io.github.fate_grand_automata.ui.dialog.ChipFlow
+import io.github.fate_grand_automata.ui.dialog.FaceChip
+import io.github.fate_grand_automata.ui.playerNameInFormat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 enum class AgoUnit { Minutes, Hours, Days }
 
@@ -121,7 +121,12 @@ internal fun agoParts(seconds: Long): Pair<AgoUnit, Long> = when {
 
 internal fun friendCodeText(code: String): String = code.filter { it.isDigit() }.let { digits ->
     if (digits.length == code.length &&
-        digits.length > 3) digits.reversed().chunked(3).joinToString(",").reversed() else code
+        digits.length > 3
+    ) {
+        digits.reversed().chunked(3).joinToString(",").reversed()
+    } else {
+        code
+    }
 }
 
 @Composable
@@ -135,17 +140,28 @@ fun FriendManagerScreen(vm: FriendManagerViewModel = hiltViewModel(), requestedI
         accounts = accounts,
         currentId = current,
         requestedId = requestedId,
-        onSelected = vm::select
+        onSelected = vm::select,
     )
 }
 
 @Composable
-internal fun FriendManagerContent(roster: FriendRoster?, names: GameNameMap, initialNow: Long? = null,
-    accounts: List<FriendManagerAccount> = emptyList(), currentId: String? = null, requestedId: String? = null,
-    onSelected: (String?) -> Unit = {}) {
+internal fun FriendManagerContent(
+    roster: FriendRoster?,
+    names: GameNameMap,
+    initialNow: Long? = null,
+    accounts: List<FriendManagerAccount> = emptyList(),
+    currentId: String? = null,
+    requestedId: String? = null,
+    onSelected: (String?) -> Unit = {},
+) {
     var now by remember { mutableLongStateOf(initialNow ?: (System.currentTimeMillis() / 1000)) }
     LaunchedEffect(initialNow) {
-        if (initialNow == null) while (true) { now = System.currentTimeMillis() / 1000; delay(60_000) }
+        if (initialNow == null) {
+            while (true) {
+                now = System.currentTimeMillis() / 1000
+                delay(60_000)
+            }
+        }
     }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedId = chosen?.takeIf { id -> accounts.any { it.account.id == id } }
@@ -160,9 +176,11 @@ internal fun FriendManagerContent(roster: FriendRoster?, names: GameNameMap, ini
             } else if (activeRoster == null) {
                 Heading(stringResource(R.string.friends_title))
                 Text(stringResource(R.string.friends_empty), Modifier.padding(16.dp).testTag("friends-empty"))
-            } else key(selectedId) {
-                FriendListBody(activeRoster, names, now) {
-                    if (selected != null) AccountPicker(accounts, selected, now) { chosen = it }
+            } else {
+                key(selectedId) {
+                    FriendListBody(activeRoster, names, now) {
+                        if (selected != null) AccountPicker(accounts, selected, now) { chosen = it }
+                    }
                 }
             }
         }
@@ -174,12 +192,15 @@ private fun AccountPicker(
     accounts: List<FriendManagerAccount>,
     selected: FriendManagerAccount,
     now: Long,
-    choose: (String) -> Unit
+    choose: (String) -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().then(if (accounts.size > 1) Modifier.clickable { menu = true } else Modifier)
-            .padding(vertical = 8.dp).testTag("friends-account"), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().then(if (accounts.size > 1) Modifier.clickable { menu = true } else Modifier)
+                .padding(vertical = 8.dp).testTag("friends-account"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             AccountLabel(selected, now, MaterialTheme.colorScheme.surface, Modifier.weight(1f))
             if (accounts.size > 1) Icon(Icons.Default.ExpandMore, stringResource(R.string.friends2_account))
         }
@@ -187,7 +208,10 @@ private fun AccountPicker(
             accounts.forEach { item ->
                 DropdownMenuItem(
                     text = { AccountLabel(item, now, MaterialTheme.colorScheme.surfaceContainer) },
-                    onClick = { choose(item.account.id); menu = false }
+                    onClick = {
+                        choose(item.account.id)
+                        menu = false
+                    },
                 )
             }
         }
@@ -202,15 +226,25 @@ private fun AccountLabel(item: FriendManagerAccount, now: Long, background: Colo
                 item.account.displayName,
                 Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.titleSmall,
-                background = background, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                background = background,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 item.account.server,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
             )
         }
-        Text(stringResource(R.string.friends2_account_detail, item.account.summary.level, item.friendCount,
-            loginText(agoParts(now - item.updatedAt))), style = MaterialTheme.typography.bodySmall)
+        Text(
+            stringResource(
+                R.string.friends2_account_detail,
+                item.account.summary.level,
+                item.friendCount,
+                loginText(agoParts(now - item.updatedAt)),
+            ),
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -220,11 +254,13 @@ private const val FRIEND_NAME_DEBOUNCE_MS = 250L
 
 internal val FriendServantIdsSaver = Saver<Set<Long>?, Any>(
     save = { it?.let { ids -> ArrayList(ids) } },
-    restore = { value -> when (value) {
-        is Long -> setOf(value)
-        is List<*> -> value.filterIsInstance<Long>().toSet()
-        else -> emptySet()
-    } },
+    restore = { value ->
+        when (value) {
+            is Long -> setOf(value)
+            is List<*> -> value.filterIsInstance<Long>().toSet()
+            else -> emptySet()
+        }
+    },
 )
 
 @Composable
@@ -254,19 +290,31 @@ private fun FriendListBody(roster: FriendRoster, names: GameNameMap, now: Long, 
         friendName,
         minLevel,
         levelAtMost,
-        skillLevels, appendLevels)
+        skillLevels, appendLevels,
+    )
     val change: (FriendFilter) -> Unit = {
-        formation = it.formation; savedServants = it.servantIds; ces = ArrayList(it.ceIds); ceLimit = it.ceLimit
-        login = it.login; loginAmount = it.inactiveAmount; loginUnit = it.loginUnit
-        friendName = it.friendName; minLevel = it.minLevel; levelAtMost = it.levelAtMost
-        skillLevels = ArrayList(it.skillLevels); appendLevels = ArrayList(it.appendLevels)
+        formation = it.formation
+        savedServants = it.servantIds
+        ces = ArrayList(it.ceIds)
+        ceLimit = it.ceLimit
+        login = it.login
+        loginAmount = it.inactiveAmount
+        loginUnit = it.loginUnit
+        friendName = it.friendName
+        minLevel = it.minLevel
+        levelAtMost = it.levelAtMost
+        skillLevels = ArrayList(it.skillLevels)
+        appendLevels = ArrayList(it.appendLevels)
     }
     var draft by remember { mutableStateOf(filter) }
     val shown = remember(roster, filter, now) { FriendList.select(roster, filter, now) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= FriendFilterWideBreakpoint
         LaunchedEffect(wide) { draft = filter }
-        val openPanel = { draft = filter; panel = true }
+        val openPanel = {
+            draft = filter
+            panel = true
+        }
         val panelFilter = if (wide) filter else draft
         val panelRows by remember(roster, panelFilter.formation) {
             derivedStateOf { FriendList.rows(roster, panelFilter.formation) }
@@ -285,11 +333,14 @@ private fun FriendListBody(roster: FriendRoster, names: GameNameMap, now: Long, 
                         Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
                             FlowRow(
                                 Modifier.padding(horizontal = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                AssistChip(onClick = openPanel, modifier = Modifier.testTag("friends-filter"),
+                                AssistChip(
+                                    onClick = openPanel,
+                                    modifier = Modifier.testTag("friends-filter"),
                                     leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(18.dp)) },
-                                    label = { Text(stringResource(R.string.friends2_filters)) })
+                                    label = { Text(stringResource(R.string.friends2_filters)) },
+                                )
                                 AssistChip(onClick = openPanel, label = { Text(stringResource(formation.label())) })
                                 servants.forEach { id ->
                                     RemovableFilter(names.servants[id] ?: "#$id") { savedServants = servants - id }
@@ -298,31 +349,39 @@ private fun FriendListBody(roster: FriendRoster, names: GameNameMap, now: Long, 
                                 ces.forEach { id ->
                                     RemovableFilter(names.equips[id] ?: "#$id") { ces = ArrayList(ces - id) }
                                 }
-                                if (ceLimit != FriendCeLimit.All) RemovableFilter(stringResource(ceLimit.label())) {
-                                    ceLimit = FriendCeLimit.All
+                                if (ceLimit != FriendCeLimit.All) {
+                                    RemovableFilter(stringResource(ceLimit.label())) {
+                                        ceLimit = FriendCeLimit.All
+                                    }
                                 }
                                 if (friendName.isNotEmpty()) RemovableFilter(friendName) { friendName = "" }
-                                if (minLevel > 0) RemovableFilter(
-                                    stringResource(
-                                        if (levelAtMost) R.string.friends_level_max else R.string.friends_level_min,
-                                        minLevel
-                                    )
-                                ) { minLevel = 0 }
-                                if (login == FriendLogin.Inactive) RemovableFilter(
-                                    stringResource(
-                                        R.string.friends2_login_chip,
-                                        filter.inactiveAmount,
-                                        stringResource(loginUnit.label())
-                                    )
-                                ) { login = FriendLogin.All }
+                                if (minLevel > 0) {
+                                    RemovableFilter(
+                                        stringResource(
+                                            if (levelAtMost) R.string.friends_level_max else R.string.friends_level_min,
+                                            minLevel,
+                                        ),
+                                    ) { minLevel = 0 }
+                                }
+                                if (login == FriendLogin.Inactive) {
+                                    RemovableFilter(
+                                        stringResource(
+                                            R.string.friends2_login_chip,
+                                            filter.inactiveAmount,
+                                            stringResource(loginUnit.label()),
+                                        ),
+                                    ) { login = FriendLogin.All }
+                                }
                             }
-                            if (shown.isEmpty()) Text(
-                                stringResource(R.string.friends_no_match),
-                                Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-                            )
+                            if (shown.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.friends_no_match),
+                                    Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                )
+                            }
                             LazyColumn(
                                 Modifier.fillMaxWidth().weight(1f).testTag("friends-list"),
-                                contentPadding = PaddingValues(bottom = 16.dp)
+                                contentPadding = PaddingValues(bottom = 16.dp),
                             ) {
                                 stickyHeader { TableHeader() }
                                 items(shown, key = { "${it.friend.userId}:${it.slot.deckId}:${it.slot.classId}" }) {
@@ -333,12 +392,23 @@ private fun FriendListBody(roster: FriendRoster, names: GameNameMap, now: Long, 
                     }
                 }
             }
-            if (wide && panel) FriendFilterPanel(filter, servantCounts, ceCounts, names, panelShown, wide = true,
-                onChange = change, onReset = { change(FriendFilter()) }, onDismiss = { panel = false })
+            if (wide && panel) {
+                FriendFilterPanel(
+                    filter, servantCounts, ceCounts, names, panelShown, wide = true,
+                    onChange = change, onReset = { change(FriendFilter()) }, onDismiss = { panel = false },
+                )
+            }
         }
-        if (!wide && panel) FriendFilterPanel(draft, servantCounts, ceCounts, names, panelShown, wide = false,
-            onChange = { draft = it }, onReset = { draft = FriendFilter() }, onDismiss = { panel = false },
-            onApply = { change(draft); panel = false })
+        if (!wide && panel) {
+            FriendFilterPanel(
+                draft, servantCounts, ceCounts, names, panelShown, wide = false,
+                onChange = { draft = it }, onReset = { draft = FriendFilter() }, onDismiss = { panel = false },
+                onApply = {
+                    change(draft)
+                    panel = false
+                },
+            )
+        }
     }
 }
 
@@ -350,7 +420,8 @@ internal fun RemovableFilter(label: String, remove: () -> Unit) {
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingIcon = {
             Icon(Icons.Default.Close, stringResource(R.string.friends2_remove_filter), Modifier.size(16.dp))
-        })
+        },
+    )
 }
 
 private fun LoginUnit.label() = when (this) {
@@ -374,9 +445,18 @@ private fun FriendCeLimit.label() = when (this) {
 internal val FriendFilterPanelMaxWidth = 640.dp
 
 @Composable
-internal fun FriendFilterPanel(filter: FriendFilter, servantCounts: Map<Long, Int>, ceCounts: Map<Long, Int>,
-    names: GameNameMap, shown: Int, wide: Boolean = false, onChange: (FriendFilter) -> Unit, onReset: () -> Unit,
-    onDismiss: () -> Unit, onApply: () -> Unit = onDismiss) {
+internal fun FriendFilterPanel(
+    filter: FriendFilter,
+    servantCounts: Map<Long, Int>,
+    ceCounts: Map<Long, Int>,
+    names: GameNameMap,
+    shown: Int,
+    wide: Boolean = false,
+    onChange: (FriendFilter) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+    onApply: () -> Unit = onDismiss,
+) {
     var picker by remember { mutableStateOf<String?>(null) }
     BackHandler { if (picker != null) picker = null else onDismiss() }
     val content: @Composable () -> Unit = {
@@ -391,44 +471,54 @@ internal fun FriendFilterPanel(filter: FriendFilter, servantCounts: Map<Long, In
                 }
                 onChange(if (ce) filter.copy(ceIds = updated) else filter.copy(servantIds = updated))
             }
-        } else Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.friends2_filters),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge
-                )
-                IconButton(onClick = onDismiss, modifier = Modifier.testTag("friends-panel-x")) {
-                    Icon(Icons.Default.Close, stringResource(android.R.string.cancel))
+        } else {
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.friends2_filters),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    IconButton(onClick = onDismiss, modifier = Modifier.testTag("friends-panel-x")) {
+                        Icon(Icons.Default.Close, stringResource(android.R.string.cancel))
+                    }
                 }
-            }
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                FilterSections(filter, names, wide, onChange) { picker = it }
-            }
-            if (wide) Row(
-                Modifier.fillMaxWidth().padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onReset, modifier = Modifier.testTag("friends-reset")) {
-                    Text(stringResource(R.string.friends2_reset))
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    FilterSections(filter, names, wide, onChange) { picker = it }
                 }
-                Text(
-                    stringResource(R.string.friends2_result_count, shown),
-                    Modifier.weight(1f).testTag("friends-result-count"),
-                    style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Button(onClick = onDismiss, modifier = Modifier.testTag("friends-close")) {
-                    Text(stringResource(R.string.friends2_close))
-                }
-            } else Row(
-                Modifier.fillMaxWidth().padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(onClick = onReset) { Text(stringResource(R.string.friends2_reset)) }
-                Button(onClick = onApply, modifier = Modifier.weight(1f).testTag("friends-apply")) {
-                    Text(stringResource(R.string.friends2_show_slots, shown))
+                if (wide) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(onClick = onReset, modifier = Modifier.testTag("friends-reset")) {
+                            Text(stringResource(R.string.friends2_reset))
+                        }
+                        Text(
+                            stringResource(R.string.friends2_result_count, shown),
+                            Modifier.weight(1f).testTag("friends-result-count"),
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Button(onClick = onDismiss, modifier = Modifier.testTag("friends-close")) {
+                            Text(stringResource(R.string.friends2_close))
+                        }
+                    }
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OutlinedButton(onClick = onReset) { Text(stringResource(R.string.friends2_reset)) }
+                        Button(onClick = onApply, modifier = Modifier.weight(1f).testTag("friends-apply")) {
+                            Text(stringResource(R.string.friends2_show_slots, shown))
+                        }
+                    }
                 }
             }
         }
@@ -436,28 +526,34 @@ internal fun FriendFilterPanel(filter: FriendFilter, servantCounts: Map<Long, In
     if (wide) {
         Row(Modifier.fillMaxHeight()) {
             VerticalDivider()
-            Surface(Modifier.width(FriendFilterSidePanelWidth).fillMaxHeight().testTag("friends-filter-panel"),
-                color = MaterialTheme.colorScheme.surface, content = content)
+            Surface(
+                Modifier.width(FriendFilterSidePanelWidth).fillMaxHeight().testTag("friends-filter-panel"),
+                color = MaterialTheme.colorScheme.surface,
+                content = content,
+            )
         }
     } else {
         val entrance = remember { MutableTransitionState(false).apply { targetState = true } }
         Box(Modifier.fillMaxSize()) {
             Box(
                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = .4f)).clickable(
-                    onClick = onDismiss
-                )
+                    onClick = onDismiss,
+                ),
             )
             // owner 2026-11-10
             AnimatedVisibility(
                 visibleState = entrance,
                 enter = slideInVertically { -it },
-                modifier = Modifier.align(Alignment.TopCenter)
+                modifier = Modifier.align(Alignment.TopCenter),
             ) {
                 Surface(
                     Modifier.widthIn(max = FriendFilterPanelMaxWidth).fillMaxWidth().fillMaxHeight(.92f).testTag(
-                        "friends-filter-panel"
+                        "friends-filter-panel",
                     ),
-                    shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface, content = content)
+                    shadowElevation = 8.dp,
+                    color = MaterialTheme.colorScheme.surface,
+                    content = content,
+                )
             }
         }
     }
@@ -476,18 +572,22 @@ private fun FilterSections(
     names: GameNameMap,
     wide: Boolean,
     onChange: (FriendFilter) -> Unit,
-    openPicker: (String) -> Unit
+    openPicker: (String) -> Unit,
 ) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         FriendFormation.entries.forEachIndexed { index, deck ->
-            SegmentedButton(selected = filter.formation == deck,
+            SegmentedButton(
+                selected = filter.formation == deck,
                 onClick = {
-                    if (filter.formation != deck) onChange(
-                        filter.copy(formation = deck, servantIds = emptySet(), ceIds = emptySet())
-                    )
+                    if (filter.formation != deck) {
+                        onChange(
+                            filter.copy(formation = deck, servantIds = emptySet(), ceIds = emptySet()),
+                        )
+                    }
                 },
                 shape = SegmentedButtonDefaults.itemShape(index, 3),
-                modifier = Modifier.testTag("friends-deck-" + deck.name.lowercase())) {
+                modifier = Modifier.testTag("friends-deck-" + deck.name.lowercase()),
+            ) {
                 Text(stringResource(deck.label()))
             }
         }
@@ -499,13 +599,23 @@ private fun FilterSections(
     SectionDivider()
     SectionTitle(stringResource(R.string.friends2_servant))
     OutlinedButton(onClick = { openPicker("servant") }, modifier = Modifier.fillMaxWidth().testTag("friends-servant")) {
-        Text(if (filter.servantIds.isEmpty()) stringResource(R.string.friends_all_servants)
-            else stringResource(R.string.friends_servants_selected_count, filter.servantIds.size),
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            if (filter.servantIds.isEmpty()) {
+                stringResource(R.string.friends_all_servants)
+            } else {
+                stringResource(R.string.friends_servants_selected_count, filter.servantIds.size)
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
-    if (filter.servantIds.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        filter.servantIds.forEach { id ->
-            RemovableFilter(names.servants[id] ?: "#$id") { onChange(filter.copy(servantIds = filter.servantIds - id)) }
+    if (filter.servantIds.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            filter.servantIds.forEach { id ->
+                RemovableFilter(names.servants[id] ?: "#$id") {
+                    onChange(filter.copy(servantIds = filter.servantIds - id))
+                }
+            }
         }
     }
     SectionDivider()
@@ -516,11 +626,13 @@ private fun FilterSections(
                 SegmentedButton(
                     selected = filter.levelAtMost == atMost,
                     onClick = { onChange(filter.copy(levelAtMost = atMost)) },
-                    shape = SegmentedButtonDefaults.itemShape(index, 2), icon = {},
-                    modifier = Modifier.testTag(if (atMost) "friends-level-at-most" else "friends-level-at-least")) {
+                    shape = SegmentedButtonDefaults.itemShape(index, 2),
+                    icon = {},
+                    modifier = Modifier.testTag(if (atMost) "friends-level-at-most" else "friends-level-at-least"),
+                ) {
                     Text(
                         stringResource(if (atMost) R.string.friends_level_dir_max else R.string.friends_level_dir_min),
-                        maxLines = 1
+                        maxLines = 1,
                     )
                 }
             }
@@ -528,9 +640,12 @@ private fun FilterSections(
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(0, 80, 90, 100, 120).forEach { level ->
-            FilterChip(selected = filter.minLevel == level, onClick = { onChange(filter.copy(minLevel = level)) },
+            FilterChip(
+                selected = filter.minLevel == level,
+                onClick = { onChange(filter.copy(minLevel = level)) },
                 modifier = Modifier.testTag("friends-level-$level"),
-                label = { Text(if (level == 0) stringResource(R.string.friends_filter_all) else level.toString()) })
+                label = { Text(if (level == 0) stringResource(R.string.friends_filter_all) else level.toString()) },
+            )
         }
     }
     SectionDivider()
@@ -538,21 +653,31 @@ private fun FilterSections(
     SectionDivider()
     SectionTitle(stringResource(R.string.friends2_ce))
     OutlinedButton(onClick = { openPicker("ce") }, modifier = Modifier.fillMaxWidth().testTag("friends-ce")) {
-        Text(if (filter.ceIds.isEmpty()) stringResource(R.string.friends_all_ces)
-            else stringResource(R.string.friends2_ce_selected_count, filter.ceIds.size))
+        Text(
+            if (filter.ceIds.isEmpty()) {
+                stringResource(R.string.friends_all_ces)
+            } else {
+                stringResource(R.string.friends2_ce_selected_count, filter.ceIds.size)
+            },
+        )
     }
-    if (filter.ceIds.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        filter.ceIds.forEach { id ->
-            RemovableFilter(names.equips[id] ?: "#$id") { onChange(filter.copy(ceIds = filter.ceIds - id)) }
+    if (filter.ceIds.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            filter.ceIds.forEach { id ->
+                RemovableFilter(names.equips[id] ?: "#$id") { onChange(filter.copy(ceIds = filter.ceIds - id)) }
+            }
         }
     }
     SectionDivider()
     SectionTitle(stringResource(R.string.friends_ce_limit))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         FriendCeLimit.entries.forEach { limit ->
-            FilterChip(selected = filter.ceLimit == limit, onClick = { onChange(filter.copy(ceLimit = limit)) },
+            FilterChip(
+                selected = filter.ceLimit == limit,
+                onClick = { onChange(filter.copy(ceLimit = limit)) },
                 modifier = Modifier.testTag("friends-limit-" + limit.name),
-                label = { Text(stringResource(limit.label())) })
+                label = { Text(stringResource(limit.label())) },
+            )
         }
     }
     SectionDivider()
@@ -561,20 +686,20 @@ private fun FilterSections(
         RadioButton(
             filter.login == FriendLogin.All,
             { onChange(filter.copy(login = FriendLogin.All)) },
-            Modifier.testTag("friends-login-all")
+            Modifier.testTag("friends-login-all"),
         )
         Text(
             stringResource(R.string.friends_login_all),
-            Modifier.clickable { onChange(filter.copy(login = FriendLogin.All)) }
+            Modifier.clickable { onChange(filter.copy(login = FriendLogin.All)) },
         )
         RadioButton(
             filter.login == FriendLogin.Inactive,
             { onChange(filter.copy(login = FriendLogin.Inactive)) },
-            Modifier.testTag("friends-login-inactive")
+            Modifier.testTag("friends-login-inactive"),
         )
         Text(
             stringResource(R.string.friends2_login_inactive),
-            Modifier.clickable { onChange(filter.copy(login = FriendLogin.Inactive)) }
+            Modifier.clickable { onChange(filter.copy(login = FriendLogin.Inactive)) },
         )
     }
     if (filter.login == FriendLogin.Inactive) InactiveInput(filter, onChange)
@@ -585,7 +710,12 @@ private fun FriendNameField(applied: String, debounceMs: Long, apply: (String) -
     var text by remember { mutableStateOf(applied) }
     var pushed by remember { mutableStateOf(applied) }
     val latestApply by rememberUpdatedState(apply)
-    LaunchedEffect(applied) { if (applied != pushed) { text = applied; pushed = applied } }
+    LaunchedEffect(applied) {
+        if (applied != pushed) {
+            text = applied
+            pushed = applied
+        }
+    }
     LaunchedEffect(text) {
         if (text != pushed) {
             if (debounceMs > 0) delay(debounceMs)
@@ -593,8 +723,13 @@ private fun FriendNameField(applied: String, debounceMs: Long, apply: (String) -
             latestApply(text)
         }
     }
-    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().testTag("friends-name"), singleLine = true,
-        label = { Text(stringResource(R.string.friends_friend_name)) })
+    OutlinedTextField(
+        text,
+        { text = it },
+        Modifier.fillMaxWidth().testTag("friends-name"),
+        singleLine = true,
+        label = { Text(stringResource(R.string.friends_friend_name)) },
+    )
 }
 
 @Composable
@@ -606,32 +741,44 @@ private fun InactiveInput(filter: FriendFilter, onChange: (FriendFilter) -> Unit
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(
             onClick = { onChange(filter.copy(loginAmount = amount - 1)) },
             enabled = amount > FRIEND_INACTIVE_MIN,
-            modifier = Modifier.testTag("friends-login-minus")) { Text("−") }
-        OutlinedTextField(text, { input ->
-            val digits = input.filter { it.isDigit() }.take(3)
-            if (digits.isEmpty()) text = "" else {
-                val value = digits.toInt().coerceIn(FRIEND_INACTIVE_MIN, FRIEND_INACTIVE_MAX)
-                text = value.toString()
-                if (value != amount) onChange(filter.copy(loginAmount = value))
-            }
-        }, Modifier.width(72.dp).testTag("friends-login-amount"), singleLine = true,
+            modifier = Modifier.testTag("friends-login-minus"),
+        ) { Text("−") }
+        OutlinedTextField(
+            text,
+            { input ->
+                val digits = input.filter { it.isDigit() }.take(3)
+                if (digits.isEmpty()) {
+                    text = ""
+                } else {
+                    val value = digits.toInt().coerceIn(FRIEND_INACTIVE_MIN, FRIEND_INACTIVE_MAX)
+                    text = value.toString()
+                    if (value != amount) onChange(filter.copy(loginAmount = value))
+                }
+            },
+            Modifier.width(72.dp).testTag("friends-login-amount"),
+            singleLine = true,
             textStyle =
-                MaterialTheme.typography.bodyLarge.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+            MaterialTheme.typography.bodyLarge.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
-            ))
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+            ),
+        )
         IconButton(
             onClick = { onChange(filter.copy(loginAmount = amount + 1)) },
             enabled = amount < FRIEND_INACTIVE_MAX,
-            modifier = Modifier.testTag("friends-login-plus")) { Text("+") }
+            modifier = Modifier.testTag("friends-login-plus"),
+        ) { Text("+") }
         Box {
-            OutlinedButton(onClick = { menu = true }, modifier = Modifier.testTag("friends-login-unit"),
-                contentPadding = PaddingValues(start = 12.dp, end = 6.dp)) {
+            OutlinedButton(
+                onClick = { menu = true },
+                modifier = Modifier.testTag("friends-login-unit"),
+                contentPadding = PaddingValues(start = 12.dp, end = 6.dp),
+            ) {
                 Text(stringResource(filter.loginUnit.label()), maxLines = 1)
                 Icon(Icons.Default.ExpandMore, null, Modifier.size(18.dp))
             }
@@ -640,7 +787,11 @@ private fun InactiveInput(filter: FriendFilter, onChange: (FriendFilter) -> Unit
                     DropdownMenuItem(
                         text = { Text(stringResource(unit.label())) },
                         modifier = Modifier.testTag("friends-unit-" + unit.name),
-                        onClick = { onChange(filter.copy(loginUnit = unit)); menu = false })
+                        onClick = {
+                            onChange(filter.copy(loginUnit = unit))
+                            menu = false
+                        },
+                    )
                 }
             }
         }
@@ -666,8 +817,14 @@ internal fun servantPickerName(names: GameNameMap, id: Long): String {
 }
 
 @Composable
-internal fun FriendPicker(ce: Boolean, counts: Map<Long, Int>, names: GameNameMap, filter: FriendFilter,
-    onDismiss: () -> Unit, choose: (Long?) -> Unit) {
+internal fun FriendPicker(
+    ce: Boolean,
+    counts: Map<Long, Int>,
+    names: GameNameMap,
+    filter: FriendFilter,
+    onDismiss: () -> Unit,
+    choose: (Long?) -> Unit,
+) {
     var query by rememberSaveable { mutableStateOf("") }
     val displayNames = if (ce) names.equips else counts.keys.associateWith { servantPickerName(names, it) }
     val options = if (ce) friendCeOptions(counts, displayNames) else friendServantOptions(counts, displayNames, query)
@@ -676,19 +833,21 @@ internal fun FriendPicker(ce: Boolean, counts: Map<Long, Int>, names: GameNameMa
             Text(
                 stringResource(if (ce) R.string.friends2_ce else R.string.friends2_servant),
                 Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLarge,
             )
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("friends-picker-done")) {
                 Text(stringResource(R.string.friends_picker_done))
             }
         }
-        if (!ce) OutlinedTextField(
-            query,
-            { query = it },
-            singleLine = true,
-            label = { Text(stringResource(R.string.friends2_search)) },
-            modifier = Modifier.fillMaxWidth().testTag("friends-search")
-        )
+        if (!ce) {
+            OutlinedTextField(
+                query,
+                { query = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.friends2_search)) },
+                modifier = Modifier.fillMaxWidth().testTag("friends-search"),
+            )
+        }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             TextButton(onClick = { choose(null) }) {
                 Text(stringResource(if (ce) R.string.friends_all_ces else R.string.friends_all_servants))
@@ -699,9 +858,13 @@ internal fun FriendPicker(ce: Boolean, counts: Map<Long, Int>, names: GameNameMa
             val groups = mutableListOf<MutableList<FriendOption>>()
             for (option in options) {
                 val sameRun = ce && groups.isNotEmpty() && isBondCe(groups.last().last().id) == isBondCe(option.id)
-                if (groups.isEmpty() || (ce && !sameRun)) groups.add(mutableListOf(option)) else groups.last().add(
-                    option
-                )
+                if (groups.isEmpty() || (ce && !sameRun)) {
+                    groups.add(mutableListOf(option))
+                } else {
+                    groups.last().add(
+                        option,
+                    )
+                }
             }
             groups.forEachIndexed { index, group ->
                 if (index > 0) HorizontalDivider()
@@ -711,7 +874,7 @@ internal fun FriendPicker(ce: Boolean, counts: Map<Long, Int>, names: GameNameMa
                         FaceChip(
                             option.id in (if (ce) filter.ceIds else filter.servantIds),
                             { choose(option.id) },
-                            Modifier.testTag("friends-pick-" + option.id)
+                            Modifier.testTag("friends-pick-" + option.id),
                         ) {
                             Text(label)
                         }
@@ -734,14 +897,16 @@ private fun TableHeader() {
             R.string.friends2_skills,
             R.string.friends2_appends,
             R.string.friends2_ce,
-            R.string.friends2_login_column
+            R.string.friends2_login_column,
         )
             .forEachIndexed { index, label ->
                 Text(
                     stringResource(label),
                     Modifier.weight(COLUMN_WEIGHTS[index]).padding(horizontal = 1.dp),
                     style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
     }
 }
@@ -754,63 +919,98 @@ private fun FriendTableRow(row: FriendRow, names: GameNameMap, now: Long) {
     Column(Modifier.fillMaxWidth().testTag("friends-row")) {
         Row(
             Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 8.dp),
-            verticalAlignment = Alignment.Top
+            verticalAlignment = Alignment.Top,
         ) {
             Column(Modifier.weight(COLUMN_WEIGHTS[0]).padding(end = 2.dp)) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(names.servants[slot.svtId] ?: "#${slot.svtId}", Modifier.weight(1f, fill = false),
-                        style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (slot.grand) Text(stringResource(R.string.friends_grand),
-                        Modifier.testTag("friends-grand-badge")
-                            .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.extraSmall)
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
-                        style =
-                            MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        maxLines = 1, softWrap = false)
+                    Text(
+                        names.servants[slot.svtId] ?: "#${slot.svtId}",
+                        Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (slot.grand) {
+                        Text(
+                            stringResource(R.string.friends_grand),
+                            Modifier.testTag("friends-grand-badge")
+                                .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.extraSmall)
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                            style =
+                            MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
                 PlayerNameText(
                     playerNameInFormat(
                         stringResource(R.string.friends2_name_line, slot.lv, slot.np, PLAYER_NAME_MARKER),
                         PLAYER_NAME_MARKER,
-                        friend.name, MaterialTheme.colorScheme.surface),
-                    style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        friend.name,
+                        MaterialTheme.colorScheme.surface,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Text(
                 slot.skills.joinToString("/"),
                 Modifier.weight(COLUMN_WEIGHTS[1]).padding(horizontal = 1.dp),
                 style = MaterialTheme.typography.bodySmall,
-                maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-            Text((0..4).joinToString("/") { slot.appends.getOrNull(it)?.toString() ?: "-" },
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+            )
+            Text(
+                (0..4).joinToString("/") { slot.appends.getOrNull(it)?.toString() ?: "-" },
                 Modifier.weight(COLUMN_WEIGHTS[2]).padding(horizontal = 1.dp).testTag("friends-appends"),
-                style = MaterialTheme.typography.bodySmall, softWrap = true)
+                style = MaterialTheme.typography.bodySmall,
+                softWrap = true,
+            )
             Column(Modifier.weight(COLUMN_WEIGHTS[3]).padding(start = 1.dp, end = 4.dp)) {
                 val twoCes = row.grandSlot != null || slot.ce2Id?.takeIf { it != 0L } != null
-                if (slot.ceId == 0L) Text(
-                    stringResource(R.string.friends_ce_none),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                else CeLine(
-                    names.equips[slot.ceId] ?: "#${slot.ceId}",
-                    slot.ceLimitCount,
-                    slot.ceLv,
-                    if (twoCes) 1 else 2
-                )
-                if (row.grandSlot != null && slot.ce2Id == null) Text(
-                    stringResource(R.string.friends_ce_none),
-                    style = MaterialTheme.typography.bodySmall
-                )
+                if (slot.ceId == 0L) {
+                    Text(
+                        stringResource(R.string.friends_ce_none),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    CeLine(
+                        names.equips[slot.ceId] ?: "#${slot.ceId}",
+                        slot.ceLimitCount,
+                        slot.ceLv,
+                        if (twoCes) 1 else 2,
+                    )
+                }
+                if (row.grandSlot != null && slot.ce2Id == null) {
+                    Text(
+                        stringResource(R.string.friends_ce_none),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 slot.ce2Id?.takeIf { it != 0L }?.let {
                     CeLine(names.equips[it] ?: "#$it", slot.ce2LimitCount ?: 0, slot.ce2Lv ?: 0)
                 }
                 row.grandSlot?.let { grand ->
-                    Text(stringResource(when (grand.bondEffect) {
-                        FriendBondEffect.NpCharge -> R.string.friends_bond_np
-                        FriendBondEffect.Base -> R.string.friends_bond_base
-                        FriendBondEffect.None -> R.string.friends_bond_none
-                    }), style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("friends-bond-effect"))
+                    Text(
+                        stringResource(
+                            when (grand.bondEffect) {
+                                FriendBondEffect.NpCharge -> R.string.friends_bond_np
+                                FriendBondEffect.Base -> R.string.friends_bond_base
+                                FriendBondEffect.None -> R.string.friends_bond_none
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.testTag("friends-bond-effect"),
+                    )
                 }
             }
             Text(
@@ -819,49 +1019,66 @@ private fun FriendTableRow(row: FriendRow, names: GameNameMap, now: Long) {
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Clip)
-        }
-        if (expanded) Column(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(8.dp).testTag(
-                "friends-expanded"
+                overflow = TextOverflow.Clip,
             )
-        ) {
-            friend.friendCode?.let { code ->
-                val clipboard = LocalClipboard.current
-                val scope = rememberCoroutineScope()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.friends_code, friendCodeText(code)),
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    IconButton(
-                        onClick = {
-                            scope.launch {
-                                clipboard.setClipEntry(
-                                    ClipEntry(android.content.ClipData.newPlainText("", code.filter { it.isDigit() }))
-                                )
-                            }
-                        },
-                        modifier = Modifier.size(40.dp).testTag("friends-copy")) {
+        }
+        if (expanded) {
+            Column(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(8.dp).testTag(
+                    "friends-expanded",
+                ),
+            ) {
+                friend.friendCode?.let { code ->
+                    val clipboard = LocalClipboard.current
+                    val scope = rememberCoroutineScope()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.friends_code, friendCodeText(code)),
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        IconButton(
+                            onClick = {
+                                scope.launch {
+                                    clipboard.setClipEntry(
+                                        ClipEntry(
+                                            android.content.ClipData.newPlainText(
+                                                "",
+                                                code.filter {
+                                                    it.isDigit()
+                                                },
+                                            ),
+                                        ),
+                                    )
+                                }
+                            },
+                            modifier = Modifier.size(40.dp).testTag("friends-copy"),
+                        ) {
                             Icon(
                                 Icons.Default.ContentCopy,
                                 stringResource(R.string.dashboard_copy),
-                                Modifier.size(18.dp)
+                                Modifier.size(18.dp),
                             )
                         }
+                    }
                 }
-            }
-            Text(
-                stringResource(
-                    R.string.friends2_expanded,
-                    friend.lv,
-                    if (row.grandSlot != null) servantPickerName(names, slot.svtId) else classLabel(slot.classId),
-                row.grandSlot?.seat?.toString() ?: row.deckIndex?.toString() ?: "–",
-                if (friend.lastLogin > 0) SimpleDateFormat("M/d HH:mm", Locale.getDefault()).format(
-                    Date(friend.lastLogin * 1000)
+                Text(
+                    stringResource(
+                        R.string.friends2_expanded,
+                        friend.lv,
+                        if (row.grandSlot != null) servantPickerName(names, slot.svtId) else classLabel(slot.classId),
+                        row.grandSlot?.seat?.toString() ?: row.deckIndex?.toString() ?: "–",
+                        if (friend.lastLogin > 0) {
+                            SimpleDateFormat("M/d HH:mm", Locale.getDefault()).format(
+                                Date(friend.lastLogin * 1000),
+                            )
+                        } else {
+                            stringResource(R.string.friends_login_unknown)
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
                 )
-                else stringResource(R.string.friends_login_unknown)), style = MaterialTheme.typography.bodySmall)
+            }
         }
         HorizontalDivider()
     }
@@ -870,40 +1087,58 @@ private fun FriendTableRow(row: FriendRow, names: GameNameMap, now: Long) {
 @Composable
 internal fun CeLine(name: String, limitCount: Int, lv: Int, nameLines: Int = 1) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("friends-ce-line")) {
-        Text(name, Modifier.weight(1f, fill = false).alignByBaseline(), style = MaterialTheme.typography.bodySmall,
-            maxLines = nameLines, overflow = TextOverflow.Ellipsis)
-        if (limitCount == FriendList.MAX_LIMIT_COUNT) Text(stringResource(R.string.friends_ce_max),
-            Modifier.alignByBaseline().background(
-                MaterialTheme.colorScheme.primaryContainer,
-                MaterialTheme.shapes.extraSmall
+        Text(
+            name,
+            Modifier.weight(1f, fill = false).alignByBaseline(),
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = nameLines,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (limitCount == FriendList.MAX_LIMIT_COUNT) {
+            Text(
+                stringResource(R.string.friends_ce_max),
+                Modifier.alignByBaseline().background(
+                    MaterialTheme.colorScheme.primaryContainer,
+                    MaterialTheme.shapes.extraSmall,
+                )
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                softWrap = false,
             )
-                .padding(horizontal = 4.dp, vertical = 1.dp),
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
-            maxLines = 1, softWrap = false)
+        }
         Text(
             stringResource(R.string.friends2_level_compact, lv),
             Modifier.alignByBaseline(),
             style = MaterialTheme.typography.labelSmall,
-            maxLines = 1, softWrap = false)
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
 @Composable
-private fun loginText(parts: Pair<AgoUnit, Long>): String = stringResource(when (parts.first) {
-    AgoUnit.Minutes -> R.string.friends2_login_min
-    AgoUnit.Hours -> R.string.friends2_login_hour
-    AgoUnit.Days -> R.string.friends2_login_day
-}, parts.second.toInt())
+private fun loginText(parts: Pair<AgoUnit, Long>): String = stringResource(
+    when (parts.first) {
+        AgoUnit.Minutes -> R.string.friends2_login_min
+        AgoUnit.Hours -> R.string.friends2_login_hour
+        AgoUnit.Days -> R.string.friends2_login_day
+    },
+    parts.second.toInt(),
+)
 
 @Composable
-internal fun classLabel(classId: Int): String = stringResource(when (classId) {
-    1 -> R.string.p_support_class_saber
-    2 -> R.string.p_support_class_archer
-    3 -> R.string.p_support_class_lancer
-    4 -> R.string.p_support_class_rider
-    5 -> R.string.p_support_class_caster
-    6 -> R.string.p_support_class_assassin
-    7 -> R.string.p_support_class_berserker
-    8 -> R.string.friends_class_extra
-    else -> R.string.friends_class_all
-})
+internal fun classLabel(classId: Int): String = stringResource(
+    when (classId) {
+        1 -> R.string.p_support_class_saber
+        2 -> R.string.p_support_class_archer
+        3 -> R.string.p_support_class_lancer
+        4 -> R.string.p_support_class_rider
+        5 -> R.string.p_support_class_caster
+        6 -> R.string.p_support_class_assassin
+        7 -> R.string.p_support_class_berserker
+        8 -> R.string.friends_class_extra
+        else -> R.string.friends_class_all
+    },
+)

@@ -1,10 +1,9 @@
 package io.github.fate_grand_automata.ui.more
 
-import io.github.fate_grand_automata.ui.FGASwitchColors
 import android.app.Application
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
@@ -14,10 +13,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardActions
@@ -39,8 +38,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,58 +55,59 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.AdGuardAutomation
 import io.github.fate_grand_automata.capture.CaptureAccount
-import io.github.fate_grand_automata.capture.captureAccountCards
 import io.github.fate_grand_automata.capture.CaptureConsent
 import io.github.fate_grand_automata.capture.CaptureController
 import io.github.fate_grand_automata.capture.CaptureEnableAction
 import io.github.fate_grand_automata.capture.CaptureEngineUnavailable
+import io.github.fate_grand_automata.capture.CaptureFileSaver
 import io.github.fate_grand_automata.capture.CaptureProxySnapshot
 import io.github.fate_grand_automata.capture.CaptureProxyState
 import io.github.fate_grand_automata.capture.CaptureProxyStatus
 import io.github.fate_grand_automata.capture.CaptureStopReason
-import io.github.fate_grand_automata.capture.canLeaveRootMode
-import io.github.fate_grand_automata.capture.rootTransportGone
 import io.github.fate_grand_automata.capture.CaptureTracker
-import io.github.fate_grand_automata.capture.CaptureFileSaver
-import io.github.fate_grand_automata.capture.CertificateSaveGuard
 import io.github.fate_grand_automata.capture.CertStore
-import io.github.fate_grand_automata.capture.SaveOutcome
+import io.github.fate_grand_automata.capture.CertificateSaveGuard
 import io.github.fate_grand_automata.capture.ChaldeaExportStore
-import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
-import io.github.fate_grand_automata.capture.jpGameInstalled
 import io.github.fate_grand_automata.capture.JpRootPreference
 import io.github.fate_grand_automata.capture.JpRootSettings
 import io.github.fate_grand_automata.capture.JpRootState
-import io.github.fate_grand_automata.capture.rememberCaptureAgreement
 import io.github.fate_grand_automata.capture.RootCaInjector
+import io.github.fate_grand_automata.capture.SaveOutcome
+import io.github.fate_grand_automata.capture.canLeaveRootMode
+import io.github.fate_grand_automata.capture.captureAccountCards
+import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
+import io.github.fate_grand_automata.capture.jpGameInstalled
+import io.github.fate_grand_automata.capture.rememberCaptureAgreement
+import io.github.fate_grand_automata.capture.rootTransportGone
 import io.github.fate_grand_automata.prefs.core.CaptureConnectionMode
 import io.github.fate_grand_automata.prefs.core.PrefsCore
-import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.ui.CappedWidth
+import io.github.fate_grand_automata.ui.FGASwitchColors
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
 import io.github.fate_grand_automata.ui.prefs.remember
-import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
 
 data class GainsTrackerUiState(
     val enabled: Boolean = false,
@@ -142,11 +142,9 @@ data class GainsTrackerUiState(
 class CertSaveRequest(val name: String, val bytes: ByteArray, val pending: CertStore.Pending?)
 
 @HiltViewModel
-class GainsTrackerViewModel @Inject constructor(
-    app: Application,
-    val prefsCore: PrefsCore,
-) : ViewModel() {
+class GainsTrackerViewModel @Inject constructor(app: Application, val prefsCore: PrefsCore) : ViewModel() {
     private val context = app.applicationContext
+
     @Volatile private var ownsCertificateSave = false
     private var certificateJob: kotlinx.coroutines.Job? = null
 
@@ -167,8 +165,12 @@ class GainsTrackerViewModel @Inject constructor(
         prefsCore.captureJpRoot.set(it)
     }
 
-    fun setJpRoot(enabled: Boolean) { viewModelScope.launch { jpSettings.setEnabled(enabled) } }
-    fun refreshJpRoot() { viewModelScope.launch { jpSettings.refresh() } }
+    fun setJpRoot(enabled: Boolean) {
+        viewModelScope.launch { jpSettings.setEnabled(enabled) }
+    }
+    fun refreshJpRoot() {
+        viewModelScope.launch { jpSettings.refresh() }
+    }
     private val cert = MutableStateFlow(false to false)
     private val savedPath = MutableStateFlow<String?>(null)
     val saveRequest = MutableStateFlow<CertSaveRequest?>(null)
@@ -227,7 +229,7 @@ class GainsTrackerViewModel @Inject constructor(
             clock,
             savedPath,
             CertificateSaveGuard.saving,
-            CaptureTracker.engineUnavailable
+            CaptureTracker.engineUnavailable,
         ) { _, now, path, busy, engine ->
             SaveStatus(now, path, busy, engine)
         },
@@ -305,7 +307,9 @@ class GainsTrackerViewModel @Inject constructor(
                 savedPath.value = outcome.path
                 toast(context.getString(R.string.capture_cert_exported, outcome.path))
             }
+
             is SaveOutcome.NeedsDialog -> saveRequest.value = CertSaveRequest(outcome.name, outcome.bytes, pending)
+
             null -> toast(context.getString(R.string.capture_cert_failed))
         }
         refreshCertificate()
@@ -318,7 +322,9 @@ class GainsTrackerViewModel @Inject constructor(
             try {
                 val outcome = withContext(Dispatchers.IO) { runCatching { CertStore.export(context) }.getOrNull() }
                 report(outcome, null)
-            } finally { if (saveRequest.value == null) finishCertificateSave() }
+            } finally {
+                if (saveRequest.value == null) finishCertificateSave()
+            }
         }.also { job -> job.invokeOnCompletion { if (saveRequest.value == null) finishCertificateSave() } }
     }
 
@@ -330,7 +336,9 @@ class GainsTrackerViewModel @Inject constructor(
                 val result =
                     withContext(Dispatchers.IO) { runCatching { CertStore.createAndExport(context) }.getOrNull() }
                 report(result?.second, result?.first)
-            } finally { if (saveRequest.value == null) finishCertificateSave() }
+            } finally {
+                if (saveRequest.value == null) finishCertificateSave()
+            }
         }.also { job -> job.invokeOnCompletion { if (saveRequest.value == null) finishCertificateSave() } }
     }
 
@@ -353,13 +361,19 @@ class GainsTrackerViewModel @Inject constructor(
                 if (committed) {
                     savedPath.value = saved.path
                     toast(context.getString(R.string.capture_cert_exported, saved.path))
-                } else toast(context.getString(R.string.capture_cert_failed))
+                } else {
+                    toast(context.getString(R.string.capture_cert_failed))
+                }
                 refreshCertificate()
-            } finally { finishCertificateSave() }
+            } finally {
+                finishCertificateSave()
+            }
         }.also { job -> job.invokeOnCompletion { finishCertificateSave() } }
     }
 
-    fun tick() { clock.value = System.currentTimeMillis() / 1000 }
+    fun tick() {
+        clock.value = System.currentTimeMillis() / 1000
+    }
 
     fun stop() = CaptureController.stop(context = context)
 
@@ -399,9 +413,11 @@ class GainsTrackerViewModel @Inject constructor(
         ) {
             CaptureController.shutdownProxy(context)
             val gone = withTimeoutOrNull(5_000) {
-                while ((CaptureController.isProxyAlive() ||
-                    CaptureProxyStatus.state.value.state != CaptureProxyState.Idle ||
-                    CaptureProxyStatus.state.value.rootRulesActive) &&
+                while ((
+                        CaptureController.isProxyAlive() ||
+                            CaptureProxyStatus.state.value.state != CaptureProxyState.Idle ||
+                            CaptureProxyStatus.state.value.rootRulesActive
+                        ) &&
                     !CaptureProxyStatus.state.value.rootCleanupRetrying
                 ) {
                     delay(50)
@@ -432,8 +448,8 @@ class GainsTrackerViewModel @Inject constructor(
             !canLeaveRootMode(CaptureProxyStatus.state.value)
         toast(
             context.getString(
-                if (refused) R.string.capture_root_switch_refused_cleanup else R.string.capture_start_failed
-            )
+                if (refused) R.string.capture_root_switch_refused_cleanup else R.string.capture_start_failed,
+            ),
         )
     }
 
@@ -530,7 +546,10 @@ fun GainsTrackerScreen(vm: GainsTrackerViewModel = viewModel()) {
     var stopWithService by vm.prefsCore.captureStopWithService.remember()
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == android.app.Activity.RESULT_OK && enabled &&
-            CaptureConsent.agreed(vm.prefsCore.captureConsentVersion.get())) CaptureController.start(context)
+            CaptureConsent.agreed(vm.prefsCore.captureConsentVersion.get())
+        ) {
+            CaptureController.start(context)
+        }
     }
     val chaldeaUi by remember { chaldeaSyncUi(vm.prefsCore) }.collectAsStateWithLifecycle(ChaldeaSyncUi())
     LifecycleResumeEffect(Unit) {
@@ -566,10 +585,12 @@ fun GainsTrackerScreen(vm: GainsTrackerViewModel = viewModel()) {
                         vm.stop()
                     }
                 }
+
                 CaptureEnableAction.Enable -> {
                     enabled = true
                     CaptureController.ensureProxy(context)
                 }
+
                 CaptureEnableAction.RequestConsent -> agreement(false) {
                     enabled = true
                     CaptureController.ensureProxy(context)
@@ -669,44 +690,61 @@ fun GainsTrackerContent(
     var showGuide by remember { mutableStateOf(false) }
     var pendingLeaveAdGuardAction by remember { mutableStateOf<LeaveAdGuardAction?>(null) }
 
-    if (confirmRecreate) AlertDialog(
-        onDismissRequest = { confirmRecreate = false },
-        title = { Text(stringResource(R.string.capture_cert_recreate_title)) },
-        text = { Text(stringResource(R.string.capture_cert_recreate_message)) },
-        confirmButton = {
-            TextButton(
-                onClick = { confirmRecreate = false; onCreateCertificate() },
-                enabled = !state.running && !state.certSaving
-            ) {
-                Text(stringResource(R.string.capture_cert_create_new))
-            }
-        },
-        dismissButton =
+    if (confirmRecreate) {
+        AlertDialog(
+            onDismissRequest = { confirmRecreate = false },
+            title = { Text(stringResource(R.string.capture_cert_recreate_title)) },
+            text = { Text(stringResource(R.string.capture_cert_recreate_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmRecreate = false
+                        onCreateCertificate()
+                    },
+                    enabled = !state.running && !state.certSaving,
+                ) {
+                    Text(stringResource(R.string.capture_cert_create_new))
+                }
+            },
+            dismissButton =
             { TextButton(onClick = { confirmRecreate = false }) { Text(stringResource(android.R.string.cancel)) } },
-    )
-    if (confirmDelete) AlertDialog(
-        onDismissRequest = { confirmDelete = false },
-        title = { Text(stringResource(R.string.capture_delete)) },
-        text = { Text(stringResource(R.string.capture_delete_message)) },
-        confirmButton = {
-            TextButton(onClick = { confirmDelete = false; onDelete() }) {
-                Text(stringResource(R.string.capture_delete))
-            }
-        },
-        dismissButton =
+        )
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.capture_delete)) },
+            text = { Text(stringResource(R.string.capture_delete_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDelete()
+                }) {
+                    Text(stringResource(R.string.capture_delete))
+                }
+            },
+            dismissButton =
             { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) } },
-    )
-    if (showGuide) AlertDialog(
-        onDismissRequest = { showGuide = false },
-        title = { Text(stringResource(R.string.capture_guide_title)) },
-        text = { Text(stringResource(R.string.capture_guide_body)) },
-        confirmButton = {
-            TextButton(onClick = { showGuide = false; onOpenSecuritySettings() }) {
-                Text(stringResource(R.string.capture_open_security))
-            }
-        },
-        dismissButton = { TextButton(onClick = { showGuide = false }) { Text(stringResource(android.R.string.ok)) } },
-    )
+        )
+    }
+    if (showGuide) {
+        AlertDialog(
+            onDismissRequest = { showGuide = false },
+            title = { Text(stringResource(R.string.capture_guide_title)) },
+            text = { Text(stringResource(R.string.capture_guide_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showGuide = false
+                    onOpenSecuritySettings()
+                }) {
+                    Text(stringResource(R.string.capture_open_security))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGuide = false }) { Text(stringResource(android.R.string.ok)) }
+            },
+        )
+    }
     pendingLeaveAdGuardAction?.let { action ->
         AlertDialog(
             onDismissRequest = { pendingLeaveAdGuardAction = null },
@@ -751,7 +789,7 @@ fun GainsTrackerContent(
             Heading(stringResource(R.string.capture_title))
             LazyColumn(
                 Modifier.weight(1f),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
             ) {
                 item {
                     Preference(
@@ -762,7 +800,7 @@ fun GainsTrackerContent(
                             checked = state.enabled,
                             enabled = !state.modeSwitching,
                             onCheckedChange = handleEnabledChange,
-                            colors = FGASwitchColors()
+                            colors = FGASwitchColors(),
                         )
                     }
                 }
@@ -778,14 +816,16 @@ fun GainsTrackerContent(
                                     !state.certExists -> R.string.capture_cert_missing
                                     state.certInstalled -> R.string.capture_cert_installed
                                     else -> R.string.capture_cert_not_installed
-                                }
+                                },
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        if (state.running) Text(
-                            stringResource(R.string.capture_cert_stop_first),
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        if (state.running) {
+                            Text(
+                                stringResource(R.string.capture_cert_stop_first),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                         state.certSavedPath?.let {
                             Text(
                                 stringResource(R.string.capture_cert_exported, it),
@@ -803,7 +843,7 @@ fun GainsTrackerContent(
                                 }
                                 OutlinedButton(
                                     onClick = { confirmRecreate = true },
-                                    enabled = !state.running && !state.certSaving
+                                    enabled = !state.running && !state.certSaving,
                                 ) {
                                     Text(stringResource(R.string.capture_cert_create_new))
                                 }
@@ -914,31 +954,37 @@ fun GainsTrackerContent(
                             CaptureConnectionMode.Vpn -> {
                                 Text(
                                     stringResource(
-                                        if (state.running) R.string.capture_vpn_running
-                                            else R.string.capture_vpn_stopped
+                                        if (state.running) {
+                                            R.string.capture_vpn_running
+                                        } else {
+                                            R.string.capture_vpn_stopped
+                                        },
                                     ),
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
-                                if (!state.running) state.stopReason?.let {
-                                    Text(
-                                        stringResource(
-                                            when (it) {
-                                                CaptureStopReason.User -> R.string.capture_stop_user
-                                                CaptureStopReason.Service -> R.string.capture_stop_service
-                                                CaptureStopReason.Revoked -> R.string.capture_stop_revoked
-                                                CaptureStopReason.Error -> R.string.capture_stop_error
-                                                CaptureStopReason.Unsupported -> R.string.capture_stop_error
-                                            }
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                if (!state.running) {
+                                    state.stopReason?.let {
+                                        Text(
+                                            stringResource(
+                                                when (it) {
+                                                    CaptureStopReason.User -> R.string.capture_stop_user
+                                                    CaptureStopReason.Service -> R.string.capture_stop_service
+                                                    CaptureStopReason.Revoked -> R.string.capture_stop_revoked
+                                                    CaptureStopReason.Error -> R.string.capture_stop_error
+                                                    CaptureStopReason.Unsupported -> R.string.capture_stop_error
+                                                },
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
 
                         if (state.connectionMode != CaptureConnectionMode.Root &&
-                            state.proxyStatus.rootCleanupRetrying) {
+                            state.proxyStatus.rootCleanupRetrying
+                        ) {
                             Text(
                                 text = stringResource(R.string.capture_root_cleanup_retry_warning),
                                 style = MaterialTheme.typography.bodySmall,
@@ -948,45 +994,57 @@ fun GainsTrackerContent(
 
                         val showTlsWarning = state.tlsFailures > 0 &&
                             (state.running || state.connectionMode == CaptureConnectionMode.AdGuard)
-                        if (showTlsWarning) Text(
-                            stringResource(
-                                if (state.connectionMode == CaptureConnectionMode.AdGuard) {
-                                    R.string.capture_adguard_tls_warning
-                                } else {
-                                    R.string.capture_tls_warning
-                                },
-                                state.tlsFailures,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                        if (state.connectionMode == CaptureConnectionMode.AdGuard &&
-                            state.proxyStatus.upstreamFailureCount > 0) {
+                        if (showTlsWarning) {
                             Text(
                                 stringResource(
-                                    R.string.capture_adguard_upstream_warning,
-                                    state.proxyStatus.upstreamFailureCount
+                                    if (state.connectionMode == CaptureConnectionMode.AdGuard) {
+                                        R.string.capture_adguard_tls_warning
+                                    } else {
+                                        R.string.capture_tls_warning
+                                    },
+                                    state.tlsFailures,
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
-                        if (state.running && state.droppedCount > 0 && state.lastDroppedPath != null) Text(
-                            stringResource(R.string.capture_dropped_warning, state.droppedCount, state.lastDroppedPath),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                        if (state.running) state.engineUnavailable?.let { engine ->
+                        if (state.connectionMode == CaptureConnectionMode.AdGuard &&
+                            state.proxyStatus.upstreamFailureCount > 0
+                        ) {
                             Text(
-                                when (engine) {
-                                    CaptureEngineUnavailable.NotPackaged ->
-                                        stringResource(R.string.capture_engine_not_packaged)
-                                    is CaptureEngineUnavailable.LoadFailed ->
-                                        stringResource(R.string.capture_engine_load_failed, engine.message)
-                                },
+                                stringResource(
+                                    R.string.capture_adguard_upstream_warning,
+                                    state.proxyStatus.upstreamFailureCount,
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
+                        }
+                        if (state.running && state.droppedCount > 0 && state.lastDroppedPath != null) {
+                            Text(
+                                stringResource(
+                                    R.string.capture_dropped_warning,
+                                    state.droppedCount,
+                                    state.lastDroppedPath,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        if (state.running) {
+                            state.engineUnavailable?.let { engine ->
+                                Text(
+                                    when (engine) {
+                                        CaptureEngineUnavailable.NotPackaged ->
+                                            stringResource(R.string.capture_engine_not_packaged)
+
+                                        is CaptureEngineUnavailable.LoadFailed ->
+                                            stringResource(R.string.capture_engine_load_failed, engine.message)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                         }
 
                         val isProxyMode = state.connectionMode == CaptureConnectionMode.AdGuard ||
@@ -999,15 +1057,15 @@ fun GainsTrackerContent(
                                             R.string.capture_proxy_notification_action_stop
                                         } else {
                                             R.string.capture_vpn_stop
-                                        }
-                                    )
+                                        },
+                                    ),
                                 )
                             }
                         } else {
                             Button(
                                 onClick = onStart,
                                 enabled =
-                                    state.enabled && state.certExists && !state.certSaving && !state.modeSwitching,
+                                state.enabled && state.certExists && !state.certSaving && !state.modeSwitching,
                             ) {
                                 Text(
                                     stringResource(
@@ -1015,8 +1073,8 @@ fun GainsTrackerContent(
                                             R.string.capture_proxy_notification_action_start
                                         } else {
                                             R.string.capture_vpn_start
-                                        }
-                                    )
+                                        },
+                                    ),
                                 )
                             }
                         }
@@ -1031,7 +1089,7 @@ fun GainsTrackerContent(
                         androidx.compose.material3.Switch(
                             checked = state.stopWithService,
                             onCheckedChange = onStopWithService,
-                            colors = FGASwitchColors()
+                            colors = FGASwitchColors(),
                         )
                     }
                 }
@@ -1057,10 +1115,7 @@ private enum class LeaveAdGuardAction {
 }
 
 @Composable
-private fun RootCaptureCard(
-    state: GainsTrackerUiState,
-    onApplyPort: (Int) -> Unit,
-) {
+private fun RootCaptureCard(state: GainsTrackerUiState, onApplyPort: (Int) -> Unit) {
     val keyboard = LocalSoftwareKeyboardController.current
     var portText by rememberSaveable(state.proxyPort) { mutableStateOf(state.proxyPort.toString()) }
     var portInvalid by remember { mutableStateOf(false) }
@@ -1111,7 +1166,7 @@ private fun RootCaptureCard(
                         R.string.capture_root_watchdog_active
                     } else {
                         R.string.capture_root_watchdog_inactive
-                    }
+                    },
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1351,12 +1406,18 @@ private fun AdGuardProxyCard(
             }
             Text(
                 text = stringResource(
-                    if (batteryExcluded) R.string.capture_adguard_battery_excluded
-                    else R.string.capture_adguard_battery_not_excluded
+                    if (batteryExcluded) {
+                        R.string.capture_adguard_battery_excluded
+                    } else {
+                        R.string.capture_adguard_battery_not_excluded
+                    },
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (batteryExcluded) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.error,
+                color = if (batteryExcluded) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
             )
             if (!batteryExcluded) {
                 OutlinedButton(onClick = { requestBatteryExclusion(batteryContext) }) {
@@ -1406,7 +1467,7 @@ private fun AdGuardProxyCard(
                     Switch(
                         checked = state.adGuardAutoSwitch,
                         onCheckedChange = onAdGuardAutoSwitch,
-                        colors = FGASwitchColors()
+                        colors = FGASwitchColors(),
                     )
                 }
                 OutlinedTextField(
@@ -1418,7 +1479,7 @@ private fun AdGuardProxyCard(
                     },
                     singleLine = true,
                     visualTransformation =
-                        if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Done,
@@ -1428,10 +1489,13 @@ private fun AdGuardProxyCard(
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             Icon(
                                 imageVector =
-                                    if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                                 contentDescription = stringResource(
-                                    if (passwordVisible) R.string.capture_adguard_automation_password_hide
-                                    else R.string.capture_adguard_automation_password_show
+                                    if (passwordVisible) {
+                                        R.string.capture_adguard_automation_password_hide
+                                    } else {
+                                        R.string.capture_adguard_automation_password_show
+                                    },
                                 ),
                             )
                         }
@@ -1445,11 +1509,10 @@ private fun AdGuardProxyCard(
 
 private const val PROXY_HOST = "127.0.0.1"
 
-private fun isIgnoringBatteryOptimizations(context: android.content.Context): Boolean =
-    runCatching {
-        context.getSystemService(PowerManager::class.java)
-            ?.isIgnoringBatteryOptimizations(context.packageName) == true
-    }.getOrDefault(false)
+private fun isIgnoringBatteryOptimizations(context: android.content.Context): Boolean = runCatching {
+    context.getSystemService(PowerManager::class.java)
+        ?.isIgnoringBatteryOptimizations(context.packageName) == true
+}.getOrDefault(false)
 
 private fun requestBatteryExclusion(context: android.content.Context) {
     val request = Intent(
@@ -1461,7 +1524,7 @@ private fun requestBatteryExclusion(context: android.content.Context) {
     } catch (_: ActivityNotFoundException) {
         runCatching {
             context.startActivity(
-                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
     }

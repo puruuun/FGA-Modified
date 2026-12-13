@@ -21,24 +21,26 @@ data class GitHubUpdate(val version: String, val releaseUrl: String)
 class GitHubUpdateChecker @Inject constructor() {
     suspend fun findUpdate(installedVersion: String, beta: Boolean = false): GitHubUpdate? =
         withContext(Dispatchers.IO) {
-        val connection = URL(if (beta) BETA_RELEASES_API else LATEST_RELEASE_API).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 5_000
-            connection.readTimeout = 5_000
-            connection.instanceFollowRedirects = false
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
-            connection.setRequestProperty("User-Agent", "FGA-mod-update-check")
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("GitHub release check returned HTTP ${connection.responseCode}")
+            val connection = URL(
+                if (beta) BETA_RELEASES_API else LATEST_RELEASE_API,
+            ).openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = 5_000
+                connection.readTimeout = 5_000
+                connection.instanceFollowRedirects = false
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("User-Agent", "FGA-mod-update-check")
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                    throw IOException("GitHub release check returned HTTP ${connection.responseCode}")
+                }
+                val json = connection.inputStream.bufferedReader(Charsets.UTF_8).use {
+                    it.readTextLimited()
+                }
+                if (beta) newerBetaRelease(json, installedVersion) else newerRelease(json, installedVersion)
+            } finally {
+                connection.disconnect()
             }
-            val json = connection.inputStream.bufferedReader(Charsets.UTF_8).use {
-                it.readTextLimited()
-            }
-            if (beta) newerBetaRelease(json, installedVersion) else newerRelease(json, installedVersion)
-        } finally {
-            connection.disconnect()
         }
-    }
 
     private fun java.io.Reader.readTextLimited(): String {
         val text = StringBuilder()
@@ -74,7 +76,10 @@ class GitHubUpdateChecker @Inject constructor() {
                 runCatching {
                     val release = item.jsonObject
                     if (release["draft"]?.jsonPrimitive?.booleanOrNull != false ||
-                        release["prerelease"]?.jsonPrimitive?.booleanOrNull != true) return@mapNotNull null
+                        release["prerelease"]?.jsonPrimitive?.booleanOrNull != true
+                    ) {
+                        return@mapNotNull null
+                    }
                     val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                     if (!isNewerBeta(tag, installedVersion)) return@mapNotNull null
                     val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
@@ -116,7 +121,10 @@ class GitHubUpdateChecker @Inject constructor() {
             return runCatching {
                 val release = Json.parseToJsonElement(json).jsonObject
                 if (release["draft"]?.jsonPrimitive?.booleanOrNull != false ||
-                    release["prerelease"]?.jsonPrimitive?.booleanOrNull != false) return null
+                    release["prerelease"]?.jsonPrimitive?.booleanOrNull != false
+                ) {
+                    return null
+                }
                 val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return null
                 if (!isNewer(tag, installedVersion)) return null
                 val version = tag.removePrefix("v")
