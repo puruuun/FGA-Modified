@@ -60,7 +60,8 @@ internal class DashboardUiFixture {
             "birthday":"PRIVATE-BIRTHDAY","message":"PRIVATE-MESSAGE"}]""",
         "tblUserGame" to """[{"createdAt":1700000000,"friendPoint":123456}]""",
         "userItem" to """[{"itemId":16,"num":6},{"itemId":100,"num":50},{"itemId":101,"num":23},{"itemId":104,"num":10},
-            {"itemId":102,"num":9},{"itemId":103,"num":8},{"itemId":6510,"num":60},{"itemId":6001,"num":40},{"itemId":999,"num":1}]""",
+            {"itemId":102,"num":9},{"itemId":103,"num":8},{"itemId":6510,"num":60},""" +
+            """{"itemId":6001,"num":40},{"itemId":999,"num":1}]""",
         "userSvt" to """[{"svtId":1},{"svtId":2},{"svtId":9400010},{"svtId":999}]""",
         "userSvtCollection" to (1..35).joinToString(",", "[", "]") {
             """{"svtId":$it,"status":2,"friendshipRank":${if (it == 1) 15 else 10},"friendship":${10000 - it},"treasureDeviceLv1":5,"skillLv1":10,"skillLv2":10,"skillLv3":9,"maxLv":120}"""

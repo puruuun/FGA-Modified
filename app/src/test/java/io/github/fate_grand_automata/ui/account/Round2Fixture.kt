@@ -62,7 +62,8 @@ internal class Round2Fixture(val withCatalog: Boolean = true) {
             "qp":123456789,"mana":500,"rarePri":20,"svtKeep":900,"svtEquipKeep":700,"commandSpellRecoverAt":1999999999}]""",
         "tblUserGame" to """[{"createdAt":1700000000,"friendPoint":123456}]""",
         "userItem" to """[{"itemId":16,"num":6},{"itemId":100,"num":50},{"itemId":101,"num":23},{"itemId":104,"num":10},
-            {"itemId":102,"num":9},{"itemId":103,"num":8},{"itemId":6510,"num":60},{"itemId":6001,"num":40},{"itemId":94000001,"num":3},{"itemId":7999,"num":5}]""",
+            {"itemId":102,"num":9},{"itemId":103,"num":8},{"itemId":6510,"num":60},{"itemId":6001,"num":40},""" +
+            """{"itemId":94000001,"num":3},{"itemId":7999,"num":5}]""",
         "userSvt" to (1L..70L).filter(::owns).joinToString(",", "[", "]") {
             """{"id":$it,"svtId":$it,"lv":${40 + it},"treasureDeviceLv1":${np(
                 it,
