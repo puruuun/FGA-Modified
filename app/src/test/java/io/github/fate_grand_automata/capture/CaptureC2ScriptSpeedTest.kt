@@ -20,11 +20,13 @@ class CaptureC2ScriptSpeedTest {
     private val calls = listOf("outsideScriptStart", "startRun", "finishRun")
 
     private fun login() = """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}],"cache":{"replaced":{""" +
-        """"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,"actRecoverAt":1800000000}],""" +
+        """"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,""" +
+            """"actRecoverAt":1800000000}],""" +
         """"tblUserGame":[{"userId":"7001","friendPoint":5000,"createdAt":5,"flag":0}],""" +
         """"userItem":[{"userId":"7001","itemId":100,"num":10}],"userSvt":[""" +
         (1..servants).joinToString(",") {
-            """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":${it % 120},"exp":${it * 37},"limitCount":4,""" +
+            """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":${it % 120},""" +
+                """"exp":${it * 37},"limitCount":4,""" +
                 """"skillLv1":10,"skillLv2":9,"skillLv3":8,"treasureDeviceLv1":1,"hp":${1000 + it},"atk":${900 + it},"createdAt":1700000000}"""
         } +
         """]},"serverTime":1800000000}}"""
@@ -35,12 +37,14 @@ class CaptureC2ScriptSpeedTest {
 
     private fun battleResult(n: Long): String {
         val deck = (1..6).toList()
-        return """{"response":[{"nid":"battle_result","resCode":"00","success":{"battleResult":1,"phaseClearQp":1500,""" +
+        return """{"response":[{"nid":"battle_result","resCode":"00","success":{"battleResult":1,""" +
+            """"phaseClearQp":1500,""" +
             """"firstClearRewardQp":0,"resultDropInfos":[""" +
             (1..dropRows).joinToString(",") {
                 """{"type":1,"objectId":${6500 + it},"num":${1 + it % 3},"limitCount":0,"lv":0,"rarity":0,"isRare":false,"originalNum":1}"""
             } +
-            """],"oldUserGame":[{"userId":"7001","name":"Probe","lv":150,"exp":1000000,"qp":1000,"actMax":140,"actRecoverAt":1800000000}],""" +
+            """],"oldUserGame":[{"userId":"7001","name":"Probe","lv":150,"exp":1000000,"qp":1000,""" +
+                """"actMax":140,"actRecoverAt":1800000000}],""" +
             """"oldUserSvtCollection":[""" +
             deck.joinToString(",") { """{"userId":"7001","svtId":${100100 + it % 400},"friendship":${1000 * (it % 7)},"friendshipRank":5,"status":1}""" } +
             """],"oldUserSvt":[""" +
@@ -51,7 +55,8 @@ class CaptureC2ScriptSpeedTest {
             }.joinToString(",") +
             """]}}}],"cache":{"updated":{"userItem":[""" +
             (1..dropRows).joinToString(",") { """{"userId":"7001","itemId":${6500 + it},"num":${it * 3 + n}}""" } +
-            """],"userQuest":[{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":10,"challengeNum":10,"isEternalOpen":false,"keyCountRemain":0}],""" +
+            """],"userQuest":[{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":10,""" +
+                """"challengeNum":10,"isEternalOpen":false,"keyCountRemain":0}],""" +
             """"userGame":[{"userId":"7001","name":"Probe","lv":150,"exp":$n,"qp":2500,"actMax":140,"actRecoverAt":1800000300}]},"serverTime":1800000000}}"""
     }
 

@@ -322,7 +322,8 @@ internal object OutsideCorpus {
 
     fun periodFileCases(): List<Pair<String, String>> {
         val p = """{"accountId":"7001","startedAt":$T"""
-        val base = """"userGame":[{"userId":"7001","name":"Old Master","qp":9}],"tblUserGame":[{"friendPoint":5}],"userItem":[{"itemId":100,"num":3}]"""
+        val base = """"userGame":[{"userId":"7001","name":"Old Master","qp":9}],"tblUserGame":[{"friendPoint":5}],""" +
+            """"userItem":[{"itemId":100,"num":3}]"""
         return listOf(
             "modern" to """{"id":"period-1","period":$p,"endedAt":${T + 9},"sources":[{"source":{"group":"Login"},"delta":{"friendPoint":30}},
                 {"source":{"group":"Shop","script":true},"delta":{"items":{"100":-1},"qp":-5},"fruitUsed":{"100":1,"101":0,"102":0,"104":0}},
@@ -354,12 +355,14 @@ internal object OutsideCorpus {
             "unknown-delta-key" to """{"id":"period-x","period":$p,"total":{"extra":1}}}""",
             "unknown-login-key" to """{"id":"period-x","period":$p,"logins":[{"extra":1}]}}""",
             "unknown-top-servant-key" to """{"id":"period-x","period":$p,"logins":[{"normal":{"svtId":1,"friendPoint":2,"x":3}}]}}""",
-            "top-servant-without-friend-point" to """{"id":"period-x","period":$p,"logins":[{"normal":{"svtId":1}}]}}""",
+            "top-servant-without-friend-point" to """{"id":"period-x","period":$p,""" +
+                """"logins":[{"normal":{"svtId":1}}]}}""",
             "group-is-a-number" to """{"id":"period-x","period":$p,"sources":[{"source":{"group":3},"delta":{}}]}}""",
             "group-is-null" to """{"id":"period-x","period":$p,"sources":[{"source":{"group":null},"delta":{}}]}}""",
             "group-is-missing" to """{"id":"period-x","period":$p,"sources":[{"source":{},"delta":{}}]}}""",
             "delta-is-missing" to """{"id":"period-x","period":$p,"sources":[{"source":{"group":"Shop"}}]}}""",
-            "delta-is-null" to """{"id":"period-x","period":$p,"sources":[{"source":{"group":"Shop"},"delta":null}]}}""",
+            "delta-is-null" to """{"id":"period-x","period":$p,"sources":[{"source":{"group":"Shop"},""" +
+                """"delta":null}]}}""",
             "logins-is-null" to """{"id":"period-x","period":$p,"logins":null}}""",
             "id-is-missing" to """{"period":$p}}""",
             "id-is-a-number" to """{"id":5,"period":$p}}""",

@@ -31,7 +31,8 @@ internal object OldFilesCases {
         userGameRows: String? = null,
     ): String {
         val id = userId?.let { "\"userId\":\"$it\"," }.orEmpty()
-        val game = userGameRows ?: """[{$id"name":"$name","lv":90,"qp":777,"actMax":142,"actRecoverAt":${NOW + 600},"friendPoint":12}]"""
+        val game = userGameRows ?: """[{$id"name":"$name","lv":90,"qp":777,"actMax":142,"actRecoverAt":${NOW + 600},""" +
+            """"friendPoint":12}]"""
         val tables = linkedMapOf(
             "userGame" to game,
             "userItem" to """[{"userId":"$userId","itemId":100,"num":5},{"userId":"$userId","itemId":16,"num":30}]""",
@@ -68,7 +69,9 @@ internal object OldFilesCases {
     ): String {
         val loginPart = logins?.let { ""","logins":$it""" }.orEmpty()
         val baselinePart = baseline?.let { ""","resourceBaseline":$it,"baselineTime":$baselineTime""" }.orEmpty()
-        return """{"id":"$pendingId","period":{"accountId":"$id","startedAt":${LAST + 100},"endedAt":${LAST + 200},"sources":$sources,"total":$total,"fruitUsed":$fruit$loginPart$extra}$baselinePart}"""
+        return """{"id":"$pendingId","period":{"accountId":"$id","startedAt":${LAST + 100},""" +
+            """"endedAt":${LAST + 200},"sources":$sources,"total":$total,""" +
+            """"fruitUsed":$fruit$loginPart$extra}$baselinePart}"""
     }
 
     private val SHOP = """{"source":{"group":"Shop"},"delta":{"items":{"100":-2},"qp":-100},"fruitUsed":{"100":2}}"""
@@ -96,8 +99,10 @@ internal object OldFilesCases {
             "otherUserGame" to """[{"userId":"1"}]""", "userFollower" to """[{"userId":"2"}]""", "userRecommendFollower" to """[{"userId":"3"}]"""))))
         case("folder-without-summary-one-other-player-table", "folder without summary; other player tables",
             *folder("7001", state = state("7001", extraTables = listOf("userFollower" to """[]"""))))
-        case("folder-without-summary-unreadable-state", "folder without summary; unreadable state", *folder("7001", state = "{broken"))
-        case("folder-without-summary-missing-state", "folder without summary; unreadable state", *folder("7001", state = null, account = """{"server":"JP"}"""))
+        case("folder-without-summary-unreadable-state", "folder without summary; " +
+            "unreadable state", *folder("7001", state = "{broken"))
+        case("folder-without-summary-missing-state", "folder without summary; " +
+            "unreadable state", *folder("7001", state = null, account = """{"server":"JP"}"""))
         case("folder-without-summary-unknown-top-level-key", "unknown key",
             *folder("7001", state = state("7001").replaceFirst("{\"tables\"", "{\"extra\":1,\"tables\"")))
         case("folder-without-summary-id-differs-from-folder-name", "id differs", *folder("7001", state = state("7009")))
@@ -120,7 +125,11 @@ internal object OldFilesCases {
         case("folder-account-json-unreadable-falls-back-to-kr", "account.json unreadable",
             *folder("7001", account = "{", summary = summaryJson("7001")))
         case("folder-summary-without-optional-fields", "summary old",
-            *folder("7001", summary = """{"userId":"7001","summary":{"masterName":"Old","level":1,"ap":0,"apMax":0,"carryOverActPoint":0,"stone":0,"freeStone":0,"chargeStone":0,"fragments":0,"goldenApples":0,"silverApples":0,"bronzeApples":0,"copperApples":0,"bronzeSaplings":0,"tickets":0,"manaPrisms":0,"rarePrisms":0,"qp":0,"snapshotTime":1,"lastUpdateTime":2}}"""))
+            *folder("7001", summary = """{"userId":"7001","summary":{"masterName":"Old","level":1,"ap":0,"apMax":0,""" +
+                """"carryOverActPoint":0,"stone":0,"freeStone":0,"chargeStone":0,"fragments":0,""" +
+                """"goldenApples":0,"silverApples":0,"bronzeApples":0,"copperApples":0,""" +
+                """"bronzeSaplings":0,"tickets":0,"manaPrisms":0,"rarePrisms":0,"qp":0,""" +
+                """"snapshotTime":1,"lastUpdateTime":2}}"""))
 
         case("markers-current-and-per-server", "current markers",
             *folder("7001", account = """{"server":"KR"}""", summary = summaryJson("7001", last = LAST)),
@@ -135,32 +144,43 @@ internal object OldFilesCases {
             *folder("7001", account = """{"server":"JP"}""", summary = summaryJson("7001")), "accounts/current-KR" to "7001")
 
         val shopPeriod = period("7001", sources = "[$SHOP]", total = """{"items":{"100":-2},"qp":-100}""", fruit = """{"100":2}""")
-        case("period-without-logins-and-script-fields", "period file without logins; entry without script",
+        case("period-without-logins-and-script-fields", "period file without logins; " +
+            "entry without script",
             *folder("7001", summary = summaryJson("7001"), periodText = shopPeriod))
         case("period-with-logins", "period file with logins",
             *folder("7001", summary = summaryJson("7001"), periodText = period("7001", sources = """[{"source":{"group":"Login","script":false},"delta":{"friendPoint":15}}]""",
-                total = """{"friendPoint":15}""", logins = """[{"at":${LAST + 150},"friend":10,"follow":5,"normal":{"svtId":100100,"friendPoint":3}}]""")))
+                total = """{"friendPoint":15}""", logins = """[{"at":${LAST + 150},"friend":10,"follow":5,"normal":{"svtId":100100,""" +
+                    """"friendPoint":3}}]""")))
         case("period-duplicated-source", "duplicated source",
             *folder("7001", summary = summaryJson("7001"), periodText = period("7001",
-                sources = """[{"source":{"group":"Shop"},"delta":{"items":{"100":-2}},"fruitUsed":{"100":2}},{"source":{"group":"Shop"},"delta":{"items":{"100":-1,"101":3},"qp":5},"fruitUsed":{"100":1,"101":0}}]""",
+                sources = """[{"source":{"group":"Shop"},"delta":{"items":{"100":-2}},"fruitUsed":{"100":2}},""" +
+                    """{"source":{"group":"Shop"},"delta":{"items":{"100":-1,"101":3},"qp":5},""" +
+                    """"fruitUsed":{"100":1,"101":0}}]""",
                 total = """{"items":{"100":-3,"101":3},"qp":-95}""")))
         case("period-unknown-source-name-reads-as-other", "unknown source name",
             *folder("7001", summary = summaryJson("7001"), periodText = period("7001",
-                sources = """[{"source":{"group":"Gizmo"},"delta":{"mana":4}},{"source":{"group":"Widget"},"delta":{"mana":6}}]""", total = """{"mana":10}""")))
+                sources = """[{"source":{"group":"Gizmo"},"delta":{"mana":4}},{"source":{"group":"Widget"},""" +
+                    """"delta":{"mana":6}}]""", total = """{"mana":10}""")))
         case("period-unknown-source-name-with-path", "unknown source name",
             *folder("7001", summary = summaryJson("7001"), periodText = period("7001",
-                sources = """[{"source":{"group":"Gizmo","path":"a/b"},"delta":{"mana":4}},{"source":{"group":"Other","path":"a/b"},"delta":{"mana":6}}]""", total = """{"mana":10}""")))
+                sources = """[{"source":{"group":"Gizmo","path":"a/b"},"delta":{"mana":4}},""" +
+                    """{"source":{"group":"Other","path":"a/b"},"delta":{"mana":6}}]""", total = """{"mana":10}""")))
         case("period-entry-with-script-flag", "entry with script",
             *folder("7001", summary = summaryJson("7001"), periodText = period("7001",
-                sources = """[{"source":{"group":"Shop","script":true},"delta":{"qp":-5}},{"source":{"group":"Shop"},"delta":{"qp":-6}}]""", total = """{"qp":-11}""")))
+                sources = """[{"source":{"group":"Shop","script":true},"delta":{"qp":-5}},""" +
+                    """{"source":{"group":"Shop"},"delta":{"qp":-6}}]""", total = """{"qp":-11}""")))
         case("period-empty-delta-period-is-not-published", "empty period",
             *folder("7001", summary = summaryJson("7001"), periodText = period("7001", sources = """[{"source":{"group":"Shop"},"delta":{}}]""")))
         case("period-checkpoint-without-card-tables", "old checkpoint without card tables",
             *folder("7001", summary = summaryJson("7001"), periodText = period("7001", sources = "[$SHOP]", total = """{"items":{"100":-2}}""",
-                baseline = """{"userGame":[{"userId":"7001","name":"Baseline Master","qp":9}],"userItem":[{"userId":"7001","itemId":100,"num":2}]}""")))
+                baseline = """{"userGame":[{"userId":"7001","name":"Baseline Master","qp":9}],""" +
+                    """"userItem":[{"userId":"7001","itemId":100,"num":2}]}""")))
         case("period-checkpoint-with-card-tables", "checkpoint with card tables; table order",
             *folder("7001", summary = summaryJson("7001"), periodText = period("7001", sources = "[$SHOP]", total = """{"items":{"100":-2}}""",
-                baseline = """{"userSvt":[{"userId":"7001","id":1,"svtId":100100,"lv":99}],"userItem":[{"userId":"7001","itemId":100,"num":2}],"userGame":[{"userId":"7001","name":"Baseline Master","qp":9}],"userCommandCode":[]}""")))
+                baseline = """{"userSvt":[{"userId":"7001","id":1,"svtId":100100,"lv":99}],""" +
+                    """"userItem":[{"userId":"7001","itemId":100,"num":2}],""" +
+                    """"userGame":[{"userId":"7001","name":"Baseline Master","qp":9}],""" +
+                    """"userCommandCode":[]}""")))
         case("period-checkpoint-older-than-the-summary-is-not-restored", "baseline time",
             *folder("7001", summary = summaryJson("7001"), periodText = period("7001", sources = "[$SHOP]",
                 baseline = """{"userGame":[{"userId":"7001","name":"Baseline Master"}]}""", baselineTime = LAST - 1)))
@@ -169,7 +189,9 @@ internal object OldFilesCases {
                 baseline = """{"userGame":[{"userId":"7001","name":"Baseline Master"}]}""", baselineTime = LAST)))
         case("period-checkpoint-with-a-non-resource-table", "baseline tables",
             *folder("7001", summary = summaryJson("7001"), periodText = period("7001", sources = "[$SHOP]",
-                baseline = """{"userGame":[{"userId":"7001","name":"Baseline Master"}],"userSvtCollection":[{"svtId":1}],"tblUserGame":[{"userId":"7001","friendPoint":3}]}""")))
+                baseline = """{"userGame":[{"userId":"7001","name":"Baseline Master"}],""" +
+                    """"userSvtCollection":[{"svtId":1}],"tblUserGame":[{"userId":"7001",""" +
+                    """"friendPoint":3}]}""")))
         case("period-checkpoint-without-state-file", "baseline without state",
             *folder("7001", state = null, summary = summaryJson("7001"), periodText = period("7001", sources = "[$SHOP]",
                 baseline = """{"userGame":[{"userId":"7001","name":"Baseline Master"}]}""")))
@@ -321,8 +343,10 @@ class CaptureC2OldFilesCorpusTest {
     @Test fun everyOldFormatInTheDesignHasACase() {
         val covers = OldFilesCases.all.map { it.covers }.toSet()
         for (needed in listOf(
-            "folder without summary", "folder without summary; other player tables", "folder without summary; unreadable state",
-            "id differs", "single account id", "unsafe folder", "friends before grand fields", "period file without logins; entry without script", "duplicated source",
+            "folder without summary", "folder without summary; other player tables", "folder without summary; " +
+                "unreadable state",
+            "id differs", "single account id", "unsafe folder", "friends before grand fields", "period file without logins; " +
+                "entry without script", "duplicated source",
             "unknown source name", "old checkpoint without card tables", "unknown key",
         )) assertTrue(needed in covers, needed)
     }

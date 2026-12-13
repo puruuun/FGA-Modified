@@ -135,7 +135,8 @@ class CaptureEngineFastReplyTest {
     }
 
     @Test fun aNullHandOverBesideAPublishListFailsLikeTheExactPath() {
-        val reply = """{"schema":1,"failure":null,"periodIdUsed":false,"effects":[{"handOver":null,"publish":[]}]}""".toByteArray()
+        val reply = ("""{"schema":1,"failure":null,"periodIdUsed":false,"effects":[{"handOver":null,""" +
+            """"publish":[]}]}""").toByteArray()
         assertEquals("RustCaptureFailure: the capture engine's reply has a bad entry", outcomeOn(true, reply))
         assertEquals(outcomeOn(true, reply), outcomeOn(false, reply))
     }

@@ -25,16 +25,19 @@ class CaptureC2OutsideSpeedTest {
     private val servants = 26_500
 
     private fun login(grant: Int) = """{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":$grant}}],"cache":{"replaced":{""" +
-        """"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,"actRecoverAt":1800000000}],""" +
+        """"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,""" +
+            """"actRecoverAt":1800000000}],""" +
         """"tblUserGame":[{"userId":"7001","friendPoint":5000,"createdAt":5,"flag":0}],""" +
         """"userItem":[{"userId":"7001","itemId":100,"num":10}],"userSvt":[""" +
         (1..servants).joinToString(",") {
-            """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":${it % 120},"exp":${it * 37},"limitCount":4,""" +
+            """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":${it % 120},""" +
+                """"exp":${it * 37},"limitCount":4,""" +
                 """"skillLv1":10,"skillLv2":9,"skillLv3":8,"treasureDeviceLv1":1,"hp":${1000 + it},"atk":${900 + it},"createdAt":1700000000}"""
         } +
         """]},"serverTime":1800000000}}"""
 
-    private val item = """{"response":[{"nid":"item_use","resCode":"00","success":{}}],"cache":{"updated":{"userItem":[{"userId":"7001","itemId":100,"num":9}]}}}"""
+    private val item = """{"response":[{"nid":"item_use","resCode":"00","success":{}}],""" +
+        """"cache":{"updated":{"userItem":[{"userId":"7001","itemId":100,"num":9}]}}}"""
 
     private val card = """{"response":[{"nid":"gacha_draw","resCode":"00","success":{}}],"cache":{"updated":{"userSvt":[""" +
         """{"userId":"7001","id":99999,"svtId":100100,"lv":1,"exp":0,"limitCount":0,"createdAt":1800000000}]}}}"""

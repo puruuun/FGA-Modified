@@ -821,7 +821,8 @@ abstract class CheckRustKeepRules : DefaultTask() {
         val renamed = wanted.keys.filterNot { "$it -> $it:" in classLines }
         if (missing.isNotEmpty() || renamed.isNotEmpty()) {
             throw GradleException(
-                "R8 did not keep RustSensing, RustCapture and RustCaptureEngine for JNI (check app/proguard-rust.pro). " +
+                "R8 did not keep RustSensing, RustCapture and RustCaptureEngine for JNI " +
+                    "(check app/proguard-rust.pro). " +
                     "Missing from ${seeds.path}: $missing" +
                     (
                         if (renamed.isNotEmpty()) {

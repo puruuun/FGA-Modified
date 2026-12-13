@@ -112,7 +112,8 @@ class CaptureEngineConcurrencyTest {
             val status = engine.status()
             fun number(key: String) = (status[key] as JsonPrimitive).longOrNull
             println("C2-5b CONCURRENCY responses=${responses.size * 4} calls=${calls.get()} onDisk=${callsOnDisk.get()} " +
-                "failures=${failures.size} parseUnderLock=${parseUnderLock.get()} diskMismatch=${diskOffThread.get()} " +
+                "failures=${failures.size} parseUnderLock=${parseUnderLock.get()} " +
+                    "diskMismatch=${diskOffThread.get()} " +
                 "handles=${number("handles")} waitingBytes=${number("waitingBytes")} accounts=${CaptureTracker.accountSummaries(0).size}")
             failures.forEach { it.printStackTrace() }
             assertEquals(emptyList(), failures)

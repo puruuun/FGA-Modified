@@ -82,7 +82,8 @@ internal object BattleCorpusCases {
 
     private const val DECK = """[{"id":1,"svtId":10,"userSvtId":1},{"id":2,"svtId":20,"userSvtId":2},
         {"id":3,"svtId":30,"userSvtId":3,"isFollowerSvt":true},{"id":4,"svtId":40,"userSvtId":4,"npcFollowerSvtId":99}]"""
-    private const val JP_DECK = """[{"id":1,"svtId":10,"userSvtId":1},{"id":3,"svtId":30,"userSvtId":3,"followerType":1}]"""
+    private const val JP_DECK = """[{"id":1,"svtId":10,"userSvtId":1},{"id":3,"svtId":30,"userSvtId":3,""" +
+        """"followerType":1}]"""
 
     private fun deckResult(old: String, new: String, deck: String = DECK) =
         result("""{"myDeck":{"svts":$deck},"oldUserSvtCollection":$old}""", """{"userSvtCollection":$new}""")
@@ -423,7 +424,8 @@ internal object BattleCorpusCases {
             "setupNone" to """{"cache":{"updated":{"userBattle":[{"id":2}]}}}""",
             "setupOrder" to """{"cache":{"updated":{"userQuest":[1,{"questId":9}],"battle":[{"id":1}],"userBattle":[{"questId":66},{"questId":67}]}}}""",
             "setupBattle" to """{"cache":{"updated":{"battle":[{"questId":"44"}],"userBattle":[{"questId":45}]}}}""",
-            "noResult" to """{"response":[{"nid":"battle_result"}],"cache":{"updated":{"userQuest":[{"questId":3}]}}}""",
+            "noResult" to """{"response":[{"nid":"battle_result"}],""" +
+                """"cache":{"updated":{"userQuest":[{"questId":3}]}}}""",
             "drops" to result("""{"phaseClearQp":10,"resultDropInfos":[{"type":2,"objectId":100,"num":1},{"type":2,"objectId":6001,"num":2},{"type":1,"objectId":9,"num":1}],
                 "oldUserSvtCollection":[{"svtId":1,"friendship":10,"friendshipRank":9}],"myDeck":{"svts":[{"svtId":1}]}}""",
                 """{"userSvtCollection":[{"svtId":1,"friendship":30,"friendshipRank":10,"friendshipExceedCount":0}],"userGame":[{"exp":300}]}"""),
@@ -671,7 +673,10 @@ class CaptureC2BattleCorpusTest {
         folder.walkTopDown().filter { it.isFile && it.name != ".gitattributes" }.forEach { assertTrue(it.delete(), it.path) }
         val files = files()
         files.forEach { (path, bytes) -> File(folder, path).also { it.parentFile.mkdirs() }.writeBytes(bytes) }
-        println("C2 BATTLE CORPUS cases=${cases.cases.size} runs=${cases.runs.size} files=${files.size} bytes=${files.values.sumOf { it.size }}")
+        println(
+            "C2 BATTLE CORPUS cases=${cases.cases.size} runs=${cases.runs.size} " +
+                "files=${files.size} bytes=${files.values.sumOf { it.size }}",
+        )
     }
 
     @Test fun corpusMatchesTheKotlinBattleResults() {

@@ -19,13 +19,21 @@ internal object MergeCases {
     const val KR = "https://yfgo-game.netmarble.com/"
     const val JP = "https://game.fate-go.jp/"
 
-    private const val LOGIN_OK = """[{"nid":"login","resCode":"00","success":{"addFriendPoint":10,"addFollowFriendPoint":5,"topAddFriendPointSvt":{"svtId":100100,"friendPoint":3}}}]"""
+    private const val LOGIN_OK = """[{"nid":"login","resCode":"00","success":{"addFriendPoint":10,""" +
+        """"addFollowFriendPoint":5,"topAddFriendPointSvt":{"svtId":100100,""" +
+        """"friendPoint":3}}}]"""
     private const val PREV_LOGIN = """[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}]"""
 
-    private const val GAME = """[{"userId":"7001","name":"Prev Master","lv":100,"qp":5000,"mana":10,"rarePri":2,"freeStone":3,"chargeStone":1,"stone":4,"actMax":142,"actRecoverAt":1800000600,"carryOverActPoint":7,"friendPoint":900}]"""
-    private const val ITEMS = """[{"userId":"7001","itemId":100,"num":5},{"userId":"7001","itemId":101,"num":4},{"userId":"7001","itemId":16,"num":30},{"userId":"7001","itemId":4001,"num":2}]"""
-    private const val SVTS = """[{"userId":"7001","id":5001,"svtId":100100,"lv":80},{"userId":"7001","id":5002,"svtId":100200,"lv":90}]"""
-    private const val BONDS = """[{"userId":"7001","svtId":100100,"friendship":1000,"friendshipRank":5,"friendshipExceedCount":0,"status":1},{"userId":"7001","svtId":100200,"friendship":4000,"friendshipRank":9,"friendshipExceedCount":0,"status":1}]"""
+    private const val GAME = """[{"userId":"7001","name":"Prev Master","lv":100,"qp":5000,"mana":10,"rarePri":2,""" +
+        """"freeStone":3,"chargeStone":1,"stone":4,"actMax":142,"actRecoverAt":1800000600,""" +
+        """"carryOverActPoint":7,"friendPoint":900}]"""
+    private const val ITEMS = """[{"userId":"7001","itemId":100,"num":5},{"userId":"7001","itemId":101,"num":4},""" +
+        """{"userId":"7001","itemId":16,"num":30},{"userId":"7001","itemId":4001,"num":2}]"""
+    private const val SVTS = """[{"userId":"7001","id":5001,"svtId":100100,"lv":80},{"userId":"7001","id":5002,""" +
+        """"svtId":100200,"lv":90}]"""
+    private const val BONDS = """[{"userId":"7001","svtId":100100,"friendship":1000,"friendshipRank":5,""" +
+        """"friendshipExceedCount":0,"status":1},{"userId":"7001","svtId":100200,""" +
+        """"friendship":4000,"friendshipRank":9,"friendshipExceedCount":0,"status":1}]"""
     private const val QUESTS = """[{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":3}]"""
 
     private val BASE = listOf("userGame" to GAME, "userItem" to ITEMS, "userSvt" to SVTS, "userSvtCollection" to BONDS, "userQuest" to QUESTS)
@@ -90,8 +98,10 @@ internal object MergeCases {
         case("routing-unsafe-own-id-is-dropped", emptyList(), "item/use", sections(updated = """"userItem":[{"userId":"../x","itemId":100,"num":3}]"""))
         case("routing-own-id-without-account-is-applied", emptyList(), "item/use", sections(updated = """"userItem":[${item(100, 3)}]"""), previous = null)
         case("ordinary-body-not-an-object-is-refused", emptyList(), "home/top", "[1,2,3]")
-        case("ordinary-updated-userquest-jp", emptyList(), "quest/start", sections(updated = """"userQuest":[{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":4},{"userId":"7001","questId":94000002,"questPhase":1,"clearNum":0}]"""), host = JP)
-        case("ordinary-servant-bond-update", emptyList(), "svt/friendship", sections(updated = """"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":1500,"friendshipRank":6,"friendshipExceedCount":0,"status":1}]"""))
+        case("ordinary-updated-userquest-jp", emptyList(), "quest/start", sections(updated = """"userQuest":[{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":4},""" +
+            """{"userId":"7001","questId":94000002,"questPhase":1,"clearNum":0}]"""), host = JP)
+        case("ordinary-servant-bond-update", emptyList(), "svt/friendship", sections(updated = """"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":1500,""" +
+            """"friendshipRank":6,"friendshipExceedCount":0,"status":1}]"""))
         case("ordinary-table-kinds-by-named-key", listOf(5), "mix/update", sections(
             updated = listOf(
                 """"userSvtCoin":[{"svtId":1,"num":2}]""", """"userSvtVoicePlayed":[{"svtId":1,"voice":2}]""",
@@ -121,8 +131,10 @@ internal object MergeCases {
         ))
         case("q1-other-player-tables-skipped-in-all-sections", listOf(1), "friend/list", sections(
             replaced = """"otherUserGame":[{"userId":"1"}],"userFollower":[{"userId":"2"}],"userRecommendFollower":[{"userId":"3"}],"userItem":[${item(100, 6)}]""",
-            updated = """"otherUserGame":[{"userId":"1"}],"userFollower":[{"userId":"2"}],"userRecommendFollower":[{"userId":"3"}]""",
-            deleted = """"otherUserGame":[{"userId":"1"}],"userFollower":[{"userId":"2"}],"userRecommendFollower":[{"userId":"3"}]""",
+            updated = """"otherUserGame":[{"userId":"1"}],"userFollower":[{"userId":"2"}],""" +
+                """"userRecommendFollower":[{"userId":"3"}]""",
+            deleted = """"otherUserGame":[{"userId":"1"}],"userFollower":[{"userId":"2"}],""" +
+                """"userRecommendFollower":[{"userId":"3"}]""",
         ))
         case("q1-only-other-player-tables-leaves-state-unchanged", listOf(1), "follower/list", sections(
             replaced = """"userFollower":[{"userId":"2"}]""", updated = """"otherUserGame":[{"userId":"1"}]""",
@@ -154,11 +166,13 @@ internal object MergeCases {
 
         case("q5-id-field-null-row-is-not-merged", listOf(5), "mix/update", sections(updated = """"userDeck":[{"id":null,"name":"x"},{"id":2,"name":"y"}]"""),
             previous = state(BASE + ("userDeck" to """[{"id":null,"name":"old"},{"id":1,"name":"a"}]""")))
-        case("q5-suffix-id-keys-are-sorted-and-user-id-excluded", listOf(5), "mix/update", sections(updated = """"userTeam":[{"userId":"7001","zId":1,"aId":2,"x":9},{"userId":"7001","aId":2,"zId":3,"x":1}]"""),
+        case("q5-suffix-id-keys-are-sorted-and-user-id-excluded", listOf(5), "mix/update", sections(updated = """"userTeam":[{"userId":"7001","zId":1,"aId":2,"x":9},{"userId":"7001","aId":2,""" +
+            """"zId":3,"x":1}]"""),
             previous = state(BASE + ("userTeam" to """[{"userId":"7001","zId":1,"aId":2,"x":1}]""")))
         case("q5-number-and-string-keys-are-the-same-key", listOf(5), "item/use", sections(updated = """"userItem":[{"userId":"7001","itemId":"100","num":11}]"""))
         case("q5-key-value-null-object-array-rows-are-not-merged", listOf(5), "mix/update", sections(
-            updated = """"userItem":[{"itemId":null,"num":1},{"itemId":{"a":1},"num":2},{"itemId":[1],"num":3},{"num":4},5,"x",null]""",
+            updated = """"userItem":[{"itemId":null,"num":1},{"itemId":{"a":1},"num":2},{"itemId":[1],""" +
+                """"num":3},{"num":4},5,"x",null]""",
         ))
         case("q5-existing-rows-without-key-stay-in-the-table", listOf(5), "item/use", sections(updated = """"userItem":[${item(100, 9)}]"""),
             previous = with("userItem" to """[{"num":1},${item(100, 5)},7,{"itemId":null}]"""))
@@ -166,9 +180,11 @@ internal object MergeCases {
             previous = state(BASE + ("userMisc" to """[{"name":"a"}]""")))
         case("q5-no-key-field-rows-in-deleted-delete-nothing", listOf(5), "mix/update", sections(deleted = """"userMisc":[{"name":"a"}]"""),
             previous = state(BASE + ("userMisc" to """[{"name":"a"}]""")))
-        case("q5-user-id-only-keyed-tables", listOf(5), "mix/update", sections(updated = """"userGame":[{"userId":"7001","name":"Renamed"}],"userLogin":[{"userId":"7001","seqLoginCount":1}]"""),
+        case("q5-user-id-only-keyed-tables", listOf(5), "mix/update", sections(updated = """"userGame":[{"userId":"7001","name":"Renamed"}],"userLogin":[{"userId":"7001",""" +
+            """"seqLoginCount":1}]"""),
             previous = state(BASE + ("userLogin" to """[{"userId":"7001","seqLoginCount":0}]""")))
-        case("q5-mixed-key-types-in-one-table", listOf(5), "mix/update", sections(updated = """"userItem":[{"userId":"7001","itemId":100,"num":8},{"userId":"7001","itemId":1.5,"num":1},{"userId":"7001","itemId":true,"num":2}]"""))
+        case("q5-mixed-key-types-in-one-table", listOf(5), "mix/update", sections(updated = """"userItem":[{"userId":"7001","itemId":100,"num":8},{"userId":"7001","itemId":1.5,""" +
+            """"num":1},{"userId":"7001","itemId":true,"num":2}]"""))
 
         case("q6-existing-duplicates-only-first-is-indexed", listOf(6), "item/use", sections(updated = """"userItem":[${item(100, 9)}]"""),
             previous = with("userItem" to """[${item(100, 5)},${item(101, 4)},${item(100, 6)}]"""))
@@ -226,11 +242,13 @@ internal object MergeCases {
         case("q9-empty-usergame-table-hides-tblusergame", listOf(9), "item/use", sections(updated = """"tblUserGame":[{"userId":"7001","name":"Table Master","lv":5}]"""),
             previous = with("userGame" to "[]"))
         case("q9-only-the-first-usergame-row-is-read", listOf(9), "login/top", sections(LOGIN_OK,
-            replaced = """"userGame":[{"userId":"7001","name":"First","lv":1,"qp":10},{"userId":"7001","name":"Second","lv":2,"qp":20}]"""))
+            replaced = """"userGame":[{"userId":"7001","name":"First","lv":1,"qp":10},{"userId":"7001",""" +
+                """"name":"Second","lv":2,"qp":20}]"""))
         case("q9-first-usergame-row-not-an-object-reads-zero", listOf(9), "item/use", sections(updated = """"userItem":[${item(100, 6)}]"""),
             previous = with("userGame" to """[1,{"userId":"7001","name":"Second","lv":2}]"""))
         case("q9-delta-reads-friend-point-from-tblusergame-first", listOf(9, 14), "friend/gift", sections(
-            updated = """"tblUserGame":[{"userId":"7001","friendPoint":1000}],"userGame":[{"userId":"7001","friendPoint":1}]"""),
+            updated = """"tblUserGame":[{"userId":"7001","friendPoint":1000}],"userGame":[{"userId":"7001",""" +
+                """"friendPoint":1}]"""),
             previous = state(BASE + ("tblUserGame" to """[{"userId":"7001","friendPoint":900}]""")))
         case("q9-delta-reads-qp-from-usergame-before-tblusergame", listOf(9), "item/use", sections(
             updated = """"tblUserGame":[{"userId":"7001","qp":1}],"userGame":[{"userId":"7001","qp":5500}]"""),
@@ -243,20 +261,29 @@ internal object MergeCases {
             previous = state(BASE.filterNot { it.first == "userGame" } + ("tblUserGame" to """[{"userId":"7001","exp":1000}]""")))
 
         case("q10-quoted-numbers-read-as-numbers", listOf(10), "login/top", sections(LOGIN_OK,
-            replaced = """"userGame":[{"userId":"7001","name":"Quoted","lv":"150","qp":"123456","actMax":"140","actRecoverAt":"1800000300","stone":"7"}],"userItem":[{"userId":"7001","itemId":"100","num":"9"}]"""))
+            replaced = """"userGame":[{"userId":"7001","name":"Quoted","lv":"150","qp":"123456",""" +
+                """"actMax":"140","actRecoverAt":"1800000300","stone":"7"}],""" +
+                """"userItem":[{"userId":"7001","itemId":"100","num":"9"}]"""))
         case("q10-sign-and-space-forms", listOf(10), "login/top", sections(LOGIN_OK,
-            replaced = """"userGame":[{"userId":"7001","name":"Forms","lv":"+5","qp":"-5","mana":" 5","rarePri":"5 ","freeStone":"0x10","chargeStone":"1_000","stone":"","actMax":"+140"}]"""))
+            replaced = """"userGame":[{"userId":"7001","name":"Forms","lv":"+5","qp":"-5","mana":" 5",""" +
+                """"rarePri":"5 ","freeStone":"0x10","chargeStone":"1_000","stone":"",""" +
+                """"actMax":"+140"}]"""))
         case("q10-float-and-exponent-forms", listOf(10), "login/top", sections(LOGIN_OK,
-            replaced = """"userGame":[{"userId":"7001","name":"Floats","lv":5.0,"qp":5.5,"mana":1e3,"rarePri":"1e3","freeStone":"5.0","chargeStone":-0.0,"stone":true,"actMax":null}]"""))
+            replaced = """"userGame":[{"userId":"7001","name":"Floats","lv":5.0,"qp":5.5,"mana":1e3,""" +
+                """"rarePri":"1e3","freeStone":"5.0","chargeStone":-0.0,"stone":true,"actMax":null}]"""))
         case("q10-non-ascii-digit-forms", listOf(10), "login/top", sections(LOGIN_OK,
-            replaced = """"userGame":[{"userId":"7001","name":"Digits","lv":"５","qp":"٥٦","mana":"२","rarePri":"²","stone":"5５"}]"""))
+            replaced = """"userGame":[{"userId":"7001","name":"Digits","lv":"５","qp":"٥٦","mana":"२",""" +
+                """"rarePri":"²","stone":"5５"}]"""))
         case("q10-integers-beyond-long-read-as-zero", listOf(10), "login/top", sections(LOGIN_OK,
-            replaced = """"userGame":[{"userId":"7001","name":"Big","lv":9223372036854775807,"qp":9223372036854775808,"mana":-9223372036854775808,"rarePri":-9223372036854775809,"stone":"9223372036854775808"}]"""))
+            replaced = """"userGame":[{"userId":"7001","name":"Big","lv":9223372036854775807,""" +
+                """"qp":9223372036854775808,"mana":-9223372036854775808,""" +
+                """"rarePri":-9223372036854775809,"stone":"9223372036854775808"}]"""))
         case("q10-delta-wraps-on-overflow", listOf(10), "item/use", sections(updated = """"userItem":[${item(100, Long.MAX_VALUE)},${item(101, Long.MIN_VALUE)}]"""),
             previous = with("userItem" to """[${item(100, -5)},${item(101, 5)}]"""))
         case("q10-follower-flag-forms-in-result-deck", listOf(10), "battle/result", sections(
             """[{"success":{"phaseClearQp":10,"resultDropInfos":[],"myDeck":{"svts":[{"id":1,"svtId":100100,"isFollowerSvt":"true"},{"id":2,"svtId":100200,"isFollowerSvt":"TRUE"},{"id":3,"svtId":100300,"isFollowerSvt":true},{"id":4,"svtId":100400,"isFollowerSvt":1},{"id":5,"svtId":100500,"isFollowerSvt":"yes"}]}}}]""",
-            updated = """"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":1100,"friendshipRank":5}]"""))
+            updated = """"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":1100,""" +
+                """"friendshipRank":5}]"""))
         case("q10-drop-count-sum-overflow-leaves-drops-unknown", listOf(10), "battle/result", sections(
             """[{"success":{"phaseClearQp":10,"resultDropInfos":[{"type":2,"objectId":100,"num":9223372036854775807},{"type":2,"objectId":100,"num":1}]}}]""",
             updated = """"userGame":[{"userId":"7001","exp":1100}]"""))
@@ -265,11 +292,13 @@ internal object MergeCases {
             updated = """"userGame":[{"userId":"7001","exp":1100}]"""))
         case("q10-quoted-drop-and-quest-numbers", listOf(10), "battle/result", sections(
             """[{"success":{"phaseClearQp":"20","firstClearRewardQp":"5","resultDropInfos":[{"type":"2","objectId":"100","num":"4"}]}}]""",
-            updated = """"userQuest":[{"userId":"7001","questId":"94000009"}],"userGame":[{"userId":"7001","exp":"1100"}]"""))
+            updated = """"userQuest":[{"userId":"7001","questId":"94000009"}],"userGame":[{"userId":"7001",""" +
+                """"exp":"1100"}]"""))
 
         val exceedResult = { exceed: Long -> sections(
             """[{"success":{"phaseClearQp":10,"resultDropInfos":[],"myDeck":{"svts":[{"id":1,"svtId":100100}]},"oldUserSvtCollection":[{"svtId":100100,"friendship":1000,"friendshipRank":10}]}}]""",
-            updated = """"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":2000,"friendshipRank":11,"friendshipExceedCount":$exceed}]""") }
+            updated = """"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":2000,""" +
+                """"friendshipRank":11,"friendshipExceedCount":$exceed}]""") }
         case("q11-exceed-count-1000-is-within-both-limits", listOf(11), "battle/result", exceedResult(1000))
         case("q11-exceed-count-1001-passes-only-the-captured-battle", listOf(11), "battle/result", exceedResult(1001))
         case("q11-exceed-count-int-max-minus-10-passes-the-captured-battle", listOf(11), "battle/result", exceedResult(Int.MAX_VALUE - 10L))
@@ -277,7 +306,8 @@ internal object MergeCases {
         case("q11-exceed-count-negative-fails-both", listOf(11), "battle/result", exceedResult(-1))
         case("q11-rank-above-int-range-reads-unknown", listOf(11), "battle/result", sections(
             """[{"success":{"phaseClearQp":10,"resultDropInfos":[],"myDeck":{"svts":[{"id":1,"svtId":100100}]}}}]""",
-            updated = """"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":1100,"friendshipRank":2147483648}]"""))
+            updated = """"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":1100,""" +
+                """"friendshipRank":2147483648}]"""))
 
         val resultBody = { updated: String -> sections("""[{"success":{"phaseClearQp":10,"resultDropInfos":[]}}]""", updated = updated) }
         case("q12-quest-id-first-updated-userquest-row", listOf(12), "battle/result", resultBody(""""userQuest":[{"questId":11},{"questId":12}]"""))
@@ -292,7 +322,8 @@ internal object MergeCases {
         case("q12-quest-id-first-row-without-quest-id-is-unknown", listOf(12), "battle/result", resultBody(""""userQuest":[{"x":1},{"questId":12}]"""))
 
         fun ap(name: String, recover: Long, max: Long = 142, now: Long = NOW) = case(name, listOf(13), "login/top", sections(LOGIN_OK,
-            replaced = """"userGame":[{"userId":"7001","name":"AP","lv":1,"actMax":$max,"actRecoverAt":$recover}]"""), now = now)
+            replaced = """"userGame":[{"userId":"7001","name":"AP","lv":1,"actMax":$max,""" +
+                """"actRecoverAt":$recover}]"""), now = now)
         ap("q13-ap-recover-time-equal-to-now-is-full", NOW)
         ap("q13-ap-recover-time-before-now-is-full", NOW - 1)
         ap("q13-ap-one-second-ahead-is-one-short", NOW + 1)
@@ -309,7 +340,8 @@ internal object MergeCases {
         case("q14-vanished-item-row-is-a-negative-change", listOf(14), "item/use", sections(deleted = """"userItem":[{"itemId":100},{"itemId":101}]"""))
         case("q14-zero-changes-are-dropped-from-maps", listOf(14), "item/use", sections(updated = """"userItem":[${item(100, 5)},${item(101, 5)}]"""))
         case("q14-fruit-use-and-gain-in-one-period-entry", listOf(14), "item/recover", sections(updated = """"userItem":[${item(100, 4)},${item(101, 9)},${item(102, 0)}]"""))
-        case("q14-card-changes-count-rows", listOf(14), "gacha/draw", sections(updated = """"userSvt":[{"id":6001,"svtId":100100},{"id":6002,"svtId":100100},{"id":6003,"svtId":100900}]"""))
+        case("q14-card-changes-count-rows", listOf(14), "gacha/draw", sections(updated = """"userSvt":[{"id":6001,"svtId":100100},{"id":6002,"svtId":100100},{"id":6003,""" +
+            """"svtId":100900}]"""))
         case("q14-run-gains-fruit-use-reports-zero-and-negative", listOf(14), "battle/result", sections(
             """[{"success":{"phaseClearQp":100,"resultDropInfos":[{"type":2,"objectId":100,"num":1},{"type":2,"objectId":103,"num":2}]}}]""",
             updated = """"userItem":[${item(100, 5)},${item(101, 6)},${item(104, 1)}]"""))
@@ -333,38 +365,45 @@ internal object MergeCases {
         case("facts-own-user-id-one-id-from-several-tables", listOf(1), "item/use", sections(
             replaced = """"userGame":[{"userId":"7001","name":"A"}]""", updated = """"userItem":[${item(100, 5)}]""", deleted = """"userSvt":[{"userId":"7001","id":1}]"""))
         case("facts-own-user-id-none-without-user-id-fields", emptyList(), "item/use", sections(updated = """"userItem":[{"itemId":100,"num":5}]"""))
-        case("facts-own-user-id-conflict-between-rows", emptyList(), "item/use", sections(updated = """"userItem":[{"userId":"7001","itemId":100,"num":5},{"userId":"7002","itemId":101,"num":5}]"""))
+        case("facts-own-user-id-conflict-between-rows", emptyList(), "item/use", sections(updated = """"userItem":[{"userId":"7001","itemId":100,"num":5},{"userId":"7002","itemId":101,""" +
+            """"num":5}]"""))
         case("facts-own-user-id-conflict-between-sections", emptyList(), "item/use", sections(
             replaced = """"userGame":[{"userId":"7001"}]""", updated = """"userItem":[{"userId":"7002","itemId":100,"num":1}]"""))
         case("facts-own-user-id-number-and-blank-and-nested", emptyList(), "item/use", sections(
-            updated = """"userItem":[{"userId":7001,"itemId":100,"num":5},{"userId":"","itemId":101,"num":1},{"userId":null,"itemId":16,"num":1}],"userDeck":[{"userId":"9999"}]"""))
+            updated = """"userItem":[{"userId":7001,"itemId":100,"num":5},{"userId":"","itemId":101,"num":1},""" +
+                """{"userId":null,"itemId":16,"num":1}],"userDeck":[{"userId":"9999"}]"""))
         case("facts-own-user-id-login-reads-only-replaced-usergame", emptyList(), "login/top", sections(LOGIN_OK,
             replaced = loginGame() + ""","userItem":[{"userId":"8000","itemId":1,"num":1}]""", updated = """"userItem":[{"userId":"8001","itemId":1,"num":1}]"""))
         case("facts-own-user-id-from-a-non-own-table-is-ignored", emptyList(), "item/use", sections(updated = """"userDeck":[{"userId":"9999","id":1}],"userItem":[${item(100, 5)}]"""))
         case("facts-own-user-id-with-a-non-object-cache-section", emptyList(), "item/use", """{"cache":{"replaced":[1],"updated":{"userItem":5}}}""")
         case("facts-friend-owner-from-two-friend-rows", emptyList(), "friend/top", sections("""[{"nid":"friend","resCode":"00"}]""",
-            replaced = """"tblFriend":[{"userId":"7001","friendId":"80001","status":3},{"userId":"80002","friendId":"7001","status":3}]""",
+            replaced = """"tblFriend":[{"userId":"7001","friendId":"80001","status":3},{"userId":"80002",""" +
+                """"friendId":"7001","status":3}]""",
             updated = """"otherUserGame":[{"userId":"80001","userName":"Friend 1"}]""", serverTime = "1800000050"))
         case("facts-friend-owner-single-row-is-ambiguous", emptyList(), "friend/top", sections("""[{"nid":"friend","resCode":"00"}]""",
             replaced = """"tblFriend":[{"userId":"7001","friendId":"80001","status":3}]""", updated = """"otherUserGame":[{"userId":"80001"}]"""))
         case("facts-friend-owner-from-updated-and-replaced-rows", emptyList(), "friend/top", sections("""[{"nid":"friend","resCode":"00"}]""",
             replaced = """"tblFriend":[{"userId":"7001","friendId":"80001","status":3}]""",
-            updated = """"tblFriend":[{"userId":"7001","friendId":"80002","status":3}],"userGame":[{"userId":"7001","name":"Owner"}]"""))
+            updated = """"tblFriend":[{"userId":"7001","friendId":"80002","status":3}],""" +
+                """"userGame":[{"userId":"7001","name":"Owner"}]"""))
         case("facts-friend-owner-without-common-id-is-none", emptyList(), "friend/top", sections("""[{"nid":"friend","resCode":"00"}]""",
             replaced = """"tblFriend":[{"userId":"1","friendId":"2"},{"userId":"3","friendId":"4"}]"""))
         case("facts-friend-owner-blank-or-missing-id-is-none", emptyList(), "friend/top", sections("""[{"nid":"friend","resCode":"00"}]""",
             replaced = """"tblFriend":[{"userId":"7001","friendId":"80001"},{"userId":"","friendId":"7001"}]"""))
         case("facts-friend-owner-with-own-user-id-conflict", emptyList(), "friend/top", sections("""[{"nid":"friend","resCode":"00"}]""",
-            replaced = """"tblFriend":[{"userId":"7001","friendId":"80001"},{"userId":"80002","friendId":"7001"}]""",
+            replaced = """"tblFriend":[{"userId":"7001","friendId":"80001"},{"userId":"80002",""" +
+                """"friendId":"7001"}]""",
             updated = """"userGame":[{"userId":"7002","name":"Other"}]"""))
         case("facts-has-follower-info-type-1", emptyList(), "follower/list", sections("""[{"nid":"follower","resCode":"00"}]""",
-            updated = """"userFollower":[{"userId":"1","followerInfo":[{"userId":"80001","type":1,"userName":"F"}]}]"""))
+            updated = """"userFollower":[{"userId":"1","followerInfo":[{"userId":"80001","type":1,""" +
+                """"userName":"F"}]}]"""))
         case("facts-has-follower-info-other-type-is-false", emptyList(), "follower/list", sections("""[{"nid":"follower","resCode":"00"}]""",
             updated = """"userFollower":[{"userId":"1","followerInfo":[{"userId":"80001","type":2}]}]"""))
         case("facts-has-follower-info-without-followers-is-false", emptyList(), "follower/list", sections("""[{"nid":"follower","resCode":"00"}]""", updated = """"userItem":[${item(100, 5)}]"""))
         case("facts-has-follower-info-in-battle-result", emptyList(), "battle/result", sections(
             """[{"success":{"phaseClearQp":10,"resultDropInfos":[]}}]""",
-            updated = """"userFollower":[{"followerInfo":[{"userId":"80001","type":1}]}],"userGame":[{"userId":"7001","exp":1}]"""))
+            updated = """"userFollower":[{"followerInfo":[{"userId":"80001","type":1}]}],""" +
+                """"userGame":[{"userId":"7001","exp":1}]"""))
         case("facts-replaces-account-needs-success-and-object-row", emptyList(), "login/top", sections(LOGIN_OK, replaced = loginGame()))
         case("facts-replaces-account-false-for-failed-login", emptyList(), "login/top", sections("""[{"nid":"login","resCode":"05"}]""", replaced = loginGame()))
         case("facts-replaces-account-false-without-object-row", emptyList(), "login/top", sections(LOGIN_OK, replaced = """"userGame":[1]"""))

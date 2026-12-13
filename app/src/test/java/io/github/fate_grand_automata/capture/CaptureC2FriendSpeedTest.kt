@@ -22,7 +22,8 @@ class CaptureC2FriendSpeedTest {
     private fun follower(user: Int, type: Int?, updatedAt: Long) =
         """{${type?.let { "\"type\":$it," } ?: ""}"userId":"$user","userName":"Friend $user","userLv":150,"mainSupportDeckIds":[1],""" +
             """"userSvtLeaderHash":[""" + (1..8).joinToString(",") { deck ->
-                """{"supportDeckId":$deck,"classId":$deck,"svtId":${100100 + user % 300},"lv":90,"treasureDeviceLv":1,"skillLv1":10,""" +
+                """{"supportDeckId":$deck,"classId":$deck,"svtId":${100100 + user % 300},"lv":90,""" +
+                    """"treasureDeviceLv":1,"skillLv1":10,""" +
                     """"skillLv2":9,"skillLv3":8,"appendPassiveSkill":[{"skillId":3001000,"skillLv":10}],""" +
                     """"equipTarget1":{"svtId":9400340,"limitCount":4,"lv":100},"updatedAt":$updatedAt}"""
             } + "]}"
@@ -32,7 +33,8 @@ class CaptureC2FriendSpeedTest {
         """]},"updated":{"otherUserGame":[""" + (1..friends).joinToString(",") { follower(80000 + it, null, 1799990000) } +
         """],"userGame":[{"userId":"7001","name":"Probe"}]},"serverTime":1800000050}}"""
 
-    private fun followerList() = """{"response":[{"nid":"follower_list","resCode":"00"}],"cache":{"updated":{"userFollower":[{"followerInfo":[""" +
+    private fun followerList() = """{"response":[{"nid":"follower_list","resCode":"00"}],""" +
+        """"cache":{"updated":{"userFollower":[{"followerInfo":[""" +
         (1..20).joinToString(",") { follower(80000 + it * 250, 1, 1799999000) } +
         """]}]},"serverTime":1800000060}}"""
 

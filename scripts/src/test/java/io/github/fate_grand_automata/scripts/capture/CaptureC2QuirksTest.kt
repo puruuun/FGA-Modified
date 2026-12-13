@@ -23,7 +23,8 @@ class CaptureC2QuirksTest {
     private fun cache(section: String, tables: String, serverTime: String? = null) =
         obj("""{"cache":{"$section":$tables${serverTime?.let { ",\"serverTime\":$it" }.orEmpty()}}}""")
 
-    private val base = """{"userGame":[{"userId":"7","name":"M"}],"userItem":[{"userId":"7","itemId":100,"num":3},{"userId":"7","itemId":200,"num":1}]}"""
+    private val base = """{"userGame":[{"userId":"7","name":"M"}],"userItem":[{"userId":"7","itemId":100,"num":3},""" +
+        """{"userId":"7","itemId":200,"num":1}]}"""
 
     private fun start(tables: String = base) = assertNotNull(AccountState.reduce(null, "/login/top", loginBody(tables), 50))
 
@@ -313,15 +314,25 @@ class CaptureC2QuirksTest {
     }
 
     @Test fun aLoginGrantReadsTheFirstSuccessRowEvenWhenNidIsAnObjectAndSkipsRowsWithoutASuccessObject() {
-        val text = """[{"nid":{"a":1},"resCode":"00"},{"nid":"login","resCode":"00","success":5},{"nid":"login","resCode":"00","success":{"addFriendPoint":7}},{"nid":"login","resCode":"00","success":{"addFriendPoint":99}}]"""
+        val text = """[{"nid":{"a":1},"resCode":"00"},{"nid":"login","resCode":"00","success":5},{"nid":"login",""" +
+            """"resCode":"00","success":{"addFriendPoint":7}},{"nid":"login","resCode":"00",""" +
+            """"success":{"addFriendPoint":99}}]"""
         assertEquals(7L, LoginGrant.friendPoints(text))
         assertEquals(0L, LoginGrant.friendPoints("""[{"nid":"login","resCode":"00","success":{"addFriendPoint":"7"}}]"""))
         assertEquals(0L, LoginGrant.friendPoints("""[{"nid":"login","resCode":"00","success":{"addFriendPoint":-7}}]"""))
     }
 
     private companion object {
-        const val EXPECTED_FORMS = "\"+5\"=null; +5=null; \"-5\"=-5; -5=-5; \"٥\"=null; \"5.0\"=null; 5.0=null; \" 5\"=5; \"0x5\"=null; \"1e1\"=10; 1e1=10; \"5a\"=null; true=null; null=null"
-        const val EXPECTED_BATTLE_GAINS_SUPPORT = ",\"isFollowerSvt\":true=true; ,\"isFollowerSvt\":false=false; ,\"isFollowerSvt\":\"true\"=true; ,\"isFollowerSvt\":\"True\"=true; ,\"isFollowerSvt\":1=false; ,\"isFollowerSvt\":\"1\"=false; ,\"isFollowerSvt\":null=false; ,\"followerType\":1=true; ,\"followerType\":0=false; ,\"npcFollowerSvtId\":5=true; ,\"npcFollowerSvtId\":0=false; =false"
-        const val EXPECTED_FLAGS = "true=true; false=false; \"true\"=true; \"false\"=false; \"True\"=true; \"TRUE\"=true; 1=false; \"1\"=false; null=false; \"\"=false"
+        const val EXPECTED_FORMS = "\"+5\"=null; +5=null; \"-5\"=-5; -5=-5; \"٥\"=null; \"5.0\"=null; 5.0=null; \" " +
+            "5\"=5; \"0x5\"=null; \"1e1\"=10; 1e1=10; \"5a\"=null; true=null; null=null"
+        const val EXPECTED_BATTLE_GAINS_SUPPORT = ",\"isFollowerSvt\":true=true; ,\"isFollowerSvt\":false=false; ," +
+            "\"isFollowerSvt\":\"true\"=true; ," +
+            "\"isFollowerSvt\":\"True\"=true; ,\"isFollowerSvt\":1=false; ," +
+            "\"isFollowerSvt\":\"1\"=false; ,\"isFollowerSvt\":null=false; ," +
+            "\"followerType\":1=true; ,\"followerType\":0=false; ," +
+            "\"npcFollowerSvtId\":5=true; ,\"npcFollowerSvtId\":0=false; " +
+            "=false"
+        const val EXPECTED_FLAGS = "true=true; false=false; \"true\"=true; \"false\"=false; \"True\"=true; " +
+            "\"TRUE\"=true; 1=false; \"1\"=false; null=false; \"\"=false"
     }
 }
