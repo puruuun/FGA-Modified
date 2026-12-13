@@ -102,8 +102,13 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.sha }}
           HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          PUSH_REF: ${{ github.ref }}
         run: |
           set -eu
+          held=""
+          if [ "$EVENT_NAME" = pull_request ] && [ "$BASE_REF" = rust ]; then held="--held origin/main"; fi
+          if [ "$EVENT_NAME" = push ] && [ "$PUSH_REF" = refs/heads/rust ]; then held="--held origin/main"; fi
           range=""
           case "$EVENT_NAME" in
             pull_request)
@@ -118,7 +123,7 @@ jobs:
             base=$(git merge-base origin/main HEAD)
             range="$base...HEAD"
           fi
-          python3 tools/ci/comment_check.py check "$range"
+          python3 tools/ci/comment_check.py check "$range" $held
 
   test-and-build:
     needs: changes

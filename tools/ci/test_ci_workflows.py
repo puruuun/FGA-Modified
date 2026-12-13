@@ -622,6 +622,15 @@ class WorkflowWiringTest(unittest.TestCase):
             '    uses: ./.github/workflows/engine-apk.yml',
         ])
 
+    def test_comment_check_holds_main_only_for_rust_targets(self):
+        step = strip_comments(self.text).split('Refuse comments outside the allow-list')[1].split('\n  test-and-build:')[0]
+        self.assertEqual(step.count('--held origin/main'), 2)
+        self.assertIn('[ "$EVENT_NAME" = pull_request ] && [ "$BASE_REF" = rust ]', step)
+        self.assertIn('[ "$EVENT_NAME" = push ] && [ "$PUSH_REF" = refs/heads/rust ]', step)
+        self.assertIn('BASE_REF: ${{ github.base_ref }}', step)
+        self.assertIn('PUSH_REF: ${{ github.ref }}', step)
+        self.assertEqual(step.count('comment_check.py check "$range" $held'), 1)
+
     def test_gate_job(self):
         lines = [l.strip() for l in job_block(self.text, 'gate').split('\n')]
         for want in ('name: Main CI gate',
@@ -937,11 +946,11 @@ class CommentCheckStepRunTest(unittest.TestCase):
         self.git('commit', '-q', '-m', message)
         return self.git('rev-parse', 'HEAD').strip()
 
-    def run_step(self, event='pull_request', base='', head='', before='', after='', head_ref=''):
+    def run_step(self, event='pull_request', base='', head='', before='', after='', head_ref='', base_ref='', push_ref=''):
         env = dict(os.environ)
         env.pop('HEAD_REF', None)
         env.update({'EVENT_NAME': event, 'PR_BASE': base, 'PR_HEAD': head, 'PUSH_BEFORE': before,
-                    'PUSH_AFTER': after, 'HEAD_REF': head_ref,
+                    'PUSH_AFTER': after, 'HEAD_REF': head_ref, 'BASE_REF': base_ref, 'PUSH_REF': push_ref,
                     'PATH': self.shim + os.pathsep + env.get('PATH', '')})
         r = subprocess.run(['sh', '-e', '-c', self.script], cwd=self.repo, env=env, capture_output=True)
         return r.returncode, r.stdout.decode('utf-8', 'replace'), r.stderr.decode('utf-8', 'replace')
@@ -989,6 +998,33 @@ class CommentCheckStepRunTest(unittest.TestCase):
         code, out, err = self.run_step('workflow_dispatch')
         self.assertEqual(code, 1)
         self.assertIn('R.kt:1:', out)
+
+    def merged_main_comment(self):
+        self.git('checkout', '-q', '-b', 'rustb')
+        self.write('R.kt', 'val r = 1\n')
+        before = self.commit('rust work')
+        self.git('checkout', '-q', self.base)
+        self.git('checkout', '-q', '-b', 'mainb')
+        self.write('M.kt', 'val m = 1 // held by main\n')
+        main_tip = self.commit('main comment')
+        self.git('update-ref', 'refs/remotes/origin/main', main_tip)
+        self.git('checkout', '-q', 'rustb')
+        self.git('merge', '--no-ff', '-q', '-m', 'merge main', main_tip)
+        return before, self.git('rev-parse', 'HEAD').strip()
+
+    def test_a_pull_request_into_rust_holds_what_main_holds(self):
+        before, after = self.merged_main_comment()
+        self.assertEqual(self.run_step('pull_request', base=before, head=after, base_ref='rust')[0], 0)
+        code, out, err = self.run_step('pull_request', base=before, head=after, base_ref='main')
+        self.assertEqual(code, 1)
+        self.assertIn('M.kt:1:', out)
+
+    def test_a_push_to_rust_holds_what_main_holds(self):
+        before, after = self.merged_main_comment()
+        self.assertEqual(self.run_step('push', before=before, after=after, push_ref='refs/heads/rust')[0], 0)
+        code, out, err = self.run_step('push', before=before, after=after, push_ref='refs/heads/other')
+        self.assertEqual(code, 1)
+        self.assertIn('M.kt:1:', out)
 
     def test_a_push_is_judged_by_the_pushed_range(self):
         self.write('A.kt', 'val a = 2 // explain\n')

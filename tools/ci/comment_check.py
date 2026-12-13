@@ -11,7 +11,9 @@ import tokenize
 
 USAGE = """usage: comment_check.py MODE ARGS
 
-  check RANGE                    exit 1 when a comment outside the allow-list covers a line that RANGE adds
+  check RANGE [--held REF]       exit 1 when a comment outside the allow-list covers a line that RANGE adds;
+                                 with --held, a comment that REF's version of the same path also holds is not
+                                 reported (a merge of main into rust brings main's comments), and an unknown REF exits 1
   diff RANGE                     git diff of RANGE with comments removed from both sides of .kt .kts .rs .py files
   show PATH [REF]                the file with its own line numbers and comments blanked
   touched RANGE [--upstream REF] every comment outside the allow-list in the files RANGE changes,
@@ -468,9 +470,24 @@ def merge_base(left, right, cwd):
 
 
 def check_command(args, environ, out, err, cwd):
-    if len(args) != 1:
+    held_ref = None
+    positional = []
+    i = 0
+    while i < len(args):
+        if args[i] == '--held':
+            if i + 1 >= len(args):
+                raise UsageError('--held needs a REF')
+            held_ref = args[i + 1]
+            i += 2
+        elif args[i].startswith('--held='):
+            held_ref = args[i][len('--held='):]
+            i += 1
+        else:
+            positional.append(args[i])
+            i += 1
+    if len(positional) != 1:
         raise UsageError('check takes one RANGE')
-    rng = parse_range(args[0])
+    rng = parse_range(positional[0])
     head_ref = environ.get('HEAD_REF', '')
     if fnmatch.fnmatchcase(head_ref, 'sync/upstream-*'):
         out.write('comment check skipped: HEAD_REF %s is an upstream sync\n' % head_ref)
@@ -480,6 +497,14 @@ def check_command(args, environ, out, err, cwd):
     except (GitError, UnicodeDecodeError) as e:
         err.write('comment check failed: %s\n' % e)
         return 1
+    if held_ref is not None:
+        try:
+            git(['rev-parse', '--verify', '--quiet', held_ref + '^{commit}'], cwd)
+            held_exists = tree_exists(held_ref, cwd)
+            held_exists('')
+        except GitError as e:
+            err.write('comment check failed: --held ref %s is missing or unreadable: %s\n' % (held_ref, e))
+            return 1
     exists = tree_exists(rng[1], cwd)
     findings = 0
     errors = 0
@@ -496,7 +521,17 @@ def check_command(args, environ, out, err, cwd):
             err.write('%s: error: %s\n' % (path, e))
             errors += 1
             continue
+        held = set()
+        if held_ref is not None and bad and held_exists(path):
+            try:
+                held = {normalised(c) for c in analyze(path, blob(held_ref, path, cwd)).comments}
+            except (GitError, LexError, UnicodeDecodeError) as e:
+                err.write('%s: error: unreadable in %s: %s\n' % (path, held_ref, e))
+                errors += 1
+                continue
         for c in bad:
+            if normalised(c) in held:
+                continue
             if any(ln in added for ln in range(c.line, c.end_line + 1)):
                 out.write('%s:%d: %s\n' % (path, c.line, first_line(c)))
                 findings += 1
