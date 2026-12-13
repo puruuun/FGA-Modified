@@ -761,6 +761,155 @@ class EventMissionLoaderTest {
         assertTrue(cacheFile(e, "nice/KR/common-release/99").exists())
     }
 
+    private fun storedEvent(e: Env, server: String, id: Int, endedAt: Long, vararg wars: Int) = File(
+        e.dir,
+        EventMissionStore.fileName("nice/$server/event/$id"),
+    ).writeText("""{"endedAt":$endedAt,"warIds":[${wars.joinToString(",")}]}""")
+
+    private fun storedWar(e: Env, source: String, id: Int, vararg common: Int) {
+        val releases = common.joinToString(",") { """{"type":"commonRelease","targetId":$it}""" }
+        File(
+            e.dir,
+            EventMissionStore.fileName("nice/$source/war/$id"),
+        ).writeText("""{"spots":[{"quests":[{"releaseConditions":[$releases]}]}]}""")
+    }
+
+    private fun storedCommon(e: Env, source: String, vararg ids: Int) =
+        ids.forEach { File(e.dir, EventMissionStore.fileName("nice/$source/common-release/$it")).writeText("[]") }
+
+    @Test
+    fun startUpKeepsTheJpFilesOfARunningKrEvent() {
+        val e = env(now69)
+        e.dir.mkdirs()
+        storedEvent(e, "KR", 5, now69 + 5 * day, 55)
+        storedEvent(e, "JP", 5, now69 - 700 * day, 55)
+        storedWar(e, "KR", 55, 66)
+        storedWar(e, "JP", 55, 67)
+        storedCommon(e, "KR", 66)
+        storedCommon(e, "JP", 67)
+        e.store.startUp()
+        assertTrue(cacheFile(e, "nice/JP/event/5").exists())
+        assertTrue(cacheFile(e, "nice/KR/war/55").exists())
+        assertTrue(cacheFile(e, "nice/JP/war/55").exists())
+        assertTrue(cacheFile(e, "nice/KR/common-release/66").exists())
+        assertTrue(cacheFile(e, "nice/JP/common-release/67").exists())
+    }
+
+    @Test
+    fun startUpRemovesTheJpEventOnceItsKrEventExpiresToo() {
+        val e = env(now69)
+        e.dir.mkdirs()
+        storedEvent(e, "KR", 5, now69 - 20 * day, 55)
+        storedEvent(e, "JP", 5, now69 - 700 * day, 55)
+        storedWar(e, "KR", 55, 66)
+        storedWar(e, "JP", 55, 67)
+        storedCommon(e, "KR", 66)
+        storedCommon(e, "JP", 67)
+        e.store.startUp()
+        assertFalse(cacheFile(e, "nice/JP/event/5").exists())
+        assertFalse(cacheFile(e, "nice/KR/event/5").exists())
+        assertFalse(cacheFile(e, "nice/KR/common-release/66").exists())
+        assertFalse(cacheFile(e, "nice/JP/common-release/67").exists())
+    }
+
+    @Test
+    fun startUpKeepsACommonReleaseAndAWarThatAKeptEventStillUses() {
+        val e = env(now69)
+        e.dir.mkdirs()
+        storedEvent(e, "KR", 1, now69 - 20 * day, 11)
+        storedEvent(e, "KR", 2, now69 + 5 * day, 22)
+        storedWar(e, "KR", 11, 77, 78)
+        storedWar(e, "KR", 22, 77)
+        storedCommon(e, "KR", 77, 78)
+        e.store.startUp()
+        assertFalse(cacheFile(e, "nice/KR/event/1").exists())
+        assertFalse(cacheFile(e, "nice/KR/war/11").exists())
+        assertTrue(cacheFile(e, "nice/KR/common-release/77").exists())
+        assertFalse(cacheFile(e, "nice/KR/common-release/78").exists())
+    }
+
+    @Test
+    fun startUpKeepsAWarFileThatAKeptEventListsToo() {
+        val e = env(now69)
+        e.dir.mkdirs()
+        storedEvent(e, "KR", 1, now69 - 20 * day, 11)
+        storedEvent(e, "KR", 2, now69 + 5 * day, 11)
+        storedWar(e, "KR", 11, 77)
+        storedCommon(e, "KR", 77)
+        e.store.startUp()
+        assertFalse(cacheFile(e, "nice/KR/event/1").exists())
+        assertTrue(cacheFile(e, "nice/KR/war/11").exists())
+        assertTrue(cacheFile(e, "nice/KR/common-release/77").exists())
+    }
+
+    @Test
+    fun startUpStillCleansWhenAnExpiredWarFileCannotBeRead() {
+        val e = env(now69)
+        e.dir.mkdirs()
+        storedEvent(e, "KR", 1, now69 - 20 * day, 11)
+        storedEvent(e, "KR", 3, now69 - 20 * day, 33)
+        File(e.dir, EventMissionStore.fileName("nice/KR/war/11")).writeText("{broken")
+        storedWar(e, "KR", 33, 99)
+        storedCommon(e, "KR", 99)
+        e.store.startUp()
+        assertFalse(cacheFile(e, "nice/KR/event/1").exists())
+        assertFalse(cacheFile(e, "nice/KR/war/11").exists())
+        assertFalse(cacheFile(e, "nice/KR/event/3").exists())
+        assertFalse(cacheFile(e, "nice/KR/common-release/99").exists())
+    }
+
+    @Test
+    fun aKrNetworkErrorDoesNotFallBackToJp() {
+        val source = source69()
+        source.failing += "nice/KR/common-release/94097720"
+        source.bodies["nice/JP/common-release/94097720"] = text("walk/common-release-kr-94097720.json")
+        val e = env(now69, source)
+        val loaded = load(e, now69)
+        assertEquals(0, e.source.count("nice/JP/common-release/"))
+        assertTrue(commonNoteCount(loaded.events.single()) > 0)
+    }
+
+    @Test
+    fun aJpFallbackFileCachedEarlierIsReadWhileDownloadsAreBlocked() {
+        val source = source69()
+        source.bodies.remove("nice/KR/common-release/94097720")
+        source.bodies["nice/JP/common-release/94097720"] = text("walk/common-release-kr-94097720.json")
+        val e = env(now69, source)
+        load(e, now69)
+        e.source.requests.clear()
+        val restarted = Env(e.dir, source, now69 * 1000, allow = false)
+        val blocked = load(restarted, now69)
+        assertTrue(source.requests.isEmpty())
+        assertEquals(0, commonNoteCount(blocked.events.single()))
+    }
+
+    @Test
+    fun aClearedOutsideQuestClosesTheQuestsBehindADirectNotClearCondition() {
+        val source = source69()
+        source.bodies["nice/JP/war/9169"] = source.bodies.getValue("nice/JP/war/9169")
+            .replace(
+                "\"releaseConditions\":[",
+                "\"releaseConditions\":[{\"type\":\"questNotClear\",\"targetId\":555555,\"value\":0},",
+            )
+        val e = env(now69, source)
+        val open = load(e, now69, raw = EventMissionRawTables("[]", null, "[]", 5, 9)).events.single().walkthrough!!
+        assertTrue(open.current.untilNextStory.any { it is WalkthroughStep.StoryClear })
+        val cleared = EventMissionRawTables("[]", null, """[{"questId":555555,"clearNum":1}]""", 5, 9)
+        val closed = load(e, now69, raw = cleared).events.single().walkthrough!!
+        assertTrue(closed.current.untilNextStory.none { it is WalkthroughStep.StoryClear })
+    }
+
+    @Test
+    fun noMoreThanOneHundredCommonReleaseFilesAreFetchedForAnEvent() {
+        val source = source69()
+        val extra = (1..120).joinToString(",") { """{"type":"commonRelease","targetId":$it,"value":0}""" }
+        source.bodies["nice/JP/war/9169"] = source.bodies.getValue("nice/JP/war/9169")
+            .replaceFirst("\"releaseConditions\":[", "\"releaseConditions\":[$extra,")
+        val e = env(now69, source)
+        load(e, now69)
+        assertEquals(100, e.source.count("nice/KR/common-release/"))
+    }
+
     @Test
     fun aDownloadOverTheSizeLimitIsRejected() {
         val e = env(now69)

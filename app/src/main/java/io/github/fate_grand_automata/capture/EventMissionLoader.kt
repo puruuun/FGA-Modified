@@ -337,7 +337,7 @@ internal class EventMissionLoader(
         candidates.keys.forEach { wanted += it }
         val releases = candidates.values.flatMap { it.releases } + war.free.flatMap { it.releases } +
             war.highDifficulty.flatMap { it.releases } + war.oneTime.flatMap { it.releases }
-        releases.forEach { if (it.type.startsWith("questClear")) wanted += it.targetId }
+        releases.forEach { if (it.type.startsWith("questClear") || it.type == "questNotClear") wanted += it.targetId }
         val commonReleases = HashMap<Int, List<CommonReleaseRow>>()
         for (id in releases.filter {
             it.type == "commonRelease"
@@ -347,7 +347,7 @@ internal class EventMissionLoader(
                     m >
                         nowMs
                 }
-            if (file.text == null && file.notFound && server == "KR") {
+            if (file.text == null && (file.notFound || file.blocked) && server == "KR") {
                 file =
                     get("nice/JP/common-release/$id", EventMissionStore.QUEST_LIMIT, ::parsesCommonRelease) { _, m ->
                         m >

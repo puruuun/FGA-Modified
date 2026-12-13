@@ -112,33 +112,45 @@ internal class EventMissionStore(
         runCatching {
             val files = dir.listFiles() ?: return
             files.filter { it.name.endsWith(".tmp") }.forEach { it.delete() }
-            val now = nowMs() / 1000
-            for (f in files) {
-                val isEvent = Regex("nice-(KR|JP)-event-\\d+\\.json").matches(f.name)
-                if (!isEvent) continue
-                val server = f.name.substringAfter("nice-").substringBefore("-event")
-                val dto =
-                    runCatching { storeJson.decodeFromString<StoredEventDto>(f.readText()) }.getOrNull() ?: continue
-                if (dto.endedAt in 1 until now - EVENT_KEEP_SECONDS) {
-                    val sources = if (server == "KR") listOf("KR", "JP") else listOf(server)
-                    val shared = dto.warIds.flatMap { id ->
-                        sources.flatMap { commonReleaseIds(File(dir, fileName("nice/$it/war/$id"))) }
-                    }.toSet()
-                    for (id in shared) {
-                        for (source in sources) {
-                            File(
-                                dir,
-                                fileName("nice/$source/common-release/$id"),
-                            ).delete()
-                        }
-                    }
-                    dto.warIds.forEach { File(dir, fileName("nice/$server/war/$it")).delete() }
-                    f.delete()
-                }
-            }
+            cleanEvents(files, nowMs() / 1000)
             val quests = files.filter { it.name.startsWith("nice-JP-quest-") && it.exists() }
                 .sortedBy { it.lastModified() }
             if (quests.size > MAX_QUEST_FILES) quests.take(quests.size - MAX_QUEST_FILES).forEach { it.delete() }
+        }
+    }
+
+    private class StoredEvent(val server: String, val id: Int, val file: File, val dto: StoredEventDto) {
+        val sources get() = if (server == "KR") listOf("KR", "JP") else listOf(server)
+    }
+
+    private fun warFile(source: String, id: Int) = File(dir, fileName("nice/$source/war/$id"))
+
+    private fun commonIds(e: StoredEvent) =
+        e.dto.warIds.flatMap { id -> e.sources.flatMap { commonReleaseIds(warFile(it, id)) } }.toSet()
+
+    private fun cleanEvents(files: Array<File>, now: Long) {
+        val name = Regex("nice-(KR|JP)-event-(\\d+)\\.json")
+        val events = files.mapNotNull { f ->
+            val m = name.matchEntire(f.name) ?: return@mapNotNull null
+            val dto = runCatching { storeJson.decodeFromString<StoredEventDto>(f.readText()) }.getOrNull()
+                ?: return@mapNotNull null
+            StoredEvent(m.groupValues[1], m.groupValues[2].toInt(), f, dto)
+        }
+        val running = events.filter { it.dto.endedAt !in 1 until now - EVENT_KEEP_SECONDS }
+        val runningKr = running.filter { it.server == "KR" }.map { it.id }.toSet()
+        val kept = events.filter { it in running || (it.server == "JP" && it.id in runningKr) }
+        val expired = events - kept.toSet()
+        val keptWars = kept.flatMap { e -> e.sources.flatMap { s -> e.dto.warIds.map { s to it } } }.toSet()
+        val keptCommon = kept.flatMap { e -> commonIds(e).flatMap { id -> e.sources.map { it to id } } }.toSet()
+        val plan = expired.map { e -> e to commonIds(e) }
+        for ((e, ids) in plan) {
+            for (id in ids) {
+                for (source in e.sources) {
+                    if ((source to id) !in keptCommon) File(dir, fileName("nice/$source/common-release/$id")).delete()
+                }
+            }
+            e.dto.warIds.forEach { if ((e.server to it) !in keptWars) warFile(e.server, it).delete() }
+            e.file.delete()
         }
     }
 
