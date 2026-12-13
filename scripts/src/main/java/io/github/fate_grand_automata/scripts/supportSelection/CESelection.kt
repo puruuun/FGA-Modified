@@ -23,7 +23,7 @@ class CESelection @Inject constructor(
     companion object {
         /*
          * Bond CE effect images are pretty small, so we need to lower the similarity threshold to
-         * avoid false negatives when images are offset by half a pixel.
+         * avoid false negatives when images are offset by half a pixel (upstream v3071).
          */
         const val BOND_EFFECT_SIMILARITY = 0.6
     }
