@@ -41,14 +41,16 @@ internal class SkillEngineCase(private val api: FixtureApi) : AutoCloseable {
     ): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
-        if (packaged != nativeReader) problems += "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
+        if (packaged != nativeReader) problems +=
+            "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
         val recording = recording
         if (recording == null) {
             report.put("engine", "not in this build")
             return problems
         }
         try {
-            if (provided === NoSkillLevelEngine) problems += "the skill level provider gave no engine on an engine build"
+            if (provided === NoSkillLevelEngine) problems +=
+                "the skill level provider gave no engine on an engine build"
             val state = if (recording.loadTime == null) "never loaded"
                 else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
             if (state != "loaded") problems += "engine $state"
@@ -68,7 +70,8 @@ internal class SkillEngineCase(private val api: FixtureApi) : AutoCloseable {
             }))
             for ((kind, read) in recording.reads) {
                 val level = read.field.levelOrNull ?: continue
-                if (expected[kind] != null && level != expected[kind]) problems += "the engine read $kind as $level, expected ${expected[kind]}"
+                if (expected[kind] != null && level != expected[kind]) problems +=
+                    "the engine read $kind as $level, expected ${expected[kind]}"
             }
             for (kind in required) {
                 if (recording.reads.none { (k, read) -> k == kind && read.field.levelOrNull == expected[kind] }) {

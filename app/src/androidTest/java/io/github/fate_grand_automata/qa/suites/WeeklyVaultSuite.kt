@@ -14,7 +14,10 @@ internal fun FixtureApi.verifyWeeklyVault(): JSONObject {
     val screen = WeeklyRouteScreens(this, loc).read()
     actual.put("screen", screen.name)
     check(screen.name == case.getString("screen")) { "screen=$screen expected=${case.getString("screen")}" }
-    for ((name, image, threshold) in listOf(Triple("gate", Images.WeeklyGate, 0.8), Triple("daily", Images.WeeklyDaily, 0.85))) {
+    for ((name, image, threshold) in listOf(
+        Triple("gate", Images.WeeklyGate, 0.8),
+        Triple("daily", Images.WeeklyDaily, 0.85)
+    )) {
         val score = useColor {
             val best = loc.listArea.findAll(images[image], 0.01).maxOfOrNull { it.score } ?: 0.0
             if (name == "gate" && case.getBoolean("gate")) {
@@ -31,7 +34,10 @@ internal fun FixtureApi.verifyWeeklyVault(): JSONObject {
     if (engineRun != null && panels == null) return actual.put("skipped", WeeklyEngineCase.NOT_IN_BUILD)
     if (panels == null) return actual
     actual.put("panels", JSONArray(panels.map { panel ->
-        JSONObject().put("hue", panel.color?.hue).put("saturation", panel.color?.saturation).put("yellow", panel.color?.yellow)
+        JSONObject().put("hue", panel.color?.hue).put("saturation", panel.color?.saturation).put(
+            "yellow",
+            panel.color?.yellow
+        )
             .put("name", panel.name).put("ap", panel.ap).put("accepted", panel.accepted).put("reason", panel.reason)
             .put("tap720", JSONArray(listOf(panel.anchor.tap.x / 2.0, panel.anchor.tap.y / 2.0)))
             .put("rawNames", JSONArray(panel.rawNames.map { "${it.text}@${it.confidence}" }))

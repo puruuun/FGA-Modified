@@ -68,7 +68,8 @@ private fun FixtureApi.verifyRows(
         results.put(result)
         when {
             found == null -> problems += "row $rowY: no Lv. found"
-            abs(found[0] - expected.getInt(0)) > PLACE_TOLERANCE_720 || abs(found[1] - expected.getInt(1)) > PLACE_TOLERANCE_720 ->
+            abs(found[0] - expected.getInt(0)) > PLACE_TOLERANCE_720 ||
+                abs(found[1] - expected.getInt(1)) > PLACE_TOLERANCE_720 ->
                 problems += "row $rowY: Lv. found at the wrong place"
             abs(found[2] - expectedWidth) > WIDTH_TOLERANCE_720 -> problems += "row $rowY: Lv. found at the wrong width"
         }

@@ -31,8 +31,10 @@ internal fun runOcrProbeCase(runner: SupportDeviceTestRunner, case: JSONObject):
     val test = case.getString("test")
     // docs/design/0026-rust-score-reader-release.md
     when (test) {
-        "rust-engine-damaged-model", "rust-engine-short-model" -> return damagedModelCase(runner, case, test).also { Log.i(TAG, "$test: $it") }.put("test", test)
-        "rust-engine-after-close" -> return afterCloseCase(runner, case).also { Log.i(TAG, "$test: $it") }.put("test", test)
+        "rust-engine-damaged-model", "rust-engine-short-model" ->
+            return damagedModelCase(runner, case, test).also { Log.i(TAG, "$test: $it") }.put("test", test)
+        "rust-engine-after-close" ->
+            return afterCloseCase(runner, case).also { Log.i(TAG, "$test: $it") }.put("test", test)
     }
     if (!NativeProbe.loaded) {
         val reason = NativeProbe.skipReason()
@@ -75,7 +77,10 @@ private const val TAG = "FgaOcrProbe"
 
 // tools/device-qa/run.py
 private fun ortSkipped(test: String): JSONObject = JSONObject().put("test", test).put("requires", "ort")
-    .put("skipped", "libfga_ffi.so was built without the ort-probe feature; build with -Pfga.native=true -Pfga.native.ort=true")
+    .put(
+        "skipped",
+        "libfga_ffi.so was built without the ort-probe feature; build with -Pfga.native=true -Pfga.native.ort=true"
+    )
 
 private class Engine(
     val loadCall: String,
@@ -107,8 +112,11 @@ private fun ortEngine(threads: Int) = Engine(
     { NativeProbe.ocrLoadOrt(it, threads) },
     NativeProbe::ocrReadOrt,
     NativeProbe::ocrUnloadOrt,
-    memoryNote = "vmHwmKb is the process-wide peak; the tract cases run first and may already have set it, so it moves only when this case goes higher. " +
-        "libonnxruntime.so is mapped when libfga_ffi.so loads, before beforeLoad, so the library itself is in every reading. " +
+    memoryNote =
+        "vmHwmKb is the process-wide peak; the tract cases run first and may already have set it, so it moves only " +
+        "when this case goes higher. " +
+        "libonnxruntime.so is mapped when libfga_ffi.so loads, before beforeLoad, so the library itself is in every " +
+        "reading. " +
         "The ONNX Runtime environment is built on the first load and stays for the life of the process, so afterUnloadAndGc cannot return to beforeLoad",
 ) { load, threadsAround ->
     mapOf(
@@ -151,11 +159,16 @@ private fun tractEngine(minWidth: Int, threads: Int) = Engine(
     )
 }
 
-internal fun tractThreadsBuilt(): Boolean = okJson("ocrTractFeatures", NativeProbe.ocrTractFeatures()).getBoolean("threadsBuilt")
+internal fun tractThreadsBuilt(): Boolean =
+    okJson("ocrTractFeatures", NativeProbe.ocrTractFeatures()).getBoolean("threadsBuilt")
 
 // tools/device-qa/run.py
-internal fun tractThreadsSkipped(test: String): JSONObject = JSONObject().put("test", test).put("requires", "tract-threads")
-    .put("skipped", "libfga_ffi.so was built without the tract-threads feature; build with -Pfga.native=true -Pfga.native.threads=true")
+internal fun tractThreadsSkipped(test: String): JSONObject =
+    JSONObject().put("test", test).put("requires", "tract-threads")
+    .put(
+        "skipped",
+        "libfga_ffi.so was built without the tract-threads feature; build with -Pfga.native=true -Pfga.native.threads=true"
+    )
 
 private fun ortPackaged(): Boolean = try {
     NativeProbe.ocrUnloadOrt()
@@ -177,7 +190,9 @@ private var copiedModel: Pair<String, File>? = null
 internal fun samples(runner: SupportDeviceTestRunner, dir: String): List<Sample> {
     loadedSamples?.let { (loadedDir, list) -> if (loadedDir == dir) return list }
     val indexBytes = runner.fixture("$dir/index.json")
-    check(indexBytes.isNotEmpty()) { "$dir/index.json is missing on the device; push the OCR samples first (docs/agents/rust-native.md)" }
+    check(indexBytes.isNotEmpty()) {
+        "$dir/index.json is missing on the device; push the OCR samples first (docs/agents/rust-native.md)"
+    }
     val index = JSONArray(indexBytes.toString(Charsets.UTF_8))
     val list = (0 until index.length()).map { i ->
         val row = index.getJSONObject(i)
@@ -218,7 +233,8 @@ private fun modelFile(runner: SupportDeviceTestRunner, devicePath: String): File
     copiedModel?.let { (path, file) -> if (path == devicePath && file.isFile) return file }
     val target = File(copyDir(runner), devicePath.substringAfterLast('/'))
     checkNotNull(target.parentFile).mkdirs()
-    val copied = try { runner.copyFixture(devicePath, target) } catch (error: Throwable) { target.delete(); throw error }
+    val copied =
+        try { runner.copyFixture(devicePath, target) } catch (error: Throwable) { target.delete(); throw error }
     if (copied == 0L) {
         target.delete()
         error("$devicePath is missing on the device; push the OCR model first (docs/agents/rust-native.md)")
@@ -267,7 +283,10 @@ private fun memoryReport(readings: List<JSONObject>): JSONArray {
     }
     return JSONArray().apply {
         readings.forEachIndexed { i, reading ->
-            if (i > 0) reading.put("sinceFirst", diff(reading, readings[0])).put("sincePrevious", diff(reading, readings[i - 1]))
+            if (i > 0) reading.put("sinceFirst", diff(reading, readings[0])).put(
+                "sincePrevious",
+                diff(reading, readings[i - 1])
+            )
             put(reading)
         }
     }
@@ -277,7 +296,10 @@ internal fun timing(micros: List<Long>): JSONObject {
     if (micros.isEmpty()) return JSONObject().put("calls", 0)
     val sorted = micros.sorted()
     fun rank(p: Double) = sorted[(ceil(p * sorted.size).toInt() - 1).coerceIn(0, sorted.lastIndex)]
-    return JSONObject().put("calls", sorted.size).put("medianUs", rank(0.5)).put("p90Us", rank(0.9)).put("maxUs", sorted.last())
+    return JSONObject().put("calls", sorted.size).put("medianUs", rank(0.5)).put("p90Us", rank(0.9)).put(
+        "maxUs",
+        sorted.last()
+    )
 }
 
 // docs/design/0026-rust-score-reader-release.md
@@ -362,7 +384,9 @@ private fun engineRecognise(runner: SupportDeviceTestRunner, case: JSONObject, e
                 if (!result.startsWith("OK: ")) {
                     texts += null
                     errorCount++
-                    if (errors.length() < MAX_LISTED) errors.put(JSONObject().put("file", sample.file).put("result", result))
+                    if (errors.length() < MAX_LISTED) errors.put(
+                        JSONObject().put("file", sample.file).put("result", result)
+                    )
                     continue
                 }
                 val read = JSONObject(result.removePrefix("OK: "))
@@ -372,7 +396,9 @@ private fun engineRecognise(runner: SupportDeviceTestRunner, case: JSONObject, e
                 if (text == sample.pyText) equal++ else {
                     differingCount++
                     if (differing.length() < MAX_LISTED) {
-                        differing.put(JSONObject().put("file", sample.file).put("pyText", sample.pyText).put("text", text))
+                        differing.put(
+                            JSONObject().put("file", sample.file).put("pyText", sample.pyText).put("text", text)
+                        )
                     }
                 }
             }
@@ -383,7 +409,8 @@ private fun engineRecognise(runner: SupportDeviceTestRunner, case: JSONObject, e
     }
     val report = JSONObject()
         .put("note", "perCrop is timed inside Rust around recognize only; perJniCall is the whole call from Kotlin" +
-            if (allowed.isEmpty()) "" else ". The allowed set is rebuilt on every call, outside the perCrop span but inside perJniCall")
+            if (allowed.isEmpty()) ""
+                else ". The allowed set is rebuilt on every call, outside the perCrop span but inside perJniCall")
         .put("allowed", allowed)
         .put("samples", samples.size)
         .put("equalToPyText", equal)
@@ -409,13 +436,20 @@ private fun engineRecognise(runner: SupportDeviceTestRunner, case: JSONObject, e
         } else "tract-width-$minWidth" + if (allowed.isEmpty()) "" else "-allowed"
         val reference = oneThreadTexts[referenceKey]
         referenceProblem = when {
-            reference == null -> "no one-thread reference: $oneThreadCase (minWidth $minWidth, allowed \"$allowed\") must pass earlier in the same run"
-            reference.size != texts.size -> "the one-thread reference from $oneThreadCase holds ${reference.size} texts, this case read ${texts.size}"
+            reference == null ->
+                "no one-thread reference: $oneThreadCase (minWidth $minWidth, allowed \"$allowed\") must pass earlier in the same run"
+            reference.size != texts.size ->
+                "the one-thread reference from $oneThreadCase holds ${reference.size} texts, this case read ${texts.size}"
             else -> {
                 val differing = samples.indices.filter { texts[it] != reference[it] }
                 val listed = JSONArray()
                 for (i in differing.take(MAX_LISTED)) {
-                    listed.put(JSONObject().put("file", samples[i].file).put("oneThread", reference[i] ?: JSONObject.NULL).put("text", texts[i] ?: JSONObject.NULL))
+                    listed.put(
+                        JSONObject().put("file", samples[i].file).put("oneThread", reference[i] ?: JSONObject.NULL).put(
+                            "text",
+                            texts[i] ?: JSONObject.NULL
+                        )
+                    )
                 }
                 report.put("oneThreadReference", JSONObject().put("case", oneThreadCase).put("compared", samples.size)
                     .put("differ", differing.size).put("differing", listed))
@@ -426,12 +460,20 @@ private fun engineRecognise(runner: SupportDeviceTestRunner, case: JSONObject, e
     }
     val observation = case.optBoolean("observation", false)
     if (observation) {
-        report.put("observation", true).put("observationNote", "minEqual is the PC count at this setting; a lower equalToPyText is reported here and does not fail the case")
+        report.put("observation", true).put(
+            "observationNote",
+            "minEqual is the PC count at this setting; a lower equalToPyText is reported here and does not fail the case"
+        )
             .put("belowMinEqual", equal < minEqual)
     }
-    Log.i(TAG, "$test: equalToPyText $equal of ${samples.size} (minEqual $minEqual, ERR $errorCount${if (observation) ", observation" else ""})")
+    Log.i(
+        TAG,
+        "$test: equalToPyText $equal of ${samples.size} (minEqual $minEqual, ERR $errorCount${if (observation) ", observation" else ""})"
+    )
     if (errorCount > 0 || (equal < minEqual && !observation) || referenceProblem != null) {
-        throw AssertionError("$test: $equal of ${samples.size} texts equal py_text (need $minEqual), $errorCount ERR${referenceProblem?.let { ", $it" } ?: ""}. $report")
+        throw AssertionError(
+            "$test: $equal of ${samples.size} texts equal py_text (need $minEqual), $errorCount ERR${referenceProblem?.let { ", $it" } ?: ""}. $report"
+        )
     }
     if (tract != null && tract.second <= 1 && referenceKey != null) oneThreadTexts[referenceKey] = texts.toList()
     return report
@@ -446,7 +488,10 @@ private fun JSONObject.boolOrNull(key: String): Boolean? = if (!has(key) || isNu
 private fun counts(values: List<Int>): JSONObject {
     if (values.isEmpty()) return JSONObject().put("fields", 0)
     val sorted = values.sorted()
-    return JSONObject().put("fields", sorted.size).put("median", sorted[(ceil(0.5 * sorted.size).toInt() - 1).coerceIn(0, sorted.lastIndex)])
+    return JSONObject().put("fields", sorted.size).put(
+        "median",
+        sorted[(ceil(0.5 * sorted.size).toInt() - 1).coerceIn(0, sorted.lastIndex)]
+    )
         .put("max", sorted.last()).put("total", sorted.sum())
 }
 
@@ -455,7 +500,9 @@ private const val SCORE_CROP_HEIGHT = 30
 
 private fun checkScoreCrop(runner: SupportDeviceTestRunner, path: String) {
     val png = runner.fixture(path)
-    check(png.isNotEmpty()) { "$path is missing on the device; push the OCR samples first (docs/agents/rust-native.md)" }
+    check(png.isNotEmpty()) {
+        "$path is missing on the device; push the OCR samples first (docs/agents/rust-native.md)"
+    }
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(png, 0, png.size, options)
     check(options.outWidth == SCORE_CROP_WIDTH && options.outHeight == SCORE_CROP_HEIGHT) {
@@ -467,7 +514,9 @@ private fun checkScoreCrop(runner: SupportDeviceTestRunner, path: String) {
 private fun rustReader(runner: SupportDeviceTestRunner, case: JSONObject): JSONObject {
     val dir = case.getString("samples")
     val indexBytes = runner.fixture("$dir/index.json")
-    check(indexBytes.isNotEmpty()) { "$dir/index.json is missing on the device; push the OCR samples first (docs/agents/rust-native.md)" }
+    check(indexBytes.isNotEmpty()) {
+        "$dir/index.json is missing on the device; push the OCR samples first (docs/agents/rust-native.md)"
+    }
     val index = JSONArray(indexBytes.toString(Charsets.UTF_8))
     val rows = (0 until index.length()).map { index.getJSONObject(it) }
     check(rows.isNotEmpty()) { "$dir/index.json has no rows" }
@@ -530,7 +579,9 @@ private fun rustReader(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
                     true -> {
                         count("positives62")
                         if (cls == 62) count("read62")
-                        else if (cls != null && row.intOrNull("cls") == null) { count("classWrong"); wrong += "$file class $cls, is62" }
+                        else if (cls != null && row.intOrNull("cls") == null) {
+                            count("classWrong"); wrong += "$file class $cls, is62"
+                        }
                     }
                     false -> if (cls == 62) { count("falseAccepts62"); falseAccepts += "$file +62" }
                     null -> Unit
@@ -539,7 +590,9 @@ private fun rustReader(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
                     true -> {
                         count("positives16")
                         if (grand == 16) count("read16")
-                        else if (grand != null && row.intOrNull("grand") == null) { count("grandWrong"); wrong += "$file grand $grand, is16" }
+                        else if (grand != null && row.intOrNull("grand") == null) {
+                            count("grandWrong"); wrong += "$file grand $grand, is16"
+                        }
                     }
                     false -> if (grand == 16) { count("falseAccepts16"); falseAccepts += "$file +16" }
                     null -> Unit
@@ -565,9 +618,19 @@ private fun rustReader(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
                 when {
                     cls != stage0Class || grand != stage0Grand -> {
                         differenceCount++
-                        if (differences.length() < MAX_LISTED) differences.put(JSONObject().put("file", file).put("case", row.optString("case"))
-                            .put("kotlin", JSONObject().put("class", stage0Class ?: JSONObject.NULL).put("grand", stage0Grand ?: JSONObject.NULL))
-                            .put("rust", JSONObject().put("class", cls ?: JSONObject.NULL).put("grand", grand ?: JSONObject.NULL)))
+                        if (differences.length() < MAX_LISTED) differences.put(
+                            JSONObject().put("file", file).put("case", row.optString("case"))
+                            .put(
+                                "kotlin",
+                                JSONObject().put("class", stage0Class ?: JSONObject.NULL).put(
+                                    "grand",
+                                    stage0Grand ?: JSONObject.NULL
+                                )
+                            )
+                            .put(
+                                "rust",
+                                JSONObject().put("class", cls ?: JSONObject.NULL).put("grand", grand ?: JSONObject.NULL)
+                            ))
                     }
                     cls == null && grand == null -> bothNothing++
                     else -> sameValue++
@@ -581,12 +644,18 @@ private fun rustReader(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
     Log.i(TAG, "rust-reader: +62 read ${tallied("read62")} of ${tallied("positives62")} (Kotlin stage 0: 74 of 86), " +
         "+16 read ${tallied("read16")} of ${tallied("positives16")} (Kotlin stage 0: 142 of 167), " +
         "false accepts +62 ${tallied("falseAccepts62")} +16 ${tallied("falseAccepts16")}, " +
-        "class value equal ${tallied("classValueEqual")} of ${tallied("classLabels")} wrong ${tallied("classWrong")}, " +
-        "time per field median ${perField.opt("medianUs")} us p90 ${perField.opt("p90Us")} us max ${perField.opt("maxUs")} us, " +
-        "thread CPU per field ${fieldCpu.report().let { "median ${it.opt("medianUs")} us p90 ${it.opt("p90Us")} us" }}, " +
+        "class value equal ${tallied("classValueEqual")} of ${tallied("classLabels")} wrong ${tallied("classWrong")}," +
+        " " +
+        "time per field median ${perField.opt("medianUs")} us p90 ${perField.opt("p90Us")} us max " +
+        "${perField.opt("maxUs")} us, " +
+        "thread CPU per field " +
+        "${fieldCpu.report().let { "median ${it.opt("medianUs")} us p90 ${it.opt("p90Us")} us" }}, " +
         "Kotlin stage 0 same value $sameValue, both nothing $bothNothing, differ $differenceCount, ERR $errorCount")
     val report = JSONObject()
-        .put("note", "supportScoreRead on the recogniser ocrLoad loaded (the reader width minWidth, one thread, as the product engine) with the default ScoreConfig; perField is the whole JNI call from Kotlin, perFieldRust is inside Rust around recognise, pixel checks and rules")
+        .put(
+            "note",
+            "supportScoreRead on the recogniser ocrLoad loaded (the reader width minWidth, one thread, as the product engine) with the default ScoreConfig; perField is the whole JNI call from Kotlin, perFieldRust is inside Rust around recognise, pixel checks and rules"
+        )
         .put("samples", rows.size)
         .put("loadMs", load.getLong("loadMs"))
         .put("minWidth", load.getInt("minWidth"))
@@ -605,15 +674,22 @@ private fun rustReader(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
         .put("grandValue", JSONObject().put("labelled", tallied("grandLabels")).put("equal", tallied("grandValueEqual"))
             .put("unknown", tallied("grandUnknown")).put("wrong", tallied("grandWrong")))
         .put("unknownReasons", JSONObject().apply { for ((key, value) in reasons.toSortedMap()) put(key, value) })
-        .put("kotlinStage0", JSONObject().put("sameValue", sameValue).put("bothNothing", bothNothing).put("differ", differenceCount)
+        .put(
+            "kotlinStage0",
+            JSONObject().put("sameValue", sameValue).put("bothNothing", bothNothing).put("differ", differenceCount)
             .put("differences", differences)
-            .put("note", "rows where the Rust result differs from kt_cls/kt_grand; the Kotlin reader only returns the 62 and 16 its policy asks for, so most rows differ when Rust returns another class value"))
+            .put(
+                "note",
+                "rows where the Rust result differs from kt_cls/kt_grand; the Kotlin reader only returns the 62 and 16 its policy asks for, so most rows differ when Rust returns another class value"
+            ))
         .put("errorCount", errorCount)
         .put("errors", errors)
     val belowFloor = tallied("read62") < minRead62 || tallied("read16") < minRead16
     report.put("minRead62", minRead62).put("minRead16", minRead16)
     if (errorCount > 0 || falseAccepts.isNotEmpty() || wrong.isNotEmpty() || belowFloor) {
-        throw AssertionError("rust-reader: $errorCount ERR ${errors.toString().take(300)}, false accepts ${falseAccepts.take(MAX_LISTED)}, wrong values ${wrong.take(MAX_LISTED)}, +62 read ${tallied("read62")} (need $minRead62), +16 read ${tallied("read16")} (need $minRead16). $report")
+        throw AssertionError(
+            "rust-reader: $errorCount ERR ${errors.toString().take(300)}, false accepts ${falseAccepts.take(MAX_LISTED)}, wrong values ${wrong.take(MAX_LISTED)}, +62 read ${tallied("read62")} (need $minRead62), +16 read ${tallied("read16")} (need $minRead16). $report"
+        )
     }
     rustReaderPassed = true
     return report
@@ -638,7 +714,8 @@ private fun EngineUnknownReason.wireName(): String? = when (this) {
 private fun EngineField.reasonName(): String? = (this as? EngineField.Unknown)?.reason?.wireName()
 
 private fun JSONObject.stringOrNull(key: String): String? = if (!has(key) || isNull(key)) null else getString(key)
-private fun JSONObject.floatOrNull(key: String): Float? = if (!has(key) || isNull(key)) null else getDouble(key).toFloat()
+private fun JSONObject.floatOrNull(key: String): Float? =
+    if (!has(key) || isNull(key)) null else getDouble(key).toFloat()
 
 private fun differencesFrom(score: EngineScore, probe: JSONObject): List<String> {
     val pairs = listOf(
@@ -652,7 +729,9 @@ private fun differencesFrom(score: EngineScore, probe: JSONObject): List<String>
         "minCharConfidence" to (score.minCharConfidence to probe.floatOrNull("minCharConfidence")),
         "signCorrected" to (score.signCorrected to probe.getBoolean("signCorrected")),
     )
-    return pairs.filter { (_, values) -> values.first != values.second }.map { (key, values) -> "$key ${values.first} != ${values.second}" }
+    return pairs.filter { (_, values) -> values.first != values.second }.map { (key, values) ->
+        "$key ${values.first} != ${values.second}"
+    }
 }
 
 private fun procStatus(): Map<String, Long> {
@@ -689,7 +768,10 @@ private class PeakSampler : Thread() {
 private fun <T> sampledPeaks(block: () -> T): Pair<T, JSONObject> {
     val sampler = PeakSampler().apply { isDaemon = true; start() }
     val result = try { block() } finally { sampler.running = false; sampler.join() }
-    return result to JSONObject().put("maxJavaHeapKb", sampler.maxHeapKb).put("maxVmRssKb", sampler.maxRssKb).put("samples", sampler.samples)
+    return result to JSONObject().put("maxJavaHeapKb", sampler.maxHeapKb).put("maxVmRssKb", sampler.maxRssKb).put(
+        "samples",
+        sampler.samples
+    )
 }
 
 // #568
@@ -699,7 +781,9 @@ private fun rustEngine(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
     val index = JSONArray(runner.fixture("$dir/index.json").toString(Charsets.UTF_8))
     val rows = (0 until index.length()).map { index.getJSONObject(it) }
     check(rows.isNotEmpty()) { "$dir/index.json has no rows" }
-    check(rows.size == rustReaderReads.size) { "rust-reader read ${rustReaderReads.size} samples, the index has ${rows.size}" }
+    check(rows.size == rustReaderReads.size) {
+        "rust-reader read ${rustReaderReads.size} samples, the index has ${rows.size}"
+    }
     val minRead62 = case.getInt("minRead62")
     val minRead16 = case.getInt("minRead16")
 
@@ -731,7 +815,10 @@ private fun rustEngine(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
     val copyAfter = copyDir.listFiles()?.map { it.name } ?: emptyList()
     val timingReport = timing(reads.perField)
     val report = JSONObject()
-        .put("note", "RustSupportScoreEngine.forApp on the packaged model; perField is engine.read() as a script sees it (gray copy, JNI, reply parsing); rust-reader's Rust-side time for the same samples is beside it. Memory: vmHwmKb after the load is the load's own peak when hwmReset is true; peaksDuringLoad samples the Java heap and VmRSS every 5 ms during the load, the model copy included")
+        .put(
+            "note",
+            "RustSupportScoreEngine.forApp on the packaged model; perField is engine.read() as a script sees it (gray copy, JNI, reply parsing); rust-reader's Rust-side time for the same samples is beside it. Memory: vmHwmKb after the load is the load's own peak when hwmReset is true; peaksDuringLoad samples the Java heap and VmRSS every 5 ms during the load, the model copy included"
+        )
         .put("samples", rows.size)
         .put("loadMs", engine.loadMillis)
         .put("modelCopy", JSONObject().put("before", JSONArray(copyBefore)).put("after", JSONArray(copyAfter)))
@@ -739,9 +826,15 @@ private fun rustEngine(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
         .put("peaksDuringLoad", loadPeaks)
         .put("memory", JSONArray(readings))
     reads.putInto(report, minRead62, minRead16)
-    Log.i(TAG, "rust-engine: ${reads.summary()}, load ${engine.loadMillis} ms, per field median ${timingReport.opt("medianUs")} us p90 ${timingReport.opt("p90Us")} us max ${timingReport.opt("maxUs")} us, " +
-        "thread CPU per field ${reads.perFieldCpu.report().let { "median ${it.opt("medianUs")} us p90 ${it.opt("p90Us")} us" }}, " +
-        "memory ${readings.joinToString { "${it.getString("point")} rss ${it.opt("vmRssKb")} hwm ${it.opt("vmHwmKb")} heap ${it.opt("javaHeapKb")} native ${it.opt("nativeHeapKb")}" }}, " +
+    Log.i(
+        TAG,
+        "rust-engine: ${reads.summary()}, load ${engine.loadMillis} ms, per field median " +
+        "${timingReport.opt("medianUs")} us p90 ${timingReport.opt("p90Us")} us max ${timingReport.opt("maxUs")} us, " +
+        "thread CPU per field " +
+        "${reads.perFieldCpu.report().let { "median ${it.opt("medianUs")} us p90 ${it.opt("p90Us")} us" }}, " +
+        "memory ${readings.joinToString {
+            "${it.getString("point")} rss ${it.opt("vmRssKb")} hwm ${it.opt("vmHwmKb")} heap ${it.opt("javaHeapKb")} native ${it.opt("nativeHeapKb")}"
+        }}, " +
         "peaks during load $loadPeaks, hwmReset $hwmReset, model copy before $copyBefore after $copyAfter")
     reads.failure(rows.size, minRead62, minRead16)?.let { throw AssertionError("rust-engine: $it. $report") }
     return report
@@ -751,7 +844,9 @@ private fun rustEngine(runner: SupportDeviceTestRunner, case: JSONObject): JSONO
 private fun rustEngineSign(runner: SupportDeviceTestRunner, case: JSONObject): JSONObject {
     val dir = case.getString("samples")
     val indexBytes = runner.fixture("$dir/index.json")
-    check(indexBytes.isNotEmpty()) { "$dir/index.json is missing on the device; run.py pushes it from the case file's imports" }
+    check(indexBytes.isNotEmpty()) {
+        "$dir/index.json is missing on the device; run.py pushes it from the case file's imports"
+    }
     val index = JSONArray(indexBytes.toString(Charsets.UTF_8))
     val rows = (0 until index.length()).map { index.getJSONObject(it) }
     check(rows.isNotEmpty()) { "$dir/index.json has no rows" }
@@ -759,31 +854,60 @@ private fun rustEngineSign(runner: SupportDeviceTestRunner, case: JSONObject): J
     val reads = JSONArray()
     val failures = mutableListOf<String>()
     try {
-        if (!engine.available) throw AssertionError("rust-engine-sign: the engine is not available: ${engine.unavailableReason}")
+        if (!engine.available) throw AssertionError(
+            "rust-engine-sign: the engine is not available: ${engine.unavailableReason}"
+        )
         for (row in rows) {
             val file = row.getString("file")
             val path = "$dir/$file"
             checkScoreCrop(runner, path)
             val fixture = JSONObject().put("name", path).put("suite", "support").put("frame", "crop")
-                .put("file", path).put("region720", JSONArray(SCORE_CROP_REGION_720)).put("server", row.getString("server"))
+                .put("file", path).put("region720", JSONArray(SCORE_CROP_REGION_720)).put(
+                    "server",
+                    row.getString("server")
+                )
             val api = FixtureApi(runner, fixture, JSONObject())
             val score = try {
                 with(api) {
                     val bound = SupportBounds(locations.support.defaultBounds.copy(y = SCORE_CROP_ROW_Y_720 * 2))
                     useSameSnapIn {
-                        SupportScoreLayout.numberRegion(bound.region).getPattern("rust-engine-sign").use { engine.read(it) }
+                        SupportScoreLayout.numberRegion(bound.region).getPattern("rust-engine-sign").use {
+                            engine.read(it)
+                        }
                     }
                 }.also { api.checkCoverage() }
             } finally {
                 api.close()
             }
-            val read = JSONObject().put("file", file).put("text", score.text).put("class", score.classScore.valueOrNull ?: JSONObject.NULL)
-                .put("grand", score.grandScore.valueOrNull ?: JSONObject.NULL).put("display", score.display.name.lowercase())
-                .put("signCorrected", score.signCorrected).put("confidence", score.confidence?.toDouble() ?: JSONObject.NULL)
-                .put("minCharConfidence", score.minCharConfidence?.toDouble() ?: JSONObject.NULL).put("detail", score.detail ?: JSONObject.NULL)
+            val read = JSONObject().put("file", file).put("text", score.text).put(
+                "class",
+                score.classScore.valueOrNull ?: JSONObject.NULL
+            )
+                .put("grand", score.grandScore.valueOrNull ?: JSONObject.NULL).put(
+                    "display",
+                    score.display.name.lowercase()
+                )
+                .put("signCorrected", score.signCorrected).put(
+                    "confidence",
+                    score.confidence?.toDouble() ?: JSONObject.NULL
+                )
+                .put("minCharConfidence", score.minCharConfidence?.toDouble() ?: JSONObject.NULL).put(
+                    "detail",
+                    score.detail ?: JSONObject.NULL
+                )
             reads.put(read)
-            val expected = listOf<Any>(row.getInt("cls"), row.getInt("grand"), row.getString("display"), row.getBoolean("signCorrected"))
-            val actual = listOf<Any?>(score.classScore.valueOrNull, score.grandScore.valueOrNull, score.display.name.lowercase(), score.signCorrected)
+            val expected = listOf<Any>(
+                row.getInt("cls"),
+                row.getInt("grand"),
+                row.getString("display"),
+                row.getBoolean("signCorrected")
+            )
+            val actual = listOf<Any?>(
+                score.classScore.valueOrNull,
+                score.grandScore.valueOrNull,
+                score.display.name.lowercase(),
+                score.signCorrected
+            )
             if (actual != expected) failures += "$file read $actual (text ${score.text}), label $expected"
         }
     } finally {
@@ -815,17 +939,41 @@ private class EngineReads {
             .put("perField", timing(perField))
             .put("perFieldThreadCpu", perFieldCpu.report())
             .put("rustReaderPerFieldRust", timing(perFieldRust))
-            .put("plus62", JSONObject().put("positives", tallied("positives62")).put("read", tallied("read62")).put("minRead62", minRead62))
-            .put("plus16", JSONObject().put("positives", tallied("positives16")).put("read", tallied("read16")).put("minRead16", minRead16))
+            .put(
+                "plus62",
+                JSONObject().put("positives", tallied("positives62")).put("read", tallied("read62")).put(
+                    "minRead62",
+                    minRead62
+                )
+            )
+            .put(
+                "plus16",
+                JSONObject().put("positives", tallied("positives16")).put("read", tallied("read16")).put(
+                    "minRead16",
+                    minRead16
+                )
+            )
             .put("unknownReasons", JSONObject().apply { for ((key, value) in reasons.toSortedMap()) put(key, value) })
-            .put("pixelMismatchCount", pixelMismatch.size).put("pixelMismatch", JSONArray(pixelMismatch.take(MAX_LISTED)))
-            .put("fieldMismatchCount", fieldMismatch.size).put("fieldMismatch", JSONArray(fieldMismatch.take(MAX_LISTED)))
+            .put("pixelMismatchCount", pixelMismatch.size).put(
+                "pixelMismatch",
+                JSONArray(pixelMismatch.take(MAX_LISTED))
+            )
+            .put("fieldMismatchCount", fieldMismatch.size).put(
+                "fieldMismatch",
+                JSONArray(fieldMismatch.take(MAX_LISTED))
+            )
             .put("engineErrorCount", engineErrors.size).put("engineErrors", JSONArray(engineErrors.take(MAX_LISTED)))
-            .put("falseAccepts", JSONArray(falseAccepts.take(MAX_LISTED))).put("wrong", JSONArray(wrong.take(MAX_LISTED)))
+            .put("falseAccepts", JSONArray(falseAccepts.take(MAX_LISTED))).put(
+                "wrong",
+                JSONArray(wrong.take(MAX_LISTED))
+            )
     }
 
-    fun summary() = "+62 read ${tallied("read62")} of ${tallied("positives62")}, +16 read ${tallied("read16")} of ${tallied("positives16")}, " +
-        "false accepts ${falseAccepts.size}, wrong ${wrong.size}, pixel mismatch ${pixelMismatch.size}, field mismatch ${fieldMismatch.size} of $compared, " +
+    fun summary() =
+        "+62 read ${tallied("read62")} of ${tallied("positives62")}, +16 read ${tallied("read16")} of " +
+        "${tallied("positives16")}, " +
+        "false accepts ${falseAccepts.size}, wrong ${wrong.size}, pixel mismatch ${pixelMismatch.size}, field " +
+        "mismatch ${fieldMismatch.size} of $compared, " +
         "engine errors ${engineErrors.size}"
 
     fun failure(rows: Int, minRead62: Int, minRead16: Int): String? {
@@ -833,11 +981,20 @@ private class EngineReads {
         if (engineErrors.isEmpty() && pixelMismatch.isEmpty() && fieldMismatch.isEmpty() && compared == rows &&
             falseAccepts.isEmpty() && wrong.isEmpty() && !belowFloor
         ) return null
-        return "engine errors ${engineErrors.take(5)}, pixel mismatch ${pixelMismatch.take(5)}, field mismatch ${fieldMismatch.take(5)}, compared $compared of $rows, false accepts ${falseAccepts.take(5)}, wrong ${wrong.take(5)}, +62 read ${tallied("read62")} (need $minRead62), +16 read ${tallied("read16")} (need $minRead16)"
+        return "engine errors ${engineErrors.take(5)}, pixel mismatch ${pixelMismatch.take(5)}, field mismatch " +
+            "${fieldMismatch.take(5)}, compared $compared of $rows, false accepts ${falseAccepts.take(5)}, wrong " +
+            "${wrong.take(5)}, +62 read ${tallied("read62")} (need $minRead62), +16 read ${tallied("read16")} (need " +
+            "$minRead16)"
     }
 }
 
-private fun EngineReads.readSamples(runner: SupportDeviceTestRunner, dir: String, rows: List<JSONObject>, engine: RustSupportScoreEngine, tag: String) {
+private fun EngineReads.readSamples(
+    runner: SupportDeviceTestRunner,
+    dir: String,
+    rows: List<JSONObject>,
+    engine: RustSupportScoreEngine,
+    tag: String
+) {
     for (row in rows) {
         val file = row.getString("file")
         val path = "$dir/$file"
@@ -852,9 +1009,15 @@ private fun EngineReads.readSamples(runner: SupportDeviceTestRunner, dir: String
                 useSameSnapIn {
                     SupportScoreLayout.numberRegion(bound.region).getPattern(tag).use { pattern ->
                         val gray = pattern.grayPixels()
-                        if (gray == null || pattern.width != SCORE_CROP_WIDTH || pattern.height != SCORE_CROP_HEIGHT || !gray.contentEquals(reference.gray)) {
-                            val first = gray?.indices?.firstOrNull { it >= reference.gray.size || gray[it] != reference.gray[it] }
-                            pixelMismatch += "$file ${pattern.width}x${pattern.height}" + if (gray == null) " not gray" else " first differing byte $first"
+                        if (gray == null ||
+                            pattern.width != SCORE_CROP_WIDTH ||
+                            pattern.height != SCORE_CROP_HEIGHT ||
+                            !gray.contentEquals(reference.gray)) {
+                            val first = gray?.indices?.firstOrNull {
+                                it >= reference.gray.size || gray[it] != reference.gray[it]
+                            }
+                            pixelMismatch += "$file ${pattern.width}x${pattern.height}" + if (gray == null) " not gray"
+                                else " first differing byte $first"
                         }
                         perFieldCpu.measure { engine.read(pattern) }
                     }
@@ -866,7 +1029,8 @@ private fun EngineReads.readSamples(runner: SupportDeviceTestRunner, dir: String
         perField += score.duration.inWholeMicroseconds
         val classScore = score.classScore
         val grandScore = score.grandScore
-        val failed = listOf(EngineUnknownReason.EngineError, EngineUnknownReason.Unavailable).map { EngineField.Unknown(it) }
+        val failed =
+            listOf(EngineUnknownReason.EngineError, EngineUnknownReason.Unavailable).map { EngineField.Unknown(it) }
         if (classScore in failed || grandScore in failed) {
             engineErrors += "$file ${score.detail}"
             continue
@@ -875,14 +1039,17 @@ private fun EngineReads.readSamples(runner: SupportDeviceTestRunner, dir: String
             field.reasonName()?.let { reasons["$key.$it"] = (reasons["$key.$it"] ?: 0) + 1 }
         }
         compared++
-        differencesFrom(score, reference.json).takeIf { it.isNotEmpty() }?.let { fieldMismatch += "$file: ${it.joinToString()}" }
+        differencesFrom(score, reference.json).takeIf { it.isNotEmpty() }?.let {
+            fieldMismatch += "$file: ${it.joinToString()}"
+        }
         perFieldRust += reference.json.getLong("micros")
         val cls = classScore.valueOrNull
         val grand = grandScore.valueOrNull
         when (row.boolOrNull("is62")) {
             true -> {
                 count("positives62")
-                if (cls == 62) count("read62") else if (cls != null && row.intOrNull("cls") == null) wrong += "$file class $cls, is62"
+                if (cls == 62) count("read62") else if (cls != null && row.intOrNull("cls") == null) wrong +=
+                    "$file class $cls, is62"
             }
             false -> if (cls == 62) falseAccepts += "$file +62"
             null -> Unit
@@ -890,13 +1057,18 @@ private fun EngineReads.readSamples(runner: SupportDeviceTestRunner, dir: String
         when (row.boolOrNull("is16")) {
             true -> {
                 count("positives16")
-                if (grand == 16) count("read16") else if (grand != null && row.intOrNull("grand") == null) wrong += "$file grand $grand, is16"
+                if (grand == 16) count("read16") else if (grand != null && row.intOrNull("grand") == null) wrong +=
+                    "$file grand $grand, is16"
             }
             false -> if (grand == 16) falseAccepts += "$file +16"
             null -> Unit
         }
-        row.intOrNull("cls")?.let { label -> if (cls != null && cls != label) wrong += "$file class $cls, label $label" }
-        row.intOrNull("grand")?.let { label -> if (grand != null && grand != label) wrong += "$file grand $grand, label $label" }
+        row.intOrNull("cls")?.let { label ->
+            if (cls != null && cls != label) wrong += "$file class $cls, label $label"
+        }
+        row.intOrNull("grand")?.let { label ->
+            if (grand != null && grand != label) wrong += "$file grand $grand, label $label"
+        }
     }
 }
 
@@ -906,11 +1078,19 @@ private fun engineRows(runner: SupportDeviceTestRunner, case: JSONObject, test: 
     val index = JSONArray(runner.fixture("$dir/index.json").toString(Charsets.UTF_8))
     val rows = (0 until index.length()).map { index.getJSONObject(it) }
     check(rows.isNotEmpty()) { "$dir/index.json has no rows" }
-    check(rows.size == rustReaderReads.size) { "rust-reader read ${rustReaderReads.size} samples, the index has ${rows.size}" }
+    check(rows.size == rustReaderReads.size) {
+        "rust-reader read ${rustReaderReads.size} samples, the index has ${rows.size}"
+    }
     return rows
 }
 
-private fun checkSampleReads(runner: SupportDeviceTestRunner, case: JSONObject, test: String, engine: RustSupportScoreEngine, report: JSONObject) {
+private fun checkSampleReads(
+    runner: SupportDeviceTestRunner,
+    case: JSONObject,
+    test: String,
+    engine: RustSupportScoreEngine,
+    report: JSONObject
+) {
     val rows = engineRows(runner, case, test)
     val minRead62 = case.getInt("minRead62")
     val minRead16 = case.getInt("minRead16")
@@ -989,10 +1169,13 @@ private fun damagedModelCase(runner: SupportDeviceTestRunner, case: JSONObject, 
                 }
             }
         }
-        val damage = if (test == "rust-engine-short-model") "cut to ${installed.length()} of ${pin.size} bytes" else "${DAMAGE_OFFSETS.size} bytes inverted, size ${installed.length()}"
+        val damage = if (test == "rust-engine-short-model") "cut to ${installed.length()} of ${pin.size} bytes"
+            else "${DAMAGE_OFFSETS.size} bytes inverted, size ${installed.length()}"
         val damagedMatches = sha256(installed) == pin.sha256
         report.put("damage", damage).put("damagedCopyMatchesPin", damagedMatches)
-        check(!damagedMatches && (test != "rust-engine-short-model" || installed.length() < pin.size)) { "$test: the damage was not applied: $report" }
+        check(!damagedMatches && (test != "rust-engine-short-model" || installed.length() < pin.size)) {
+            "$test: the damage was not applied: $report"
+        }
         val engine = RustSupportScoreEngine.forApp(context)
         try {
             val started = System.nanoTime()
@@ -1002,7 +1185,10 @@ private fun damagedModelCase(runner: SupportDeviceTestRunner, case: JSONObject, 
             val repaired = installed.isFile && installed.length() == pin.size && sha256(installed) == pin.sha256
             report.put("available", available).put("reason", reason).put("firstUseMs", firstUseMs)
                 .put("loadMs", engine.loadMillis).put("copyMatchesPinAfter", repaired)
-            Log.i(TAG, "$test: $damage, available $available, reason $reason, first use $firstUseMs ms, copy matches the pin after $repaired")
+            Log.i(
+                TAG,
+                "$test: $damage, available $available, reason $reason, first use $firstUseMs ms, copy matches the pin after $repaired"
+            )
             if (!libraryLoads) {
                 checkUnavailableWithoutLibrary(test, available, reason)
                 return report.put("outcome", "unavailable")
@@ -1028,7 +1214,9 @@ private fun afterCloseCase(runner: SupportDeviceTestRunner, case: JSONObject): J
     val libraryLoads = NativeProbe.loaded
     val report = JSONObject().put("libraryLoads", libraryLoads)
     fun blankRead(engine: RustSupportScoreEngine): EngineScore =
-        Mat(SCORE_CROP_HEIGHT, SCORE_CROP_WIDTH, CvType.CV_8UC1).let { mat -> DroidCvPattern(mat).use { noThrow(test, "read") { engine.read(it) } } }
+        Mat(SCORE_CROP_HEIGHT, SCORE_CROP_WIDTH, CvType.CV_8UC1).let { mat ->
+            DroidCvPattern(mat).use { noThrow(test, "read") { engine.read(it) } }
+        }
 
     val first = RustSupportScoreEngine.forApp(context)
     val firstAvailable: Boolean
@@ -1043,19 +1231,32 @@ private fun afterCloseCase(runner: SupportDeviceTestRunner, case: JSONObject): J
     val closed = blankRead(first)
     val unavailable = EngineField.Unknown(EngineUnknownReason.Unavailable)
     report.put("firstAvailable", firstAvailable).put("firstReason", firstReason)
-        .put("afterClose", JSONObject().put("class", closed.classScore.toString()).put("grand", closed.grandScore.toString())
-            .put("display", closed.display.toString()).put("detail", closed.detail).put("reason", first.unavailableReason))
-    check(closed.classScore == unavailable && closed.grandScore == unavailable && closed.display == EngineDisplay.Unknown && closed.text.isEmpty()) {
+        .put(
+            "afterClose",
+            JSONObject().put("class", closed.classScore.toString()).put("grand", closed.grandScore.toString())
+            .put("display", closed.display.toString()).put("detail", closed.detail).put(
+                "reason",
+                first.unavailableReason
+            ))
+    check(closed.classScore == unavailable &&
+        closed.grandScore == unavailable &&
+        closed.display == EngineDisplay.Unknown &&
+        closed.text.isEmpty()) {
         "$test: a closed engine read a field: $report"
     }
-    check(first.unavailableReason == RustSupportScoreEngine.CLOSED && closed.detail == RustSupportScoreEngine.CLOSED) { "$test: a closed engine gave another reason: $report" }
+    check(first.unavailableReason == RustSupportScoreEngine.CLOSED && closed.detail == RustSupportScoreEngine.CLOSED) {
+        "$test: a closed engine gave another reason: $report"
+    }
     if (!libraryLoads) checkUnavailableWithoutLibrary(test, firstAvailable, firstReason)
     else check(firstAvailable) { "$test: the first engine did not load: $firstReason" }
     val second = RustSupportScoreEngine.forApp(context)
     try {
         val available = noThrow(test, "available") { second.available }
         val secondReason = noThrow(test, "unavailableReason") { second.unavailableReason }
-        report.put("secondAvailable", available).put("secondReason", secondReason).put("secondLoadMs", second.loadMillis)
+        report.put("secondAvailable", available).put("secondReason", secondReason).put(
+            "secondLoadMs",
+            second.loadMillis
+        )
         if (!libraryLoads) {
             checkUnavailableWithoutLibrary(test, available, secondReason)
             return report.put("outcome", "unavailable")

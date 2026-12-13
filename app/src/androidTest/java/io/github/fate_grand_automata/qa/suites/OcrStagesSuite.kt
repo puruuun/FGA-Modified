@@ -49,11 +49,34 @@ private val READER_BODIES = mapOf(
     "giftCount" to BODY_GIFT_COUNT,
 )
 
-private val STAGE_KEYS = listOf("total", "allowed", "prepare", "input", "inference", "output", "check", "outputFree", "decode", "free", "rest")
+private val STAGE_KEYS = listOf(
+    "total",
+    "allowed",
+    "prepare",
+    "input",
+    "inference",
+    "output",
+    "check",
+    "outputFree",
+    "decode",
+    "free",
+    "rest"
+)
 private val CALL_KEYS = listOf("kotlinUs", "jniUs", "callUs", "readyUs", "sampleUs")
 private val CPU_KEYS = listOf("cpuStart", "cpuEnd")
 private val SCHED_KEYS = listOf("callerRunUs", "callerWaitUs", "poolRunUs", "poolWaitUs")
-private val ENGINE_KEYS = listOf("kotlinUs", "beforeNativeUs", "nativeUs", "rustUs", "jniUs", "afterNativeUs", "sampleUs", "grayCopyUs", "workerCpu", "callerCpu")
+private val ENGINE_KEYS = listOf(
+    "kotlinUs",
+    "beforeNativeUs",
+    "nativeUs",
+    "rustUs",
+    "jniUs",
+    "afterNativeUs",
+    "sampleUs",
+    "grayCopyUs",
+    "workerCpu",
+    "callerCpu"
+)
 
 private class StageBody(
     val group: String,
@@ -173,7 +196,17 @@ private fun readerBodies(runner: SupportDeviceTestRunner, case: JSONObject, notR
                 val frame = frames.getOrPut(file) { grayFrame(runner, "$root/$file") }
                 val w = row.getInt("w")
                 val h = row.getInt("h")
-                StageBody(group, body, crop, "", cutGray(frame, row.getInt("x"), row.getInt("y"), w, h), w, h, file, null)
+                StageBody(
+                    group,
+                    body,
+                    crop,
+                    "",
+                    cutGray(frame, row.getInt("x"), row.getInt("y"), w, h),
+                    w,
+                    h,
+                    file,
+                    null
+                )
             }
         }
     } finally {
@@ -181,7 +214,12 @@ private fun readerBodies(runner: SupportDeviceTestRunner, case: JSONObject, notR
     }
 }
 
-private fun stageBodies(runner: SupportDeviceTestRunner, case: JSONObject, scoreGroups: List<String>, notRead: JSONArray): List<StageBody> =
+private fun stageBodies(
+    runner: SupportDeviceTestRunner,
+    case: JSONObject,
+    scoreGroups: List<String>,
+    notRead: JSONArray
+): List<StageBody> =
     scoreBodies(runner, case.getString("samples"), scoreGroups) + readerBodies(runner, case, notRead)
 
 private fun modelJson(file: File): JSONObject = JSONObject().put("file", file.name).put("bytes", file.length())
@@ -208,7 +246,9 @@ private fun series(values: List<Long?>): JSONArray = JSONArray().apply { values.
 
 private fun failIf(test: String, errors: List<String>, problems: List<String>, checks: JSONObject) {
     if (errors.isEmpty() && problems.isEmpty()) return
-    throw AssertionError("$test: ${problems.joinToString("; ")}; ${errors.size} errors ${errors.take(MAX_ERRORS)}; checks $checks")
+    throw AssertionError(
+        "$test: ${problems.joinToString("; ")}; ${errors.size} errors ${errors.take(MAX_ERRORS)}; checks $checks"
+    )
 }
 
 private class ProbeRead(val body: StageBody, val reply: JSONObject, val kotlinUs: Long) {
@@ -222,7 +262,8 @@ private class ProbeRead(val body: StageBody, val reply: JSONObject, val kotlinUs
         else -> reply.getJSONObject("us").longOrNullAt(key)
     }
 
-    fun json(): JSONObject = JSONObject(reply.toString()).put("kotlinUs", kotlinUs).put("jniUs", value("jniUs")).put("source", body.source)
+    fun json(): JSONObject =
+        JSONObject(reply.toString()).put("kotlinUs", kotlinUs).put("jniUs", value("jniUs")).put("source", body.source)
 }
 
 private fun probeRead(body: StageBody, errors: MutableList<String>): ProbeRead? {
@@ -242,7 +283,11 @@ private fun probeGroup(group: String, bodies: Int, reads: List<ProbeRead>, array
     val values = JSONObject()
     for (key in arrays) values.put(key, series(reads.map { it.value(key) }))
     val cpu = reads.map { it.reply.getJSONObject("cpu") }
-    val pool = cpu.flatMap { entry -> entry.getJSONArray("pool").let { a -> (0 until a.length()).mapNotNull { if (a.isNull(it)) null else a.getInt(it) } } }
+    val pool = cpu.flatMap { entry ->
+        entry.getJSONArray("pool").let { a ->
+            (0 until a.length()).mapNotNull { if (a.isNull(it)) null else a.getInt(it) }
+        }
+    }
     val cpuReport = JSONObject()
         .put("start", cpuHistogram(cpu.mapNotNull { it.longOrNullAt("start")?.toInt() }))
         .put("end", cpuHistogram(cpu.mapNotNull { it.longOrNullAt("end")?.toInt() }))
@@ -257,7 +302,8 @@ private fun probeGroup(group: String, bodies: Int, reads: List<ProbeRead>, array
 private fun probeStages(runner: SupportDeviceTestRunner, case: JSONObject, test: String): JSONObject {
     val threads = case.optInt("threads", 1)
     val minWidth = case.optInt("minWidth", 320)
-    val arrays = case.optJSONArray("arrays")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: (STAGE_KEYS + CALL_KEYS + CPU_KEYS)
+    val arrays = case.optJSONArray("arrays")?.let { a -> (0 until a.length()).map { a.getString(it) } }
+        ?: (STAGE_KEYS + CALL_KEYS + CPU_KEYS)
     val notRead = JSONArray()
     val bodies = stageBodies(runner, case, listOf("recognize", "recognize.allowed", "score"), notRead)
     val context = runner.targetContext
@@ -278,7 +324,10 @@ private fun probeStages(runner: SupportDeviceTestRunner, case: JSONObject, test:
                 val korean = RustSupportScoreEngine.installedKoreanModel(context)
                 val started = System.nanoTime()
                 val loaded = okJson("ocrStageLoadKorean", NativeProbe.ocrStageLoadKorean(korean.path))
-                report.put("koreanLoad", loaded.put("kotlinUs", (System.nanoTime() - started) / 1000).put("model", modelJson(korean)))
+                report.put(
+                    "koreanLoad",
+                    loaded.put("kotlinUs", (System.nanoTime() - started) / 1000).put("model", modelJson(korean))
+                )
             }
             val warm = probeRead(first, errors)?.json()?.put("group", group) ?: JSONObject.NULL
             if (!report.has("firstRead")) report.put("firstRead", warm)
@@ -290,7 +339,8 @@ private fun probeStages(runner: SupportDeviceTestRunner, case: JSONObject, test:
     } finally {
         NativeProbe.ocrStageUnload()
     }
-    fun equalPython(group: String) = reads.count { it.body.group == group && it.reply.getString("text") == it.body.pyText }
+    fun equalPython(group: String) =
+        reads.count { it.body.group == group && it.reply.getString("text") == it.body.pyText }
     val minEqual = case.optInt("minEqual", 370)
     val minEqualAllowed = case.optInt("minEqualAllowed", 366)
     val checks = JSONObject()
@@ -298,10 +348,17 @@ private fun probeStages(runner: SupportDeviceTestRunner, case: JSONObject, test:
         .put("allowedEqualPython", equalPython("recognize.allowed")).put("minEqualAllowed", minEqualAllowed)
         .put("errors", errors.size).put("reads", reads.size)
     report.put("groups", groups).put("notRead", notRead).put("checks", checks)
-        .put("note", "Rust stages from native/fga-sensing stages.rs (docs/agents/rust-native.md, OCR stage timing); kotlinUs is the JNI call as Kotlin times it, jniUs is kotlinUs minus Rust's callUs; the first read of every group is a warm-up and not in the group")
+        .put(
+            "note",
+            "Rust stages from native/fga-sensing stages.rs (docs/agents/rust-native.md, OCR stage timing); kotlinUs is the JNI call as Kotlin times it, jniUs is kotlinUs minus Rust's callUs; the first read of every group is a warm-up and not in the group"
+        )
     val problems = buildList {
-        if (equalPython("recognize") < minEqual) add("recognize equal to Python ${equalPython("recognize")} < $minEqual")
-        if (equalPython("recognize.allowed") < minEqualAllowed) add("allowed equal to Python ${equalPython("recognize.allowed")} < $minEqualAllowed")
+        if (equalPython("recognize") < minEqual) add(
+            "recognize equal to Python ${equalPython("recognize")} < $minEqual"
+        )
+        if (equalPython("recognize.allowed") < minEqualAllowed) add(
+            "allowed equal to Python ${equalPython("recognize.allowed")} < $minEqualAllowed"
+        )
     }
     failIf(test, errors, problems, checks)
     return report
@@ -332,13 +389,20 @@ private class TimedNative(private val inner: ScoreNative) : ScoreNative {
 
     override fun loadLibrary() = inner.loadLibrary()
     override fun load(modelPath: String) = timed { inner.load(modelPath) }.also { lastLoad = it }
-    override fun readScore(pixels: ByteArray, width: Int, height: Int) = timed { inner.readScore(pixels, width, height) }
-    override fun readNpLevel(pixels: ByteArray, width: Int, height: Int) = timed { inner.readNpLevel(pixels, width, height) }
-    override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int) = timed { inner.readSkillLevel(pixels, crop, width, height) }
-    override fun readNpTurns(pixels: ByteArray, width: Int, height: Int) = timed { inner.readNpTurns(pixels, width, height) }
-    override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int) = timed { inner.readBond(pixels, crop, width, height) }
-    override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int) = timed { inner.readWeekly(pixels, crop, width, height) }
-    override fun readGiftCount(pixels: ByteArray, width: Int, height: Int) = timed { inner.readGiftCount(pixels, width, height) }
+    override fun readScore(pixels: ByteArray, width: Int, height: Int) =
+        timed { inner.readScore(pixels, width, height) }
+    override fun readNpLevel(pixels: ByteArray, width: Int, height: Int) =
+        timed { inner.readNpLevel(pixels, width, height) }
+    override fun readSkillLevel(pixels: ByteArray, crop: Int, width: Int, height: Int) =
+        timed { inner.readSkillLevel(pixels, crop, width, height) }
+    override fun readNpTurns(pixels: ByteArray, width: Int, height: Int) =
+        timed { inner.readNpTurns(pixels, width, height) }
+    override fun readBond(pixels: ByteArray, crop: Int, width: Int, height: Int) =
+        timed { inner.readBond(pixels, crop, width, height) }
+    override fun readWeekly(pixels: ByteArray, crop: Int, width: Int, height: Int) =
+        timed { inner.readWeekly(pixels, crop, width, height) }
+    override fun readGiftCount(pixels: ByteArray, width: Int, height: Int) =
+        timed { inner.readGiftCount(pixels, width, height) }
     override fun unload() = inner.unload()
     override fun loadKorean(modelPath: String) = timed { inner.loadKorean(modelPath) }.also { lastLoad = it }
     override fun unloadKorean() = inner.unloadKorean()
@@ -353,18 +417,28 @@ private class EngineRead(val body: StageBody, val values: Map<String, Long?>, va
 
 private class Answer(val text: String, val engineTime: Duration?, val detail: String?)
 
-private fun engineAnswer(engine: RustSupportScoreEngine, pattern: DroidCvPattern, body: StageBody): Answer = when (body.body) {
+private fun engineAnswer(engine: RustSupportScoreEngine, pattern: DroidCvPattern, body: StageBody): Answer =
+    when (body.body) {
     BODY_SCORE -> engine.read(pattern).let { Answer(it.text, it.engineTime, it.detail) }
     BODY_NP_LEVEL -> engine.readNpLevel(pattern).let { Answer(it.text, it.engineTime, it.detail) }
-    BODY_SKILL_LEVEL -> engine.readSkillLevel(pattern, SkillLevelCrop.entries.first { it.code == body.crop }).let { Answer(it.text, it.engineTime, it.detail) }
+    BODY_SKILL_LEVEL -> engine.readSkillLevel(pattern, SkillLevelCrop.entries.first { it.code == body.crop }).let {
+        Answer(it.text, it.engineTime, it.detail)
+    }
     BODY_NP_TURNS -> engine.readNpTurns(pattern).let { Answer(it.text, it.engineTime, it.detail) }
-    BODY_BOND -> engine.readBond(pattern, BondCrop.entries.first { it.code == body.crop }).let { Answer(it.text, it.engineTime, it.detail) }
+    BODY_BOND -> engine.readBond(pattern, BondCrop.entries.first { it.code == body.crop }).let {
+        Answer(it.text, it.engineTime, it.detail)
+    }
     BODY_WEEKLY -> engine.readWeekly(pattern, weeklyCrop(body.crop)).let { Answer(it.text, it.engineTime, it.detail) }
     BODY_GIFT_COUNT -> engine.readGiftCount(pattern).let { Answer(it.text, it.engineTime, it.detail) }
     else -> error("the engine has no body ${body.body}")
 }
 
-private fun engineRead(engine: RustSupportScoreEngine, native: TimedNative, body: StageBody, errors: MutableList<String>): EngineRead? {
+private fun engineRead(
+    engine: RustSupportScoreEngine,
+    native: TimedNative,
+    body: StageBody,
+    errors: MutableList<String>
+): EngineRead? {
     val mat = Mat(body.height, body.width, CvType.CV_8UC1).also { it.put(0, 0, body.gray) }
     return DroidCvPattern(mat).use { pattern ->
         val copyStarted = System.nanoTime()
@@ -401,7 +475,14 @@ private fun engineRead(engine: RustSupportScoreEngine, native: TimedNative, body
     }
 }
 
-private fun loadTiming(native: TimedNative, callsBefore: Int, kotlinNs: Long, prepareUs: Long?, installed: File?, namesBefore: Set<String>): JSONObject {
+private fun loadTiming(
+    native: TimedNative,
+    callsBefore: Int,
+    kotlinNs: Long,
+    prepareUs: Long?,
+    installed: File?,
+    namesBefore: Set<String>
+): JSONObject {
     val called = native.calls == callsBefore + 1
     val sampledNs = if (called) native.sampledBefore + native.sampledAfter else 0L
     return JSONObject()
@@ -443,11 +524,15 @@ private fun engineStages(runner: SupportDeviceTestRunner, case: JSONObject, test
         native,
         prepareModel = {
             val started = System.nanoTime()
-            RustSupportScoreEngine.installedModel(context).also { prepareUs = (System.nanoTime() - started) / 1000; installed = it }
+            RustSupportScoreEngine.installedModel(context).also {
+                prepareUs = (System.nanoTime() - started) / 1000; installed = it
+            }
         },
         prepareKoreanModel = {
             val started = System.nanoTime()
-            RustSupportScoreEngine.installedKoreanModel(context).also { koreanPrepareUs = (System.nanoTime() - started) / 1000; koreanInstalled = it }
+            RustSupportScoreEngine.installedKoreanModel(context).also {
+                koreanPrepareUs = (System.nanoTime() - started) / 1000; koreanInstalled = it
+            }
         },
     )
     val errors = mutableListOf<String>()
@@ -460,7 +545,13 @@ private fun engineStages(runner: SupportDeviceTestRunner, case: JSONObject, test
         val available = engine.available
         val loadNs = System.nanoTime() - loadStarted
         if (!available) throw AssertionError("$test: the engine is not available: ${engine.unavailableReason}")
-        report.put("load", loadTiming(native, loadCalls, loadNs, prepareUs, installed, mainBefore).put("engineUs", engine.loadTime?.inWholeMicroseconds))
+        report.put(
+            "load",
+            loadTiming(native, loadCalls, loadNs, prepareUs, installed, mainBefore).put(
+                "engineUs",
+                engine.loadTime?.inWholeMicroseconds
+            )
+        )
         for (group in bodies.map { it.group }.distinct()) {
             val members = bodies.filter { it.group == group }
             val first = members.first()
@@ -470,7 +561,13 @@ private fun engineStages(runner: SupportDeviceTestRunner, case: JSONObject, test
                 val why = engine.unavailableReason(weeklyCrop(first.crop))
                 val kotlinNs = System.nanoTime() - started
                 if (why != null) throw AssertionError("$test: the Korean recogniser is not available: $why")
-                report.put("koreanLoad", loadTiming(native, calls, kotlinNs, koreanPrepareUs, koreanInstalled, koreanBefore).put("engineMs", engine.koreanLoadMillis))
+                report.put(
+                    "koreanLoad",
+                    loadTiming(native, calls, kotlinNs, koreanPrepareUs, koreanInstalled, koreanBefore).put(
+                        "engineMs",
+                        engine.koreanLoadMillis
+                    )
+                )
             }
             val warm = engineRead(engine, native, first, errors)?.json()?.put("group", group) ?: JSONObject.NULL
             if (!report.has("firstRead")) report.put("firstRead", warm)
@@ -484,7 +581,10 @@ private fun engineStages(runner: SupportDeviceTestRunner, case: JSONObject, test
     }
     val checks = JSONObject().put("errors", errors.size).put("reads", readCount)
     report.put("groups", groups).put("notRead", notRead).put("checks", checks)
-        .put("note", "RustSupportScoreEngine on the packaged models with a timing ScoreNative around RustScoreNative: kotlinUs is the engine call as Kotlin times it minus sampleUs, sampleUs the worker's /proc read and the timing stores that the product has not, beforeNativeUs is the call up to the worker's native call (lock, gray copy, hand-off), nativeUs the JNI call on the worker, rustUs the reader's time inside Rust (engineTime), jniUs nativeUs minus rustUs, afterNativeUs the worker's return to the caller and the reply parsing; beforeNativeUs, nativeUs and afterNativeUs add up to kotlinUs; grayCopyUs is the same gray copy timed separately; prepareModelUs is installedModel as the engine calls it, a copy when installedBefore is false and the SHA-256 check of the installed copy when it is true; the first read of every group is a warm-up and not in the group")
+        .put(
+            "note",
+            "RustSupportScoreEngine on the packaged models with a timing ScoreNative around RustScoreNative: kotlinUs is the engine call as Kotlin times it minus sampleUs, sampleUs the worker's /proc read and the timing stores that the product has not, beforeNativeUs is the call up to the worker's native call (lock, gray copy, hand-off), nativeUs the JNI call on the worker, rustUs the reader's time inside Rust (engineTime), jniUs nativeUs minus rustUs, afterNativeUs the worker's return to the caller and the reply parsing; beforeNativeUs, nativeUs and afterNativeUs add up to kotlinUs; grayCopyUs is the same gray copy timed separately; prepareModelUs is installedModel as the engine calls it, a copy when installedBefore is false and the SHA-256 check of the installed copy when it is true; the first read of every group is a warm-up and not in the group"
+        )
     failIf(test, errors, emptyList(), checks)
     return report
 }

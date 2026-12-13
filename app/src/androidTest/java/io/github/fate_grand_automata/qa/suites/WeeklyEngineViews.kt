@@ -26,7 +26,11 @@ private fun FixtureApi.required(): Set<WeeklyCrop> = case.optJSONArray("engineRe
     }.toSet()
 }.orEmpty()
 
-private fun FixtureApi.finishEngine(engineCase: WeeklyEngineCase, expectedAp: Int?, answered: List<Boolean>, report: JSONObject,
+private fun FixtureApi.finishEngine(
+    engineCase: WeeklyEngineCase,
+    expectedAp: Int?,
+    answered: List<Boolean>,
+    report: JSONObject,
                                     requiredMet: ((WeeklyCrop) -> Boolean)? = null): JSONObject {
     val problems = if (requiredMet == null) engineCase.finish(expectedAp, answered, required(), report)
         else engineCase.finish(expectedAp, answered, required(), report, requiredMet)
@@ -37,7 +41,8 @@ private fun FixtureApi.finishEngine(engineCase: WeeklyEngineCase, expectedAp: In
 private fun tie(engineCase: WeeklyEngineCase, from: Int, textAccepted: Boolean, answered: MutableList<Boolean>) {
     for (i in from until engineCase.reads.size) {
         val (kind, read) = engineCase.reads[i]
-        answered += if (kind == WeeklyCrop.PanelAp || kind == WeeklyCrop.VaultAp) read.apOrNull != null else textAccepted
+        answered +=
+            if (kind == WeeklyCrop.PanelAp || kind == WeeklyCrop.VaultAp) read.apOrNull != null else textAccepted
     }
 }
 
@@ -62,9 +67,17 @@ internal fun FixtureApi.verifyWeeklyEngineAnchored(names: List<String>, actual: 
                 val from = engineCase.reads.size
                 val panel = reader.readAnchored(prefs.gameServer, anchor, names)
                 tie(engineCase, from, panel.nameText != null, answered)
-                val verdict = QuestPanelMatch.strictVerdict(panel, case.getInt("targetAp"), case.getString("targetName"), prefs.gameServer)
+                val verdict = QuestPanelMatch.strictVerdict(
+                    panel,
+                    case.getInt("targetAp"),
+                    case.getString("targetName"),
+                    prefs.gameServer
+                )
                 actual.put("match", verdict == PanelVerdict.Match).put("ap", panel.ap ?: "unread")
-                    .put("name", panel.nameText ?: "unread").put("anchorX", anchor.mark.x / 2).put("anchorY", anchor.mark.y / 2)
+                    .put("name", panel.nameText ?: "unread").put("anchorX", anchor.mark.x / 2).put(
+                        "anchorY",
+                        anchor.mark.y / 2
+                    )
                 report.put("ap", panel.ap ?: "unread").put("name", panel.nameText ?: "unread")
                     .put("answeredBy", JSONObject().put("name", if (panel.nameText != null) "engine" else "none"))
             }
@@ -75,7 +88,12 @@ internal fun FixtureApi.verifyWeeklyEngineAnchored(names: List<String>, actual: 
     }
 }
 
-internal fun FixtureApi.verifyWeeklyEngineSpot(names: List<String>, warSpots: List<String>, spotQuests: List<String>, actual: JSONObject) {
+internal fun FixtureApi.verifyWeeklyEngineSpot(
+    names: List<String>,
+    warSpots: List<String>,
+    spotQuests: List<String>,
+    actual: JSONObject
+) {
     val engineCase = WeeklyEngineCase(this)
     try {
         val report = JSONObject()
@@ -98,7 +116,9 @@ internal fun FixtureApi.verifyWeeklyEngineSpot(names: List<String>, warSpots: Li
             report.put("answeredBy", JSONObject().put("spot", if (spotByEngine) "engine" else "none"))
             if (case.has("ribbon")) {
                 val ribbon = QuestPanelMatch.normalizedSpot(case.getString("ribbon"))
-                check(spot.text == null || spot.text == ribbon) { "engine spot ${spot.text}, the ribbon shows $ribbon | ${spot.raw}" }
+                check(spot.text == null || spot.text == ribbon) {
+                    "engine spot ${spot.text}, the ribbon shows $ribbon | ${spot.raw}"
+                }
             }
             val only = if (case.has("anchorIndex")) case.getInt("anchorIndex") else null
             var by: String? = null
@@ -120,7 +140,10 @@ internal fun FixtureApi.verifyWeeklyEngineSpot(names: List<String>, warSpots: Li
                     .put("nameAnsweredBy", if (nameByEngine) "engine" else "none"))
             }
             report.put("panels", panels).put("spot", spot.text ?: "unread")
-            actual.put("match", by != null).put("by", by ?: "mismatch").put("found", panels.length() > 0).put("panels", panels)
+            actual.put("match", by != null).put("by", by ?: "mismatch").put("found", panels.length() > 0).put(
+                "panels",
+                panels
+            )
         }
         actual.put("engineCase", finishEngine(engineCase, null, answered, report))
     } finally {
@@ -139,19 +162,33 @@ internal fun FixtureApi.verifyWeeklyEngineText(actual: JSONObject) {
         }
         val kr = case.optString("server") == "Kr"
         val isName = case.getString("crop") == "name"
-        val kind = if (isName) (if (kr) WeeklyCrop.KrName else WeeklyCrop.Name) else (if (kr) WeeklyCrop.KrSpot else WeeklyCrop.Spot)
+        val kind = if (isName) (if (kr) WeeklyCrop.KrName else WeeklyCrop.Name) else (
+            if (kr) WeeklyCrop.KrSpot else WeeklyCrop.Spot
+        )
         val catalogue = if (isName) {
             val lexicon = JSONArray(fixtureText(imports.getJSONArray("names:${if (kr) "KR" else "JP"}").getString(0)))
             (0 until lexicon.length()).map { lexicon.getString(it) }
         } else case.getJSONArray("spotNames").let { list -> (0 until list.length()).map { list.getString(it) } }
         val variants = if (kr) QuestPanelMatch.KR_ENGINE_VARIANTS else QuestPanelMatch.ENGINE_VARIANTS
-        val normalize: (String) -> String = if (isName) QuestPanelMatch::normalizedName else QuestPanelMatch::normalizedSpot
+        val normalize: (String) -> String =
+            if (isName) QuestPanelMatch::normalizedName else QuestPanelMatch::normalizedSpot
         val read = fixturePattern(case.getString("file")).use { engine.readWeekly(it, kind) }
         val text = read.takeIf { it.field == EngineWeeklyField.Text }
         val match = text?.let {
-            QuestPanelMatch.engineCatalogueMatch(it.text, it.confidence, it.charConfidences, it.charCandidates, catalogue, normalize, variants)
+            QuestPanelMatch.engineCatalogueMatch(
+                it.text,
+                it.confidence,
+                it.charConfidences,
+                it.charCandidates,
+                catalogue,
+                normalize,
+                variants
+            )
         }
-        actual.put("entry", match?.entry ?: "none").put("rule", match?.rule?.label ?: "none").put("text", text?.text ?: "none")
+        actual.put("entry", match?.entry ?: "none").put("rule", match?.rule?.label ?: "none").put(
+            "text",
+            text?.text ?: "none"
+        )
         actual.put("engineCase", finishEngine(engineCase, null, listOf(match != null), JSONObject()))
     } finally {
         engineCase.close()
@@ -168,7 +205,8 @@ internal fun FixtureApi.verifyWeeklyEngineVault(loc: WeeklyRouteLocations): Pair
         val panels = WeeklyVaultReader(this, loc, engineCase.exitManager, engine = engine).read()
         for ((kind, read) in engineCase.reads) {
             answered += if (kind == WeeklyCrop.VaultAp) read.apOrNull != null
-                else read.field == io.github.fate_grand_automata.scripts.modules.EngineWeeklyField.Text && read.text.isNotBlank()
+                else read.field == io.github.fate_grand_automata.scripts.modules.EngineWeeklyField.Text &&
+                    read.text.isNotBlank()
         }
         val apReads = engineCase.reads.filter { it.first == WeeklyCrop.VaultAp }
         check(apReads.size == panels.size) { "${apReads.size} engine AP reads for ${panels.size} vault panels" }
@@ -176,7 +214,9 @@ internal fun FixtureApi.verifyWeeklyEngineVault(loc: WeeklyRouteLocations): Pair
             .put("names", JSONArray(panels.map { it.name ?: JSONObject.NULL }))
         for ((index, panel) in panels.withIndex()) {
             val engineAp = apReads[index].second.apOrNull ?: continue
-            check(panel.ap == engineAp) { "vault panel $index has AP ${panel.ap} but the engine read $engineAp | $report" }
+            check(panel.ap == engineAp) {
+                "vault panel $index has AP ${panel.ap} but the engine read $engineAp | $report"
+            }
         }
         case.optJSONArray("vaultNames")?.let { expectedNames ->
             fun letters(s: String?) = s.orEmpty().filter { it.isLetterOrDigit() }
@@ -192,7 +232,8 @@ internal fun FixtureApi.verifyWeeklyEngineVault(loc: WeeklyRouteLocations): Pair
         }
         val apIndexes = engineCase.reads.withIndex().filter { it.value.first == WeeklyCrop.VaultAp }
         finishEngine(engineCase, null, answered, report) { kind ->
-            kind == WeeklyCrop.VaultAp && acceptedIndex?.let { apIndexes.getOrNull(it)?.value?.second?.apOrNull } != null
+            kind == WeeklyCrop.VaultAp &&
+                acceptedIndex?.let { apIndexes.getOrNull(it)?.value?.second?.apOrNull } != null
         }
         return report to panels
     } finally {

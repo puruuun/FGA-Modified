@@ -30,14 +30,35 @@ internal fun FixtureApi.verifyFpSell(): JSONObject {
         "returnButtons" -> {
             val patterns = listOf(Images.FpSellSummonButton, Images.FpSellSummonButtonFree)
                 .mapNotNull { runCatching { images[it] }.getOrNull() }
-            JSONObject().put("arrow", reader.loc.leftArrowRegion.exists(images[Images.FpSellLeftArrow], similarity = 0.9))
-                .put("summon", patterns.any { reader.loc.summonButton.exists(it, similarity = 0.9) || reader.loc.dailySummonButton.exists(it, similarity = 0.9) })
+            JSONObject().put(
+                "arrow",
+                reader.loc.leftArrowRegion.exists(images[Images.FpSellLeftArrow], similarity = 0.9)
+            )
+                .put(
+                    "summon",
+                    patterns.any {
+                        reader.loc.summonButton.exists(it, similarity = 0.9) ||
+                            reader.loc.dailySummonButton.exists(it, similarity = 0.9)
+                    }
+                )
         }
         // docs/design/0012-widescreen-audit.md
-        "summonMenu" -> JSONObject().put("summonMenu", useSameSnapIn { FpSellButtons(this).visible(reader.loc.summonMenu, Images.FpSellSummonMenu) })
+        "summonMenu" -> JSONObject().put(
+            "summonMenu",
+            useSameSnapIn { FpSellButtons(this).visible(reader.loc.summonMenu, Images.FpSellSummonMenu) }
+        )
         "summonScreen" -> JSONObject()
-            .put("fpLabel", useSameSnapIn { findImage(locations.fp.summonCheck, Images.FriendSummon) || findImage(locations.fp.initialSummonCheck, Images.FriendSummon) })
-            .put("arrow", useSameSnapIn { reader.loc.leftArrowRegion.exists(images[Images.FpSellLeftArrow], similarity = 0.9) })
+            .put(
+                "fpLabel",
+                useSameSnapIn {
+                    findImage(locations.fp.summonCheck, Images.FriendSummon) ||
+                        findImage(locations.fp.initialSummonCheck, Images.FriendSummon)
+                }
+            )
+            .put(
+                "arrow",
+                useSameSnapIn { reader.loc.leftArrowRegion.exists(images[Images.FpSellLeftArrow], similarity = 0.9) }
+            )
         "fpChecks" -> JSONObject()
             .put("first", useSameSnapIn { images[Images.FriendSummon] in locations.fp.summonCheck })
             .put("initial", useSameSnapIn { images[Images.FriendSummon] in locations.fp.initialSummonCheck })
