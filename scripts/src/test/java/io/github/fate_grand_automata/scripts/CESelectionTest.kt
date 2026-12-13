@@ -406,6 +406,16 @@ class CESelectionTest {
         assertTrue(f.checkThree())
     }
 
+    @Test fun `one preferred CE with two images in both slots keeps the current pass with it required`() {
+        val f = Fixture()
+        val grail2 = mockk<Pattern>(relaxed = true)
+        every { f.api.images.loadSupportPattern(SupportImageKind.CE, "Black Grail") } returns
+            listOf(f.grail, grail2)
+        f.required = "Black Grail"
+        f.arrange(f.grail to f.normal, grail2 to f.reward)
+        assertTrue(f.selection.check(listOf("Black Grail"), f.bounds))
+    }
+
     @Test fun `fewer than two preferred CEs ignore the required CE`() {
         val f = Fixture()
         f.required = "Black Grail"

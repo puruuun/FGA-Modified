@@ -377,15 +377,14 @@ internal fun PreferredSupport(
                                         val storedRequired by config.requiredCE.remember()
                                         val noneLabel =
                                             stringResource(R.string.p_battle_config_support_required_ce_none)
-                                        val requiredEntries = remember(prefCEs, ceEntries, storedRequired, noneLabel) {
-                                            val chosen = (prefCEs + storedRequired).filter {
-                                                it.isNotEmpty()
-                                            }.distinct()
-                                            mapOf("" to noneLabel) + chosen.associateWith { ceEntries[it] ?: it }
+                                        val requiredEntries = remember(prefCEs, ceEntries, noneLabel) {
+                                            mapOf("" to noneLabel) +
+                                                prefCEs.distinct().associateWith { ceEntries[it] ?: it }
                                         }
                                         config.requiredCE.ListPreference(
                                             title = stringResource(R.string.p_battle_config_support_required_ce),
                                             entries = requiredEntries,
+                                            summary = ceEntries[storedRequired] ?: storedRequired,
                                         )
                                         Text(
                                             text = stringResource(R.string.p_battle_config_support_required_ce_hint),

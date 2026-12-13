@@ -21,6 +21,10 @@ class CESelection @Inject constructor(
     private val grandChecker: SupportSelectionGrandChecker,
 ) : IFgoAutomataApi by api {
     companion object {
+        /*
+         * Bond CE effect images are pretty small, so we need to lower the similarity threshold to
+         * avoid false negatives when images are offset by half a pixel.
+         */
         const val BOND_EFFECT_SIMILARITY = 0.6
     }
 
@@ -109,8 +113,10 @@ class CESelection @Inject constructor(
         BondCEEffectEnum.Ignore -> true
     }
 
-    private fun effectiveRequiredCE(ces: List<String>): String? =
-        supportPrefs.requiredCE.takeIf { requireBothNormalAndRewardMatch && it.isNotBlank() && ces.size >= 2 }
+    private fun effectiveRequiredCE(ces: List<String>): String? {
+        if (!requireBothNormalAndRewardMatch || ces.size < 2) return null
+        return supportPrefs.requiredCE.takeIf { it.isNotBlank() }
+    }
 
     private fun checkGrandRequired(
         ces: List<String>,
