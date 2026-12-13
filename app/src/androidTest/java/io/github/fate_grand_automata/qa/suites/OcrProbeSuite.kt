@@ -164,11 +164,11 @@ private fun tractEngine(minWidth: Int, threads: Int) = Engine(
         "threadNote" to if (load.getInt("threads") <= 1) {
             "tract's single-threaded kernels on the calling thread, as in the tract-recognise cases; the load should create no thread (threadsCreatedByLoad, reported, not checked)"
         } else {
-            "a rayon pool of ${load.getInt(
-                "threads",
-            )} threads, built at load and dropped at unload; the calling thread waits while the pool works, so the load should create ${load.getInt(
-                "threads",
-            )} threads (threadsCreatedByLoad, reported, not checked). tract runs a matrix product on the pool only when it has at least 64 panels or 2^21 multiply-adds (tract-linalg's defaults, not changed here)"
+            "a rayon pool of ${load.getInt("threads")} threads, built at load and dropped at unload; " +
+                "the calling thread waits while the pool works, so the load should create " +
+                "${load.getInt("threads")} threads (threadsCreatedByLoad, reported, not checked). " +
+                "tract runs a matrix product on the pool only when it has at least 64 panels or 2^21 multiply-adds " +
+                "(tract-linalg's defaults, not changed here)"
         },
     )
 }
@@ -528,9 +528,8 @@ private fun engineRecognise(runner: SupportDeviceTestRunner, case: JSONObject, e
     )
     if (errorCount > 0 || (equal < minEqual && !observation) || referenceProblem != null) {
         throw AssertionError(
-            "$test: $equal of ${samples.size} texts equal py_text (need $minEqual), $errorCount ERR${referenceProblem?.let {
-                ", $it"
-            } ?: ""}. $report",
+            "$test: $equal of ${samples.size} texts equal py_text (need $minEqual), " +
+                "$errorCount ERR${referenceProblem?.let { ", $it" } ?: ""}. $report",
         )
     }
     if (tract != null && tract.second <= 1 && referenceKey != null) oneThreadTexts[referenceKey] = texts.toList()
