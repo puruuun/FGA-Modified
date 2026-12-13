@@ -47,6 +47,12 @@ internal object WalkFixtures {
     )
 
     val input80476 by lazy { input(war9169, EventFixtures.kr80476, EventFixtures.START_80476) }
+    val commonReleases80476: Map<Int, List<CommonReleaseRow>> by lazy {
+        (94097711..94097721).associateWith { checkNotNull(CommonRelease.parse(text("common-release-kr-$it.json"))) }
+    }
+
+    val input80476Common by lazy { input80476.copy(commonReleases = commonReleases80476) }
+
     val input80534 by lazy { input(war9192, EventFixtures.kr80534, EventFixtures.START_80534) }
 
     fun fresh(input: WalkthroughInput) = WalkthroughState.from(null, input.missions, input.eventStart)

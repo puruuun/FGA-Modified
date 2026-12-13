@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.scripts.event.CommonRelease
+import io.github.fate_grand_automata.scripts.event.CommonReleaseRow
 import io.github.fate_grand_automata.scripts.event.EventDataMerge
 import io.github.fate_grand_automata.scripts.event.EventEnemies
 import io.github.fate_grand_automata.scripts.event.EventMissionParser
@@ -93,6 +95,7 @@ internal class EventMissionLoader(
         const val MAX_CANDIDATES = 80
         const val MAX_STORY_PHASES = 200
         const val MAX_FIELD_AIS = 100
+        const val MAX_COMMON_RELEASES = 100
     }
 
     private val mutexes = mapOf("KR" to Mutex(), "JP" to Mutex())
@@ -265,6 +268,8 @@ internal class EventMissionLoader(
         true
     }.getOrDefault(false)
 
+    private fun parsesCommonRelease(text: String) = CommonRelease.parse(text) != null
+
     private fun parsesWar(text: String) = runCatching {
         EventQuestParser.parse(text, 0)
         true
@@ -333,6 +338,25 @@ internal class EventMissionLoader(
         val releases = candidates.values.flatMap { it.releases } + war.free.flatMap { it.releases } +
             war.highDifficulty.flatMap { it.releases } + war.oneTime.flatMap { it.releases }
         releases.forEach { if (it.type.startsWith("questClear")) wanted += it.targetId }
+        val commonReleases = HashMap<Int, List<CommonReleaseRow>>()
+        for (id in releases.filter {
+            it.type == "commonRelease"
+        }.map { it.targetId }.distinct().take(MAX_COMMON_RELEASES)) {
+            var file =
+                get("nice/$server/common-release/$id", EventMissionStore.QUEST_LIMIT, ::parsesCommonRelease) { _, m ->
+                    m >
+                        nowMs
+                }
+            if (file.text == null && file.notFound && server == "KR") {
+                file =
+                    get("nice/JP/common-release/$id", EventMissionStore.QUEST_LIMIT, ::parsesCommonRelease) { _, m ->
+                        m >
+                            nowMs
+                    }
+            }
+            file.text?.let { CommonRelease.parse(it) }?.let { commonReleases[id] = it }
+        }
+        commonReleases.values.flatten().forEach { if (it.type != "date") wanted += it.condId }
         war.oneTime.forEach { wanted += it.id }
         war.free.forEach { wanted += it.quest.id }
         war.highDifficulty.forEach { wanted += it.quest.id }
@@ -430,7 +454,14 @@ internal class EventMissionLoader(
             war,
             freeFetch.map { EventEnemies.attach(it, texts[it.id], fieldAi) },
             war.oneTime.map { story.getValue(it.id) },
-            account?.progress, mode, now, if (storyTooMany || freeTooMany) EventMissionIssue.TooManyQuests else null,
+            account?.progress, mode, now, commonReleases,
+            if (storyTooMany ||
+                freeTooMany
+            ) {
+                EventMissionIssue.TooManyQuests
+            } else {
+                null
+            },
         )
         return EventMissionEvent(
             entry.id,
@@ -454,10 +485,11 @@ internal class EventMissionLoader(
         progress: EventProgress?,
         mode: WalkthroughMode,
         now: Long,
+        commonReleases: Map<Int, List<CommonReleaseRow>>,
         issue: EventMissionIssue?,
     ): EventWalkthrough {
         val end = war.free.maxOfOrNull { it.closedAt }?.takeIf { it < Long.MAX_VALUE } ?: entry.endedAt
-        val input = WalkthroughInput(missions, war, free, story, entry.startedAt, end)
+        val input = WalkthroughInput(missions, war, free, story, entry.startedAt, end, commonReleases)
         val names = missions.missions.associate { it.id to it.name }
         return try {
             val current = Walkthrough.current(input, mode, progress, now)

@@ -16,6 +16,19 @@ class EventMissionProgressReaderTest {
     }
 
     @Test
+    fun questPhasesAreReadAsTheFurthestPhasePerQuest() {
+        val a = eventMissionAccount(
+            raw(
+                quests = """[{"questId":20,"clearNum":0,"questPhase":2},{"questId":20,"clearNum":0,"questPhase":3},""" +
+                    """{"questId":21,"clearNum":1}]""",
+            ),
+            setOf(20, 21),
+        )
+        assertNotNull(a)
+        assertEquals(mapOf(20 to 3, 21 to 0), a.progress.questPhases)
+    }
+
+    @Test
     fun missionStatesAreReadWithStatesFourAndFive() {
         val a = eventMissionAccount(
             raw(

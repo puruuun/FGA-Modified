@@ -15,6 +15,7 @@ data class WalkthroughInput(
     val story: List<StoryQuest>,
     val eventStart: Long,
     val eventEnd: Long,
+    val commonReleases: Map<Int, List<CommonReleaseRow>> = emptyMap(),
 )
 
 sealed interface StepNote {
@@ -88,8 +89,6 @@ object StoryEnemies {
     }
 }
 
-private enum class Rel { Met, Unmet, Unknown }
-
 private class Sim(
     val input: WalkthroughInput,
     val mode: WalkthroughMode,
@@ -137,7 +136,20 @@ private class Sim(
         return true
     }
 
+    fun relRow(row: CommonReleaseRow): Rel = when (row.type) {
+        "questClear", "questClearPhase", "questNotClear" -> rel(QuestRelease(row.type, row.condId, row.condNum))
+
+        "notQuestClearPhase" -> when {
+            st.clearedPhase(row.condId) < row.condNum -> if (st.clearKnown(row.condId)) Rel.Met else Rel.Unknown
+            else -> Rel.Unmet
+        }
+
+        else -> Rel.Unknown
+    }
+
     fun rel(r: QuestRelease): Rel = when (r.type) {
+        "commonRelease" -> input.commonReleases[r.targetId]?.let { CommonRelease.evaluate(it, ::relRow) } ?: Rel.Unknown
+
         "date", "none" -> Rel.Met
 
         "questNotClear" -> when {
@@ -459,6 +471,9 @@ object Walkthrough {
         }
         return out.filterNot { it is WalkthroughStep.FirstClears && it.quests.isEmpty() }
     }
+
+    fun openFree(input: WalkthroughInput, progress: EventProgress?, now: Long): List<RouteQuest> =
+        Sim(input, WalkthroughMode.TopFirst, WalkthroughState.from(progress, input.missions, now)) { true }.openFree()
 
     fun rawChart(input: WalkthroughInput, mode: WalkthroughMode, from: WalkthroughState): List<WalkthroughStep> {
         val sim = Sim(input, mode, from.copy()) { true }

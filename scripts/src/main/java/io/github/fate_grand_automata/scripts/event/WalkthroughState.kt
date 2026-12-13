@@ -10,9 +10,19 @@ class WalkthroughState(
     val done: MutableSet<Int> = mutableSetOf(),
     var tracked: Set<Int>? = null,
     var account: Boolean = false,
+    var phases: Map<Int, Int> = emptyMap(),
 ) {
-    fun copy() =
-        WalkthroughState(clock, cleared.toMutableMap(), counters.toMutableMap(), done.toMutableSet(), tracked, account)
+    fun copy() = WalkthroughState(
+        clock,
+        cleared.toMutableMap(),
+        counters.toMutableMap(),
+        done.toMutableSet(),
+        tracked,
+        account,
+        phases,
+    )
+
+    fun clearedPhase(id: Int) = if ((cleared[id] ?: 0) > 0) Int.MAX_VALUE else (phases[id] ?: 0)
 
     fun clearKnown(id: Int) = account || tracked == null || id in tracked!!
 
@@ -68,6 +78,7 @@ class WalkthroughState(
             val state = WalkthroughState(clock)
             if (progress == null) return state
             state.account = true
+            state.phases = progress.questPhases
             progress.questClears.forEach { (id, n) -> if (n > 0) state.cleared[id] = n }
             progress.conditionProgress.forEach { (id, n) -> if (n > 0) state.counters[id] = n }
             for (m in missions.missions) {

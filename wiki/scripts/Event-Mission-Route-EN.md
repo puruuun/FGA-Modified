@@ -36,7 +36,7 @@ Starts from the account progress and the current time and shows only up to the n
 - **Next story**: the story to clear now, the quests and counts for the missions that gate the next story, or the opening time if only a date blocks it.
 - **Remaining missions**: the quests and counts for the remaining open missions afterwards (higher efficiency on top, 90++ first).
 - When the story is finished it shows the **After the story** result and EX.
-- A free quest whose release condition the app cannot judge, used while the account has not cleared it, is marked **Check the unlock condition**. Check in the game that the quest is open.
+- A free quest whose release condition the app cannot judge, used while the account has not cleared it, is marked **Check the unlock condition**. Check in the game that the quest is open. When the event's shared release-condition files are downloaded, the app judges them itself, so free quests that open and close with story sections and the encore (as in the Lilim Harlot rerun) get no mark. If a file could not be downloaded, or the condition is one the app does not know, the mark stays.
 
 ### Missions column
 

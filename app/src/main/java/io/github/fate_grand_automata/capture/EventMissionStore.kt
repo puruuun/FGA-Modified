@@ -68,6 +68,25 @@ internal class EventMissionObtained(
 @Serializable
 private class StoredEventDto(val endedAt: Long = 0, val warIds: List<Int> = emptyList())
 
+@Serializable
+private class StoredReleaseDto(val type: String = "", val targetId: Int = 0)
+
+@Serializable
+private class StoredQuestDto(val releaseConditions: List<StoredReleaseDto> = emptyList())
+
+@Serializable
+private class StoredSpotDto(val quests: List<StoredQuestDto> = emptyList())
+
+@Serializable
+private class StoredWarDto(val spots: List<StoredSpotDto> = emptyList())
+
+private fun commonReleaseIds(war: File): Set<Int> = runCatching {
+    storeJson.decodeFromString<StoredWarDto>(war.readText()).spots
+        .flatMap {
+            it.quests
+        }.flatMap { it.releaseConditions }.filter { it.type == "commonRelease" }.map { it.targetId }.toSet()
+}.getOrDefault(emptySet())
+
 private val storeJson = Json {
     ignoreUnknownKeys = true
     coerceInputValues = true
@@ -101,6 +120,18 @@ internal class EventMissionStore(
                 val dto =
                     runCatching { storeJson.decodeFromString<StoredEventDto>(f.readText()) }.getOrNull() ?: continue
                 if (dto.endedAt in 1 until now - EVENT_KEEP_SECONDS) {
+                    val sources = if (server == "KR") listOf("KR", "JP") else listOf(server)
+                    val shared = dto.warIds.flatMap { id ->
+                        sources.flatMap { commonReleaseIds(File(dir, fileName("nice/$it/war/$id"))) }
+                    }.toSet()
+                    for (id in shared) {
+                        for (source in sources) {
+                            File(
+                                dir,
+                                fileName("nice/$source/common-release/$id"),
+                            ).delete()
+                        }
+                    }
                     dto.warIds.forEach { File(dir, fileName("nice/$server/war/$it")).delete() }
                     f.delete()
                 }
