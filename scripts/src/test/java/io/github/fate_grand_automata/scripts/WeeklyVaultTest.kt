@@ -56,17 +56,30 @@ class WeeklyVaultTest {
             every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>()() }
             every { api.useColor<Any?>(any()) } answers { firstArg<() -> Any?>()() }
             val reader = mockk<WeeklyVaultReader>(relaxed = true)
-            val panel = VaultPanel(WeeklyVaultAnchor(Location(2194, 700)), VaultColor(43.5, 0.99), null, emptyList(), null, true)
+            val panel = VaultPanel(
+                WeeklyVaultAnchor(Location(2194, 700)),
+                VaultColor(43.5, 0.99),
+                null,
+                emptyList(),
+                null,
+                true
+            )
             val later = panel.copy(anchor = WeeklyVaultAnchor(Location(2194, 1000)), name = "中級", ap = 40)
             every { reader.read() } returns listOf(panel, later)
-            val driver = spyk(WeeklyRouteDriver(api, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-                mockk(relaxed = true), mockk(relaxed = true), BattleState(), mockk(relaxed = true), mockk(relaxed = true),
+            val driver =
+                spyk(WeeklyRouteDriver(api, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+                mockk(relaxed = true), mockk(relaxed = true), BattleState(), mockk(relaxed = true), mockk(
+                    relaxed = true
+                ),
                 mockk(relaxed = true), reader))
             every { driver.screen() } returns RouteScreen.List
             every { driver.dailyList() } returns true
             val quest = item(1002).quest
             mockkObject(ListScrollbar)
-            every { ListScrollbar.read(any<IFgoAutomataApi>(), any(), any()) } returns ListScrollbar.State(top = true, bottom = false)
+            every { ListScrollbar.read(any<IFgoAutomataApi>(), any(), any()) } returns ListScrollbar.State(
+                top = true,
+                bottom = false
+            )
             try {
                 assertEquals(SpotOutcome.Started, if (probe) driver.probeSpot(quest) else driver.openSpot(quest))
             } finally {
@@ -113,10 +126,17 @@ class WeeklyVaultTest {
         val q = AtlasWeekly.quests(export(), 100).single().copy(enemyDataAvailable = true,
             enemies = List(9) { RouteEnemy(1, 5, emptySet()) })
         assertEquals(listOf(q), WeeklyCandidateSettings.candidates("KR", listOf(q), emptySet()))
-        assertEquals(listOf(q.id), WeeklyProbe.select("KR", listOf(q), ProbeScope.All, emptySet(), emptySet()).map { it.quest.id })
+        assertEquals(
+            listOf(q.id),
+            WeeklyProbe.select("KR", listOf(q), ProbeScope.All, emptySet(), emptySet()).map { it.quest.id }
+        )
         val disabled = setOf(WeeklyCandidateSettings.chapterKey("KR", 1002))
         assertTrue(WeeklyProbe.select("KR", listOf(q), ProbeScope.Enabled, emptySet(), disabled).isEmpty())
-        val plan = WeeklyRouteSolver.solve(listOf(RouteMission(1, "Caster", 15, MissionKind.EnemyClass, setOf(5))), listOf(q), emptySet())
+        val plan = WeeklyRouteSolver.solve(
+            listOf(RouteMission(1, "Caster", 15, MissionKind.EnemyClass, setOf(5))),
+            listOf(q),
+            emptySet()
+        )
         assertEquals(2, plan.items.single().count); assertEquals(20L, plan.totalAp)
         assertEquals(ProbeStatus.NoPanel, ProbeStatus.classify("vault panel not found"))
         assertEquals(ProbeStatus.Mismatch, ProbeStatus.classify("vault name mismatch"))
@@ -145,7 +165,8 @@ class WeeklyVaultTest {
         assertFalse(WeeklyRouteScreens.panelClosed(RouteScreen.Map, 2))
     }
 
-    @Test fun `a spot tap that showed no panel is tapped again only on the map, and never on a screen it cannot name`() {
+    @Test
+    fun `a spot tap that showed no panel is tapped again only on the map, and never on a screen it cannot name`() {
         assertEquals(Retap.Opened, Retap.decide(RouteScreen.List, onMap = false))
         assertEquals(Retap.Tap, Retap.decide(RouteScreen.Map, onMap = true))
         assertEquals(Retap.Tap, Retap.decide(RouteScreen.Unknown, onMap = true))
@@ -157,7 +178,8 @@ class WeeklyVaultTest {
         var frames = 0
         val sequence = listOf(RouteScreen.Map, RouteScreen.List)
         val judged = mutableListOf<RouteScreen>()
-        val decision = Retap.decideInFrame({ sequence[frames++] }) { screen -> judged += screen; screen == RouteScreen.Map }
+        val decision =
+            Retap.decideInFrame({ sequence[frames++] }) { screen -> judged += screen; screen == RouteScreen.Map }
         assertEquals(1, frames)
         assertEquals(listOf(RouteScreen.Map), judged)
         assertEquals(Retap.Tap, decision)
@@ -175,7 +197,8 @@ class WeeklyVaultTest {
         assertEquals(1, closed)
     }
 
-    @Test fun `a panel shown where the chapter list could be is closed only with its emblems, and a pinch that opened one is unmeasured`() {
+    @Test
+    fun `a panel shown where the chapter list could be is closed only with its emblems, and a pinch that opened one is unmeasured`() {
         var closed = 0
         assertTrue(WeeklyLatePanel.leaveShown({ RouteScreen.List }, { true }) { closed++ })
         assertFalse(WeeklyLatePanel.leaveShown({ RouteScreen.List }, { false }) { closed++ })
@@ -187,7 +210,8 @@ class WeeklyVaultTest {
         assertTrue(MapZoom.confirmed(listOf(0.5, 1.0, 1.0)))
     }
 
-    @Test fun `the map is asked for again only after a panel was closed, and the panel is closed only when there was no map evidence`() {
+    @Test
+    fun `the map is asked for again only after a panel was closed, and the panel is closed only when there was no map evidence`() {
         var closes = 0
         var onMap = false
         assertTrue(WeeklyLatePanel.mapOrClosePanel({ true }) { closes++; true })
@@ -200,7 +224,8 @@ class WeeklyVaultTest {
         assertEquals(3, closes)
     }
 
-    @Test fun `the map after a pinch that opened a panel is the same map at a zoom-out scale, with one scale on both axes`() {
+    @Test
+    fun `the map after a pinch that opened a panel is the same map at a zoom-out scale, with one scale on both axes`() {
         assertTrue(MapZoom.sameMapAfterPanel(0.5, 0.5))
         assertTrue(MapZoom.sameMapAfterPanel(1.0, 1.01))
         assertFalse(MapZoom.sameMapAfterPanel(1.2, 1.2))
@@ -211,13 +236,27 @@ class WeeklyVaultTest {
 
     @Test fun `an unmoved view of the map is the map, and a frame with no consistent correspondences is not`() {
         fun fit(originX: Double, originY: Double, inliers: Int = 400) =
-            io.github.fate_grand_automata.scripts.weekly.MapFit(0.9, 1.0, 1.0, originX, originY, inliers, 0.4, 900.0, 250.0)
+            io.github.fate_grand_automata.scripts.weekly.MapFit(
+                0.9,
+                1.0,
+                1.0,
+                originX,
+                originY,
+                inliers,
+                0.4,
+                900.0,
+                250.0
+            )
         assertTrue(MapLocalizer.sameView(fit(0.3, -0.4)))
         assertTrue(MapLocalizer.sameView(fit(2.0, 2.0)))
         assertFalse(MapLocalizer.sameView(fit(0.0, 3.0)))
         assertFalse(MapLocalizer.sameView(fit(-2.5, 0.0)))
         assertFalse(MapLocalizer.sameView(null))
-        assertNull(MapLocalizer.fit(List(17) { io.github.lib_automata.ImageFeatureMatch(it * 40.0, it * 10.0, it * 40.0, it * 10.0) }))
+        assertNull(
+            MapLocalizer.fit(
+                List(17) { io.github.lib_automata.ImageFeatureMatch(it * 40.0, it * 10.0, it * 40.0, it * 10.0) }
+            )
+        )
     }
 
     @Test fun `only top-left scores classify Home Map List and ambiguous frames stay unknown`() {
@@ -229,7 +268,8 @@ class WeeklyVaultTest {
         assertEquals(RouteScreen.Unknown, WeeklyRouteScreens.classify(0.1, 0.2, 0.3))
     }
 
-    private fun item(war: Int) = RouteItem(RouteQuest(if (war == 1002) 94061636 else war, war, war, "chapter", "spot", "name", 10,
+    private fun item(war: Int) =
+        RouteItem(RouteQuest(if (war == 1002) 94061636 else war, war, war, "chapter", "spot", "name", 10,
         if (war == 1002) "event" else "free", "repeatLast"), 1)
 
     private class Fake : RouteDriver {
@@ -239,7 +279,9 @@ class WeeklyVaultTest {
         val actions = mutableListOf<String>()
         override fun log(message: String) = Unit
         override fun screen() = shown.also { actions += "screen:$it" }
-        override fun openList(list: ChapterList) = true.also { actions += "list:$list"; shown = if (list == ChapterList.ChaldeaGate) RouteScreen.List else RouteScreen.List }
+        override fun openList(list: ChapterList) = true.also {
+            actions += "list:$list"; shown = if (list == ChapterList.ChaldeaGate) RouteScreen.List else RouteScreen.List
+        }
         override fun openChapter(warId: Int): Boolean {
             actions += "chapter:$warId"; war = warId
             if (failVault && warId == 1002) return false
@@ -249,9 +291,11 @@ class WeeklyVaultTest {
         override fun prepareMap(warId: Int) = true
         override fun openSpot(quest: RouteQuest) = SpotOutcome.Started.also { actions += "panel:${quest.warId}" }
         override fun probeSpot(quest: RouteQuest) = SpotOutcome.Started.also { actions += "probe" }
-        override fun battle(quest: RouteQuest, count: Int) = BattleOutcome(count, true).also { actions += "battle:$war" }
+        override fun battle(quest: RouteQuest, count: Int) =
+            BattleOutcome(count, true).also { actions += "battle:$war" }
         override fun closePanel() = true.also { if (war != 1002) shown = RouteScreen.Map }
-        override fun terminal() = true.also { actions += "terminal:$shown"; shown = if (war == 1002) RouteScreen.List else RouteScreen.List }
+        override fun terminal() =
+            true.also { actions += "terminal:$shown"; shown = if (war == 1002) RouteScreen.List else RouteScreen.List }
         override fun closeList() = true.also { actions += "close:$shown"; shown = RouteScreen.Home }
     }
 
@@ -277,7 +321,10 @@ class WeeklyVaultTest {
 
     @Test fun `leaving vault closes daily to gate to home and gate failure keeps earlier completed stops`() {
         val fake = Fake()
-        val visits = listOf(ChapterVisit(1002, ChapterList.ChaldeaGate, listOf(item(1002))), ChapterVisit(100, ChapterList.MainRecord1, listOf(item(100))))
+        val visits = listOf(
+            ChapterVisit(1002, ChapterList.ChaldeaGate, listOf(item(1002))),
+            ChapterVisit(100, ChapterList.MainRecord1, listOf(item(100)))
+        )
         WeeklyRouteMachine(fake, "JP").run(visits)
         assertTrue("terminal:List" in fake.actions); assertTrue("close:List" in fake.actions)
         val failed = Fake().apply { failVault = true }

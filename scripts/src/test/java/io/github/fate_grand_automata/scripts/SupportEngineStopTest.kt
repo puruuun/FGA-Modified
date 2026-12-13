@@ -118,7 +118,11 @@ class SupportEngineStopTest {
             rows.forEachIndexed { i, row ->
                 every { fields[i].width } returns 60
                 every { fields[i].height } returns 30
-                every { with(api) { SupportScoreLayout.numberRegion(row.region).getPattern(EngineSupportScoreReader.FIELD_TAG) } } returns fields[i]
+                every {
+                    with(api) {
+                        SupportScoreLayout.numberRegion(row.region).getPattern(EngineSupportScoreReader.FIELD_TAG)
+                    }
+                } returns fields[i]
             }
             val finder = mockk<SupportBoundsFinder>()
             every { finder.all() } returns rows
@@ -131,19 +135,27 @@ class SupportEngineStopTest {
             val noblePhantasms = mockk<NoblePhantasmSelection>()
             every { noblePhantasms.check(any(), any()) } returns true
             val preferred = PreferredSupportSelection(
-                prefs, api, finder, mockk(relaxed = true), mockk<SupportSelectionGrandChecker>().also { every { it.isGrand(any()) } returns true }, servantSelection, ces, mockk(relaxed = true), append,
-                SupportScoreSelection(api, prefs, EngineSupportScoreReader(api, engine)), SupportNpSelection(api, prefs, npReader),
+                prefs, api, finder, mockk(relaxed = true), mockk<SupportSelectionGrandChecker>().also {
+                    every { it.isGrand(any()) } returns true
+                }, servantSelection, ces, mockk(relaxed = true), append,
+                SupportScoreSelection(api, prefs, EngineSupportScoreReader(api, engine)), SupportNpSelection(
+                    api,
+                    prefs,
+                    npReader
+                ),
                 noblePhantasms, mockk(relaxed = true),
             )
             every { decider.decide(SupportSelectionModeEnum.Preferred) } returns preferred
             every { decider.decide(SupportSelectionModeEnum.First) } returns first
-            every { first.select() } returns io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionResult.Done
+            every { first.select() } returns
+                io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionResult.Done
             val common = mockk<ISupportPreferencesCommon>()
             every { common.swipesPerUpdate } returns 2
             every { common.maxUpdates } returns 1
             every { classPicker.shouldAlsoCheckAll() } returns false
             val loop = SupportSelectionLoop(screen, common, refresher, classPicker)
-            support = Support(decider, loop, prefs, SupportEngineCheck(api, prefs, engine, npFake ?: npEngine), exitManager)
+            support =
+                Support(decider, loop, prefs, SupportEngineCheck(api, prefs, engine, npFake ?: npEngine), exitManager)
         }
 
         private fun npRows() {
@@ -153,8 +165,14 @@ class SupportEngineStopTest {
                 every { template.width } returns 31
                 every { template.height } returns 24
             }
-            every { api.images[io.github.fate_grand_automata.scripts.Images.SupportNpLevelPrefix, GameServer.Kr] } returns white
-            every { api.images[io.github.fate_grand_automata.scripts.Images.SupportNpLevelPrefixGold, GameServer.Kr] } returns gold
+            every { api.images[
+                io.github.fate_grand_automata.scripts.Images.SupportNpLevelPrefix,
+                GameServer.Kr
+            ] } returns white
+            every { api.images[
+                io.github.fate_grand_automata.scripts.Images.SupportNpLevelPrefixGold,
+                GameServer.Kr
+            ] } returns gold
             val suffix = mockk<Pattern>(relaxed = true)
             every { suffix.width } returns 52
             every { suffix.height } returns 28
@@ -197,7 +215,11 @@ class SupportEngineStopTest {
             { Run(npLevel = true, servants = listOf("servant"), engineReason = it, npEngineReason = it) },
             { Run(GameServer.Kr, class62 = true, engineReason = it, npEngineReason = it) },
         )
-        for (make in conditions) for (reason in listOf(notLoaded, "this build has no support-score engine", "the engine was closed at the end of the run")) {
+        for (make in conditions) for (reason in listOf(
+            notLoaded,
+            "this build has no support-score engine",
+            "the engine was closed at the end of the run"
+        )) {
             val run = make(reason)
             assertEquals(reason, run.stop().reason)
             run.untouched()
@@ -212,7 +234,8 @@ class SupportEngineStopTest {
         val run = Run(class62 = true, engineReason = notLoaded)
         every { run.prefs.selectionMode } returns SupportSelectionModeEnum.First
         every { run.prefs.fallbackTo } returns SupportSelectionModeEnum.Preferred
-        every { run.first.select() } returns io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionResult.ScrollDown
+        every { run.first.select() } returns
+            io.github.fate_grand_automata.scripts.supportSelection.SupportSelectionResult.ScrollDown
         assertEquals(notLoaded, run.stop().reason)
         verify(exactly = 0) { run.decider.decide(SupportSelectionModeEnum.Preferred) }
         assertThat(run.engine.reads).isEmpty()
@@ -227,7 +250,13 @@ class SupportEngineStopTest {
 
     @Test
     fun `a +16 condition where Grand scores are not shown needs no engine`() {
-        val run = Run(GameServer.En.Original, grand16 = true, servants = listOf("servant"), engineReason = notLoaded, npEngineReason = notLoaded)
+        val run = Run(
+            GameServer.En.Original,
+            grand16 = true,
+            servants = listOf("servant"),
+            engineReason = notLoaded,
+            npEngineReason = notLoaded
+        )
         run.support.selectSupport()
         run.clicks(0)
         assertThat(run.engine.reasonAsks).isEqualTo(0)
@@ -236,7 +265,14 @@ class SupportEngineStopTest {
 
     @Test
     fun `a +16 condition with Grand Servant off needs no engine`() {
-        val run = Run(GameServer.Jp.Original, grand16 = true, grandServant = false, servants = listOf("servant"), engineReason = notLoaded, npEngineReason = notLoaded)
+        val run = Run(
+            GameServer.Jp.Original,
+            grand16 = true,
+            grandServant = false,
+            servants = listOf("servant"),
+            engineReason = notLoaded,
+            npEngineReason = notLoaded
+        )
         run.support.selectSupport()
         assertThat(run.engine.reasonAsks).isEqualTo(0)
         assertThat(run.npEngine.asks).isEqualTo(0)
@@ -256,7 +292,12 @@ class SupportEngineStopTest {
     @Test
     fun `an engine lost at a row stops there with no further tap, scroll, refresh or fallback`() {
         for (failure in listOf(EngineAnswers.engineError("panic: boom"), EngineAnswers.unavailable())) {
-            val run = Run(class62 = true, grand16 = true, answers = listOf(EngineAnswers.refused(EngineUnknownReason.Clipped), failure, EngineAnswers.compound(62, 16)))
+            val run = Run(
+                class62 = true,
+                grand16 = true,
+                answers =
+                    listOf(EngineAnswers.refused(EngineUnknownReason.Clipped), failure, EngineAnswers.compound(62, 16))
+            )
             assertEquals(failure.detail, run.stop().reason)
             assertThat(run.engine.reads).containsExactly(run.fields[0], run.fields[1])
             run.noClick()
@@ -283,7 +324,11 @@ class SupportEngineStopTest {
     @Test
     fun `a row the engine refuses is not matched and the next matching row is chosen`() {
         for (refusal in EngineAnswers.REFUSALS) {
-            val run = Run(class62 = true, grand16 = true, answers = listOf(EngineAnswers.refused(refusal), EngineAnswers.compound(62, 16)))
+            val run = Run(
+                class62 = true,
+                grand16 = true,
+                answers = listOf(EngineAnswers.refused(refusal), EngineAnswers.compound(62, 16))
+            )
             run.support.selectSupport()
             verify(exactly = 0) { with(run.api) { run.rows[0].region.click(any()) } }
             run.clicks(1)
@@ -295,7 +340,11 @@ class SupportEngineStopTest {
     fun `the selection log carries the engine's reason for every unknown row`() {
         val run = Run(
             class62 = true, grand16 = true,
-            answers = listOf(EngineAnswers.refused(EngineUnknownReason.LowConfidence), EngineAnswers.compound(40, 16), EngineAnswers.compound(62, 16)),
+            answers = listOf(
+                EngineAnswers.refused(EngineUnknownReason.LowConfidence),
+                EngineAnswers.compound(40, 16),
+                EngineAnswers.compound(62, 16)
+            ),
         )
         run.support.selectSupport()
         run.clicks(2)
@@ -305,7 +354,10 @@ class SupportEngineStopTest {
         assertThat(run.scoreLogs.map { it.matched }).containsExactly(false, false, true)
 
         val np = Run(npLevel = true, servants = listOf("servant"))
-        every { np.npReader.readLevel(np.rows[0], any(), any()) } returns NpLevelRead(null, "fast=LowConfidence recovery=Format")
+        every { np.npReader.readLevel(np.rows[0], any(), any()) } returns NpLevelRead(
+            null,
+            "fast=LowConfidence recovery=Format"
+        )
         every { np.npReader.readLevel(np.rows[1], any(), any()) } returns NpLevelRead(4, null)
         np.support.selectSupport()
         np.clicks(1)
@@ -336,7 +388,10 @@ class SupportEngineStopTest {
         assertFailsWith<ScriptAbortException> { start.support.selectSupport() }
         start.untouched()
 
-        val row = Run(class62 = true, answers = listOf(EngineAnswers.refused(EngineUnknownReason.Clipped), EngineAnswers.unavailable(stopped)))
+        val row = Run(
+            class62 = true,
+            answers = listOf(EngineAnswers.refused(EngineUnknownReason.Clipped), EngineAnswers.unavailable(stopped))
+        )
         every { row.refresher.waitForSupportScreenToLoad() } answers { row.exitManager.exit() }
         assertFailsWith<ScriptAbortException> { row.support.selectSupport() }
         row.noClick()
@@ -345,7 +400,9 @@ class SupportEngineStopTest {
     @Test
     fun `with the real NP level reader on the engine a refused row is passed over and a lost engine stops the selection`() {
         val refusing = FakeNpEngine(listOf(
-            NpAnswers.refused(EngineNpUnknownReason.LowConfidence), NpAnswers.refused(EngineNpUnknownReason.Format), NpAnswers.level(4),
+            NpAnswers.refused(EngineNpUnknownReason.LowConfidence),
+            NpAnswers.refused(EngineNpUnknownReason.Format),
+            NpAnswers.level(4),
         ))
         val run = Run(GameServer.Kr, npLevel = true, servants = listOf("servant"), npFake = refusing)
         run.support.selectSupport()
@@ -366,7 +423,11 @@ class SupportEngineStopTest {
     @Test
     fun `a score or NP level read that did not answer within its deadline stops the selection with the restart reason`() {
         val score = engineTimedOut("readScore")
-        val run = Run(class62 = true, grand16 = true, answers = listOf(EngineAnswers.engineError(score), EngineAnswers.compound(62, 16)))
+        val run = Run(
+            class62 = true,
+            grand16 = true,
+            answers = listOf(EngineAnswers.engineError(score), EngineAnswers.compound(62, 16))
+        )
         assertEquals(score, run.stop().reason)
         run.noClick()
         verify(exactly = 0) { run.screen.scrollDown() }

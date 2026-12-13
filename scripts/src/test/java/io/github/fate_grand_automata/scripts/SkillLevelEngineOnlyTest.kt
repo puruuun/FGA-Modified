@@ -40,15 +40,27 @@ class SkillLevelEngineOnlyTest {
         }
     }
 
-    private fun digits(f: SkillReaderFixture, engine: SkillLevelEngine, recorder: SkillLevelEngineRecorder = SkillLevelEngineRecorder.off(f.api)) =
+    private fun digits(
+        f: SkillReaderFixture,
+        engine: SkillLevelEngine,
+        recorder: SkillLevelEngineRecorder = SkillLevelEngineRecorder.off(f.api)
+    ) =
         SkillLevelDigits(f.api, f.loc, engine, recorder)
 
-    private fun panel(f: SkillReaderFixture, engine: SkillLevelEngine, recorder: SkillLevelEngineRecorder = SkillLevelEngineRecorder.off(f.api)) =
+    private fun panel(
+        f: SkillReaderFixture,
+        engine: SkillLevelEngine,
+        recorder: SkillLevelEngineRecorder = SkillLevelEngineRecorder.off(f.api)
+    ) =
         SkillLevelPanelReader(f.api, f.loc, engine = engine, recorder = recorder)
 
     private fun engine(current: List<Any>, next: List<Any>) = FakeSkillEngine(mapOf(
-        SkillLevelCrop.SkillCurrent to current.map { if (it is Int) level(SkillLevelCrop.SkillCurrent, it) else it as EngineSkillLevel },
-        SkillLevelCrop.SkillNext to next.map { if (it is Int) level(SkillLevelCrop.SkillNext, it) else it as EngineSkillLevel },
+        SkillLevelCrop.SkillCurrent to current.map {
+            if (it is Int) level(SkillLevelCrop.SkillCurrent, it) else it as EngineSkillLevel
+        },
+        SkillLevelCrop.SkillNext to next.map {
+            if (it is Int) level(SkillLevelCrop.SkillNext, it) else it as EngineSkillLevel
+        },
     ))
 
     private fun reasonOf(read: EngineSkillLevel): String {
@@ -62,19 +74,32 @@ class SkillLevelEngineOnlyTest {
         assertFailsWith<IllegalArgumentException> { level(SkillLevelCrop.SkillPanel, 0) }
         val range = refused(EngineSkillUnknownReason.Range, "11")
         assertFailsWith<IllegalStateException> {
-            FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(range))).readSkillLevel(mockk(), SkillLevelCrop.SkillPanel)
+            FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(range))).readSkillLevel(
+                mockk(),
+                SkillLevelCrop.SkillPanel
+            )
         }
         val glyph = refused(EngineSkillUnknownReason.Format, "7叶")
         assertFailsWith<IllegalStateException> {
-            FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(glyph))).readSkillLevel(mockk(), SkillLevelCrop.SkillCurrent)
+            FakeSkillEngine(mapOf(SkillLevelCrop.SkillCurrent to listOf(glyph))).readSkillLevel(
+                mockk(),
+                SkillLevelCrop.SkillCurrent
+            )
         }
         val weakText = refused(EngineSkillUnknownReason.Format, "Lv.0/10", confidence = 0.7f)
         assertFailsWith<IllegalStateException> {
-            FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(weakText))).readSkillLevel(mockk(), SkillLevelCrop.SkillPanel)
+            FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(weakText))).readSkillLevel(
+                mockk(),
+                SkillLevelCrop.SkillPanel
+            )
         }
-        val strongText = refused(EngineSkillUnknownReason.LowConfidence, "Lv.9/10", confidence = 0.9f, digitConfidence = null)
+        val strongText =
+            refused(EngineSkillUnknownReason.LowConfidence, "Lv.9/10", confidence = 0.9f, digitConfidence = null)
         assertFailsWith<IllegalStateException> {
-            FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(strongText))).readSkillLevel(mockk(), SkillLevelCrop.SkillPanel)
+            FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(strongText))).readSkillLevel(
+                mockk(),
+                SkillLevelCrop.SkillPanel
+            )
         }
         assertEquals(0.0f, REFUSALS[0].confidence)
         assertEquals(null, REFUSALS[2].digitConfidence)
@@ -91,7 +116,11 @@ class SkillLevelEngineOnlyTest {
         for (refusal in REFUSALS) {
             val f = SkillReaderFixture()
             val reading = digits(f, engine(listOf(refusal), listOf(refusal))).read(SkillLevelMode.Skill)
-            assertEquals(SkillLevelReading(null, null, currentUnread = reasonOf(refusal), nextUnread = reasonOf(refusal)), reading, "$refusal")
+            assertEquals(
+                SkillLevelReading(null, null, currentUnread = reasonOf(refusal), nextUnread = reasonOf(refusal)),
+                reading,
+                "$refusal"
+            )
         }
     }
 
@@ -188,13 +217,18 @@ class SkillLevelEngineOnlyTest {
     @Test fun `a panel refusal abstains with the engine's reason and an unavailable engine ends the run`() {
         for (refusal in PANEL_REFUSALS) {
             val f = SkillReaderFixture()
-            val evidence = panel(f, FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(refusal)))).read(SkillLevelMode.Skill, 1)
+            val evidence = panel(f, FakeSkillEngine(mapOf(SkillLevelCrop.SkillPanel to listOf(refusal)))).read(
+                SkillLevelMode.Skill,
+                1
+            )
             assertNull(evidence.level, "$refusal")
             assertNull(evidence.candidate, "$refusal")
             assertEquals(SkillLevelPanelReader.REFUSED_PREFIX + reasonOf(refusal), evidence.reason)
         }
         val f = SkillReaderFixture()
-        assertFailsWith<EngineUnavailableException> { panel(f, FakeSkillEngine(why = "this run has no engine")).read(SkillLevelMode.Skill, 1) }
+        assertFailsWith<EngineUnavailableException> {
+            panel(f, FakeSkillEngine(why = "this run has no engine")).read(SkillLevelMode.Skill, 1)
+        }
     }
 
     @Test fun `the append panel is never given to the engine`() {
@@ -219,13 +253,27 @@ class SkillLevelEngineOnlyTest {
         )
         val (_, images, refusedJson) = diagnostics.records[0]
         assertEquals(setOf(""), images.keys)
-        for (key in listOf("\"schema\":2", "\"reader\":\"skillLevelEngine\"", "\"crop\":\"SkillCurrent\"", "\"reason\":\"Format\"",
-            "\"text\":\"05\"", "\"answeredBy\":\"none\"", "\"value\":null", "\"unknownReason\":\"Format text='05'\"", "\"rule\":null")) {
+        for (key in listOf(
+            "\"schema\":2",
+            "\"reader\":\"skillLevelEngine\"",
+            "\"crop\":\"SkillCurrent\"",
+            "\"reason\":\"Format\"",
+            "\"text\":\"05\"",
+            "\"answeredBy\":\"none\"",
+            "\"value\":null",
+            "\"unknownReason\":\"Format text='05'\"",
+            "\"rule\":null")) {
             assertTrue(key in refusedJson, "$key in $refusedJson")
         }
         assertTrue("tesseract" !in refusedJson && "template" !in refusedJson, refusedJson)
         val engineJson = diagnostics.records[1].third
-        for (key in listOf("\"level\":10", "\"answeredBy\":\"engine\"", "\"value\":10", "\"unknownReason\":null", "\"rule\":\"floor\"")) {
+        for (key in listOf(
+            "\"level\":10",
+            "\"answeredBy\":\"engine\"",
+            "\"value\":10",
+            "\"unknownReason\":null",
+            "\"rule\":\"floor\""
+        )) {
             assertTrue(key in engineJson, "$key in $engineJson")
         }
         assertEquals(2, copies.size)
@@ -236,12 +284,18 @@ class SkillLevelEngineOnlyTest {
         val f = SkillReaderFixture()
         val diagnostics = Recorder()
         val recorder = SkillLevelEngineRecorder(f.api, diagnostics)
-        every { with(f.api) { any<Region>().getPattern(SkillLevelDigits.ENGINE_TAG) } } answers { mockk<Pattern>(relaxed = true) }
+        every { with(f.api) { any<Region>().getPattern(SkillLevelDigits.ENGINE_TAG) } } answers {
+            mockk<Pattern>(relaxed = true)
+        }
         // docs/qa/engine-digit-recovery.md
         val recovered = level(SkillLevelCrop.SkillCurrent, 9).copy(
-            confidence = 0.897f, digitConfidence = 0.897f, digitConfidenceAmongDigits = 0.999f, acceptedAmongDigits = true,
+            confidence =
+                0.897f, digitConfidence = 0.897f, digitConfidenceAmongDigits = 0.999f, acceptedAmongDigits = true,
         )
-        assertEquals(SkillLevelReading(9, 10), digits(f, engine(listOf(recovered), listOf(10)), recorder).read(SkillLevelMode.Skill))
+        assertEquals(
+            SkillLevelReading(9, 10),
+            digits(f, engine(listOf(recovered), listOf(10)), recorder).read(SkillLevelMode.Skill)
+        )
         val json = diagnostics.records[0].third
         for (key in listOf("\"level\":9", "\"digitConfidence\":0.897", "\"digitConfidenceAmongDigits\":0.999",
             "\"answeredBy\":\"engine\"", "\"rule\":\"amongDigits\"")) {

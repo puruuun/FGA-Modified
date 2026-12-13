@@ -22,7 +22,10 @@ class ScrollbarFixtureTest {
     private fun gray(path: String): Array<DoubleArray> {
         if (path.endsWith(".webp")) {
             nu.pattern.OpenCV.loadLocally()
-            val mat = org.opencv.imgcodecs.Imgcodecs.imread(File(path).absolutePath, org.opencv.imgcodecs.Imgcodecs.IMREAD_GRAYSCALE)
+            val mat = org.opencv.imgcodecs.Imgcodecs.imread(
+                File(path).absolutePath,
+                org.opencv.imgcodecs.Imgcodecs.IMREAD_GRAYSCALE
+            )
             check(!mat.empty()) { "cannot read $path" }
             return Array(mat.rows()) { y -> DoubleArray(mat.cols()) { x -> mat.get(y, x)[0] } }
         }
@@ -104,12 +107,16 @@ class ScrollbarFixtureTest {
         assertSame(exact, cropUltraWide(exact))
     }
     @Test fun `FP top and middle stay below the separately measured threshold`() {
-        for (n in listOf(18,19,22,24,27,28)) assertTrue(score("Kr/fp-sell/$n.png", "fp", "bottom") < FpSellReader.SCROLLBAR_SIMILARITY)
+        for (n in listOf(18,19,22,24,27,28)) assertTrue(
+            score("Kr/fp-sell/$n.png", "fp", "bottom") < FpSellReader.SCROLLBAR_SIMILARITY
+        )
     }
     @Test fun `a thumb a few pixels away from the end does not count as the end`() {
         for (dy in listOf(-3, 3)) {
             assertTrue(ListScrollbar.read(score("Kr/scroll-end/weekly-top.png", "weekly", "top", dy), null).top)
-            assertTrue(ListScrollbar.read(null, score("Kr/scroll-end/weekly-bottom-1.png", "weekly", "bottom", dy)).bottom)
+            assertTrue(
+                ListScrollbar.read(null, score("Kr/scroll-end/weekly-bottom-1.png", "weekly", "bottom", dy)).bottom
+            )
             assertTrue(score("Kr/scroll-end/fp-bottom.png", "fp", "bottom", dy) >= FpSellReader.SCROLLBAR_SIMILARITY)
         }
         assertFalse(ListScrollbar.read(score("Kr/scroll-end/weekly-top.png", "weekly", "top", 8), null).top)

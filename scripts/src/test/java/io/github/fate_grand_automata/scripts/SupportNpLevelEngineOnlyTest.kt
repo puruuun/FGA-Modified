@@ -83,7 +83,9 @@ class SupportNpLevelEngineOnlyTest {
         for (fast in NpAnswers.REFUSALS) for (recovery in NpAnswers.REFUSALS) {
             val engine = FakeNpEngine(listOf(fast, recovery))
             val f = Fixture(engine)
-            val reason = "fast=${(fast.field as io.github.fate_grand_automata.scripts.supportSelection.EngineNpField.Unknown).reason} " +
+            val reason =
+                "fast=${(fast.field as
+                    io.github.fate_grand_automata.scripts.supportSelection.EngineNpField.Unknown).reason} " +
                 "recovery=${(recovery.field as io.github.fate_grand_automata.scripts.supportSelection.EngineNpField.Unknown).reason}"
             assertThat(f.reader.readLevel(f.bounds)).isEqualTo(NpLevelRead(null, reason))
             assertThat(engine.reads.size).isEqualTo(2)
@@ -99,7 +101,10 @@ class SupportNpLevelEngineOnlyTest {
 
     @Test
     fun `an unavailable engine ends the run at the first suffix without a read`() {
-        for (engine in listOf<SupportNpLevelEngine>(NoSupportNpLevelEngine, FakeNpEngine(why = "the engine was closed at the end of the run"))) {
+        for (engine in listOf<SupportNpLevelEngine>(
+            NoSupportNpLevelEngine,
+            FakeNpEngine(why = "the engine was closed at the end of the run")
+        )) {
             val f = Fixture(engine)
             val stop = assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }
             assertEquals(engine.unavailableReason, stop.reason)
@@ -130,7 +135,10 @@ class SupportNpLevelEngineOnlyTest {
                 EngineNpLevel.unknown(EngineNpUnknownReason.Unavailable, "the engine was closed at the end of the run")
         }
         val f = Fixture(engine)
-        assertEquals("the engine was closed at the end of the run", assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }.reason)
+        assertEquals(
+            "the engine was closed at the end of the run",
+            assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds) }.reason
+        )
     }
 
     @Test
@@ -149,7 +157,13 @@ class SupportNpLevelEngineOnlyTest {
     @Test
     fun `diagnostics record one row per read with the engine answer and the suffix crop`() {
         val diagnostics = Recorder()
-        val engine = FakeNpEngine(listOf(NpAnswers.level(3), NpAnswers.refused(EngineNpUnknownReason.Format), NpAnswers.refused(EngineNpUnknownReason.Blank)))
+        val engine = FakeNpEngine(
+            listOf(
+                NpAnswers.level(3),
+                NpAnswers.refused(EngineNpUnknownReason.Format),
+                NpAnswers.refused(EngineNpUnknownReason.Blank)
+            )
+        )
         val f = Fixture(engine, diagnostics)
         val copies = mutableListOf<Pattern>()
         every { f.captured.copy() } answers { mockk<Pattern>(relaxed = true).also { copies += it } }
@@ -184,12 +198,21 @@ class SupportNpLevelEngineOnlyTest {
     @Test
     fun `a read that ends the run is recorded first and its saved crops are closed`() {
         val diagnostics = Recorder()
-        val f = Fixture(FakeNpEngine(listOf(NpAnswers.refused(EngineNpUnknownReason.LowConfidence), NpAnswers.engineError())), diagnostics)
+        val f = Fixture(
+            FakeNpEngine(listOf(NpAnswers.refused(EngineNpUnknownReason.LowConfidence), NpAnswers.engineError())),
+            diagnostics
+        )
         val copies = mutableListOf<Pattern>()
         every { f.captured.copy() } answers { mockk<Pattern>(relaxed = true).also { copies += it } }
         assertFailsWith<EngineUnavailableException> { f.reader.read(f.bounds, screen = 1, row = 0) }
         val json = diagnostics.records.single().third
-        for (key in listOf("\"stopsRun\":true", "\"level\":null", "\"unknownReason\":null", "\"reason\":\"EngineError\"", "\"detail\":\"panic: boom\"")) {
+        for (key in listOf(
+            "\"stopsRun\":true",
+            "\"level\":null",
+            "\"unknownReason\":null",
+            "\"reason\":\"EngineError\"",
+            "\"detail\":\"panic: boom\""
+        )) {
             assertTrue(key in json, "$key in $json")
         }
         assertThat(copies.size).isEqualTo(2)

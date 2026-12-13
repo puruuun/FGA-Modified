@@ -13,7 +13,9 @@ import kotlinx.serialization.json.jsonObject
 
 class BattleGainsTest {
     private fun parse(success: String, updated: String = "{}", state: AccountState? = null) = BattleGains.parse(
-        Json.parseToJsonElement("""{"response":[{"success":$success}],"cache":{"updated":$updated}}""").jsonObject, state, 100)
+        Json.parseToJsonElement("""{"response":[{"success":$success}],"cache":{"updated":$updated}}""").jsonObject,
+        state,
+        100)
 
     @Test fun itemsAreSummedByTypeAndObjectWithoutCountingQpTwice() {
         val result = assertNotNull(parse("""{"resultDropInfos":[
@@ -74,7 +76,8 @@ class BattleGainsTest {
     }
 
     @Test fun countersThatMoveBackwardsAreSkipped() {
-        val result = assertNotNull(parse("""{"oldUserGame":[{"exp":10}],"oldUserSvtCollection":[{"svtId":1,"friendship":10}]}""",
+        val result =
+            assertNotNull(parse("""{"oldUserGame":[{"exp":10}],"oldUserSvtCollection":[{"svtId":1,"friendship":10}]}""",
             """{"userGame":[{"exp":5}],"userSvtCollection":[{"svtId":1,"friendship":2}]}"""))
         assertNull(result.masterExp)
         assertTrue(result.bond.isEmpty())
@@ -105,7 +108,8 @@ class BattleGainsTest {
 
     @Test fun unknownDeckFallsBackToAllRows() {
         val result = assertNotNull(parse("{}", """{"userSvtCollection":[{"svtId":30,"friendship":5}]}""",
-            AccountState(mapOf("userSvtCollection" to Json.parseToJsonElement("""[{"svtId":30,"friendship":1}]""").jsonArray),
+            AccountState(
+                mapOf("userSvtCollection" to Json.parseToJsonElement("""[{"svtId":30,"friendship":1}]""").jsonArray),
                 JsonArray(emptyList()), snapshotTime = 1, lastUpdateTime = 1)))
         assertEquals(mapOf(30L to 4L), result.bond)
     }
@@ -141,9 +145,13 @@ class BattleGainsTest {
 
     @Test fun oldRankComesFromPreviousStateWhenResultHasNoOldRow() {
         val state = AccountState(mapOf("userSvtCollection" to Json.parseToJsonElement(
-            """[{"svtId":10,"friendship":100,"friendshipRank":9}]""").jsonArray), JsonArray(emptyList()), snapshotTime = 1, lastUpdateTime = 1)
+            """[{"svtId":10,"friendship":100,"friendshipRank":9}]""").jsonArray),
+            JsonArray(emptyList()),
+            snapshotTime = 1,
+            lastUpdateTime = 1)
         val result = assertNotNull(parse("""{"myDeck":{"svts":$DECK}}""",
-            """{"userSvtCollection":[{"svtId":10,"friendship":900,"friendshipRank":10,"friendshipExceedCount":0}]}""", state))
+            """{"userSvtCollection":[{"svtId":10,"friendship":900,"friendshipRank":10,"friendshipExceedCount":0}]}""",
+            state))
         assertEquals(setOf(10L), result.bondMax)
     }
 

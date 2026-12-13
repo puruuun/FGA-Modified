@@ -80,7 +80,11 @@ class WalkthroughRunsTest {
             listOf(intArrayOf(1, 1, 1, 2), intArrayOf(2, 2, 1)),
             listOf(intArrayOf(1, 2), intArrayOf(1, 1, 1, 1, 2, 2, 2))
         )
-        for (shape in shapes) for (aps in listOf(40 to 20, 20 to 40, 30 to 30)) for (t1 in 2..7 step 2) for (t2 in 1..6 step 3) {
+        for (shape in shapes) for (aps in listOf(
+            40 to 20,
+            20 to 40,
+            30 to 30
+        )) for (t1 in 2..7 step 2) for (t2 in 1..6 step 3) {
             val q1 = quest(1, aps.first, "90", *shape[0])
             val q2 = quest(2, aps.second, "90", *shape[1])
             val m1 = kill(1, t1, 1)
@@ -91,10 +95,17 @@ class WalkthroughRunsTest {
             for (n1 in 0..20) for (n2 in 0..20) {
                 if (!cover(n1, n2, 1, t1) || !cover(n1, n2, 2, t2)) continue
                 val cand = (n1 + n2) to (n1 * aps.first + n2 * aps.second)
-                if (best == null || cand.first < best.first || (cand.first == best.first && cand.second < best.second)) best = cand
+                if (best == null ||
+                    cand.first < best.first ||
+                    (cand.first == best.first && cand.second < best.second)) best =
+                    cand
             }
             val r = WalkthroughRuns.runs(WalkthroughMode.Stepwise, listOf(m1, m2), WalkthroughState(0), listOf(q1, q2))
-            assertEquals(best, r.items.sumOf { it.count } to r.items.sumOf { it.count * it.quest.ap }, "$shape $aps $t1 $t2")
+            assertEquals(
+                best,
+                r.items.sumOf { it.count } to r.items.sumOf { it.count * it.quest.ap },
+                "$shape $aps $t1 $t2"
+            )
         }
     }
 

@@ -28,7 +28,10 @@ import kotlin.time.Duration.Companion.microseconds
 
 // #811
 class SupportNpLevelScanReadTest {
-    private class FakeEngine(answers: List<EngineNpLevel> = emptyList(), private var why: String? = null) : SupportNpLevelEngine {
+    private class FakeEngine(
+        answers: List<EngineNpLevel> = emptyList(),
+        private var why: String? = null
+    ) : SupportNpLevelEngine {
         private val queue = ArrayDeque(answers)
         override val unavailableReason: String? get() = why
         override val loadTime: Duration? = null
@@ -98,7 +101,9 @@ class SupportNpLevelScanReadTest {
             every { captured.height } returns 28
             every { captured.copy() } answers {
                 mockk<Pattern>(relaxed = true).also { copy ->
-                    every { copy.save(any<OutputStream>()) } answers { firstArg<OutputStream>().write(byteArrayOf(9, 8, 7)) }
+                    every { copy.save(any<OutputStream>()) } answers {
+                        firstArg<OutputStream>().write(byteArrayOf(9, 8, 7))
+                    }
                 }
             }
         }
@@ -119,7 +124,11 @@ class SupportNpLevelScanReadTest {
 
     @Test
     fun `an engine refusal is no answer and its reason is recorded on both suffixes`() {
-        val f = Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.Format, "Lo.1"), refused(EngineNpUnknownReason.Format, "Lo.1"))))
+        val f = Fixture(
+            FakeEngine(
+                listOf(refused(EngineNpUnknownReason.Format, "Lo.1"), refused(EngineNpUnknownReason.Format, "Lo.1"))
+            )
+        )
         val read = f.reader.scan(f.bounds)
         assertThat(read.level).isNull()
         assertThat(read.answeredBy).isEqualTo("none")
@@ -164,7 +173,11 @@ class SupportNpLevelScanReadTest {
 
     @Test
     fun `the engine reading no level leaves the row without one`() {
-        val f = Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.LowConfidence, "Lv.5"), refused(EngineNpUnknownReason.Blank, ""))))
+        val f = Fixture(
+            FakeEngine(
+                listOf(refused(EngineNpUnknownReason.LowConfidence, "Lv.5"), refused(EngineNpUnknownReason.Blank, ""))
+            )
+        )
         val read = f.reader.scan(f.bounds)
         assertThat(read.level).isNull()
         assertThat(read.answeredBy).isEqualTo("none")
@@ -186,9 +199,34 @@ class SupportNpLevelScanReadTest {
     fun `the scan gives the level and reader the selection would use`() {
         val scenarios = listOf<(IReaderDiagnostics?) -> Fixture>(
             { d -> Fixture(FakeEngine(listOf(level(2))), diagnostics = d) },
-            { d -> Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.Range, "Lv.6"), refused(EngineNpUnknownReason.Range, "Lv.6"))), diagnostics = d) },
-            { d -> Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.LowConfidence, "Lv.5"), level(3))), diagnostics = d) },
-            { d -> Fixture(FakeEngine(listOf(refused(EngineNpUnknownReason.LowConfidence, "Lv.5"), refused(EngineNpUnknownReason.Blank, ""))), diagnostics = d) },
+            { d ->
+                Fixture(
+                    FakeEngine(
+                        listOf(
+                            refused(EngineNpUnknownReason.Range, "Lv.6"),
+                            refused(EngineNpUnknownReason.Range, "Lv.6")
+                        )
+                    ),
+                    diagnostics = d
+                )
+            },
+            { d ->
+                Fixture(
+                    FakeEngine(listOf(refused(EngineNpUnknownReason.LowConfidence, "Lv.5"), level(3))),
+                    diagnostics = d
+                )
+            },
+            { d ->
+                Fixture(
+                    FakeEngine(
+                        listOf(
+                            refused(EngineNpUnknownReason.LowConfidence, "Lv.5"),
+                            refused(EngineNpUnknownReason.Blank, "")
+                        )
+                    ),
+                    diagnostics = d
+                )
+            },
         )
         val answeredBy = Regex("\"answeredBy\":\"([a-z]+)\"")
         for (make in scenarios) {

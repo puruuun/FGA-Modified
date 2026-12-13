@@ -88,13 +88,15 @@ class SupportScoreScanTest {
         override fun threshold(value: Double): Pattern = throw UnsupportedOperationException()
         override fun isWhite() = false
         override fun isBlack() = false
-        override fun floodFill(x: Double, y: Double, maxDiff: Double, newValue: Double): Pattern = throw UnsupportedOperationException()
+        override fun floodFill(x: Double, y: Double, maxDiff: Double, newValue: Double): Pattern =
+            throw UnsupportedOperationException()
         override fun meanColor(): MeanColor? = null
         override fun grayPixels(): ByteArray = pixels.copyOf()
         override fun close() { closed = true }
 
         companion object {
-            fun of(id: Int, height: Int = 30) = FieldPattern(ByteArray(60 * height) { (id * 7 + it % 13).toByte() }, height)
+            fun of(id: Int, height: Int = 30) =
+                FieldPattern(ByteArray(60 * height) { (id * 7 + it % 13).toByte() }, height)
         }
     }
 
@@ -138,7 +140,8 @@ class SupportScoreScanTest {
             }
             override fun refresh() { gestures += "refresh" }
             override fun refreshAvailable() = true
-            override fun isAnyDialogOpen() = dialogOpen || !onSupportScreen || badNow == ScoreScanEndReason.NotSupportListOrDialog
+            override fun isAnyDialogOpen() =
+                dialogOpen || !onSupportScreen || badNow == ScoreScanEndReason.NotSupportListOrDialog
             override fun noSupportsPresent() = listShown && total == 0 && !guestOnly && badNow == null
             override fun someSupportsPresent() = listShown && (total > 0 || guestOnly) && badNow == null
             override fun isListLoaded() = noSupportsPresent() || someSupportsPresent()
@@ -173,11 +176,20 @@ class SupportScoreScanTest {
             }
             override fun frameStats(): ScoreScanFrameStats? {
                 check(inSnap) { "stats outside a snapshot" }
-                return if (badNow == ScoreScanEndReason.NotSupportListOrDialog) ScoreScanFrameStats(0.0, 0, 0) else ScoreScanFrameStats.of(screen720())
+                return if (badNow == ScoreScanEndReason.NotSupportListOrDialog) ScoreScanFrameStats(
+                    0.0,
+                    0,
+                    0
+                ) else ScoreScanFrameStats.of(
+                    screen720()
+                )
             }
             override fun listMeasures(): ScoreScanListMeasures {
                 check(inSnap) { "measures outside a snapshot" }
-                return if (badNow != null) ScoreScanListMeasures(0, false) else ScoreScanListMeasures(visible().size, guestOnly)
+                return if (badNow != null) ScoreScanListMeasures(0, false) else ScoreScanListMeasures(
+                    visible().size,
+                    guestOnly
+                )
             }
         }
         val tabs = mutableListOf<GrayPattern>()
@@ -224,7 +236,13 @@ class SupportScoreScanTest {
         override fun crop(region: Region): Pattern {
             val clip = Region(0, 0, width, height).clip(region)
             val out = ByteArray(clip.width * clip.height)
-            for (y in 0 until clip.height) System.arraycopy(pixels, (clip.y + y) * width + clip.x, out, y * clip.width, clip.width)
+            for (y in 0 until clip.height) System.arraycopy(
+                pixels,
+                (clip.y + y) * width + clip.x,
+                out,
+                y * clip.width,
+                clip.width
+            )
             return GrayPattern(clip.width, clip.height, out)
         }
         override fun save(stream: OutputStream) {
@@ -235,15 +253,26 @@ class SupportScoreScanTest {
         override fun threshold(value: Double): Pattern = throw UnsupportedOperationException()
         override fun isWhite() = false
         override fun isBlack() = false
-        override fun floodFill(x: Double, y: Double, maxDiff: Double, newValue: Double): Pattern = throw UnsupportedOperationException()
+        override fun floodFill(x: Double, y: Double, maxDiff: Double, newValue: Double): Pattern =
+            throw UnsupportedOperationException()
         override fun meanColor(): MeanColor? = null
         override fun grayPixels(): ByteArray = pixels.copyOf()
         override fun close() { closed = true }
     }
 
-    data class Kind(val dx: Int = 0, val dy: Int = 0, val zoom: Int = 2, val noise: Set<Int> = emptySet(), val flat: Set<Int> = emptySet())
+    data class Kind(
+        val dx: Int = 0,
+        val dy: Int = 0,
+        val zoom: Int = 2,
+        val noise: Set<Int> = emptySet(),
+        val flat: Set<Int> = emptySet()
+    )
 
-    private class Native(val world: World, val time: TestTimeSource, val linesFile: () -> File?) : ScoreScanNativeFrames {
+    private class Native(
+        val world: World,
+        val time: TestTimeSource,
+        val linesFile: () -> File?
+    ) : ScoreScanNativeFrames {
         data class Call(val rowLines: Int, val nativeLines: Int, val snaps: Int, val gestures: Int)
         val calls = mutableListOf<Call>()
         val frames = mutableListOf<GrayPattern>()
@@ -268,13 +297,17 @@ class SupportScoreScanTest {
             val random = kotlin.random.Random(7)
             for (position in kind.noise) {
                 val at = World.fieldImage(position)
-                for (y in at.y * 2 - 40 until (at.y + at.height) * 2 + 40) for (x in at.x * 2 - 40 until (at.x + at.width) * 2 + 40) {
+                for (y in at.y * 2 - 40 until (at.y + at.height) * 2 + 40) for (x in at.x * 2 - 40 until (
+                    at.x + at.width
+                ) * 2 + 40) {
                     big[y * 2560 + x] = random.nextInt(256).toByte()
                 }
             }
             for (position in kind.flat) {
                 val at = World.fieldImage(position)
-                for (y in at.y * 2 - 40 until (at.y + at.height) * 2 + 40) for (x in at.x * 2 - 40 until (at.x + at.width) * 2 + 40) {
+                for (y in at.y * 2 - 40 until (at.y + at.height) * 2 + 40) for (x in at.x * 2 - 40 until (
+                    at.x + at.width
+                ) * 2 + 40) {
                     big[y * 2560 + x] = 90
                 }
             }
@@ -294,7 +327,8 @@ class SupportScoreScanTest {
             val map = ScoreScanNativeMap(Size(2560, 1440), Size(1280, 720), Location(0, 0))
             var index = 0
             val counting = object : ScoreScanFrameJudge by judge {
-                override fun accept(frame: Pattern, map: ScoreScanNativeMap) = judge.accept(frame, map).also { judged++ }
+                override fun accept(frame: Pattern, map: ScoreScanNativeMap) =
+                    judge.accept(frame, map).also { judged++ }
             }
             val frame = try {
                 ScoreScanNativeFrameLoop.run(render(list[0]!!), map, {
@@ -400,10 +434,13 @@ class SupportScoreScanTest {
 
         val scrolls get() = world.gestures.count { it == "scrollDown" }
         fun folder(result: ScoreScanResult) = File(root, result.folder!!)
-        fun allLines(result: ScoreScanResult) = File(folder(result), ScoreScanLog.LINES).readLines().map { Json.parseToJsonElement(it).jsonObject }
+        fun allLines(result: ScoreScanResult) =
+            File(folder(result), ScoreScanLog.LINES).readLines().map { Json.parseToJsonElement(it).jsonObject }
         fun lines(result: ScoreScanResult) = allLines(result).filter { (it["kind"] as JsonPrimitive).content == "row" }
-        fun nativeLines(result: ScoreScanResult) = allLines(result).filter { (it["kind"] as JsonPrimitive).content == "native" }
-        fun summary(result: ScoreScanResult) = Json.parseToJsonElement(File(folder(result), ScoreScanLog.SUMMARY).readText()).jsonObject
+        fun nativeLines(result: ScoreScanResult) =
+            allLines(result).filter { (it["kind"] as JsonPrimitive).content == "native" }
+        fun summary(result: ScoreScanResult) =
+            Json.parseToJsonElement(File(folder(result), ScoreScanLog.SUMMARY).readText()).jsonObject
     }
 
     private class FakeNp(val world: World, val answer: (Int) -> NpLevelScanRead) : SupportNpLevelScanning {
@@ -439,7 +476,9 @@ class SupportScoreScanTest {
     private val npNotFound = NpLevelScanRead(false, "noRecoveryMatch", emptyList(), null, "none", 3)
 
     private fun Scan.npRow(result: ScoreScanResult, screen: Int, row: Int) =
-        Json.parseToJsonElement(File(File(folder(result), ScoreScanLog.NP), ScoreScanLog.npStem(screen, row) + ".json").readText()).jsonObject
+        Json.parseToJsonElement(
+            File(File(folder(result), ScoreScanLog.NP), ScoreScanLog.npStem(screen, row) + ".json").readText()
+        ).jsonObject
     private fun Scan.npSummary(result: ScoreScanResult) =
         Json.parseToJsonElement(File(folder(result), ScoreScanLog.NP_SUMMARY).readText()).jsonObject
 
@@ -873,7 +912,12 @@ class SupportScoreScanTest {
                     EngineField.Value(62), EngineField.Value(16), EngineDisplay.Compound, "+62/+16", 0.98f, 0.91f,
                     5.milliseconds, 3500.microseconds
                 ) else EngineScore(
-                    EngineField.Value(41), EngineField.Unknown(EngineUnknownReason.NotShown), EngineDisplay.Ordinary, "+41", 0.95f, 0.9f,
+                    EngineField.Value(41),
+                    EngineField.Unknown(EngineUnknownReason.NotShown),
+                    EngineDisplay.Ordinary,
+                    "+41",
+                    0.95f,
+                    0.9f,
                     6.milliseconds, 4500.microseconds
                 )
             },
@@ -901,9 +945,17 @@ class SupportScoreScanTest {
         val native1 = File(scan.folder(result), "native/s000-r1.png").readBytes()
         val matches = natives.map { it.obj("native").str("match").toDouble() }
         assertThat(matches.all { kotlin.math.abs(it - 1.0) < 1e-9 }).isTrue()
-        assertThat(natives.all { line -> listOf("match", "best").all { kotlin.math.abs(line.obj("frameCheck").str(it).toDouble() - 1.0) < 1e-9 } }).isTrue()
+        assertThat(
+            natives.all { line ->
+                listOf("match", "best").all { kotlin.math.abs(line.obj("frameCheck").str(it).toDouble() - 1.0) < 1e-9 }
+            }
+        ).isTrue()
         fun withoutMatch(line: JsonObject) =
-            JsonObject(line + ("native" to JsonObject(line.obj("native") - "match")) + ("frameCheck" to JsonObject(line.obj("frameCheck") - "match" - "best")))
+            JsonObject(
+                line + ("native" to JsonObject(line.obj("native") - "match")) + (
+                    "frameCheck" to JsonObject(line.obj("frameCheck") - "match" - "best")
+                )
+            )
         assertThat(withoutMatch(natives[0])).isEqualTo(json("""
             {"schema":4,"kind":"native","time":1790000000030,"server":"Jp","screen":0,"row":0,"cropSha256":"${ScoreScanLog.sha256(crop0)}",
              "native":{"crop":"native/s000-r0.png","cropSha256":"${ScoreScanLog.sha256(native0)}","frame":{"w":2560,"h":1440},
@@ -978,7 +1030,8 @@ class SupportScoreScanTest {
     }
 
     @Test
-    fun `at the band's boundary the scan asks the engine at 1056 and not at 1058, and the not-asked row keeps its crop`() {
+    fun `at the band's boundary the scan asks the engine at 1056 and not at 1058, and the not-asked row keeps its crop`(
+        ) {
         fun scan(pitch: Int) = Scan(
             total = 3, pitch = pitch, server = GameServer.Jp.Original,
             rust = { id -> if (id == 2) EngineAnswers.compound(62, 16) else rustScore(id) },
@@ -1010,7 +1063,8 @@ class SupportScoreScanTest {
         val text = "a\"b\\c\nd\u0001e 한글"
         val rust = EngineScore(
             EngineField.Unknown(EngineUnknownReason.Format), EngineField.Unknown(EngineUnknownReason.Format),
-            EngineDisplay.Unknown, text, Float.NaN, Float.POSITIVE_INFINITY, 1.milliseconds, 900.microseconds, detail = text,
+            EngineDisplay.Unknown, text, Float.NaN, Float.POSITIVE_INFINITY, 1.milliseconds, 900.microseconds, detail =
+                text,
         )
         val line = ScoreScanLog.line(record(rust))
         assertThat(line.contains('\n')).isFalse()
@@ -1064,7 +1118,9 @@ class SupportScoreScanTest {
         File(scan.root, "readme.txt").writeText("x")
         val result = scan.run()
 
-        val scans = scan.root.listFiles()!!.filter { it.isDirectory && ScoreScanLog.isScanName(it.name) }.map { it.name }.sorted()
+        val scans = scan.root.listFiles()!!.filter { it.isDirectory && ScoreScanLog.isScanName(it.name) }.map {
+            it.name
+        }.sorted()
         assertThat(scans).isEqualTo(old.takeLast(19) + result.folder!!)
         assertThat(File(scan.root, "notes").isDirectory).isTrue()
         assertThat(File(scan.root, "readme.txt").exists()).isTrue()
@@ -1140,7 +1196,12 @@ class SupportScoreScanTest {
         assertThat(scan.nativeLines(result).size).isEqualTo(6)
     }
 
-    private fun assertNativeFailureKeepsTheScan(answer: (Int) -> ScoreScanNativeCapture?, took: Duration, reason: String, detail: String?): Pair<Scan, ScoreScanResult> {
+    private fun assertNativeFailureKeepsTheScan(
+        answer: (Int) -> ScoreScanNativeCapture?,
+        took: Duration,
+        reason: String,
+        detail: String?
+    ): Pair<Scan, ScoreScanResult> {
         val reference = Scan(total = 7)
         val referenceResult = reference.run()
         val scan = Scan(total = 7)
@@ -1158,7 +1219,9 @@ class SupportScoreScanTest {
         assertThat(natives.size).isEqualTo(9)
         assertThat(natives.all { it.getValue("native") == JsonNull }).isTrue()
         assertThat(natives.map { it.str("reason") }.distinct()).containsExactly(reason)
-        assertThat(natives.map { it.getValue("detail") }.distinct()).containsExactly(detail?.let { JsonPrimitive(it) } ?: JsonNull)
+        assertThat(natives.map { it.getValue("detail") }.distinct()).containsExactly(
+            detail?.let { JsonPrimitive(it) } ?: JsonNull
+        )
         assertThat(natives.map { it.int("captureMicros") }.distinct()).containsExactly(took.inWholeMicroseconds.toInt())
         assertThat(File(scan.folder(result), "native").list()!!.size).isEqualTo(0)
         assertThat(scan.native.frames.all { it.closed }).isTrue()
@@ -1166,7 +1229,9 @@ class SupportScoreScanTest {
         assertThat(native.int("taken")).isEqualTo(0)
         assertThat(native.obj("failed")).isEqualTo(Json.parseToJsonElement("""{"$reason":3}"""))
         assertThat(native.getValue("frame")).isEqualTo(JsonNull)
-        if (scan.native.judged == 0) assertThat(natives.all { it.getValue("frameCheck") == JsonNull && it.getValue("nativeFrames") == JsonNull }).isTrue()
+        if (scan.native.judged == 0) assertThat(
+            natives.all { it.getValue("frameCheck") == JsonNull && it.getValue("nativeFrames") == JsonNull }
+        ).isTrue()
         assertThat(native.obj("captureMicros").int("count")).isEqualTo(3)
         assertThat(native.obj("match").int("count")).isEqualTo(0)
         return scan to result
@@ -1182,19 +1247,28 @@ class SupportScoreScanTest {
 
     @Test
     fun `a null native frame leaves the 720p lines and the scan as they were`() {
-        assertNativeFailureKeepsTheScan({ ScoreScanNativeCapture.Failed(ScoreScanNative.NULL_FRAME) }, 40.milliseconds, "null_frame", null)
+        assertNativeFailureKeepsTheScan(
+            { ScoreScanNativeCapture.Failed(ScoreScanNative.NULL_FRAME) },
+            40.milliseconds,
+            "null_frame",
+            null
+        )
     }
 
     @Test
     fun `a native capture that throws is logged and the scan goes on`() {
         assertNativeFailureKeepsTheScan(
-            { throw IllegalStateException("display gone") }, 40.milliseconds, "error", "java.lang.IllegalStateException: display gone",
+            { throw IllegalStateException("display gone") },
+            40.milliseconds,
+            "error",
+            "java.lang.IllegalStateException: display gone",
         )
     }
 
     @Test
     fun `a slow native capture is dropped, closed and logged, and the scan goes on`() {
-        val (scan, result) = assertNativeFailureKeepsTheScan({ null }, ScoreScanNative.CAPTURE_BOUND + 1.milliseconds, "slow", null)
+        val (scan, result) =
+            assertNativeFailureKeepsTheScan({ null }, ScoreScanNative.CAPTURE_BOUND + 1.milliseconds, "slow", null)
         val natives = scan.nativeLines(result)
         assertThat(natives.map { it.int("nativeFrames") }.distinct()).containsExactly(1)
         assertThat(natives.all { it.best() > 0.99 && it.obj("frameCheck").int("offset") == 0 }).isTrue()
@@ -1213,7 +1287,8 @@ class SupportScoreScanTest {
     @Test
     fun `a capture that could not restore the 720p capture ends the scan before the next look or gesture`() {
         val scan = Scan(total = 20)
-        scan.native.answer = { if (it == 2) ScoreScanNativeCapture.RestoreFailed("before 1280x720, after 2560x1440") else null }
+        scan.native.answer =
+            { if (it == 2) ScoreScanNativeCapture.RestoreFailed("before 1280x720, after 2560x1440") else null }
         val result = scan.run()
 
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.NativeRestoreFailed)
@@ -1223,7 +1298,14 @@ class SupportScoreScanTest {
         assertThat(scan.world.gestures).containsExactly("scrollDown")
         assertThat(scan.world.snaps).isEqualTo(4)
         val natives = scan.nativeLines(result)
-        assertThat(natives.map { it.getValue("native") is JsonObject }).containsExactly(true, true, true, false, false, false)
+        assertThat(natives.map { it.getValue("native") is JsonObject }).containsExactly(
+            true,
+            true,
+            true,
+            false,
+            false,
+            false
+        )
         assertThat(natives.drop(3).map { it.str("reason") }.distinct()).containsExactly("restore_failed")
         val summary = scan.summary(result)
         assertThat(summary.str("endReason")).isEqualTo("native_restore_failed")
@@ -1243,7 +1325,9 @@ class SupportScoreScanTest {
 
         assertThat(sameMatches.all { kotlin.math.abs(it - 1.0) < 1e-9 }).isTrue()
         assertThat(shiftedLines.size).isEqualTo(2)
-        assertThat(shiftedLines.all { it.getValue("native") == JsonNull && it.str("reason") == "frame_mismatch" }).isTrue()
+        assertThat(
+            shiftedLines.all { it.getValue("native") == JsonNull && it.str("reason") == "frame_mismatch" }
+        ).isTrue()
         assertThat(shiftedLines.all { it.obj("frameCheck").str("match").toDouble() < 0.9 }).isTrue()
         assertThat(same.summary(sameResult).obj("native").int("lowMatchScreens")).isEqualTo(0)
         assertThat(shifted.summary(shiftedResult).obj("native").int("lowMatchScreens")).isEqualTo(1)
@@ -1271,11 +1355,16 @@ class SupportScoreScanTest {
         assertThat(scan.summary(result).obj("native").obj("match").int("count")).isEqualTo(2)
     }
 
-    private fun nativeRecord(match: Double?, clamped: List<String>) = io.github.fate_grand_automata.scripts.supportSelection.ScoreScanNativeRecord(
+    private fun nativeRecord(match: Double?, clamped: List<String>) =
+        io.github.fate_grand_automata.scripts.supportSelection.ScoreScanNativeRecord(
         time = 5, server = "Kr", screen = 1, row = 2, cropSha256 = "aa",
         native = io.github.fate_grand_automata.scripts.supportSelection.ScoreScanNativeResult(
             crop = "s001-r2.png", cropSha256 = "bb", frame = Size(2560, 1440), scaleX = 2.0, scaleY = 2.0,
-            region = Region(0, 0, 170, 110), field = Region(10, 10, 120, 60), clamped = clamped, match = match, captureMicros = 9,
+            region = Region(0, 0, 170, 110),
+            field = Region(10, 10, 120, 60),
+            clamped = clamped,
+            match = match,
+            captureMicros = 9,
             fieldOffset = -2,
         ),
         reason = null, detail = null, captureMicros = 9,
@@ -1290,8 +1379,12 @@ class SupportScoreScanTest {
                        "clamped":["left","top"],"match":null,"captureMicros":9,"fieldOffset":-2},
              "reason":null,"detail":null,"captureMicros":9,"postNativeLooks":null,"frameCheck":null,"nativeFrames":null}
         """)
-        assertThat(Json.parseToJsonElement(ScoreScanLog.nativeLine(nativeRecord(null, listOf("left", "top"))))).isEqualTo(expected)
-        assertThat(Json.parseToJsonElement(ScoreScanLog.nativeLine(nativeRecord(Double.NaN, listOf("left", "top"))))).isEqualTo(expected)
+        assertThat(
+            Json.parseToJsonElement(ScoreScanLog.nativeLine(nativeRecord(null, listOf("left", "top"))))
+        ).isEqualTo(expected)
+        assertThat(
+            Json.parseToJsonElement(ScoreScanLog.nativeLine(nativeRecord(Double.NaN, listOf("left", "top"))))
+        ).isEqualTo(expected)
     }
 
     @Test
@@ -1325,7 +1418,17 @@ class SupportScoreScanTest {
         assertThat(scan.world.gestures).isEqualTo(reference.world.gestures)
         assertThat(scan.rowLinesWithoutTime(result)).isEqualTo(reference.rowLinesWithoutTime(referenceResult))
         assertThat(scan.world.delays).isEqualTo(listOf(SupportScoreScanner.POST_NATIVE_WAIT) + reference.world.delays)
-        assertThat(scan.nativeLines(result).map { it.int("postNativeLooks") }).containsExactly(2, 2, 2, 1, 1, 1, 1, 1, 1)
+        assertThat(scan.nativeLines(result).map { it.int("postNativeLooks") }).containsExactly(
+            2,
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+        )
         assertThat(scan.summary(result).obj("native").obj("postNativeLooks"))
             .isEqualTo(Json.parseToJsonElement("""{"screens":3,"moreThanOne":1,"max":2}"""))
         assertThat(File(scan.folder(result), ScoreScanLog.DEBUG).exists()).isFalse()
@@ -1335,19 +1438,27 @@ class SupportScoreScanTest {
     @Test
     fun `bad frames on every look end the scan with the reason, no gesture, the tab crop and the frame's levels`() {
         val scan = Scan(total = 7)
-        scan.native.onCapture = { repeat(SupportScoreScanner.POST_NATIVE_LOOKS) { scan.world.badFrames += ScoreScanEndReason.NotSupportListOrDialog } }
+        scan.native.onCapture = {
+            repeat(SupportScoreScanner.POST_NATIVE_LOOKS) {
+                scan.world.badFrames += ScoreScanEndReason.NotSupportListOrDialog
+            }
+        }
         val result = scan.run()
 
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.NotSupportListOrDialog)
         assertThat(scan.world.gestures.size).isEqualTo(0)
-        assertThat(scan.world.delays).isEqualTo(List(SupportScoreScanner.POST_NATIVE_LOOKS - 1) { SupportScoreScanner.POST_NATIVE_WAIT })
+        assertThat(scan.world.delays).isEqualTo(
+            List(SupportScoreScanner.POST_NATIVE_LOOKS - 1) { SupportScoreScanner.POST_NATIVE_WAIT }
+        )
         assertThat(SupportScoreScanner.POST_NATIVE_LOOKS).isEqualTo(4)
         assertThat(SupportScoreScanner.POST_NATIVE_WAIT).isEqualTo(150.milliseconds)
         val detail = "after the native capture attempt (ok), 4 looks, the last saw not_support_list_or_dialog; " +
             "last 720p frame mean 0.0, min 0, max 0; confirm-setup buttons 0, guest mark not found"
         assertThat(result.detail).isEqualTo(detail)
         assertThat(scan.summary(result).str("detail")).isEqualTo(detail)
-        assertThat(File(scan.folder(result), ScoreScanLog.DEBUG).list()!!.sorted()).containsExactly("s000-extra-tab.png")
+        assertThat(File(scan.folder(result), ScoreScanLog.DEBUG).list()!!.sorted()).containsExactly(
+            "s000-extra-tab.png"
+        )
         assertThat(scan.world.tabs.single().closed).isTrue()
         assertThat(scan.nativeLines(result).map { it.int("postNativeLooks") }).containsExactly(4, 4, 4)
         assertThat(scan.summary(result).obj("native").obj("postNativeLooks"))
@@ -1357,14 +1468,21 @@ class SupportScoreScanTest {
     @Test
     fun `rows lost on every look saves only the tab and puts what the look measured into the detail`() {
         val scan = Scan(total = 7)
-        scan.native.onCapture = { repeat(SupportScoreScanner.POST_NATIVE_LOOKS) { scan.world.badFrames += ScoreScanEndReason.RowsLost } }
+        scan.native.onCapture =
+            { repeat(SupportScoreScanner.POST_NATIVE_LOOKS) { scan.world.badFrames += ScoreScanEndReason.RowsLost } }
         val result = scan.run()
 
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.RowsLost)
         assertThat(scan.world.gestures.size).isEqualTo(0)
-        assertThat(File(scan.folder(result), ScoreScanLog.DEBUG).list()!!.sorted()).containsExactly("s000-extra-tab.png")
+        assertThat(File(scan.folder(result), ScoreScanLog.DEBUG).list()!!.sorted()).containsExactly(
+            "s000-extra-tab.png"
+        )
         val detail = result.detail!!
-        assertThat(detail.startsWith("after the native capture attempt (ok), 4 looks, the last saw rows_lost; last 720p frame mean ")).isTrue()
+        assertThat(
+            detail.startsWith(
+                "after the native capture attempt (ok), 4 looks, the last saw rows_lost; last 720p frame mean "
+            )
+        ).isTrue()
         assertThat(detail.contains("mean 0.0")).isFalse()
         assertThat(detail.endsWith("; confirm-setup buttons 0, guest mark not found")).isTrue()
     }
@@ -1385,7 +1503,8 @@ class SupportScoreScanTest {
     fun `a stop during the wait between looks ends as the user's stop without a gesture`() {
         val scan = Scan(total = 7)
         scan.native.onCapture = { repeat(2) { scan.world.badFrames += ScoreScanEndReason.NotSupportListOrDialog } }
-        scan.world.onDelay = { if (scan.world.delays.last() == SupportScoreScanner.POST_NATIVE_WAIT) scan.world.exitManager.exit() }
+        scan.world.onDelay =
+            { if (scan.world.delays.last() == SupportScoreScanner.POST_NATIVE_WAIT) scan.world.exitManager.exit() }
         val result = scan.run()
 
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.UserStopped)
@@ -1427,8 +1546,10 @@ class SupportScoreScanTest {
     }
 
     private fun Scan.onlyFolder() = root.listFiles()!!.single()
-    private fun Scan.linesOnDisk() = onlyFolder().resolve(ScoreScanLog.LINES).readLines().map { Json.parseToJsonElement(it).jsonObject }
-    private fun Scan.summaryOnDisk() = Json.parseToJsonElement(onlyFolder().resolve(ScoreScanLog.SUMMARY).readText()).jsonObject
+    private fun Scan.linesOnDisk() =
+        onlyFolder().resolve(ScoreScanLog.LINES).readLines().map { Json.parseToJsonElement(it).jsonObject }
+    private fun Scan.summaryOnDisk() =
+        Json.parseToJsonElement(onlyFolder().resolve(ScoreScanLog.SUMMARY).readText()).jsonObject
     private fun List<JsonObject>.natives() = filter { it.str("kind") == "native" }
 
     @Test
@@ -1436,7 +1557,11 @@ class SupportScoreScanTest {
         val first = Scan(total = 7)
         first.world.failingSnaps += 2
         assertFailsWith<IllegalStateException> { first.run() }
-        assertThat(first.linesOnDisk().natives().map { it.getValue("postNativeLooks") }).containsExactly(JsonNull, JsonNull, JsonNull)
+        assertThat(first.linesOnDisk().natives().map { it.getValue("postNativeLooks") }).containsExactly(
+            JsonNull,
+            JsonNull,
+            JsonNull
+        )
         first.root.deleteRecursively()
 
         val second = Scan(total = 7)
@@ -1483,7 +1608,8 @@ class SupportScoreScanTest {
         val scan = Scan(total = 7)
         failingNativeLines(scan)
         scan.native.onCapture = { scan.world.badFrames += ScoreScanEndReason.NotSupportListOrDialog }
-        scan.world.onDelay = { if (scan.world.delays.last() == SupportScoreScanner.POST_NATIVE_WAIT) scan.world.exitManager.exit() }
+        scan.world.onDelay =
+            { if (scan.world.delays.last() == SupportScoreScanner.POST_NATIVE_WAIT) scan.world.exitManager.exit() }
         val result = scan.run()
 
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.UserStopped)
@@ -1511,7 +1637,11 @@ class SupportScoreScanTest {
                 override fun writeDebug(fileName: String, png: ByteArray) = throw java.io.IOException("disk full")
             }
         }
-        scan.native.onCapture = { repeat(SupportScoreScanner.POST_NATIVE_LOOKS) { scan.world.badFrames += ScoreScanEndReason.NotSupportListOrDialog } }
+        scan.native.onCapture = {
+            repeat(SupportScoreScanner.POST_NATIVE_LOOKS) {
+                scan.world.badFrames += ScoreScanEndReason.NotSupportListOrDialog
+            }
+        }
         assertFailsWith<java.io.IOException> { scan.run() }
         assertThat(scan.world.tabs.single().closed).isTrue()
         assertThat(scan.world.gestures.size).isEqualTo(0)
@@ -1536,7 +1666,11 @@ class SupportScoreScanTest {
     @Test
     fun `a look that passes on the fourth try continues the scan without a diagnosis`() {
         val scan = Scan(total = 7)
-        scan.native.onCapture = { if (it == 1) repeat(SupportScoreScanner.POST_NATIVE_LOOKS - 1) { scan.world.badFrames += ScoreScanEndReason.NotSupportListOrDialog } }
+        scan.native.onCapture = {
+            if (it == 1) repeat(SupportScoreScanner.POST_NATIVE_LOOKS - 1) {
+                scan.world.badFrames += ScoreScanEndReason.NotSupportListOrDialog
+            }
+        }
         val result = scan.run()
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.Bottom)
         assertThat(result.detail).isNull()
@@ -1555,7 +1689,9 @@ class SupportScoreScanTest {
         val restore = Scan(total = 20)
         restore.native.answer = { ScoreScanNativeCapture.RestoreFailed("before a, after b") }
         val restoreResult = restore.run()
-        assertThat(restore.nativeLines(restoreResult).map { it.getValue("postNativeLooks") }).isEqualTo(List(3) { JsonNull })
+        assertThat(restore.nativeLines(restoreResult).map { it.getValue("postNativeLooks") }).isEqualTo(
+            List(3) { JsonNull }
+        )
         assertThat(restore.summary(restoreResult).obj("native").obj("postNativeLooks"))
             .isEqualTo(Json.parseToJsonElement("""{"screens":0,"moreThanOne":0,"max":null}"""))
 
@@ -1563,7 +1699,9 @@ class SupportScoreScanTest {
         stopped.native.onCapture = { if (it == 2) stopped.world.exitManager.exit() }
         val stoppedResult = stopped.run()
         assertThat(stoppedResult.reason).isEqualTo(ScoreScanEndReason.UserStopped)
-        assertThat(stopped.nativeLines(stoppedResult).drop(3).map { it.getValue("postNativeLooks") }).isEqualTo(List(3) { JsonNull })
+        assertThat(stopped.nativeLines(stoppedResult).drop(3).map { it.getValue("postNativeLooks") }).isEqualTo(
+            List(3) { JsonNull }
+        )
     }
 
     @Test
@@ -1597,7 +1735,10 @@ class SupportScoreScanTest {
         every { with(api) { extra.getPattern(any()) } } returns tab
         every { with(api) { area.getPattern(any()) } } returns whole
         every { with(api) { friend.contains(guest) } } returns true
-        every { finder.all() } returns listOf(SupportBounds(Region(76, 200, 2356, 428)), SupportBounds(Region(76, 640, 2356, 428)))
+        every { finder.all() } returns listOf(
+            SupportBounds(Region(76, 200, 2356, 428)),
+            SupportBounds(Region(76, 640, 2356, 428))
+        )
         val frames = ApiScoreScanFrames(api, finder, mockk())
 
         assertThat(frames.extraTab()).isEqualTo(tab)
@@ -1609,7 +1750,8 @@ class SupportScoreScanTest {
         verify(exactly = 2) { with(api) { any<Region>().getPattern(any()) } }
     }
 
-    private fun Scan.nativeFiles(result: ScoreScanResult) = File(folder(result), ScoreScanNative.FOLDER).list()!!.sorted()
+    private fun Scan.nativeFiles(result: ScoreScanResult) =
+        File(folder(result), ScoreScanNative.FOLDER).list()!!.sorted()
     private fun JsonObject.best() = obj("frameCheck").str("best").toDouble()
 
     @Test
@@ -1625,13 +1767,18 @@ class SupportScoreScanTest {
         assertThat(scan.native.waits).containsExactly(ScoreScanNativeFrameLoop.WAIT)
         assertThat(scan.nativeFiles(result)).isEqualTo(reference.nativeFiles(referenceResult))
         for (name in scan.nativeFiles(result)) {
-            assertThat(File(scan.folder(result), "native/$name").readBytes().contentEquals(File(reference.folder(referenceResult), "native/$name").readBytes())).isTrue()
+            assertThat(
+                File(scan.folder(result), "native/$name").readBytes().contentEquals(
+                    File(reference.folder(referenceResult), "native/$name").readBytes()
+                )
+            ).isTrue()
         }
         val lines = scan.nativeLines(result)
         assertThat(lines.map { it.int("nativeFrames") }).containsExactly(2, 2, 2, 1, 1, 1, 1, 1, 1)
         assertThat(lines.all { it.getValue("native") is JsonObject && it.best() > 0.99 }).isTrue()
         assertThat(scan.summary(result).obj("native").obj("nativeFrames")).isEqualTo(Json.parseToJsonElement(
-            """{"screens":3,"moreThanOne":1,"validFirst":2,"validLater":1,"noValidFrame":0,"noCheckableRow":0,"refusedRows":0}"""))
+            """{"screens":3,"moreThanOne":1,"validFirst":2,"validLater":1,"noValidFrame":0,"noCheckableRow":0,"refusedRows":0}"""
+            ))
         assertThat(scan.summary(result).obj("native").int("lowMatchScreens")).isEqualTo(1)
         assertThat(scan.native.frames.all { it.closed }).isTrue()
     }
@@ -1647,13 +1794,20 @@ class SupportScoreScanTest {
         assertThat(result.reason).isEqualTo(ScoreScanEndReason.Bottom)
         assertThat(scan.world.gestures).isEqualTo(reference.world.gestures)
         assertThat(scan.native.judged).isEqualTo(ScoreScanNativeFrameLoop.ATTEMPTS + 2)
-        assertThat(scan.native.waits).isEqualTo(List(ScoreScanNativeFrameLoop.ATTEMPTS - 1) { ScoreScanNativeFrameLoop.WAIT })
+        assertThat(scan.native.waits).isEqualTo(
+            List(ScoreScanNativeFrameLoop.ATTEMPTS - 1) { ScoreScanNativeFrameLoop.WAIT }
+        )
         assertThat(scan.nativeFiles(result).none { it.startsWith("s000") }).isTrue()
         val first = scan.nativeLines(result).take(3)
-        assertThat(first.all { it.getValue("native") == JsonNull && it.str("reason") == "frame_mismatch" && it.int("nativeFrames") == 3 }).isTrue()
+        assertThat(
+            first.all {
+                it.getValue("native") == JsonNull && it.str("reason") == "frame_mismatch" && it.int("nativeFrames") == 3
+            }
+        ).isTrue()
         assertThat(first.all { it.best() < 0.25 }).isTrue()
         assertThat(scan.summary(result).obj("native").obj("nativeFrames")).isEqualTo(Json.parseToJsonElement(
-            """{"screens":3,"moreThanOne":1,"validFirst":2,"validLater":0,"noValidFrame":1,"noCheckableRow":0,"refusedRows":3}"""))
+            """{"screens":3,"moreThanOne":1,"validFirst":2,"validLater":0,"noValidFrame":1,"noCheckableRow":0,"refusedRows":3}"""
+            ))
         assertThat(scan.summary(result).obj("native").obj("match").int("count")).isEqualTo(6)
         assertThat(scan.native.frames.all { it.closed }).isTrue()
     }
@@ -1668,13 +1822,17 @@ class SupportScoreScanTest {
         assertThat(nearLines.map { it.obj("native").int("fieldOffset") }).containsExactly(reach, reach)
         assertThat(nearLines.all { it.best() > 0.99 && it.obj("frameCheck").int("offset") == reach }).isTrue()
         assertThat(near.nativeFiles(nearResult)).containsExactly("s000-r0.png", "s000-r1.png")
-        assertThat(nearLines[0].obj("native").obj("region")).isEqualTo(Json.parseToJsonElement("""{"x":1996,"y":160,"w":200,"h":140}"""))
+        assertThat(nearLines[0].obj("native").obj("region")).isEqualTo(
+            Json.parseToJsonElement("""{"x":1996,"y":160,"w":200,"h":140}""")
+        )
 
         val moving = Scan(total = 2)
         moving.native.kinds = { listOf(Kind(dy = 30)) }
         val movingResult = moving.run()
         val movingLines = moving.nativeLines(movingResult)
-        assertThat(movingLines.all { it.str("reason") == "frame_mismatch" && it.best() < ScoreScanNative.FLOOR }).isTrue()
+        assertThat(
+            movingLines.all { it.str("reason") == "frame_mismatch" && it.best() < ScoreScanNative.FLOOR }
+        ).isTrue()
         assertThat(moving.nativeFiles(movingResult)).isEqualTo(emptyList<String>())
     }
 
@@ -1717,7 +1875,11 @@ class SupportScoreScanTest {
         assertThat(scan.native.waits.size).isEqualTo(1)
         assertThat(scan.native.judged).isEqualTo(1)
         assertThat(scan.native.restores).isEqualTo(1)
-        assertThat(scan.nativeLines(result).map { it.str("reason") }).containsExactly("frame_mismatch", "frame_mismatch", "frame_mismatch")
+        assertThat(scan.nativeLines(result).map { it.str("reason") }).containsExactly(
+            "frame_mismatch",
+            "frame_mismatch",
+            "frame_mismatch"
+        )
         assertThat(scan.nativeFiles(result)).isEqualTo(emptyList<String>())
     }
 
@@ -1727,7 +1889,13 @@ class SupportScoreScanTest {
         scan.native.answer = { if (it == 1) ScoreScanNativeCapture.Failed(ScoreScanNative.UNSUPPORTED) else null }
         val result = scan.run()
         val first = scan.nativeLines(result).take(3)
-        assertThat(first.all { it.getValue("frameCheck") == JsonNull && it.getValue("nativeFrames") == JsonNull && it.str("reason") == "unsupported" }).isTrue()
+        assertThat(
+            first.all {
+                it.getValue("frameCheck") == JsonNull &&
+                    it.getValue("nativeFrames") == JsonNull &&
+                    it.str("reason") == "unsupported"
+            }
+        ).isTrue()
         assertThat(scan.native.judged).isEqualTo(2)
         assertThat(scan.summary(result).obj("native").obj("nativeFrames").int("screens")).isEqualTo(2)
 
@@ -1737,7 +1905,11 @@ class SupportScoreScanTest {
         assertThat(restoreResult.reason).isEqualTo(ScoreScanEndReason.NativeRestoreFailed)
         assertThat(restore.world.gestures.size).isEqualTo(0)
         assertThat(restore.native.judged).isEqualTo(0)
-        assertThat(restore.nativeLines(restoreResult).all { it.getValue("frameCheck") == JsonNull && it.str("reason") == "restore_failed" }).isTrue()
+        assertThat(
+            restore.nativeLines(restoreResult).all {
+                it.getValue("frameCheck") == JsonNull && it.str("reason") == "restore_failed"
+            }
+        ).isTrue()
     }
 
     @Test
@@ -1746,7 +1918,10 @@ class SupportScoreScanTest {
         val map = ScoreScanNativeMap(Size(2560, 1440), Size(1280, 720), Location(0, 0))
         scan.native.answer = { ScoreScanNativeCapture.Frame(scan.native.render(Kind(zoom = 4)), map) }
         val result = scan.run()
-        assertThat(scan.nativeLines(result).map { it.str("reason") }).containsExactly("frame_mismatch", "frame_mismatch")
+        assertThat(scan.nativeLines(result).map { it.str("reason") }).containsExactly(
+            "frame_mismatch",
+            "frame_mismatch"
+        )
         assertThat(scan.nativeLines(result).map { it.int("nativeFrames") }).containsExactly(1, 1)
         assertThat(scan.nativeFiles(result)).isEqualTo(emptyList<String>())
     }
@@ -1776,7 +1951,9 @@ class SupportScoreScanTest {
         val second = (1..3).map { pixel(it) }
         var secondAsked = 0
         val accepting = LoopJudge(listOf(false, true))
-        assertThat(ScoreScanNativeFrameLoop.run(second[0], loopMap, { second[++secondAsked] }, {}, accepting)).isEqualTo(second[1])
+        assertThat(
+            ScoreScanNativeFrameLoop.run(second[0], loopMap, { second[++secondAsked] }, {}, accepting)
+        ).isEqualTo(second[1])
         assertThat(secondAsked).isEqualTo(1)
 
         val only = pixel(9)
@@ -1804,7 +1981,13 @@ class SupportScoreScanTest {
 
         val throwing = pixel(3)
         assertFailsWith<IllegalStateException> {
-            ScoreScanNativeFrameLoop.run(throwing, loopMap, { throw IllegalStateException("screen capture stopped") }, {}, LoopJudge(listOf(false)))
+            ScoreScanNativeFrameLoop.run(
+                throwing,
+                loopMap,
+                { throw IllegalStateException("screen capture stopped") },
+                {},
+                LoopJudge(listOf(false))
+            )
         }
         assertThat(throwing.closed).isTrue()
     }
@@ -1819,7 +2002,8 @@ class SupportScoreScanTest {
         assertThat(scan.nativeLines(result).map { it.int("nativeFrames") }).containsExactly(1, 1)
         assertThat(scan.nativeFiles(result)).isEqualTo(emptyList<String>())
         assertThat(scan.summary(result).obj("native").obj("nativeFrames")).isEqualTo(Json.parseToJsonElement(
-            """{"screens":1,"moreThanOne":0,"validFirst":0,"validLater":0,"noValidFrame":1,"noCheckableRow":0,"refusedRows":2}"""))
+            """{"screens":1,"moreThanOne":0,"validFirst":0,"validLater":0,"noValidFrame":1,"noCheckableRow":0,"refusedRows":2}"""
+            ))
     }
 
     @Test
@@ -1833,7 +2017,11 @@ class SupportScoreScanTest {
         assertThat(scan.native.restores).isEqualTo(1)
         assertThat(scan.nativeFiles(result)).isEqualTo(emptyList<String>())
         val lines = scan.nativeLines(result)
-        assertThat(lines.all { it.str("reason") == "restore_failed" && it.getValue("native") == JsonNull && it.int("nativeFrames") == 1 }).isTrue()
+        assertThat(
+            lines.all {
+                it.str("reason") == "restore_failed" && it.getValue("native") == JsonNull && it.int("nativeFrames") == 1
+            }
+        ).isTrue()
         assertThat(lines.all { it.best() > 0.99 }).isTrue()
         assertThat(scan.summary(result).obj("native").obj("nativeFrames").int("screens")).isEqualTo(0)
         assertThat(scan.native.frames.all { it.closed }).isTrue()
@@ -1851,7 +2039,8 @@ class SupportScoreScanTest {
         assertThat(line.getValue("frameCheck")).isEqualTo(JsonNull)
         assertThat(line.int("nativeFrames")).isEqualTo(1)
         assertThat(scan.summary(result).obj("native").obj("nativeFrames")).isEqualTo(Json.parseToJsonElement(
-            """{"screens":1,"moreThanOne":0,"validFirst":0,"validLater":0,"noValidFrame":0,"noCheckableRow":1,"refusedRows":0}"""))
+            """{"screens":1,"moreThanOne":0,"validFirst":0,"validLater":0,"noValidFrame":0,"noCheckableRow":1,"refusedRows":0}"""
+            ))
     }
 
     @Test
@@ -1880,7 +2069,9 @@ class SupportScoreScanTest {
         val result = scan.run()
         val lines = scan.nativeLines(result)
         assertThat(lines[1].str("reason")).isEqualTo("frame_mismatch")
-        assertThat(lines[1].obj("frameCheck")).isEqualTo(Json.parseToJsonElement("""{"match":null,"best":null,"offset":null}"""))
+        assertThat(lines[1].obj("frameCheck")).isEqualTo(
+            Json.parseToJsonElement("""{"match":null,"best":null,"offset":null}""")
+        )
         assertThat(scan.nativeFiles(result)).containsExactly("s000-r0.png", "s000-r2.png")
     }
 
@@ -1893,7 +2084,12 @@ class SupportScoreScanTest {
 
     private fun readAt(frame: GrayPattern, field: Region) = frame.crop(field).resize(Size(60, 30)).grayPixels()!!
 
-    private fun checkAt(frame: GrayPattern, map: ScoreScanNativeMap, fieldImage: Region, trueOffset: Int): io.github.fate_grand_automata.scripts.supportSelection.ScoreScanFrameCheck {
+    private fun checkAt(
+        frame: GrayPattern,
+        map: ScoreScanNativeMap,
+        fieldImage: Region,
+        trueOffset: Int
+    ): io.github.fate_grand_automata.scripts.supportSelection.ScoreScanFrameCheck {
         val crop = ScoreScanNative.crop(map, fieldImage)!!
         val field = crop.field + crop.region.location
         val read = readAt(frame, Region(field.x, field.y + trueOffset, field.width, field.height))
@@ -1917,7 +2113,8 @@ class SupportScoreScanTest {
         val belowTop = checkAt(frame, map, Region(600, 0, 60, 30), 4)
         assertThat(belowTop.offset).isEqualTo(4)
         val topCrop = ScoreScanNative.crop(map, Region(600, 0, 60, 30))!!
-        val aboveTop = ScoreScanNative.check(frame, map, topCrop, readAt(frame, Region(1200, -6, 120, 60)), Size(60, 30))
+        val aboveTop =
+            ScoreScanNative.check(frame, map, topCrop, readAt(frame, Region(1200, -6, 120, 60)), Size(60, 30))
         assertThat(aboveTop.offset!! >= 0).isTrue()
         assertThat(aboveTop.best!! < 0.99).isTrue()
     }
@@ -1960,7 +2157,9 @@ class SupportScoreScanTest {
             assertThat(row.str("engineLevel")).isEqualTo((1 + id).toString())
             val attempt = (row.getValue("attempts") as kotlinx.serialization.json.JsonArray).single().jsonObject
             assertThat(attempt.str("crop")).isEqualTo("np/s000-r$id-fast.png")
-            assertThat(File(scan.folder(result), attempt.str("crop")).readBytes().toList()).isEqualTo(listOf<Byte>(1, 2, 4))
+            assertThat(File(scan.folder(result), attempt.str("crop")).readBytes().toList()).isEqualTo(
+                listOf<Byte>(1, 2, 4)
+            )
             assertThat(File(scan.folder(result), row.str("scoreCrop")).exists()).isTrue()
         }
     }

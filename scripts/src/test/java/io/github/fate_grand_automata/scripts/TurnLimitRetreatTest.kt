@@ -127,7 +127,8 @@ class TurnLimitRetreatTest {
             }
             every { with(api) { any<Location>().click(any()) } } answers {
                 when (firstArg<Location>()) {
-                    retreatClick -> { trace += "retreat"; if (dialogAppearsOnClick) visible += Images.TurnLimitRetreatConfirm }
+                    retreatClick ->
+                        { trace += "retreat"; if (dialogAppearsOnClick) visible += Images.TurnLimitRetreatConfirm }
                     wipeCloseClick -> {
                         trace += "wipe-close"
                         inWipe = false
@@ -269,7 +270,18 @@ class TurnLimitRetreatTest {
         val f = Fixture().also { it.ignoredOkTaps = 1 }
         f.retreat.execute()
         assertEquals(
-            listOf("click-menu", "wait:500ms", "retreat", "wait:500ms", "ok", "wait:1s", "ok", "wait:1s", "close", "wait:6s"),
+            listOf(
+                "click-menu",
+                "wait:500ms",
+                "retreat",
+                "wait:500ms",
+                "ok",
+                "wait:1s",
+                "ok",
+                "wait:1s",
+                "close",
+                "wait:6s"
+            ),
             f.trace
         )
         assertEquals(1, f.retreat.count)
@@ -342,7 +354,8 @@ class TurnLimitRetreatTest {
         val f = Fixture(stopAfterStreak = true)
         val state = BattleState()
         val battle = mockk<Battle>(relaxed = true)
-        val exit = assertFailsWith<AutoBattle.ExitException> { entry(f, state, battle, questListBetween = true).script() }
+        val exit =
+            assertFailsWith<AutoBattle.ExitException> { entry(f, state, battle, questListBetween = true).script() }
         assertEquals(AutoBattle.ExitReason.TurnLimitRetreatStreak(3), exit.reason)
         assertEquals(3, exit.state.turnLimitRetreatCount)
         assertEquals(0, exit.state.timesRan)

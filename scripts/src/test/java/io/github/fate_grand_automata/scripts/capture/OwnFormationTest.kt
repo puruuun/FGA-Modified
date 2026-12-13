@@ -23,7 +23,10 @@ class OwnFormationTest {
     private fun game(main: String?, event: String?) =
         """[{"userId":"1"${main?.let { ""","fixMainSupportDeckIds":$it""" } ?: ""}${event?.let { ""","fixEventSupportDeckIds":$it""" } ?: ""}}]"""
 
-    private fun grand(seat: Int, bond: String = """"equipTarget2":{"svtId":9300000},"script":{"equipTarget2SkillChange":1}""") =
+    private fun grand(
+        seat: Int,
+        bond: String = """"equipTarget2":{"svtId":9300000},"script":{"equipTarget2SkillChange":1}"""
+    ) =
         """{"grandGraphId":$seat,"svtId":600,"lv":120,"treasureDeviceLv":5,"skillLv1":10,"skillLv2":10,"skillLv3":10,
             "equipTarget1":{"svtId":9000,"limitCount":4,"lv":100},"equipTarget3":{"svtId":9001,"limitCount":2,"lv":60}${if (bond.isEmpty()) "" else ",$bond"}}"""
 
@@ -45,7 +48,8 @@ class OwnFormationTest {
         val result = OwnFormations.from(state(
             "userGame" to game("[101,102]", "[201]"),
             "userSvtLeader" to "[${leader(101, 1)},${leader(102, 1)},${leader(201, 3)}]",
-            "userSupportDeck" to """[{"supportDeckId":102,"name":" 내 덱 "},{"supportDeckId":201,"name":""},{"supportDeckId":999,"name":"없는 덱"}]""",
+            "userSupportDeck" to
+                """[{"supportDeckId":102,"name":" 내 덱 "},{"supportDeckId":201,"name":""},{"supportDeckId":999,"name":"없는 덱"}]""",
         ))!!
         assertEquals(listOf(null, "내 덱"), result.main.map { it.name })
         assertNull(result.event.single().name)
@@ -53,8 +57,15 @@ class OwnFormationTest {
 
     @Test fun missingDeckIdListsPutEveryDeckUnderNormal() {
         val rows = "[${leader(103, 1)},${leader(101, 1)},${leader(101, 2)}]"
-        for (game in listOf(null, game(null, null), game("[]", "[]"), """[{"userId":"1","fixMainSupportDeckIds":"broken"}]""")) {
-            val result = OwnFormations.from(state(*listOfNotNull(game?.let { "userGame" to it }, "userSvtLeader" to rows).toTypedArray()))!!
+        for (game in listOf(
+            null,
+            game(null, null),
+            game("[]", "[]"),
+            """[{"userId":"1","fixMainSupportDeckIds":"broken"}]"""
+        )) {
+            val result = OwnFormations.from(
+                state(*listOfNotNull(game?.let { "userGame" to it }, "userSvtLeader" to rows).toTypedArray())
+            )!!
             assertEquals(listOf(101L, 103L), result.main.map { it.deckId })
             assertEquals(listOf(1, 2), result.main.map { it.index })
             assertTrue(result.event.isEmpty())
@@ -64,7 +75,8 @@ class OwnFormationTest {
     @Test fun grandSvtMarksTheGrandBadgeAndSlotFieldsAreRead() {
         val result = OwnFormations.from(state(
             "userGame" to game("[101]", "[]"),
-            "userSvtLeader" to "[${leader(101, 1, extra = ""","grandSvt":1""")},${leader(101, 2, extra = ""","grandSvt":0""")}]",
+            "userSvtLeader" to
+                "[${leader(101, 1, extra = ""","grandSvt":1""")},${leader(101, 2, extra = ""","grandSvt":0""")}]",
         ))!!
         val (first, second) = result.main.single().slots
         assertTrue(first.grand)
@@ -79,7 +91,8 @@ class OwnFormationTest {
 
     @Test fun grandSeatsAreInSeatOrderWithTheThreeBondEffects() {
         val result = OwnFormations.from(state(
-            "userSvtGrand" to "[${grand(10003, "")},${grand(10001)},${grand(10002, """"equipTarget2":{"svtId":9300000}""")}]",
+            "userSvtGrand" to
+                "[${grand(10003, "")},${grand(10001)},${grand(10002, """"equipTarget2":{"svtId":9300000}""")}]",
         ))!!
         assertTrue(result.main.isEmpty())
         assertEquals(listOf(10001, 10002, 10003), result.grand.map { it.seat })
@@ -96,10 +109,13 @@ class OwnFormationTest {
     }
 
     @Test fun aKrShapedStateWithoutUserSvtGrandHasNoGrandSection() {
-        val result = OwnFormations.from(state("userGame" to game("[101]", "[]"), "userSvtLeader" to "[${leader(101, 1)}]"))!!
+        val result =
+            OwnFormations.from(state("userGame" to game("[101]", "[]"), "userSvtLeader" to "[${leader(101, 1)}]"))!!
         assertTrue(result.hasSupport)
         assertTrue(result.grand.isEmpty())
-        val empty = OwnFormations.from(state("userGame" to game("[101]", "[]"), "userSvtLeader" to "[${leader(101, 1)}]", "userSvtGrand" to "[]"))!!
+        val empty = OwnFormations.from(
+            state("userGame" to game("[101]", "[]"), "userSvtLeader" to "[${leader(101, 1)}]", "userSvtGrand" to "[]")
+        )!!
         assertTrue(empty.grand.isEmpty())
     }
 

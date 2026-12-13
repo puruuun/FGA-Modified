@@ -31,15 +31,19 @@ class CaptureParserTest {
 
     private val bodies = listOf(
         "login/top" to login,
-        "login/top" to """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userItem":[{"userId":"7001","itemId":3,"num":3}]}}}""",
-        "login/top" to """{"response":[{"nid":"login","resCode":"99"}],"cache":{"replaced":{"userGame":[{"userId":"7001"}]}}}""",
+        "login/top" to
+            """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userItem":[{"userId":"7001","itemId":3,"num":3}]}}}""",
+        "login/top" to
+            """{"response":[{"nid":"login","resCode":"99"}],"cache":{"replaced":{"userGame":[{"userId":"7001"}]}}}""",
         "login/top" to """{"response":[{"nid":"login","resCode":"00"}]}""",
         "home/top" to """{"response":[{"nid":"home","resCode":"00"}],"cache":{"updated":{"userItem":[{"userId":"7001","itemId":100,"num":5},
-            {"userId":"7001","itemId":100,"num":6}],"userNew":[{"userId":"7001","newId":1}]},"serverTime":1800000100}}""",
+            {"userId":"7001","itemId":100,"num":6}],"userNew":[{"userId":"7001","newId":1}]},"serverTime":1800000100}}"""
+            ,
         "present/receive" to """{"cache":{"deleted":{"userPresentBox":[{"presentId":1}],"userItem":[{"userId":"7001","itemId":101}]},
             "replaced":{"userPresentBox":[{"presentId":2}],"otherUserGame":[{"userId":"3"}]},"serverTime":null}}""",
         "home/top" to """{"response":[{"nid":"home","resCode":"00"}]}""",
-        "gacha/draw" to """{"response":"odd","cache":{"replaced":[1],"updated":{"userSvt":"x","userItem":[{"userId":"7001","itemId":7,"num":1}]}}}""",
+        "gacha/draw" to
+            """{"response":"odd","cache":{"replaced":[1],"updated":{"userSvt":"x","userItem":[{"userId":"7001","itemId":7,"num":1}]}}}""",
         "battle/result" to """{"response":[{"success":{"resultDropInfos":[{"type":2,"objectId":6001,"num":2}],"myDeck":{"svts":[]}}}],
             "cache":{"updated":{"userSvtCollection":[{"userId":"7001","svtId":100100,"friendship":10}]}}}""",
     )
@@ -53,7 +57,11 @@ class CaptureParserTest {
             for (payload in listOf(text.toByteArray() to null, rawDeflate(text) to "deflate")) {
                 val parsed = assertNotNull(parser.parse(url(path), payload.first, payload.second), "$path $text")
                 val expected = reduced(before, path, text)
-                assertEquals(expected?.toJson(), AccountState.applyParsed(before, url(path), parsed, 50)?.toJson(), "$path $text")
+                assertEquals(
+                    expected?.toJson(),
+                    AccountState.applyParsed(before, url(path), parsed, 50)?.toJson(),
+                    "$path $text"
+                )
             }
         }
     }
@@ -63,7 +71,10 @@ class CaptureParserTest {
         for ((path, text) in bodies.filter { it.first == "login/top" }) for (before in listOf(null, previous)) {
             val read = AccountState.readLogin(text.byteInputStream(), url(path))
             val parsed = assertNotNull(parser.parse(url(path), text.toByteArray(), null))
-            assertEquals(read.reducer(before, 50)?.toJson(), AccountState.applyParsed(before, url(path), parsed, 50)?.toJson())
+            assertEquals(
+                read.reducer(before, 50)?.toJson(),
+                AccountState.applyParsed(before, url(path), parsed, 50)?.toJson()
+            )
             assertEquals(read.replacesAccount, parsed.replacesAccount)
             assertEquals(read.routing, parsed.view)
         }
@@ -72,7 +83,8 @@ class CaptureParserTest {
 
     @Test fun aBodyWithoutCacheHasNoSectionsAndKeepsThePreviousState() {
         val previous = reduced(null, "login/top", login)
-        val parsed = assertNotNull(parser.parse(url("home/top"), """{"response":[{"nid":"home"}]}""".toByteArray(), null))
+        val parsed =
+            assertNotNull(parser.parse(url("home/top"), """{"response":[{"nid":"home"}]}""".toByteArray(), null))
         assertNull(parsed.sections)
         assertNull(parsed.responseText)
         assertSame(previous, AccountState.applyParsed(previous, url("home/top"), parsed, 60))
@@ -88,19 +100,39 @@ class CaptureParserTest {
             val parsed = assertNotNull(parser.parse(url(path), text.toByteArray(), null), path)
             assertNull(parsed.responseText, path)
             for (before in listOf(null, previous)) {
-                assertEquals(reduced(before, path, text)?.toJson(), AccountState.applyParsed(before, url(path), parsed, 50)?.toJson(), path)
+                assertEquals(
+                    reduced(before, path, text)?.toJson(),
+                    AccountState.applyParsed(before, url(path), parsed, 50)?.toJson(),
+                    path
+                )
             }
         }
         val loginParsed = assertNotNull(parser.parse(url("login/top"), text.toByteArray(), null))
         assertEquals("""[{"nid":"login","resCode":"00"}]""", loginParsed.responseText)
         assertTrue(loginParsed.replacesAccount)
-        assertEquals(reduced(null, "login/top", text)?.toJson(), AccountState.applyParsed(null, url("login/top"), loginParsed, 50)?.toJson())
-        assertNull(AccountState.applyParsed(null, url("home/top"), assertNotNull(parser.parse(url("home/top"), text.toByteArray(), null)), 50))
+        assertEquals(
+            reduced(null, "login/top", text)?.toJson(),
+            AccountState.applyParsed(null, url("login/top"), loginParsed, 50)?.toJson()
+        )
+        assertNull(
+            AccountState.applyParsed(
+                null,
+                url("home/top"),
+                assertNotNull(parser.parse(url("home/top"), text.toByteArray(), null)),
+                50
+            )
+        )
     }
 
     @Test fun anAccountPathNeverChangesTheState() {
         val previous = reduced(null, "login/top", login)
-        val parsed = assertNotNull(parser.parse(url("NetmarbleService/GetToken"), """{"cache":{"replaced":{"userGame":[{"userId":"9"}]}}}""".toByteArray(), null))
+        val parsed = assertNotNull(
+            parser.parse(
+                url("NetmarbleService/GetToken"),
+                """{"cache":{"replaced":{"userGame":[{"userId":"9"}]}}}""".toByteArray(),
+                null
+            )
+        )
         assertSame(previous, AccountState.applyParsed(previous, url("NetmarbleService/GetToken"), parsed, 60))
     }
 
@@ -127,9 +159,11 @@ class CaptureParserTest {
             "cache":{"updated":{"userFollower":[{"a":1}],"userGame":[{"userId":"1"}],"userPresentBox":[{"id":1}]},
             "replaced":{"userSvt":[{"userId":"1"}],"userShop":[{"id":1}]},"serverTime":5},"extra":{"big":[1,2,3]}}""")
         assertEquals(obj("""{"response":[{"success":{"resultDropInfos":[1],"myDeck":{"svts":[3]}}}],
-            "cache":{"updated":{"userFollower":[{"a":1}],"userGame":[{"userId":"1"}]},"replaced":{"userSvt":[{"userId":"1"}]}}}"""),
+            "cache":{"updated":{"userFollower":[{"a":1}],"userGame":[{"userId":"1"}]},"replaced":{"userSvt":[{"userId":"1"}]}}}"""
+            ),
             CaptureView.cut("battle/result", body))
-        assertEquals(obj("""{"cache":{"updated":{"userGame":[{"userId":"1"}]},"replaced":{"userSvt":[{"userId":"1"}]}}}"""),
+        assertEquals(
+            obj("""{"cache":{"updated":{"userGame":[{"userId":"1"}]},"replaced":{"userSvt":[{"userId":"1"}]}}}"""),
             CaptureView.cut("home/top", body))
         assertSame(body, CaptureView.cut("follower/list", body))
         assertEquals(JsonObject(emptyMap()), CaptureView.cut("home/top", obj("""{"response":[]}""")))
@@ -144,14 +178,26 @@ class CaptureParserTest {
     }
 
     @Test fun viewPathListIsPinned() {
-        val own = listOf("userGame", "userItem", "userSvt", "userSvtCollection", "userQuest", "userEquip", "userEvent", "userCommandCode")
+        val own = listOf(
+            "userGame",
+            "userItem",
+            "userSvt",
+            "userSvtCollection",
+            "userQuest",
+            "userEquip",
+            "userEvent",
+            "userCommandCode"
+        )
         val routing = listOf("replaced", "updated", "deleted").flatMap { s -> own.map { "cache.$s.$it" } }
         assertEquals(mapOf(
             "*" to routing,
             "follower/list" to listOf("$"),
             "battle/setup" to routing + listOf("cache.updated.battle", "cache.updated.userBattle"),
             "battle/result" to routing + listOf(
-                "cache.updated.userFollower", "cache.updated.tblUserGame", "cache.updated.battle", "cache.updated.userBattle",
+                "cache.updated.userFollower",
+                "cache.updated.tblUserGame",
+                "cache.updated.battle",
+                "cache.updated.userBattle",
                 "response[0].success.resultDropInfos", "response[0].success.phaseClearQp",
                 "response[0].success.firstClearRewardQp", "response[0].success.oldUserGame",
                 "response[0].success.oldUserSvtCollection", "response[0].success.oldUserSvt",
@@ -181,14 +227,20 @@ class CaptureParserTest {
 
     @Test fun goldenFormatIsPinned() {
         val parsed = parser.parse(url("login/top"),
-            """{"response":[{"r":"é\n"}],"cache":{"replaced":{"t":[{"a":1.50,"b":"😀"}],"u":{"x":1}},"updated":{"v":[]},"serverTime":12}}""".toByteArray(), null)
+            """{"response":[{"r":"é\n"}],"cache":{"replaced":{"t":[{"a":1.50,"b":"😀"}],"u":{"x":1}},"updated":{"v":[]},"serverTime":12}}"""
+                .toByteArray(),
+            null)
         assertEquals(
             """{"schema":2,"view":{"cache":{}},"responseText":"[{\"r\":\"é\\n\"}]",""" +
-                """"sections":{"replaced":{"t":"[{\"a\":1.50,\"b\":\"😀\"}]"},"updated":{"v":[]},"deleted":{},"serverTime":12},""" +
+                """"sections":{"replaced":{"t":"[{\"a\":1.50,\"b\":\"😀\"}]"},"updated":{"v":[]},"deleted":{},""" +
+                """"serverTime":12},""" +
                 """"replacesAccount":false}""",
             ParsedResponseJson.encode(parsed))
         val noCache = parser.parse(url("home/top"), "{}".toByteArray(), null)
-        assertEquals("""{"schema":2,"view":{},"responseText":null,"sections":null,"replacesAccount":false}""", ParsedResponseJson.encode(noCache))
+        assertEquals(
+            """{"schema":2,"view":{},"responseText":null,"sections":null,"replacesAccount":false}""",
+            ParsedResponseJson.encode(noCache)
+        )
     }
 
     @Test fun decodeRejectsWhatEncodeCannotWrite() {
@@ -198,7 +250,10 @@ class CaptureParserTest {
             good.replace("\"schema\":2", "\"schema\":1"),
             good.replace("\"replacesAccount\":false", "\"replacesAccount\":\"false\""),
             """{"view":{},"schema":2,"responseText":null,"sections":null,"replacesAccount":false}""",
-            good.replace("\"sections\":null", """"sections":{"replaced":{"t":[1]},"updated":{},"deleted":{},"serverTime":null}"""),
+            good.replace(
+                "\"sections\":null",
+                """"sections":{"replaced":{"t":[1]},"updated":{},"deleted":{},"serverTime":null}"""
+            ),
             good.replace("\"responseText\":null", "\"responseText\":[1]"),
         )) kotlin.test.assertFails(bad) { ParsedResponseJson.decode(bad) }
         val sections = ParsedResponseJson.decode(good.replace("\"sections\":null",

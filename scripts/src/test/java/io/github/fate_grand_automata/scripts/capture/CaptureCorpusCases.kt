@@ -40,7 +40,8 @@ internal object CaptureCorpusCases {
         return out.toByteArray()
     }
 
-    fun hex(text: String): ByteArray = text.trim().split(' ').filter { it.isNotEmpty() }.map { it.toInt(16) }.let { list ->
+    fun hex(text: String): ByteArray =
+        text.trim().split(' ').filter { it.isNotEmpty() }.map { it.toInt(16) }.let { list ->
         ByteArray(list.size) { list[it].toByte() }
     }
 
@@ -49,9 +50,11 @@ internal object CaptureCorpusCases {
         """}]},"updated":{"userItem":[{"itemId":""", lit, """}]}}}""",
     )
 
-    fun skipped(lit: ByteArray): ByteArray = b("""{"unk":""", lit, ""","cache":{"updated":{"userItem":[{"itemId":1}]}}}""")
+    fun skipped(lit: ByteArray): ByteArray =
+        b("""{"unk":""", lit, ""","cache":{"updated":{"userItem":[{"itemId":1}]}}}""")
 
-    const val BASE = """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":"1"}],""" +
+    const val BASE =
+        """{"response":[{"nid":"login","resCode":"00"}],"cache":{"replaced":{"userGame":[{"userId":"1"}],""" +
         """"userItem":[{"itemId":1}],"tblFriend":[{"friendId":2}]},"updated":{"userItem":[{"itemId":3}]},"serverTime":1800000000}}"""
 
     private const val ROWS = """"userItem":[{"itemId":1}]"""
@@ -97,7 +100,8 @@ internal object CaptureCorpusCases {
             add("$name-friend", FRIEND, body, encoding)
         }
 
-        fun tri(name: String, text: String, encoding: String? = null) = tri(name, text.toByteArray(Charsets.UTF_8), encoding)
+        fun tri(name: String, text: String, encoding: String? = null) =
+            tri(name, text.toByteArray(Charsets.UTF_8), encoding)
     }
 
     private fun build(c: Builder) {
@@ -121,12 +125,22 @@ internal object CaptureCorpusCases {
         streamingRules(c)
     }
 
-    private val SKIPPED_LITERALS = setOf("abc", "zero-one", "nan", "e400", "space", "quote", "backslash", "ctrl", "non-ascii", "colon", "int23")
+    private val SKIPPED_LITERALS =
+        setOf("abc", "zero-one", "nan", "e400", "space", "quote", "backslash", "ctrl", "non-ascii", "colon", "int23")
 
     private fun literals(c: Builder) {
         val literals = listOf(
-            "abc" to "abc", "zero-one" to "01", "one-dot" to "1.", "plus-one" to "+1", "dot-five" to ".5", "one-e" to "1e",
-            "minus" to "-", "one-fifty" to "1.50", "cap-e-plus" to "1E+05", "minus-zero" to "-0", "true-upper" to "TRUE",
+            "abc" to "abc",
+            "zero-one" to "01",
+            "one-dot" to "1.",
+            "plus-one" to "+1",
+            "dot-five" to ".5",
+            "one-e" to "1e",
+            "minus" to "-",
+            "one-fifty" to "1.50",
+            "cap-e-plus" to "1E+05",
+            "minus-zero" to "-0",
+            "true-upper" to "TRUE",
             "true-title" to "True", "nul" to "nul", "int23" to "12345678901234567890123", "hex" to "0x10",
             "underscore" to "1_000", "infinity" to "Infinity", "nan" to "NaN", "e400" to "1e400",
             "true" to "true", "false" to "false", "null" to "null", "int" to "1", "float-exp" to "-1.5e3",
@@ -160,7 +174,10 @@ internal object CaptureCorpusCases {
         val two = """{"itemId":2}"""
         c.tri("dup-top-unknown", """{"unk":1,"cache":{"updated":{"userItem":[$one]}},"unk":2}""")
         c.tri("dup-top-cache", """{"cache":{"updated":{"userItem":[$one]}},"cache":{"updated":{"userItem":[$two]}}}""")
-        c.tri("dup-top-cache-other-table", """{"cache":{"updated":{"userItem":[$one]}},"cache":{"updated":{"userSvt":[$two]}}}""")
+        c.tri(
+            "dup-top-cache-other-table",
+            """{"cache":{"updated":{"userItem":[$one]}},"cache":{"updated":{"userSvt":[$two]}}}"""
+        )
         c.tri("dup-cache-valid-then-string", """{"cache":{"updated":{"userItem":[$one]}},"cache":"x"}""")
         c.tri("dup-cache-string-then-valid", """{"cache":"x","cache":{"updated":{"userItem":[$one]}}}""")
         c.tri("dup-cache-valid-then-null", """{"cache":{"updated":{"userItem":[$one]}},"cache":null}""")
@@ -170,7 +187,10 @@ internal object CaptureCorpusCases {
         c.tri("dup-in-cache-updated", """{"cache":{"updated":{"userItem":[$one]},"updated":{"userSvt":[$two]}}}""")
         c.tri("dup-in-cache-servertime", """{"cache":{"updated":{$ROWS},"serverTime":1,"serverTime":2}}""")
         c.tri("dup-in-cache-servertime-null", """{"cache":{"updated":{$ROWS},"serverTime":1,"serverTime":null}}""")
-        c.tri("dup-in-cache-servertime-null-first", """{"cache":{"updated":{$ROWS},"serverTime":null,"serverTime":7}}""")
+        c.tri(
+            "dup-in-cache-servertime-null-first",
+            """{"cache":{"updated":{$ROWS},"serverTime":null,"serverTime":7}}"""
+        )
         c.tri("dup-section-valid-then-string", """{"cache":{"updated":{"userItem":[$one]},"updated":"x"}}""")
         c.tri("dup-section-string-then-valid", """{"cache":{"updated":"x","updated":{"userItem":[$one]}}}""")
         c.tri("dup-section-valid-then-array", """{"cache":{"updated":{"userItem":[$one]},"updated":[1]}}""")
@@ -189,12 +209,27 @@ internal object CaptureCorpusCases {
         c.tri("dup-response", """{"response":[1],"response":[2],"cache":{"updated":{$ROWS}}}""")
         c.tri("dup-response-array-then-string", """{"response":[1],"response":"x","cache":{"updated":{$ROWS}}}""")
         c.tri("dup-response-string-then-array", """{"response":"x","response":[1],"cache":{"updated":{$ROWS}}}""")
-        c.tri("dup-friend-table", """{"cache":{"replaced":{"tblFriend":[{"friendId":1}],"tblFriend":[{"friendId":2}]}}}""")
-        c.tri("dup-friend-table-wrong-last", """{"cache":{"replaced":{"tblFriend":[{"friendId":1}],"tblFriend":"x"}}}""")
-        c.tri("dup-other-user-game", """{"cache":{"updated":{"otherUserGame":[{"userId":"1"}],"otherUserGame":[{"userId":"2"}]}}}""")
-        c.tri("dup-other-user-game-wrong-last", """{"cache":{"updated":{"otherUserGame":[{"userId":"1"}],"otherUserGame":"x"}}}""")
+        c.tri(
+            "dup-friend-table",
+            """{"cache":{"replaced":{"tblFriend":[{"friendId":1}],"tblFriend":[{"friendId":2}]}}}"""
+        )
+        c.tri(
+            "dup-friend-table-wrong-last",
+            """{"cache":{"replaced":{"tblFriend":[{"friendId":1}],"tblFriend":"x"}}}"""
+        )
+        c.tri(
+            "dup-other-user-game",
+            """{"cache":{"updated":{"otherUserGame":[{"userId":"1"}],"otherUserGame":[{"userId":"2"}]}}}"""
+        )
+        c.tri(
+            "dup-other-user-game-wrong-last",
+            """{"cache":{"updated":{"otherUserGame":[{"userId":"1"}],"otherUserGame":"x"}}}"""
+        )
         c.tri("dup-escaped-key", """{"cache":{"updated":{"userItem":[{"a":1,"\u0061":2,"b":3}]}}}""")
-        c.tri("dup-case-differs", """{"cache":{"updated":{"userItem":[{"a":1,"A":2}]}},"Cache":{"updated":{"userItem":[$two]}}}""")
+        c.tri(
+            "dup-case-differs",
+            """{"cache":{"updated":{"userItem":[{"a":1,"A":2}]}},"Cache":{"updated":{"userItem":[$two]}}}"""
+        )
     }
 
     private fun escapes(c: Builder) {
@@ -209,7 +244,10 @@ internal object CaptureCorpusCases {
             c.tri("esc-control-raw-%02x".format(code), value("a", code, "b"))
             c.tri("esc-control-esc-%02x".format(code), value("a\\u%04x".format(code) + "b"))
         }
-        c.tri("esc-control-raw-in-key", kept(b("1")).let { b("""{"cache":{"updated":{"userItem":[{"a""", 1, """b":1}]}}}""") })
+        c.tri(
+            "esc-control-raw-in-key",
+            kept(b("1")).let { b("""{"cache":{"updated":{"userItem":[{"a""", 1, """b":1}]}}}""") }
+        )
         c.tri("esc-control-escaped-in-key", """{"cache":{"updated":{"userItem":[{"a\u0001b":1,"c\n":2}]}}}""")
         c.tri("esc-short-forms", value("""\b\t\n\f\r\"\\\/"""))
         c.tri("esc-short-forms-key", """{"cache":{"updated":{"userItem":[{"\b\t\n\f\r\"\\\/":1}]}}}""")
@@ -265,17 +303,27 @@ internal object CaptureCorpusCases {
         c.tri("sur-in-section-name", """{"cache":{"s\ud800":{"userItem":[{"itemId":1}]},"updated":{$ROWS}}}""")
         c.tri("sur-in-top-key", """{"k\ud800":1,"cache":{"updated":{$ROWS}}}""")
         c.tri("sur-stored-row", """{"cache":{"replaced":{"userItem":[{"itemId":1,"name":"\ud800","n2":"\udc00x"}]}}}""")
-        c.tri("sur-stored-row-two", """{"cache":{"replaced":{"userItem":[{"a":"\ud800\ud800"}],"userSvt":[{"a":"\udc00\ud800"}]}}}""")
+        c.tri(
+            "sur-stored-row-two",
+            """{"cache":{"replaced":{"userItem":[{"a":"\ud800\ud800"}],"userSvt":[{"a":"\udc00\ud800"}]}}}"""
+        )
         c.tri("sur-in-friend-row", """{"cache":{"replaced":{"tblFriend":[{"friendId":"\ud800"}]}}}""")
-        c.tri("sur-in-userid", """{"cache":{"replaced":{"userItem":[{"userId":"\ud800"}]},"updated":{"userItem":[{"userId":"a\udc00"}]}}}""")
+        c.tri(
+            "sur-in-userid",
+            """{"cache":{"replaced":{"userItem":[{"userId":"\ud800"}]},"updated":{"userItem":[{"userId":"a\udc00"}]}}}"""
+        )
         c.tri("sur-in-servertime", """{"cache":{"updated":{$ROWS},"serverTime":"\ud800"}}""")
         c.tri("sur-in-response", """{"response":["\ud800"],"cache":{"updated":{$ROWS}}}""")
-        c.tri("sur-in-response-login-row", """{"response":[{"nid":"login\ud800","resCode":"00"}],"cache":{"updated":{$ROWS}}}""")
+        c.tri(
+            "sur-in-response-login-row",
+            """{"response":[{"nid":"login\ud800","resCode":"00"}],"cache":{"updated":{$ROWS}}}"""
+        )
         c.tri("sur-in-response-key", """{"response":[{"a\udc00":1}],"cache":{"updated":{$ROWS}}}""")
     }
 
     private fun whitespace(c: Builder) {
-        fun spaced(w: String) = "{$w\"cache\"$w:$w{$w\"replaced\"$w:$w{$w\"tblFriend\"$w:$w[$w{$w\"friendId\"$w:${w}1$w}$w]$w,$w" +
+        fun spaced(w: String) =
+            "{$w\"cache\"$w:$w{$w\"replaced\"$w:$w{$w\"tblFriend\"$w:$w[$w{$w\"friendId\"$w:${w}1$w}$w]$w,$w" +
             "\"userItem\"$w:$w[$w{$w\"itemId\"$w:${w}2$w}$w]$w}$w,$w\"updated\"$w:$w{$w\"userItem\"$w:$w[$w]$w}$w}$w}"
         c.tri("ws-space", spaced(" "))
         c.tri("ws-tab", spaced("\t"))
@@ -351,7 +399,11 @@ internal object CaptureCorpusCases {
         pair("friend-kept", FRIEND, Nesting.FRIEND_KEPT, ::friendKept)
         fun objects(n: Int) = "{\"a\":".repeat(n) + "1" + "}".repeat(n)
         fun mixed(n: Int) = "[{\"a\":".repeat(n) + "1" + "}]".repeat(n)
-        for ((path, ok) in listOf(TREE to Nesting.TREE_KEPT, LOGIN to Nesting.LOGIN_KEPT, FRIEND to Nesting.FRIEND_KEPT)) {
+        for ((path, ok) in listOf(
+            TREE to Nesting.TREE_KEPT,
+            LOGIN to Nesting.LOGIN_KEPT,
+            FRIEND to Nesting.FRIEND_KEPT
+        )) {
             val reader = path.substringBefore('/')
             val array = if (path == FRIEND) "replaced\":{\"tblFriend" else "updated\":{\"userItem"
             for (n in listOf(ok / 2 + 1)) {
@@ -402,14 +454,25 @@ internal object CaptureCorpusCases {
     private fun invalidUtf8(c: Builder) {
         val sequences = listOf(
             "c3", "e3-81", "f0-9f-98", "80", "c0-af", "c1-bf", "ed-a0-80", "ed-bf-bf", "ed-9f-bf", "f4-90-80-80",
-            "f5-80-80-80", "f8-88-80-80-80", "ff", "fe", "e3-81-41", "f0-9f-41-41", "e0-80-80", "e0-9f-bf", "f0-80-80-80",
+            "f5-80-80-80",
+            "f8-88-80-80-80",
+            "ff",
+            "fe",
+            "e3-81-41",
+            "f0-9f-41-41",
+            "e0-80-80",
+            "e0-9f-bf",
+            "f0-80-80-80",
             "f0-8f-bf-bf", "c3-c3-a9", "e3-e3-81-82", "80-80", "ed-a0-80-ed-b0-80",
             "c3-a9", "e3-81-82", "f0-9f-98-80", "f4-8f-bf-bf", "ef-bf-bd",
         )
         for (slug in sequences) {
             val raw = hex(slug.replace('-', ' '))
             c.tri("utf8-value-$slug", kept(b("\"a", raw, "b\"")))
-            if (slug in listOf("c3", "e3-81", "ed-a0-80", "ff", "f0-9f-98")) c.tri("utf8-value-end-$slug", kept(b("\"a", raw, "\"")))
+            if (slug in listOf("c3", "e3-81", "ed-a0-80", "ff", "f0-9f-98")) c.tri(
+                "utf8-value-end-$slug",
+                kept(b("\"a", raw, "\""))
+            )
         }
         for (slug in listOf("c3", "ed-a0-80", "ff", "f0-9f-98")) {
             val raw = hex(slug.replace('-', ' '))
@@ -449,7 +512,13 @@ internal object CaptureCorpusCases {
         add("gzip-leading-comma", gzip(plain), ",gzip")
         add("x-gzip", gzip(plain), "x-gzip")
         add("x-gzip-upper", gzip(plain), "X-GZIP")
-        add("gzip-jdk-header", java.io.ByteArrayOutputStream().also { o -> java.util.zip.GZIPOutputStream(o).use { it.write(plain) } }.toByteArray(), "gzip")
+        add(
+            "gzip-jdk-header",
+            java.io.ByteArrayOutputStream().also { o -> java.util.zip.GZIPOutputStream(o).use { it.write(
+                plain
+            ) } }.toByteArray(),
+            "gzip"
+        )
         add("gzip-truncated", gzip(plain).let { it.copyOf(it.size - 10) }, "gzip")
         add("gzip-truncated-trailer", gzip(plain).let { it.copyOf(it.size - 3) }, "gzip")
         add("gzip-truncated-header", gzip(plain).copyOf(6), "gzip")
@@ -460,11 +529,37 @@ internal object CaptureCorpusCases {
         add("gzip-trailing-bytes", b(gzip(plain), "trailing"), "gzip")
         add("gzip-trailing-zeros", b(gzip(plain), ByteArray(4)), "gzip")
         add("gzip-two-members", b(gzip(plain.copyOf(half)), gzip(plain.copyOfRange(half, plain.size))), "gzip")
-        add("gzip-two-members-second-bad", b(gzip(plain.copyOf(half)), gzip(plain.copyOfRange(half, plain.size)).let { it.copyOf(it.size - 10) }), "gzip")
+        add(
+            "gzip-two-members-second-bad",
+            b(gzip(plain.copyOf(half)), gzip(plain.copyOfRange(half, plain.size)).let { it.copyOf(it.size - 10) }),
+            "gzip"
+        )
         add("gzip-empty-member", b(gzip(ByteArray(0)), gzip(plain)), "gzip")
         add("gzip-of-empty", gzip(ByteArray(0)), "gzip")
-        add("gzip-with-name", b(hex("1f 8b 08 08 00 00 00 00 00 ff"), "a.json", 0, rawDeflate(plain), le32(CRC32().also { it.update(plain) }.value), le32(plain.size.toLong())), "gzip")
-        add("gzip-stored-block", b(hex("1f 8b 08 00 00 00 00 00 00 ff 01"), le16(plain.size), le16(plain.size.inv() and 0xffff), plain, le32(CRC32().also { it.update(plain) }.value), le32(plain.size.toLong())), "gzip")
+        add(
+            "gzip-with-name",
+            b(
+                hex("1f 8b 08 08 00 00 00 00 00 ff"),
+                "a.json",
+                0,
+                rawDeflate(plain),
+                le32(CRC32().also { it.update(plain) }.value),
+                le32(plain.size.toLong())
+            ),
+            "gzip"
+        )
+        add(
+            "gzip-stored-block",
+            b(
+                hex("1f 8b 08 00 00 00 00 00 00 ff 01"),
+                le16(plain.size),
+                le16(plain.size.inv() and 0xffff),
+                plain,
+                le32(CRC32().also { it.update(plain) }.value),
+                le32(plain.size.toLong())
+            ),
+            "gzip"
+        )
         add("zlib-valid", zlib(plain), "zlib")
         add("zlib-level0", zlib(plain, 0), "zlib")
         add("zlib-bad-adler", zlib(plain).also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() }, "zlib")
@@ -474,7 +569,11 @@ internal object CaptureCorpusCases {
         add("zlib-trailing-bytes", b(zlib(plain), "trailing"), "zlib")
         add("zlib-raw-body", rawDeflate(plain), "zlib")
         add("deflate-zlib-header", zlib(plain), "deflate")
-        add("deflate-zlib-bad-adler", zlib(plain).also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() }, "deflate")
+        add(
+            "deflate-zlib-bad-adler",
+            zlib(plain).also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() },
+            "deflate"
+        )
         add("deflate-zlib-truncated", zlib(plain).let { it.copyOf(it.size - 6) }, "deflate")
         add("deflate-raw", rawDeflate(plain), "deflate")
         add("deflate-raw-upper", rawDeflate(plain), "DEFLATE")
@@ -486,8 +585,16 @@ internal object CaptureCorpusCases {
         add("deflate-raw-looks-like-zlib", rawLookingLikeZlib(plain), "deflate")
         add("deflate-raw-looks-like-zlib-gzip-hdr", b(rawLookingLikeZlib(plain)), "gzip")
         add("deflate-corrupt-block-type", hex("ff ff ff ff ff ff"), "deflate")
-        add("deflate-corrupt-middle", rawDeflate(plain).also { it[it.size / 2] = (it[it.size / 2].toInt() xor 0x55).toByte() }, "deflate")
-        add("deflate-corrupt-zlib-middle", zlib(plain).also { it[it.size / 2] = (it[it.size / 2].toInt() xor 0x55).toByte() }, "deflate")
+        add(
+            "deflate-corrupt-middle",
+            rawDeflate(plain).also { it[it.size / 2] = (it[it.size / 2].toInt() xor 0x55).toByte() },
+            "deflate"
+        )
+        add(
+            "deflate-corrupt-zlib-middle",
+            zlib(plain).also { it[it.size / 2] = (it[it.size / 2].toInt() xor 0x55).toByte() },
+            "deflate"
+        )
         add("deflate-text-body", plain, "deflate")
         add("deflate-one-byte", hex("78"), "deflate")
         add("deflate-two-byte-zlib-header-only", hex("78 9c"), "deflate")
@@ -513,7 +620,11 @@ internal object CaptureCorpusCases {
         add("deflate-of-whitespace", rawDeflate(" ".toByteArray()), "deflate")
         add("gzip-of-array", gzip("[1]".toByteArray()), "gzip")
         add("deflate-of-bad-json", rawDeflate("{\"a\":".toByteArray()), "deflate")
-        add("deflate-split-utf8", rawDeflate(b("""{"cache":{"updated":{"userItem":[{"itemId":"""", hex("f0 9f 98 80"), """"}]}}}""")), "deflate")
+        add(
+            "deflate-split-utf8",
+            rawDeflate(b("""{"cache":{"updated":{"userItem":[{"itemId":"""", hex("f0 9f 98 80"), """"}]}}}""")),
+            "deflate"
+        )
     }
 
     private fun le16(value: Int) = byteArrayOf(value.toByte(), (value shr 8).toByte())
@@ -555,8 +666,18 @@ internal object CaptureCorpusCases {
         val cinfo8 = b(hex("88 1c 00 e3 ff"), plain.copyOf(wide), stored(plain.copyOfRange(wide, plain.size), true))
         c.add("rs-zlib-cinfo8-raw-valid-deflate", TREE, cinfo8, "deflate")
         c.add("rs-zlib-cinfo8-raw-valid-zlib", TREE, cinfo8, "zlib")
-        c.add("rs-deflate-distance-at-start", "follower/list", hex("53 50 50 a8 56 4a 54 b2 52 02 32 94 6a 01"), "deflate")
-        c.add("rs-deflate-distance-too-far", "follower/list", hex("53 50 50 a8 56 4a 54 b2 52 02 b2 94 6a 01"), "deflate")
+        c.add(
+            "rs-deflate-distance-at-start",
+            "follower/list",
+            hex("53 50 50 a8 56 4a 54 b2 52 02 32 94 6a 01"),
+            "deflate"
+        )
+        c.add(
+            "rs-deflate-distance-too-far",
+            "follower/list",
+            hex("53 50 50 a8 56 4a 54 b2 52 02 b2 94 6a 01"),
+            "deflate"
+        )
         for ((slug, space) in listOf(
             "1c" to "\u001c", "1f" to "\u001f", "85" to "\u0085", "a0" to "\u00a0", "3000" to "\u3000",
             "2007" to "\u2007", "200b" to "\u200b", "2028" to "\u2028", "feff" to "\ufeff",
@@ -583,7 +704,11 @@ internal object CaptureCorpusCases {
         for ((slug, text) in surrogateKeys) c.add("rs-keys-$slug", "follower/list", text.toByteArray(Charsets.UTF_8))
         fun objects(n: Int) = "{\"a\":".repeat(n) + "1" + "}".repeat(n)
         for (n in listOf(Nesting.TREE_SKIPPED + 2, Nesting.TREE_SKIPPED + 3)) {
-            c.add("rs-nest-skipped-objects-$n", TREE, b("""{"unk":""", objects(n - 1), ""","cache":{"updated":{$ROWS}}}"""))
+            c.add(
+                "rs-nest-skipped-objects-$n",
+                TREE,
+                b("""{"unk":""", objects(n - 1), ""","cache":{"updated":{$ROWS}}}""")
+            )
         }
         for (slug in listOf("c3", "e3-81", "e3", "f0-9f-98", "f0-9f", "f0", "f4-8f", "f4-90", "f5", "e0-80", "ed-a0")) {
             c.add("rs-utf8-near-end-$slug", "follower/list", b("{\"a\":b", hex(slug.replace('-', ' ')), "}"))
@@ -636,7 +761,8 @@ internal object CaptureCorpusCases {
     private val CODES_A = Alphabet(mapOf(18 to 1, 1 to 2, 16 to 2), mapOf(18 to "0", 1 to "10", 16 to "11"))
     private val CODES_INCOMPLETE = Alphabet(mapOf(18 to 1, 1 to 2), mapOf(18 to "0", 1 to "10"))
     private val CODES_OVERSUBSCRIBED = Alphabet(mapOf(0 to 1, 1 to 1, 18 to 1), mapOf(18 to "0", 1 to "1"))
-    private val CODES_C = Alphabet(mapOf(1 to 2, 2 to 2, 17 to 2, 18 to 2), mapOf(1 to "00", 2 to "01", 17 to "10", 18 to "11"))
+    private val CODES_C =
+        Alphabet(mapOf(1 to 2, 2 to 2, 17 to 2, 18 to 2), mapOf(1 to "00", 2 to "01", 17 to "10", 18 to "11"))
     private val CODE_ORDER = intArrayOf(16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15)
 
     private fun Bits.dynamic(nlen: Int, ndist: Int, alphabet: Alphabet): Bits {
@@ -708,30 +834,95 @@ internal object CaptureCorpusCases {
             val be = ByteArray(4) { (adler shr (24 - 8 * it)).toByte() }
             c.add("rs-infl-$name-zlib", TREE, b(hex("78 9c"), stream, be), "zlib")
             val crc = CRC32().also { it.update(output) }.value
-            c.add("rs-infl-$name-gzip", TREE, b(hex("1f 8b 08 00 00 00 00 00 00 ff"), stream, le32(crc), le32(output.size.toLong())), "gzip")
+            c.add(
+                "rs-infl-$name-gzip",
+                TREE,
+                b(hex("1f 8b 08 00 00 00 00 00 00 ff"), stream, le32(crc), le32(output.size.toLong())),
+                "gzip"
+            )
         }
         fun block(name: String, tail: String, bits: Bits) = add(name, b(prefix, bits.bytes()), b(plain, tail))
 
-        block("dynamic-valid", " ", Bits().dynamic(257, 1, CODES_A).lengths(CODES_A, lens(257, simple, listOf(1))).code("0").code("1"))
-        block("codelen-incomplete", " ", Bits().dynamic(257, 1, CODES_INCOMPLETE).lengths(CODES_INCOMPLETE, lens(257, simple, listOf(1))).code("0").code("1"))
-        block("codelen-oversubscribed", " ", Bits().dynamic(257, 1, CODES_OVERSUBSCRIBED).lengths(CODES_OVERSUBSCRIBED, lens(257, simple, listOf(1))).code("0").code("1"))
+        block(
+            "dynamic-valid",
+            " ",
+            Bits().dynamic(257, 1, CODES_A).lengths(CODES_A, lens(257, simple, listOf(1))).code("0").code("1")
+        )
+        block(
+            "codelen-incomplete",
+            " ",
+            Bits().dynamic(257, 1, CODES_INCOMPLETE).lengths(
+                CODES_INCOMPLETE,
+                lens(257, simple, listOf(1))
+            ).code("0").code("1")
+        )
+        block(
+            "codelen-oversubscribed",
+            " ",
+            Bits().dynamic(257, 1, CODES_OVERSUBSCRIBED).lengths(
+                CODES_OVERSUBSCRIBED,
+                lens(257, simple, listOf(1))
+            ).code("0").code("1")
+        )
         block("codelen-all-zero", " ", Bits().dynamic(257, 1, Alphabet(emptyMap(), emptyMap())).code("00000000"))
-        block("lit-incomplete", " ", Bits().dynamic(257, 1, CODES_C).lengths(CODES_C, lens(257, mapOf(space to 1, eob to 2), listOf(1))).code("0").code("10"))
+        block(
+            "lit-incomplete",
+            " ",
+            Bits().dynamic(257, 1, CODES_C).lengths(CODES_C, lens(257, mapOf(space to 1, eob to 2), listOf(1))).code(
+                "0"
+            ).code("10")
+        )
         block(
             "lit-oversubscribed", "\u0009",
-            Bits().dynamic(257, 1, CODES_C).lengths(CODES_C, lens(257, mapOf(tab to 2, newline to 2, space to 1, eob to 2), listOf(1))).code("10").code("00"),
+            Bits().dynamic(257, 1, CODES_C).lengths(
+                CODES_C,
+                lens(257, mapOf(tab to 2, newline to 2, space to 1, eob to 2), listOf(1))
+            ).code("10").code("00"),
         )
-        block("dist-incomplete", " ", Bits().dynamic(257, 2, CODES_C).lengths(CODES_C, lens(257, simple, listOf(1, 2))).code("0").code("1"))
-        block("dist-oversubscribed", " ", Bits().dynamic(257, 3, CODES_C).lengths(CODES_C, lens(257, simple, listOf(1, 1, 1))).code("0").code("1"))
+        block(
+            "dist-incomplete",
+            " ",
+            Bits().dynamic(257, 2, CODES_C).lengths(CODES_C, lens(257, simple, listOf(1, 2))).code("0").code("1")
+        )
+        block(
+            "dist-oversubscribed",
+            " ",
+            Bits().dynamic(257, 3, CODES_C).lengths(CODES_C, lens(257, simple, listOf(1, 1, 1))).code("0").code("1")
+        )
         block(
             "dist-single-code-valid", "    ",
-            Bits().dynamic(258, 1, CODES_C).lengths(CODES_C, lens(258, mapOf(space to 1, eob to 2, 257 to 2), listOf(1)))
+            Bits().dynamic(258, 1, CODES_C).lengths(
+                CODES_C,
+                lens(258, mapOf(space to 1, eob to 2, 257 to 2), listOf(1))
+            )
                 .code("0").code("11").code("0").code("10"),
         )
-        block("hlit-287", " ", Bits().dynamic(287, 1, CODES_C).lengths(CODES_C, lens(287, simple, listOf(1))).code("0").code("1"))
-        block("hlit-286-valid", " ", Bits().dynamic(286, 1, CODES_C).lengths(CODES_C, lens(286, simple, listOf(1))).code("0").code("1"))
-        block("hdist-31", " ", Bits().dynamic(257, 31, CODES_C).lengths(CODES_C, lens(257, simple, listOf(1) + List(30) { 0 })).code("0").code("1"))
-        block("hdist-30-valid", " ", Bits().dynamic(257, 30, CODES_C).lengths(CODES_C, lens(257, simple, listOf(1) + List(29) { 0 })).code("0").code("1"))
+        block(
+            "hlit-287",
+            " ",
+            Bits().dynamic(287, 1, CODES_C).lengths(CODES_C, lens(287, simple, listOf(1))).code("0").code("1")
+        )
+        block(
+            "hlit-286-valid",
+            " ",
+            Bits().dynamic(286, 1, CODES_C).lengths(CODES_C, lens(286, simple, listOf(1))).code("0").code("1")
+        )
+        block(
+            "hdist-31",
+            " ",
+            Bits().dynamic(257, 31, CODES_C).lengths(
+                CODES_C,
+                lens(257, simple, listOf(1) + List(30) { 0 })
+            ).code("0").code("1")
+        )
+        block(
+            "hdist-30-valid",
+            " ",
+            Bits().dynamic(257, 30, CODES_C).lengths(
+                CODES_C,
+                lens(257, simple, listOf(1) + List(29) { 0 })
+            ).code("0").code("1")
+        )
         block(
             "repeat16-first", " ",
             Bits().dynamic(257, 1, CODES_A).symbol(CODES_A, 16, 0).zeros(CODES_A, 29).symbol(CODES_A, 1)
@@ -739,9 +930,18 @@ internal object CaptureCorpusCases {
         )
         block(
             "repeat-overrun", " ",
-            Bits().dynamic(257, 1, CODES_A).lengths(CODES_A, lens(257, simple, emptyList())).symbol(CODES_A, 16, 0).code("0").code("1"),
+            Bits().dynamic(257, 1, CODES_A).lengths(
+                CODES_A,
+                lens(257, simple, emptyList())
+            ).symbol(CODES_A, 16, 0).code("0").code("1"),
         )
-        block("missing-eob", " ", Bits().dynamic(257, 1, CODES_C).lengths(CODES_C, lens(257, mapOf(space to 1, tab to 1), listOf(1))).code("0").code("1"))
+        block(
+            "missing-eob",
+            " ",
+            Bits().dynamic(257, 1, CODES_C).lengths(CODES_C, lens(257, mapOf(space to 1, tab to 1), listOf(1))).code(
+                "0"
+            ).code("1")
+        )
         fun fixed() = Bits().put(1, 1).put(1, 2).code(fixedLiteral(space))
         block("fixed-valid", "    ", fixed().code("0000001").code("00000").code("0000000"))
         block("fixed-symbol-286", "    ", fixed().code("11000110").code("00000").code("0000000"))
@@ -749,7 +949,11 @@ internal object CaptureCorpusCases {
         block("fixed-distance-30", "    ", fixed().code("0000001").code("11110").code("0000000"))
         block("fixed-distance-31", "    ", fixed().code("0000001").code("11111").code("0000000"))
         block("block-type-3", "", Bits().put(1, 1).put(3, 2))
-        block("stored-nlen-mismatch", "     ", Bits().put(1, 1).put(0, 2).raw(b(le16(5), le16(5.inv() and 0xffff xor 1), "     ")))
+        block(
+            "stored-nlen-mismatch",
+            "     ",
+            Bits().put(1, 1).put(0, 2).raw(b(le16(5), le16(5.inv() and 0xffff xor 1), "     "))
+        )
         val lead = "   {\"a\":\""
         val rest = b("\",", BASE.substring(1))
         fun distance(name: String, extra: Int, copied: ByteArray) {
@@ -806,20 +1010,57 @@ internal object CaptureCorpusCases {
     }
 
     private fun viewTable(c: Builder) {
-        val whole = """{"response":[{"a":1}],"cache":{"updated":{"userGame":[{"userId":"1"}]},"serverTime":1},"other":{"x":[1,2]}}"""
+        val whole =
+            """{"response":[{"a":1}],"cache":{"updated":{"userGame":[{"userId":"1"}]},"serverTime":1},"other":{"x":[1,2]}}"""
         for ((path, paths) in CaptureView.TABLE) {
             val slug = if (path == CaptureView.DEFAULT) "default" else path.replace('/', '-')
             val apiPath = if (path == CaptureView.DEFAULT) TREE else path
-            c.add("view-table-$slug", apiPath, (if (CaptureView.WHOLE in paths) whole else viewBody(paths)).toByteArray())
+            c.add(
+                "view-table-$slug",
+                apiPath,
+                (if (CaptureView.WHOLE in paths) whole else viewBody(paths)).toByteArray()
+            )
         }
-        c.add("view-table-default-second-path", "gacha/draw", viewBody(CaptureView.TABLE.getValue(CaptureView.DEFAULT)).toByteArray())
-        c.add("view-table-default-login", LOGIN, viewBody(CaptureView.TABLE.getValue(CaptureView.DEFAULT)).toByteArray())
-        c.add("view-table-default-friend", FRIEND, viewBody(CaptureView.TABLE.getValue(CaptureView.DEFAULT)).toByteArray())
-        c.add("view-table-near-path", "battle/result2", viewBody(CaptureView.TABLE.getValue("battle/result")).toByteArray())
-        c.add("view-table-upper-path", "Battle/result", viewBody(CaptureView.TABLE.getValue("battle/result")).toByteArray())
-        c.add("view-table-path-with-slash-prefix", "battle/setup/", viewBody(CaptureView.TABLE.getValue("battle/setup")).toByteArray())
-        c.add("view-table-account-path", "NetmarbleService/GetToken", viewBody(CaptureView.TABLE.getValue(CaptureView.DEFAULT)).toByteArray())
-        c.add("view-table-account-prefix-upper", "netmarbleuserdataservice/x", viewBody(CaptureView.TABLE.getValue(CaptureView.DEFAULT)).toByteArray())
+        c.add(
+            "view-table-default-second-path",
+            "gacha/draw",
+            viewBody(CaptureView.TABLE.getValue(CaptureView.DEFAULT)).toByteArray()
+        )
+        c.add(
+            "view-table-default-login",
+            LOGIN,
+            viewBody(CaptureView.TABLE.getValue(CaptureView.DEFAULT)).toByteArray()
+        )
+        c.add(
+            "view-table-default-friend",
+            FRIEND,
+            viewBody(CaptureView.TABLE.getValue(CaptureView.DEFAULT)).toByteArray()
+        )
+        c.add(
+            "view-table-near-path",
+            "battle/result2",
+            viewBody(CaptureView.TABLE.getValue("battle/result")).toByteArray()
+        )
+        c.add(
+            "view-table-upper-path",
+            "Battle/result",
+            viewBody(CaptureView.TABLE.getValue("battle/result")).toByteArray()
+        )
+        c.add(
+            "view-table-path-with-slash-prefix",
+            "battle/setup/",
+            viewBody(CaptureView.TABLE.getValue("battle/setup")).toByteArray()
+        )
+        c.add(
+            "view-table-account-path",
+            "NetmarbleService/GetToken",
+            viewBody(CaptureView.TABLE.getValue(CaptureView.DEFAULT)).toByteArray()
+        )
+        c.add(
+            "view-table-account-prefix-upper",
+            "netmarbleuserdataservice/x",
+            viewBody(CaptureView.TABLE.getValue(CaptureView.DEFAULT)).toByteArray()
+        )
         c.add("view-table-empty-path", "", """{"cache":{"updated":{"userGame":[{"userId":"1"}]}}}""".toByteArray())
 
         val wrong = listOf(
@@ -831,11 +1072,13 @@ internal object CaptureCorpusCases {
             "response-first-number" to """{"response":[5,{"success":{"resultDropInfos":[1]}}]}""",
             "response-first-null" to """{"response":[null,{"success":{"resultDropInfos":[1]}}]}""",
             "response-first-array" to """{"response":[[1],{"success":{"resultDropInfos":[1]}}]}""",
-            "response-several" to """{"response":[{"success":{"resultDropInfos":[1],"phaseClearQp":2,"zz":3}},{"success":{"resultDropInfos":[9]}},7]}""",
+            "response-several" to
+                """{"response":[{"success":{"resultDropInfos":[1],"phaseClearQp":2,"zz":3}},{"success":{"resultDropInfos":[9]}},7]}""",
             "success-number" to """{"response":[{"success":3}]}""",
             "success-array" to """{"response":[{"success":[1]}]}""",
             "success-null" to """{"response":[{"success":null}]}""",
-            "success-fields-wrong" to """{"response":[{"success":{"resultDropInfos":5,"phaseClearQp":"s","firstClearRewardQp":null,"oldUserGame":[1],"myDeck":3}}]}""",
+            "success-fields-wrong" to
+                """{"response":[{"success":{"resultDropInfos":5,"phaseClearQp":"s","firstClearRewardQp":null,"oldUserGame":[1],"myDeck":3}}]}""",
             "deck-svts-wrong" to """{"response":[{"success":{"myDeck":{"svts":"x","other":1}}}]}""",
             "deck-array" to """{"response":[{"success":{"myDeck":[1,2]}}]}""",
             "cache-string" to """{"cache":"text","response":[{"success":{"resultDropInfos":[1]}}]}""",
@@ -847,12 +1090,17 @@ internal object CaptureCorpusCases {
             "updated-string" to """{"cache":{"updated":"s"}}""",
             "updated-array" to """{"cache":{"updated":[1,2]}}""",
             "updated-null" to """{"cache":{"updated":null}}""",
-            "updated-tables-wrong" to """{"cache":{"updated":{"userGame":5,"userItem":"s","userSvt":null,"userQuest":{"a":1},"userFollower":[1],"battle":[1,2],"userBattle":{"x":1}}}}""",
-            "replaced-tables-wrong" to """{"cache":{"replaced":{"userGame":true,"userItem":[1],"userSvt":{"a":[1]}}}}""",
+            "updated-tables-wrong" to
+                """{"cache":{"updated":{"userGame":5,"userItem":"s","userSvt":null,"userQuest":{"a":1},"userFollower":[1],"battle":[1,2],"userBattle":{"x":1}}}}""",
+            "replaced-tables-wrong" to
+                """{"cache":{"replaced":{"userGame":true,"userItem":[1],"userSvt":{"a":[1]}}}}""",
             "deleted-tables-wrong" to """{"cache":{"deleted":{"userGame":false,"userItem":["s"]}}}""",
-            "siblings-only" to """{"cache":{"updated":{"userShop":[{"id":1}]},"replaced":{"userShop":[{"id":1}]},"serverTime":5},"extra":[1]}""",
-            "deep-in-primitive-slot" to """{"cache":{"updated":{"userGame":[{"userId":"1","deep":{"a":[{"b":1}]}}]}}}""",
-            "follower-rows" to """{"cache":{"updated":{"userFollower":[{"userId":"1","a":1},{"userId":"2"}],"userGame":[{"userId":"3"}]}}}""",
+            "siblings-only" to
+                """{"cache":{"updated":{"userShop":[{"id":1}]},"replaced":{"userShop":[{"id":1}]},"serverTime":5},"extra":[1]}""",
+            "deep-in-primitive-slot" to
+                """{"cache":{"updated":{"userGame":[{"userId":"1","deep":{"a":[{"b":1}]}}]}}}""",
+            "follower-rows" to
+                """{"cache":{"updated":{"userFollower":[{"userId":"1","a":1},{"userId":"2"}],"userGame":[{"userId":"3"}]}}}""",
             "follower-wrong" to """{"cache":{"updated":{"userFollower":"x"}}}""",
         )
         for ((slug, text) in wrong) for (path in listOf(TREE, "battle/result", "follower/list")) {
@@ -860,11 +1108,31 @@ internal object CaptureCorpusCases {
         }
         c.add("view-follower-list-top-array", "follower/list", "[1]".toByteArray())
         c.add("view-follower-list-bad-json", "follower/list", """{"a":""".toByteArray())
-        c.add("view-follower-list-deep", "follower/list", """{"a":${nest(200)},"cache":{"updated":{"userFollower":[{"userId":"1"}]}}}""".toByteArray())
-        c.add("view-follower-list-literals", "follower/list", """{"a":abc,"b":01,"c":1.50,"d":-0,"cache":{"updated":{"userFollower":[{"userId":1E+05}]}}}""".toByteArray())
-        c.add("view-follower-list-escapes", "follower/list", b("""{"a":"\ud800\u00E9\/\u0001","b":"x""", 1, """y","\ud800":1}"""))
-        c.add("view-follower-list-dup", "follower/list", """{"a":1,"b":2,"a":3,"cache":{"updated":{"userFollower":[{"u":1,"u":2}]}}}""".toByteArray())
-        c.add("view-follower-list-utf8", "follower/list", b("""{"a":"x""", hex("c3"), """y","b":"""", hex("ed a0 80"), """"}"""))
+        c.add(
+            "view-follower-list-deep",
+            "follower/list",
+            """{"a":${nest(200)},"cache":{"updated":{"userFollower":[{"userId":"1"}]}}}""".toByteArray()
+        )
+        c.add(
+            "view-follower-list-literals",
+            "follower/list",
+            """{"a":abc,"b":01,"c":1.50,"d":-0,"cache":{"updated":{"userFollower":[{"userId":1E+05}]}}}""".toByteArray()
+        )
+        c.add(
+            "view-follower-list-escapes",
+            "follower/list",
+            b("""{"a":"\ud800\u00E9\/\u0001","b":"x""", 1, """y","\ud800":1}""")
+        )
+        c.add(
+            "view-follower-list-dup",
+            "follower/list",
+            """{"a":1,"b":2,"a":3,"cache":{"updated":{"userFollower":[{"u":1,"u":2}]}}}""".toByteArray()
+        )
+        c.add(
+            "view-follower-list-utf8",
+            "follower/list",
+            b("""{"a":"x""", hex("c3"), """y","b":"""", hex("ed a0 80"), """"}""")
+        )
     }
 
     private fun sectionsAndShapes(c: Builder) {
@@ -882,26 +1150,58 @@ internal object CaptureCorpusCases {
         for (section in listOf("replaced", "updated", "deleted")) {
             val rows = """"userItem":[{"itemId":1}],"userSvt":[{"svtId":2,"num":3}]"""
             c.tri("sec-$section-rows", """{"cache":{"$section":{$rows}}}""")
-            for ((slug, value) in listOf("string" to "\"x\"", "array" to "[1]", "number" to "5", "null" to "null", "true" to "true", "empty-array" to "[]")) {
+            for ((slug, value) in listOf(
+                "string" to "\"x\"",
+                "array" to "[1]",
+                "number" to "5",
+                "null" to "null",
+                "true" to "true",
+                "empty-array" to "[]"
+            )) {
                 c.tri("sec-$section-$slug", """{"cache":{"$section":$value,"updated":{$ROWS}}}""")
             }
-            for ((slug, value) in listOf("string" to "\"x\"", "object" to "{\"a\":[1]}", "null" to "null", "array" to "[{\"id\":1}]")) {
-                c.tri("sec-$section-table-$slug", """{"cache":{"$section":{"userItem":$value,"userSvt":[{"svtId":2}]}}}""")
+            for ((slug, value) in listOf(
+                "string" to "\"x\"",
+                "object" to "{\"a\":[1]}",
+                "null" to "null",
+                "array" to "[{\"id\":1}]"
+            )) {
+                c.tri(
+                    "sec-$section-table-$slug",
+                    """{"cache":{"$section":{"userItem":$value,"userSvt":[{"svtId":2}]}}}"""
+                )
             }
             for ((slug, value) in listOf("array" to "[{\"userId\":\"9\",\"a\":1}]", "string" to "\"x\"",
                 "object" to "{\"a\":[1]}", "null" to "null")) {
-                c.tri("sec-$section-other-user-game-$slug", """{"cache":{"$section":{"otherUserGame":$value,"userItem":[{"itemId":1}]}}}""")
+                c.tri(
+                    "sec-$section-other-user-game-$slug",
+                    """{"cache":{"$section":{"otherUserGame":$value,"userItem":[{"itemId":1}]}}}"""
+                )
             }
         }
         for (table in listOf("userFollower", "userRecommendFollower")) {
-            for ((slug, value) in listOf("array" to "[{\"userId\":\"9\"}]", "string" to "\"x\"", "object" to "{\"a\":1}", "null" to "null")) {
+            for ((slug, value) in listOf(
+                "array" to "[{\"userId\":\"9\"}]",
+                "string" to "\"x\"",
+                "object" to "{\"a\":1}",
+                "null" to "null"
+            )) {
                 c.tri("sec-updated-${table.lowercase()}-$slug", """{"cache":{"updated":{"$table":$value,$ROWS}}}""")
                 c.tri("sec-replaced-${table.lowercase()}-$slug", """{"cache":{"replaced":{"$table":$value,$ROWS}}}""")
             }
         }
-        c.tri("sec-other-tables-all", """{"cache":{"replaced":{"otherUserGame":[{"a":1}],"userFollower":[{"a":2}],"userRecommendFollower":[{"a":3}],$ROWS}}}""")
-        c.tri("sec-other-tables-rows-nested", """{"cache":{"updated":{"otherUserGame":[{"a":{"b":[1,{"c":2}]}},[3],"s",null],$ROWS}}}""")
-        c.tri("sec-other-tables-case", """{"cache":{"updated":{"OtherUserGame":[{"a":1}],"otheruserGame":[{"a":1}],$ROWS}}}""")
+        c.tri(
+            "sec-other-tables-all",
+            """{"cache":{"replaced":{"otherUserGame":[{"a":1}],"userFollower":[{"a":2}],"userRecommendFollower":[{"a":3}],$ROWS}}}"""
+        )
+        c.tri(
+            "sec-other-tables-rows-nested",
+            """{"cache":{"updated":{"otherUserGame":[{"a":{"b":[1,{"c":2}]}},[3],"s",null],$ROWS}}}"""
+        )
+        c.tri(
+            "sec-other-tables-case",
+            """{"cache":{"updated":{"OtherUserGame":[{"a":1}],"otheruserGame":[{"a":1}],$ROWS}}}"""
+        )
 
         for ((slug, value) in listOf("number" to "1800000000", "number-float" to "1.5", "string" to "\"1800000000\"",
             "null" to "null", "object" to "{\"a\":1}", "array" to "[1,2]", "true" to "true",
@@ -913,21 +1213,51 @@ internal object CaptureCorpusCases {
         c.tri("sec-servertime-top-level", """{"serverTime":7,"cache":{"updated":{$ROWS}}}""")
         c.tri("sec-servertime-in-section", """{"cache":{"updated":{$ROWS,"serverTime":7}}}""")
 
-        for ((slug, value) in listOf("string" to "\"x\"", "object" to "{\"a\":1}", "rows-not-objects" to "[1,\"s\",null,[2]]")) {
+        for ((slug, value) in listOf(
+            "string" to "\"x\"",
+            "object" to "{\"a\":1}",
+            "rows-not-objects" to "[1,\"s\",null,[2]]"
+        )) {
             c.tri("sec-updated-value-$slug", """{"cache":{"updated":{"userItem":$value}}}""")
             c.tri("sec-deleted-value-$slug", """{"cache":{"deleted":{"userItem":$value}}}""")
         }
-        c.tri("sec-table-order", """{"cache":{"replaced":{"b":[1],"a":[2],"c":[3]},"updated":{"z":[1],"y":[2]},"deleted":{"q":[1],"p":[2]}}}""")
-        c.tri("sec-table-names-odd", """{"cache":{"replaced":{"":[1],"a b":[2],"é":[3],"a\"b":[4],"a\\b":[5],"a\/b":[6]}}}""")
+        c.tri(
+            "sec-table-order",
+            """{"cache":{"replaced":{"b":[1],"a":[2],"c":[3]},"updated":{"z":[1],"y":[2]},"deleted":{"q":[1],"p":[2]}}}"""
+        )
+        c.tri(
+            "sec-table-names-odd",
+            """{"cache":{"replaced":{"":[1],"a b":[2],"é":[3],"a\"b":[4],"a\\b":[5],"a\/b":[6]}}}"""
+        )
         c.tri("sec-table-names-control", b("""{"cache":{"replaced":{"a""", 1, """b":[1],"c\n":[2]}}}"""))
-        c.tri("sec-rows-numbers", """{"cache":{"replaced":{"t":[1,1.0,1.50,-0,1E5,1e-5,0.1,12345678901234567890,1.7976931348623157E308,5e-324]}}}""")
-        c.tri("sec-rows-strings", """{"cache":{"replaced":{"t":["a","\u00e9","\"","\\","\/","\u0000","\u007f","\u2028","😀",""]}}}""")
+        c.tri(
+            "sec-rows-numbers",
+            """{"cache":{"replaced":{"t":[1,1.0,1.50,-0,1E5,1e-5,0.1,12345678901234567890,1.7976931348623157E308,5e-324]}}}"""
+        )
+        c.tri(
+            "sec-rows-strings",
+            """{"cache":{"replaced":{"t":["a","\u00e9","\"","\\","\/","\u0000","\u007f","\u2028","😀",""]}}}"""
+        )
         c.tri("sec-rows-keywords", """{"cache":{"replaced":{"t":[true,false,null,{"a":null,"b":true}]}}}""")
         c.tri("sec-rows-nested-empty", """{"cache":{"replaced":{"t":[[],{},[[]],[{}],{"a":{}},{"a":[]}]}}}""")
-        c.tri("sec-rows-big-number-key-order", """{"cache":{"replaced":{"t":[{"z":1,"a":2,"m":3,"A":4,"1":5,"":6}]}}}""")
-        c.tri("sec-many-tables", "{\"cache\":{\"replaced\":{" + (0 until 12).joinToString(",") { "\"t$it\":[$it]" } + "}}}")
-        c.tri("sec-large-rows", "{\"cache\":{\"updated\":{\"userItem\":[" + (0 until 40).joinToString(",") { "{\"itemId\":$it,\"num\":${it * 7}}" } + "]}}}")
-        c.tri("sec-response-array-with-cache", """{"response":[{"nid":"home","resCode":"00"}],"cache":{"updated":{$ROWS}}}""")
+        c.tri(
+            "sec-rows-big-number-key-order",
+            """{"cache":{"replaced":{"t":[{"z":1,"a":2,"m":3,"A":4,"1":5,"":6}]}}}"""
+        )
+        c.tri(
+            "sec-many-tables",
+            "{\"cache\":{\"replaced\":{" + (0 until 12).joinToString(",") { "\"t$it\":[$it]" } + "}}}"
+        )
+        c.tri(
+            "sec-large-rows",
+            "{\"cache\":{\"updated\":{\"userItem\":[" + (0 until 40).joinToString(",") {
+                "{\"itemId\":$it,\"num\":${it * 7}}"
+            } + "]}}}"
+        )
+        c.tri(
+            "sec-response-array-with-cache",
+            """{"response":[{"nid":"home","resCode":"00"}],"cache":{"updated":{$ROWS}}}"""
+        )
         c.tri("sec-response-not-array", """{"response":"x","cache":{"updated":{$ROWS}}}""")
         c.tri("sec-response-object", """{"response":{"a":1},"cache":{"updated":{$ROWS}}}""")
         c.tri("sec-response-null", """{"response":null,"cache":{"updated":{$ROWS}}}""")
@@ -937,7 +1267,10 @@ internal object CaptureCorpusCases {
         c.tri("sec-cache-key-escaped", """{"\u0063ache":{"updated":{$ROWS}}}""")
         c.tri("sec-section-key-escaped", """{"cache":{"\u0075pdated":{$ROWS}}}""")
         c.tri("sec-cache-key-escaped-wrong", """{"\u0063ache":"x","cache2":1}""")
-        c.tri("sec-userid-routing", """{"cache":{"replaced":{"userGame":[{"userId":"7001"}],"userItem":[{"userId":"7001","itemId":1}]},"updated":{"userItem":[{"userId":"7002","itemId":1}]},"deleted":{"userItem":[{"userId":"7001","itemId":2}]}}}""")
+        c.tri(
+            "sec-userid-routing",
+            """{"cache":{"replaced":{"userGame":[{"userId":"7001"}],"userItem":[{"userId":"7001","itemId":1}]},"updated":{"userItem":[{"userId":"7002","itemId":1}]},"deleted":{"userItem":[{"userId":"7001","itemId":2}]}}}"""
+        )
     }
 
     private fun loginCases(c: Builder) {
@@ -952,10 +1285,22 @@ internal object CaptureCorpusCases {
         login("success-user-game-mixed", """{"response":[$ok],"cache":{"replaced":{"userGame":[1,{"userId":"2"}]}}}""")
         login("success-user-game-object", """{"response":[$ok],"cache":{"replaced":{"userGame":{"userId":"1"}}}}""")
         login("success-user-game-string", """{"response":[$ok],"cache":{"replaced":{"userGame":"x"}}}""")
-        login("success-user-game-in-updated", """{"response":[$ok],"cache":{"updated":{"userGame":[{"userId":"1"}]}}}""")
-        login("success-user-game-two-rows", """{"response":[$ok],"cache":{"replaced":{"userGame":[{"userId":"1"},{"userId":"2"}]}}}""")
-        login("success-user-game-twice", """{"response":[$ok],"cache":{"replaced":{"userGame":[{"userId":"1"}],"userGame":[{"userId":"2"}]}}}""")
-        login("success-user-game-twice-wrong-last", """{"response":[$ok],"cache":{"replaced":{"userGame":[{"userId":"1"}],"userGame":"x"}}}""")
+        login(
+            "success-user-game-in-updated",
+            """{"response":[$ok],"cache":{"updated":{"userGame":[{"userId":"1"}]}}}"""
+        )
+        login(
+            "success-user-game-two-rows",
+            """{"response":[$ok],"cache":{"replaced":{"userGame":[{"userId":"1"},{"userId":"2"}]}}}"""
+        )
+        login(
+            "success-user-game-twice",
+            """{"response":[$ok],"cache":{"replaced":{"userGame":[{"userId":"1"}],"userGame":[{"userId":"2"}]}}}"""
+        )
+        login(
+            "success-user-game-twice-wrong-last",
+            """{"response":[$ok],"cache":{"replaced":{"userGame":[{"userId":"1"}],"userGame":"x"}}}"""
+        )
         login("success-no-cache", """{"response":[$ok]}""")
         login("success-cache-null", """{"response":[$ok],"cache":null}""")
         login("success-cache-empty", """{"response":[$ok],"cache":{}}""")
@@ -974,10 +1319,19 @@ internal object CaptureCorpusCases {
         login("response-rows-not-objects", """{"response":[1,"x",null,[2],$ok],$cache}""")
         login("response-second-row-ok", """{"response":[{"nid":"home","resCode":"00"},$ok],$cache}""")
         login("response-two-logins", """{"response":[{"nid":"login","resCode":"99"},$ok],$cache}""")
-        login("response-extra-fields", """{"response":[{"nid":"login","resCode":"00","success":{"a":[1,2,{"b":null}]},"x":1.50}],$cache}""")
-        login("response-big-numbers", """{"response":[{"nid":"login","resCode":"00","n":12345678901234567890123,"f":1E+05,"z":-0}],$cache}""")
+        login(
+            "response-extra-fields",
+            """{"response":[{"nid":"login","resCode":"00","success":{"a":[1,2,{"b":null}]},"x":1.50}],$cache}"""
+        )
+        login(
+            "response-big-numbers",
+            """{"response":[{"nid":"login","resCode":"00","n":12345678901234567890123,"f":1E+05,"z":-0}],$cache}"""
+        )
         login("response-literals", """{"response":[{"nid":"login","resCode":"00","a":abc,"b":01,"c":NaN}],$cache}""")
-        login("response-escapes", """{"response":[{"nid":"login","resCode":"00","t":"\u00e9\n\"\\\/\u0001\ud83d\ude00"}],$cache}""")
+        login(
+            "response-escapes",
+            """{"response":[{"nid":"login","resCode":"00","t":"\u00e9\n\"\\\/\u0001\ud83d\ude00"}],$cache}"""
+        )
         login("response-lone-surrogate", """{"response":[{"nid":"login","resCode":"00","t":"\ud800"}],$cache}""")
         login("response-dup-keys", """{"response":[{"nid":"login","resCode":"00","a":1,"a":2,"nid":"login"}],$cache}""")
         login("response-dup-keys-nid-last", """{"response":[{"nid":"login","resCode":"00","nid":"home"}],$cache}""")
@@ -992,25 +1346,53 @@ internal object CaptureCorpusCases {
         login("response-twice-array-then-string", """{"response":[$ok],"response":"x",$cache}""")
         login("response-twice-string-then-array", """{"response":"x","response":[$ok],$cache}""")
         login("response-twice-array-then-null", """{"response":[$ok],"response":null,$cache}""")
-        login("response-twice-success-then-fail", """{"response":[$ok],"response":[{"nid":"login","resCode":"99"}],$cache}""")
+        login(
+            "response-twice-success-then-fail",
+            """{"response":[$ok],"response":[{"nid":"login","resCode":"99"}],$cache}"""
+        )
         login("response-key-escaped", """{"\u0072esponse":[$ok],$cache}""")
         login("response-deep", """{"response":[$ok,{"a":${nest(300)}}],$cache}""")
         login("response-unicode", """{"response":[{"nid":"login","resCode":"00","name":"한글 日本語 😀"}],$cache}""")
-        login("response-large", """{"response":[$ok,""" + (0 until 40).joinToString(",") { "{\"i\":$it,\"s\":\"v$it\"}" } + """],$cache}""")
-        login("unknown-keys-everywhere", """{"a":1,"response":[$ok],"b":[1,{"c":2}],"cache":{"x":1,"replaced":{"userGame":[{"userId":"1"}],"y":[1]},"updated":{$ROWS},"serverTime":5,"z":{}},"d":null}""")
-        login("sections-tables-in-every-section", """{"response":[$ok],"cache":{"replaced":{"userGame":[{"userId":"1"}],"userItem":[{"itemId":1}]},"updated":{"userItem":[{"itemId":2}],"userSvt":[{"svtId":3}]},"deleted":{"userItem":[{"itemId":1}]},"serverTime":1800000000}}""")
+        login(
+            "response-large",
+            """{"response":[$ok,""" + (0 until 40).joinToString(",") { "{\"i\":$it,\"s\":\"v$it\"}" } + """],$cache}"""
+        )
+        login(
+            "unknown-keys-everywhere",
+            """{"a":1,"response":[$ok],"b":[1,{"c":2}],"cache":{"x":1,"replaced":{"userGame":[{"userId":"1"}],"y":[1]},"updated":{$ROWS},"serverTime":5,"z":{}},"d":null}"""
+        )
+        login(
+            "sections-tables-in-every-section",
+            """{"response":[$ok],"cache":{"replaced":{"userGame":[{"userId":"1"}],"userItem":[{"itemId":1}]},"updated":{"userItem":[{"itemId":2}],"userSvt":[{"svtId":3}]},"deleted":{"userItem":[{"itemId":1}]},"serverTime":1800000000}}"""
+        )
 
-        val kinds = listOf("string" to "\"x\"", "array" to "[1]", "empty-array" to "[]", "number" to "5", "true" to "true", "false" to "false",
+        val kinds = listOf(
+            "string" to "\"x\"",
+            "array" to "[1]",
+            "empty-array" to "[]",
+            "number" to "5",
+            "true" to "true",
+            "false" to "false",
             "null" to "null", "empty-string" to "\"\"", "object-ok" to "{}")
         for ((slug, value) in kinds) {
             login("guard-cache-$slug", """{"response":[$ok],"cache":$value}""")
             login("guard-cache-$slug-after", """{"cache":$value,"response":[$ok]}""")
             if (slug !in listOf("string", "array", "number", "true", "null", "object-ok")) continue
             for (section in listOf("replaced", "updated", "deleted")) {
-                login("guard-$section-$slug", """{"response":[$ok],"cache":{"$section":$value,"replaced":{"userGame":[{"userId":"1"}]}}}""")
+                login(
+                    "guard-$section-$slug",
+                    """{"response":[$ok],"cache":{"$section":$value,"replaced":{"userGame":[{"userId":"1"}]}}}"""
+                )
             }
-            for (section in listOf("replaced", "updated", "deleted")) for (table in listOf("otherUserGame", "userFollower", "userRecommendFollower")) {
-                login("guard-$section-${table.lowercase()}-$slug", """{"response":[$ok],"cache":{"$section":{"$table":$value,"userItem":[{"itemId":1}]},"replaced":{"userGame":[{"userId":"1"}]}}}""")
+            for (section in listOf("replaced", "updated", "deleted")) for (table in listOf(
+                "otherUserGame",
+                "userFollower",
+                "userRecommendFollower"
+            )) {
+                login(
+                    "guard-$section-${table.lowercase()}-$slug",
+                    """{"response":[$ok],"cache":{"$section":{"$table":$value,"userItem":[{"itemId":1}]},"replaced":{"userGame":[{"userId":"1"}]}}}"""
+                )
             }
         }
         val own = """"replaced":{"userGame":[{"userId":"1"}]}"""
@@ -1020,9 +1402,18 @@ internal object CaptureCorpusCases {
         login("guard-cache-plain-then-escaped-key", """{"response":[$ok],"cache":{$own},"\u0063ache":"x"}""")
         login("guard-cache-partly-escaped", """{"response":[$ok],"cac\u0068e":[1]}""")
         login("guard-section-escaped-key", """{"response":[$ok],"cache":{"\u0072eplaced":"x","updated":{$ROWS}}}""")
-        login("guard-section-escaped-key-ok", """{"response":[$ok],"cache":{"\u0072eplaced":{"userGame":[{"userId":"1"}]}}}""")
-        login("guard-table-escaped-key", """{"response":[$ok],"cache":{"replaced":{"\u006fherUserGame":"x","userGame":[{"userId":"1"}]}}}""")
-        login("guard-table-escaped-key-array", """{"response":[$ok],"cache":{"updated":{"\u006fherUserGame":[{"a":1}],$ROWS}}}""")
+        login(
+            "guard-section-escaped-key-ok",
+            """{"response":[$ok],"cache":{"\u0072eplaced":{"userGame":[{"userId":"1"}]}}}"""
+        )
+        login(
+            "guard-table-escaped-key",
+            """{"response":[$ok],"cache":{"replaced":{"\u006fherUserGame":"x","userGame":[{"userId":"1"}]}}}"""
+        )
+        login(
+            "guard-table-escaped-key-array",
+            """{"response":[$ok],"cache":{"updated":{"\u006fherUserGame":[{"a":1}],$ROWS}}}"""
+        )
         login("guard-cache-slash-escape-key", """{"response":[$ok],"cache\/":"x","cache":{$own}}""")
         login("guard-cache-colon-spaced", """{"response":[$ok],"cache" : "x","cache":{$own}}""")
         login("guard-cache-newline-colon", "{\"response\":[$ok],\"cache\"\n:\n\"x\"}")
@@ -1037,10 +1428,22 @@ internal object CaptureCorpusCases {
         login("guard-key-65-bytes", """{"response":[$ok],"${"k".repeat(65)}":"x","cache":{$own}}""")
         login("guard-key-long-cache-prefix", """{"response":[$ok],"cache${"x".repeat(70)}":"x","cache":{$own}}""")
         login("guard-key-non-ascii", """{"response":[$ok],"é":"x","cache":{$own}}""")
-        login("guard-cache-wrong-with-rows-after", """{"response":[$ok],"cache":"x","replaced":{"userGame":[{"userId":"1"}]}}""")
-        login("guard-deep-tables-ignored", """{"response":[$ok],"cache":{"updated":{"userItem":[{"a":{"cache":"x"}}]},$own}}""")
-        login("guard-other-table-rows-deep", """{"response":[$ok],"cache":{"updated":{"otherUserGame":[{"a":[[{"b":{"c":"d"}}]]}],$ROWS},$own}}""")
-        login("guard-other-table-after-string", """{"response":[$ok],"cache":{"updated":{"otherUserGame":"x","userFollower":[{"a":1}],$ROWS},$own}}""")
+        login(
+            "guard-cache-wrong-with-rows-after",
+            """{"response":[$ok],"cache":"x","replaced":{"userGame":[{"userId":"1"}]}}"""
+        )
+        login(
+            "guard-deep-tables-ignored",
+            """{"response":[$ok],"cache":{"updated":{"userItem":[{"a":{"cache":"x"}}]},$own}}"""
+        )
+        login(
+            "guard-other-table-rows-deep",
+            """{"response":[$ok],"cache":{"updated":{"otherUserGame":[{"a":[[{"b":{"c":"d"}}]]}],$ROWS},$own}}"""
+        )
+        login(
+            "guard-other-table-after-string",
+            """{"response":[$ok],"cache":{"updated":{"otherUserGame":"x","userFollower":[{"a":1}],$ROWS},$own}}"""
+        )
         login("guard-chunk-boundary-key", """{"response":[$ok],"pad":"${"p".repeat(16380)}","cache":"x"}""")
         login("guard-key-ends-body", """{"response":[$ok],"cache"""")
         login("guard-key-ends-body-colon", """{"response":[$ok],"cache":""")
@@ -1049,57 +1452,136 @@ internal object CaptureCorpusCases {
 
     private fun friendCases(c: Builder) {
         fun friend(name: String, text: String) = c.add("friend-$name", FRIEND, text.toByteArray(Charsets.UTF_8))
-        val own = listOf("userGame", "userItem", "userSvt", "userSvtCollection", "userQuest", "userEquip", "userEvent", "userCommandCode")
-        friend("roster", """{"cache":{"replaced":{"tblFriend":[{"userId":"1","friendId":"2"},{"userId":"2","friendId":"1"}]},"updated":{"otherUserGame":[{"userId":"2","userName":"F"}],"userItem":[{"userId":"1","itemId":1}]},"serverTime":9}}""")
+        val own = listOf(
+            "userGame",
+            "userItem",
+            "userSvt",
+            "userSvtCollection",
+            "userQuest",
+            "userEquip",
+            "userEvent",
+            "userCommandCode"
+        )
+        friend(
+            "roster",
+            """{"cache":{"replaced":{"tblFriend":[{"userId":"1","friendId":"2"},{"userId":"2","friendId":"1"}]},"updated":{"otherUserGame":[{"userId":"2","userName":"F"}],"userItem":[{"userId":"1","itemId":1}]},"serverTime":9}}"""
+        )
         for (section in listOf("replaced", "updated", "deleted")) {
-            friend("tbl-friend-$section", """{"cache":{"$section":{"tblFriend":[{"userId":"1","friendId":"2"},{"friendId":"3","a":[1,{"b":2}]}]}}}""")
-            friend("other-user-game-$section", """{"cache":{"$section":{"otherUserGame":[{"userId":"2","userName":"F"},{"userId":"3"}]}}}""")
+            friend(
+                "tbl-friend-$section",
+                """{"cache":{"$section":{"tblFriend":[{"userId":"1","friendId":"2"},{"friendId":"3","a":[1,{"b":2}]}]}}}"""
+            )
+            friend(
+                "other-user-game-$section",
+                """{"cache":{"$section":{"otherUserGame":[{"userId":"2","userName":"F"},{"userId":"3"}]}}}"""
+            )
             friend("tbl-friend-$section-empty", """{"cache":{"$section":{"tblFriend":[],"otherUserGame":[]}}}""")
             friend("section-$section-only", """{"cache":{"$section":{}}}""")
-            for ((slug, value) in listOf("string" to "\"x\"", "object" to "{\"a\":1}", "number" to "5", "null" to "null", "true" to "true")) {
+            for ((slug, value) in listOf(
+                "string" to "\"x\"",
+                "object" to "{\"a\":1}",
+                "number" to "5",
+                "null" to "null",
+                "true" to "true"
+            )) {
                 friend("tbl-friend-$section-$slug", """{"cache":{"$section":{"tblFriend":$value}}}""")
                 friend("other-user-game-$section-$slug", """{"cache":{"$section":{"otherUserGame":$value}}}""")
                 friend("section-$section-$slug", """{"cache":{"$section":$value}}""")
             }
             for (table in own) {
-                friend("own-$section-${table.lowercase()}", """{"cache":{"$section":{"$table":[{"userId":"7001","a":1},{"userId":"7002"}]}}}""")
+                friend(
+                    "own-$section-${table.lowercase()}",
+                    """{"cache":{"$section":{"$table":[{"userId":"7001","a":1},{"userId":"7002"}]}}}"""
+                )
             }
         }
         val userIds = listOf(
-            "string" to "\"7001\"", "number" to "7001", "number-float" to "70.5", "number-big" to "12345678901234567890123", "null" to "null", "blank" to "\"\"",
-            "spaces" to "\"  \"", "tab" to "\"\\t\"", "true" to "true", "object" to "{\"a\":1}", "array" to "[1]", "literal" to "abc",
-            "escaped" to "\"\\u0037001\"", "long" to "\"${"9".repeat(50)}\"", "surrogate" to "\"\\ud800\"", "padded" to "\" 7001 \"",
+            "string" to "\"7001\"",
+            "number" to "7001",
+            "number-float" to "70.5",
+            "number-big" to "12345678901234567890123",
+            "null" to "null",
+            "blank" to "\"\"",
+            "spaces" to "\"  \"",
+            "tab" to "\"\\t\"",
+            "true" to "true",
+            "object" to "{\"a\":1}",
+            "array" to "[1]",
+            "literal" to "abc",
+            "escaped" to "\"\\u0037001\"",
+            "long" to "\"${"9".repeat(50)}\"",
+            "surrogate" to "\"\\ud800\"",
+            "padded" to "\" 7001 \"",
         )
         for ((slug, value) in userIds) {
-            friend("own-userid-$slug", """{"cache":{"replaced":{"userGame":[{"userId":$value}]},"updated":{"userItem":[{"userId":$value}]}}}""")
+            friend(
+                "own-userid-$slug",
+                """{"cache":{"replaced":{"userGame":[{"userId":$value}]},"updated":{"userItem":[{"userId":$value}]}}}"""
+            )
         }
-        friend("own-userid-duplicated", """{"cache":{"replaced":{"userGame":[{"userId":"7001"},{"userId":"7001"},{"userId":"7002"},{"userId":"7001"}]}}}""")
-        friend("own-userid-duplicated-number-string", """{"cache":{"replaced":{"userGame":[{"userId":7001},{"userId":"7001"}]}}}""")
+        friend(
+            "own-userid-duplicated",
+            """{"cache":{"replaced":{"userGame":[{"userId":"7001"},{"userId":"7001"},{"userId":"7002"},{"userId":"7001"}]}}}"""
+        )
+        friend(
+            "own-userid-duplicated-number-string",
+            """{"cache":{"replaced":{"userGame":[{"userId":7001},{"userId":"7001"}]}}}"""
+        )
         friend("own-userid-key-twice", """{"cache":{"replaced":{"userGame":[{"userId":"1","userId":"2"}]}}}""")
         friend("own-userid-nested-only", """{"cache":{"replaced":{"userGame":[{"a":{"userId":"5"}}]}}}""")
         friend("own-userid-missing", """{"cache":{"replaced":{"userGame":[{"a":1},{}]}}}""")
-        friend("own-rows-not-objects", """{"cache":{"replaced":{"userGame":[1,"x",null,[{"userId":"1"}],true,{"userId":"2"}]}}}""")
+        friend(
+            "own-rows-not-objects",
+            """{"cache":{"replaced":{"userGame":[1,"x",null,[{"userId":"1"}],true,{"userId":"2"}]}}}"""
+        )
         friend("own-rows-empty", """{"cache":{"replaced":{"userGame":[]}}}""")
         friend("own-table-not-array", """{"cache":{"replaced":{"userGame":"x"}}}""")
         friend("own-table-object", """{"cache":{"replaced":{"userGame":{"userId":"1"}}}}""")
         friend("own-table-null", """{"cache":{"replaced":{"userGame":null}}}""")
-        friend("own-table-twice", """{"cache":{"replaced":{"userGame":[{"userId":"1"}],"userGame":[{"userId":"2"}]}}}""")
+        friend(
+            "own-table-twice",
+            """{"cache":{"replaced":{"userGame":[{"userId":"1"}],"userGame":[{"userId":"2"}]}}}"""
+        )
         friend("own-table-twice-wrong-last", """{"cache":{"replaced":{"userGame":[{"userId":"1"}],"userGame":"x"}}}""")
-        friend("own-table-order", """{"cache":{"replaced":{"userItem":[{"userId":"1"}],"userGame":[{"userId":"2"}],"userCommandCode":[{"userId":"3"}]}}}""")
-        friend("own-tables-in-section-order", """{"cache":{"updated":{"userCommandCode":[{"userId":"3"}],"tblFriend":[{"friendId":"1"}],"userGame":[{"userId":"2"}],"otherUserGame":[{"userId":"5"}]}}}""")
-        friend("own-other-tables-ignored", """{"cache":{"updated":{"userShop":[{"id":1}],"userFollower":[{"userId":"1"}],"userRecommendFollower":[{"userId":"2"}]}}}""")
+        friend(
+            "own-table-order",
+            """{"cache":{"replaced":{"userItem":[{"userId":"1"}],"userGame":[{"userId":"2"}],"userCommandCode":[{"userId":"3"}]}}}"""
+        )
+        friend(
+            "own-tables-in-section-order",
+            """{"cache":{"updated":{"userCommandCode":[{"userId":"3"}],"tblFriend":[{"friendId":"1"}],"userGame":[{"userId":"2"}],"otherUserGame":[{"userId":"5"}]}}}"""
+        )
+        friend(
+            "own-other-tables-ignored",
+            """{"cache":{"updated":{"userShop":[{"id":1}],"userFollower":[{"userId":"1"}],"userRecommendFollower":[{"userId":"2"}]}}}"""
+        )
         friend("own-row-deep", """{"cache":{"replaced":{"userGame":[{"userId":"1","a":${nest(100)}}]}}}""")
         friend("own-row-bad-inside", """{"cache":{"replaced":{"userGame":[{"userId":"1","a":[1 2]}]}}}""")
         friend("own-row-literal", """{"cache":{"replaced":{"userGame":[{"userId":"1","a":abc}]}}}""")
-        for ((slug, value) in listOf("number" to "1800000000", "string" to "\"1800000000\"", "null" to "null", "object" to "{\"a\":1}",
-            "array" to "[1]", "true" to "true", "float" to "1.5", "big" to "12345678901234567890123", "literal" to "abc", "empty-string" to "\"\"",
+        for ((slug, value) in listOf(
+            "number" to "1800000000",
+            "string" to "\"1800000000\"",
+            "null" to "null",
+            "object" to "{\"a\":1}",
+            "array" to "[1]",
+            "true" to "true",
+            "float" to "1.5",
+            "big" to "12345678901234567890123",
+            "literal" to "abc",
+            "empty-string" to "\"\"",
             "escaped" to "\"a\\n\\u00e9\"", "exp" to "1E+05", "negative-zero" to "-0")) {
             friend("servertime-$slug", """{"cache":{"replaced":{"tblFriend":[]},"serverTime":$value}}""")
         }
         friend("servertime-missing", """{"cache":{"replaced":{"tblFriend":[]}}}""")
         friend("servertime-twice", """{"cache":{"replaced":{"tblFriend":[]},"serverTime":1,"serverTime":2}}""")
-        friend("servertime-twice-null-last", """{"cache":{"replaced":{"tblFriend":[]},"serverTime":1,"serverTime":null}}""")
-        friend("servertime-twice-object-last", """{"cache":{"replaced":{"tblFriend":[]},"serverTime":1,"serverTime":{"a":1}}}""")
+        friend(
+            "servertime-twice-null-last",
+            """{"cache":{"replaced":{"tblFriend":[]},"serverTime":1,"serverTime":null}}"""
+        )
+        friend(
+            "servertime-twice-object-last",
+            """{"cache":{"replaced":{"tblFriend":[]},"serverTime":1,"serverTime":{"a":1}}}"""
+        )
         friend("servertime-first", """{"cache":{"serverTime":7,"replaced":{"tblFriend":[]}}}""")
         friend("servertime-only", """{"cache":{"serverTime":7}}""")
         friend("cache-string", """{"cache":"x"}""")
@@ -1108,28 +1590,78 @@ internal object CaptureCorpusCases {
         friend("cache-number", """{"cache":5}""")
         friend("cache-missing", """{"a":1}""")
         friend("cache-empty", """{"cache":{}}""")
-        friend("cache-twice", """{"cache":{"replaced":{"tblFriend":[{"friendId":"1"}]}},"cache":{"updated":{"tblFriend":[{"friendId":"2"}]}}}""")
+        friend(
+            "cache-twice",
+            """{"cache":{"replaced":{"tblFriend":[{"friendId":"1"}]}},"cache":{"updated":{"tblFriend":[{"friendId":"2"}]}}}"""
+        )
         friend("cache-twice-string-last", """{"cache":{"replaced":{"tblFriend":[{"friendId":"1"}]}},"cache":"x"}""")
         friend("cache-twice-string-first", """{"cache":"x","cache":{"replaced":{"tblFriend":[{"friendId":"1"}]}}}""")
-        friend("section-twice", """{"cache":{"replaced":{"tblFriend":[{"friendId":"1"}]},"replaced":{"tblFriend":[{"friendId":"2"}]}}}""")
-        friend("section-twice-string-last", """{"cache":{"replaced":{"tblFriend":[{"friendId":"1"}]},"replaced":"x"}}""")
-        friend("section-order", """{"cache":{"deleted":{"tblFriend":[{"friendId":"3"}]},"updated":{"tblFriend":[{"friendId":"2"}]},"replaced":{"tblFriend":[{"friendId":"1"}]}}}""")
+        friend(
+            "section-twice",
+            """{"cache":{"replaced":{"tblFriend":[{"friendId":"1"}]},"replaced":{"tblFriend":[{"friendId":"2"}]}}}"""
+        )
+        friend(
+            "section-twice-string-last",
+            """{"cache":{"replaced":{"tblFriend":[{"friendId":"1"}]},"replaced":"x"}}"""
+        )
+        friend(
+            "section-order",
+            """{"cache":{"deleted":{"tblFriend":[{"friendId":"3"}]},"updated":{"tblFriend":[{"friendId":"2"}]},"replaced":{"tblFriend":[{"friendId":"1"}]}}}"""
+        )
         friend("unknown-top", """{"a":1,"b":[1,2],"cache":{"replaced":{"tblFriend":[]}},"c":{"d":1}}""")
         friend("unknown-cache", """{"cache":{"a":1,"replaced":{"tblFriend":[]},"b":[1,{"c":2}]}}""")
-        friend("unknown-section", """{"cache":{"replaced":{"a":1,"tblFriend":[],"b":[1,{"c":2}],"userShop":[{"id":1}]}}}""")
-        friend("unknown-section-name", """{"cache":{"other":{"tblFriend":[{"friendId":"1"}]},"replaced":{"tblFriend":[]}}}""")
-        friend("unknown-row", """{"cache":{"replaced":{"tblFriend":[{"friendId":"1","x":{"y":[1,2,{"z":null}]},"n":1.50}]}}}""")
-        friend("tbl-friend-rows-not-objects", """{"cache":{"replaced":{"tblFriend":[1,"x",null,[2],{"friendId":"1"}]}}}""")
-        friend("tbl-friend-rows-numbers", """{"cache":{"replaced":{"tblFriend":[{"friendId":1,"n":1.50,"m":12345678901234567890123,"e":1E+05,"z":-0}]}}}""")
-        friend("tbl-friend-rows-escapes", """{"cache":{"replaced":{"tblFriend":[{"name":"\u00e9\n\"\\\/\u0001😀","k\u0041":1}]}}}""")
+        friend(
+            "unknown-section",
+            """{"cache":{"replaced":{"a":1,"tblFriend":[],"b":[1,{"c":2}],"userShop":[{"id":1}]}}}"""
+        )
+        friend(
+            "unknown-section-name",
+            """{"cache":{"other":{"tblFriend":[{"friendId":"1"}]},"replaced":{"tblFriend":[]}}}"""
+        )
+        friend(
+            "unknown-row",
+            """{"cache":{"replaced":{"tblFriend":[{"friendId":"1","x":{"y":[1,2,{"z":null}]},"n":1.50}]}}}"""
+        )
+        friend(
+            "tbl-friend-rows-not-objects",
+            """{"cache":{"replaced":{"tblFriend":[1,"x",null,[2],{"friendId":"1"}]}}}"""
+        )
+        friend(
+            "tbl-friend-rows-numbers",
+            """{"cache":{"replaced":{"tblFriend":[{"friendId":1,"n":1.50,"m":12345678901234567890123,"e":1E+05,"z":-0}]}}}"""
+        )
+        friend(
+            "tbl-friend-rows-escapes",
+            """{"cache":{"replaced":{"tblFriend":[{"name":"\u00e9\n\"\\\/\u0001😀","k\u0041":1}]}}}"""
+        )
         friend("tbl-friend-rows-surrogate", """{"cache":{"replaced":{"tblFriend":[{"name":"\ud800\udc00\ud800"}]}}}""")
         friend("tbl-friend-rows-dup-keys", """{"cache":{"replaced":{"tblFriend":[{"a":1,"b":2,"a":3}]}}}""")
-        friend("tbl-friend-large", """{"cache":{"replaced":{"tblFriend":[""" + (0 until 120).joinToString(",") { "{\"userId\":\"$it\",\"friendId\":\"${it + 1}\"}" } + """]}}}""")
-        friend("tbl-friend-twice", """{"cache":{"replaced":{"tblFriend":[{"friendId":"1"}],"tblFriend":[{"friendId":"2"}]}}}""")
-        friend("other-user-game-rows-deep", """{"cache":{"updated":{"otherUserGame":[{"userId":"1","a":{"b":[1,{"c":2}]}}]}}}""")
-        friend("other-user-game-twice", """{"cache":{"updated":{"otherUserGame":[{"userId":"1"}],"otherUserGame":[{"userId":"2"}]}}}""")
-        friend("other-user-game-replaced-ignored", """{"cache":{"replaced":{"otherUserGame":[{"userId":"1"}],"tblFriend":[]}}}""")
-        friend("response-ignored", """{"response":[{"nid":"friendTop","resCode":"00"}],"cache":{"replaced":{"tblFriend":[]}}}""")
+        friend(
+            "tbl-friend-large",
+            """{"cache":{"replaced":{"tblFriend":[""" + (0 until 120).joinToString(",") {
+                "{\"userId\":\"$it\",\"friendId\":\"${it + 1}\"}"
+            } + """]}}}"""
+        )
+        friend(
+            "tbl-friend-twice",
+            """{"cache":{"replaced":{"tblFriend":[{"friendId":"1"}],"tblFriend":[{"friendId":"2"}]}}}"""
+        )
+        friend(
+            "other-user-game-rows-deep",
+            """{"cache":{"updated":{"otherUserGame":[{"userId":"1","a":{"b":[1,{"c":2}]}}]}}}"""
+        )
+        friend(
+            "other-user-game-twice",
+            """{"cache":{"updated":{"otherUserGame":[{"userId":"1"}],"otherUserGame":[{"userId":"2"}]}}}"""
+        )
+        friend(
+            "other-user-game-replaced-ignored",
+            """{"cache":{"replaced":{"otherUserGame":[{"userId":"1"}],"tblFriend":[]}}}"""
+        )
+        friend(
+            "response-ignored",
+            """{"response":[{"nid":"friendTop","resCode":"00"}],"cache":{"replaced":{"tblFriend":[]}}}"""
+        )
         friend("response-bad-skipped", """{"response":[1 2],"cache":{"replaced":{"tblFriend":[]}}}""")
     }
 
@@ -1137,14 +1669,23 @@ internal object CaptureCorpusCases {
 
     private fun streamingRules(c: Builder) {
         fun spaces(n: Int) = " ".repeat(n)
-        fun packed(name: String, path: String, text: String) = c.add(name, path, rawDeflate(text.toByteArray(Charsets.UTF_8)), "deflate")
+        fun packed(name: String, path: String, text: String) =
+            c.add(name, path, rawDeflate(text.toByteArray(Charsets.UTF_8)), "deflate")
         fun nullAt(prefix: String, at: Int, suffix: String) = prefix + spaces(at - prefix.length) + suffix
 
         val section = """{"cache":{"replaced":"""
         for (back in 0..6) packed("win-friend-section-null-$back", FRIEND, nullAt(section, WINDOW - back, "null}}"))
         val serverTime = """{"cache":{"serverTime":"""
-        for (back in 1..5) packed("win-friend-servertime-null-$back", FRIEND, nullAt(serverTime, WINDOW - back, "null}}"))
-        for (back in 3..5) packed("win-friend-servertime-nullx-$back", FRIEND, nullAt(serverTime, WINDOW - back, "nullx}}"))
+        for (back in 1..5) packed(
+            "win-friend-servertime-null-$back",
+            FRIEND,
+            nullAt(serverTime, WINDOW - back, "null}}")
+        )
+        for (back in 3..5) packed(
+            "win-friend-servertime-nullx-$back",
+            FRIEND,
+            nullAt(serverTime, WINDOW - back, "nullx}}")
+        )
         val cache = """{"cache":"""
         for (back in 1..5) packed("win-login-cache-null-$back", LOGIN, nullAt(cache, WINDOW - back, "null}"))
 
@@ -1155,12 +1696,21 @@ internal object CaptureCorpusCases {
             val comma = WINDOW - left
             val head = """{"unk":""" + spaces(comma - 9) + """1,"cache":{"replaced":"""
             val end = if (left == 128) comma + WINDOW else comma + 7 + WINDOW
-            for (back in -1..6) packed("win-friend-refill-$left-${back + 1}", FRIEND, nullAt(head, end - back, "null}}"))
+            for (back in -1..6) packed(
+                "win-friend-refill-$left-${back + 1}",
+                FRIEND,
+                nullAt(head, end - back, "null}}")
+            )
         }
 
         val hexAt = WINDOW - 3
-        val escaped = """{"unk":"""" + "a".repeat(hexAt - 10) + "\\u0041" + "b".repeat(40) + """","cache":{"replaced":"""
-        for (back in -3..6) packed("win-friend-hex-refill-${back + 3}", FRIEND, nullAt(escaped, hexAt + WINDOW - back, "null}}"))
+        val escaped =
+            """{"unk":"""" + "a".repeat(hexAt - 10) + "\\u0041" + "b".repeat(40) + """","cache":{"replaced":"""
+        for (back in -3..6) packed(
+            "win-friend-hex-refill-${back + 3}",
+            FRIEND,
+            nullAt(escaped, hexAt + WINDOW - back, "null}}")
+        )
 
         val rows = """"cache":{"updated":{"userItem":[{"itemId":1}]}}"""
         val lenient = listOf(
@@ -1180,18 +1730,34 @@ internal object CaptureCorpusCases {
             packed("nest-$name-first-refused", path, text(ok + 1))
         }
         nestPair("login-response", LOGIN, Nesting.LOGIN_RESPONSE) { n -> """{"response":[${nest(n)}]}""" }
-        nestPair("login-servertime", LOGIN, Nesting.LOGIN_SERVER_TIME) { n -> """{"cache":{"serverTime":${nest(n)}}}""" }
-        nestPair("login-discarded-rows", LOGIN, Nesting.LOGIN_DISCARDED_ROWS) { n -> """{"cache":{"updated":{"otherUserGame":[${nest(n)}]}}}""" }
-        nestPair("friend-own-rows", FRIEND, Nesting.FRIEND_OWN_ROWS) { n -> """{"cache":{"replaced":{"userGame":[${nest(n)}]}}}""" }
-        nestPair("friend-validated-rows", FRIEND, Nesting.FRIEND_VALIDATED_ROWS) { n -> """{"cache":{"deleted":{"tblFriend":[${nest(n)}]}}}""" }
+        nestPair("login-servertime", LOGIN, Nesting.LOGIN_SERVER_TIME) { n ->
+            """{"cache":{"serverTime":${nest(n)}}}"""
+        }
+        nestPair("login-discarded-rows", LOGIN, Nesting.LOGIN_DISCARDED_ROWS) { n ->
+            """{"cache":{"updated":{"otherUserGame":[${nest(n)}]}}}"""
+        }
+        nestPair("friend-own-rows", FRIEND, Nesting.FRIEND_OWN_ROWS) { n ->
+            """{"cache":{"replaced":{"userGame":[${nest(n)}]}}}"""
+        }
+        nestPair("friend-validated-rows", FRIEND, Nesting.FRIEND_VALIDATED_ROWS) { n ->
+            """{"cache":{"deleted":{"tblFriend":[${nest(n)}]}}}"""
+        }
 
         c.tri("null-table-value", """{"cache":{"updated":{"userItem":null,"userSvt":[{"svtId":1}]}}}""")
 
         val login = ""","response":[{"nid":"login","resCode":"00"}]}"""
         for (run in listOf(4097, 8193, 20000)) {
-            packed("guard-long-run-$run-kept", LOGIN, """{"cache"""" + spaces(run) + ":" + spaces(3) + """{"updated":{"userItem":[{"a":1}]}}""" + login)
+            packed(
+                "guard-long-run-$run-kept",
+                LOGIN,
+                """{"cache"""" + spaces(run) + ":" + spaces(3) + """{"updated":{"userItem":[{"a":1}]}}""" + login
+            )
             packed("guard-long-run-$run-renamed", LOGIN, """{"cache"""" + spaces(run) + ":1" + login)
-            packed("guard-long-run-$run-section", LOGIN, """{"cache":{"replaced"""" + spaces(run) + """:"x","updated":{"userItem":[]}}""" + login)
+            packed(
+                "guard-long-run-$run-section",
+                LOGIN,
+                """{"cache":{"replaced"""" + spaces(run) + """:"x","updated":{"userItem":[]}}""" + login
+            )
             packed("guard-long-run-$run-colons", LOGIN, """{"cache"""" + spaces(run) + "::{}" + login)
         }
         fun renamedKeys(count: Int) = "{" + "\"cache\":1,".repeat(count) + spaces(16384 - 1 - 10 * count) + """"z":1}"""

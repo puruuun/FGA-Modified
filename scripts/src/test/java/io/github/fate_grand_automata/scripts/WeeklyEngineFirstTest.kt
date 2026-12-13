@@ -71,8 +71,14 @@ internal class FakeWeeklyEngine(
         reads += kind
         val answer = queues[kind]?.removeFirstOrNull() ?: error("no scripted answer for $kind")
         check((answer.field is EngineWeeklyField.Ap) <= (kind == WeeklyCrop.PanelAp || kind == WeeklyCrop.VaultAp))
-        check((answer.field == EngineWeeklyField.Text) <= (kind == WeeklyCrop.Name || kind == WeeklyCrop.Spot || kind == WeeklyCrop.VaultName || kind.isKorean))
-        if (answer.field == EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError) && answer.detail != NOT_GRAY) {
+        check(
+            (answer.field == EngineWeeklyField.Text) <= (kind == WeeklyCrop.Name ||
+                kind == WeeklyCrop.Spot ||
+                kind == WeeklyCrop.VaultName ||
+                kind.isKorean)
+        )
+        if (answer.field == EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError) &&
+            answer.detail != NOT_GRAY) {
             why = reasonAfterEngineError(answer.detail)
         }
         return answer
@@ -81,12 +87,22 @@ internal class FakeWeeklyEngine(
     companion object {
         const val NOT_GRAY = "the weekly crop is not a grayscale image"
 
-        fun ap(ap: Int) = EngineWeekly(EngineWeeklyField.Ap(ap), "$ap", 0.99f, 0.99f, 900.microseconds, 800.microseconds,
+        fun ap(ap: Int) =
+            EngineWeekly(EngineWeeklyField.Ap(ap), "$ap", 0.99f, 0.99f, 900.microseconds, 800.microseconds,
             charConfidences = List("$ap".length) { 0.99f })
 
-        fun text(text: String, confidence: Float = 0.99f, chars: List<Float> = List(text.codePointCount(0, text.length)) { confidence },
+        fun text(
+            text: String,
+            confidence: Float = 0.99f,
+            chars: List<Float> = List(text.codePointCount(0, text.length)) { confidence },
                  candidates: List<List<EngineCandidate>> = candidatesOf(text, chars)) =
-            EngineWeekly(EngineWeeklyField.Text, text, confidence, chars.minOrNull(), 900.microseconds, 800.microseconds,
+            EngineWeekly(
+                EngineWeeklyField.Text,
+                text,
+                confidence,
+                chars.minOrNull(),
+                900.microseconds,
+                800.microseconds,
                 charConfidences = chars, charCandidates = candidates)
 
         fun candidatesOf(text: String, chars: List<Float>): List<List<EngineCandidate>> =
@@ -103,7 +119,13 @@ internal class FakeWeeklyEngine(
                 reason == EngineWeeklyUnknownReason.LowConfidence -> 0.8f
                 else -> 0.95f
             }
-            return EngineWeekly(EngineWeeklyField.Unknown(reason), text, confidence, null, 900.microseconds, 800.microseconds,
+            return EngineWeekly(
+                EngineWeeklyField.Unknown(reason),
+                text,
+                confidence,
+                null,
+                900.microseconds,
+                800.microseconds,
                 charConfidences = if (confidence == null) emptyList() else List(text.length) { confidence })
         }
         fun engineError(detail: String) = EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, detail)
@@ -138,7 +160,8 @@ class WeeklyEngineFirstTest {
         val nameCrop = crop("name", 320, 30)
         val spotCrop = crop("spot", 350, 32)
         init {
-            val mark = mockk<Pattern>(relaxed = true).also { every { it.width } returns 100; every { it.height } returns 80 }
+            val mark =
+                mockk<Pattern>(relaxed = true).also { every { it.width } returns 100; every { it.height } returns 80 }
             every { api.images[Images.FreeQuestLabel, any()] } returns mark
             every { api.prefs.gameServer } returns server
             every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
@@ -175,13 +198,21 @@ class WeeklyEngineFirstTest {
         return reader.readAnchored(GameServer.Kr, f.anchor, krCatalogue, spot) to spot
     }
 
-    private fun krEngine(name: List<EngineWeekly> = emptyList(), spot: List<EngineWeekly> = emptyList(), koreanWhy: String? = null) =
+    private fun krEngine(
+        name: List<EngineWeekly> = emptyList(),
+        spot: List<EngineWeekly> = emptyList(),
+        koreanWhy: String? = null
+    ) =
         FakeWeeklyEngine(mapOf(WeeklyCrop.PanelAp to listOf(FakeWeeklyEngine.ap(19)), WeeklyCrop.KrName to name,
             WeeklyCrop.KrSpot to spot), koreanWhy = koreanWhy)
 
     @Test fun `the engine's AP, name and spot are the panel's`() {
         val f = Fixture()
-        val e = engine(listOf(FakeWeeklyEngine.ap(9)), listOf(FakeWeeklyEngine.text("千手千眼")), listOf(FakeWeeklyEngine.text("未確認座標X-E")))
+        val e = engine(
+            listOf(FakeWeeklyEngine.ap(9)),
+            listOf(FakeWeeklyEngine.text("千手千眼")),
+            listOf(FakeWeeklyEngine.text("未確認座標X-E"))
+        )
         val (panel, spot) = read(f, e)
         assertEquals(9, panel.ap)
         assertEquals("千手千眼", panel.nameText)
@@ -193,19 +224,25 @@ class WeeklyEngineFirstTest {
     @Test fun `every refusal or unmatched text gives no value, and a panel with none is never matched`() {
         for (answers in listOf(
             Triple(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.LowConfidence, "21"),
-                FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank), FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.CropSize)),
+                FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank), FakeWeeklyEngine.refused(
+                    EngineWeeklyUnknownReason.CropSize
+                )),
             Triple(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Format, "2A"),
                 FakeWeeklyEngine.text("見知らぬ城"), FakeWeeklyEngine.text("どこか")),
             Triple(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Range, "0"),
                 FakeWeeklyEngine.text("赦免の城", 0.79f), FakeWeeklyEngine.text("庵", 0.79f)),
         )) {
-            val (panel, spot) = read(Fixture(), engine(listOf(answers.first), listOf(answers.second), listOf(answers.third)))
+            val (panel, spot) =
+                read(Fixture(), engine(listOf(answers.first), listOf(answers.second), listOf(answers.third)))
             assertNull(panel.ap, "$answers")
             assertNull(panel.nameText, "$answers")
             assertNull(spot.text, "$answers")
             for (target in catalogue) {
                 assertNull(QuestPanelMatch.matchBy(panel, target, "庵", 1), target)
-                assertEquals("NameMismatch", QuestPanelMatch.label(QuestPanelMatch.strictVerdict(panel, 21, target, GameServer.Jp.Original)))
+                assertEquals(
+                    "NameMismatch",
+                    QuestPanelMatch.label(QuestPanelMatch.strictVerdict(panel, 21, target, GameServer.Jp.Original))
+                )
             }
         }
     }
@@ -234,7 +271,9 @@ class WeeklyEngineFirstTest {
     @Test fun `KR names and spots the engine does not answer give no value`() {
         for (answers in listOf(
             FakeWeeklyEngine.text("피가 끓어오르는 광연", 0.79f) to FakeWeeklyEngine.text("광장", 0.79f),
-            FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank) to FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.CropSize),
+            FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank) to FakeWeeklyEngine.refused(
+                EngineWeeklyUnknownReason.CropSize
+            ),
             FakeWeeklyEngine.text("없는 이름") to FakeWeeklyEngine.text("어딘가"),
         )) {
             val (panel, spot) = readKr(kr(), krEngine(listOf(answers.first), listOf(answers.second)))
@@ -245,7 +284,10 @@ class WeeklyEngineFirstTest {
     }
 
     @Test fun `without the Korean recogniser KR names and spots are not asked and give no value`() {
-        val e = krEngine(koreanWhy = "the Korean OCR model could not be prepared: FileNotFoundException: ocr/korean-ocr-model.properties")
+        val e = krEngine(
+            koreanWhy =
+                "the Korean OCR model could not be prepared: FileNotFoundException: ocr/korean-ocr-model.properties"
+        )
         val (panel, spot) = readKr(kr(), e)
         assertEquals(19, panel.ap)
         assertNull(panel.nameText)
@@ -258,8 +300,16 @@ class WeeklyEngineFirstTest {
         val why = "the Korean OCR model could not be prepared"
         val e = RunEndingWeeklyEngine(krEngine(koreanWhy = why))
         val f = kr()
-        assertEquals(why, assertFailsWith<EngineUnavailableException> { f.reader(e).readSpot(GameServer.Kr, krSpots) }.reason)
-        assertEquals(why, assertFailsWith<EngineUnavailableException> { f.reader(e).readAnchored(GameServer.Kr, f.anchor, krCatalogue) }.reason)
+        assertEquals(
+            why,
+            assertFailsWith<EngineUnavailableException> { f.reader(e).readSpot(GameServer.Kr, krSpots) }.reason
+        )
+        assertEquals(
+            why,
+            assertFailsWith<EngineUnavailableException> {
+                f.reader(e).readAnchored(GameServer.Kr, f.anchor, krCatalogue)
+            }.reason
+        )
     }
 
     @Test fun `the KR catalogue rule keeps close KR names apart`() {
@@ -267,7 +317,11 @@ class WeeklyEngineFirstTest {
                normalize: (String) -> String = QuestPanelMatch::normalizedName,
                candidates: List<List<EngineCandidate>>? = null): String? {
             val c = chars ?: List(text.codePointCount(0, text.length)) { confidence }
-            return QuestPanelMatch.engineCatalogueMatch(text, confidence, c, candidates ?: FakeWeeklyEngine.candidatesOf(text, c),
+            return QuestPanelMatch.engineCatalogueMatch(
+                text,
+                confidence,
+                c,
+                candidates ?: FakeWeeklyEngine.candidatesOf(text, c),
                 catalogue, normalize, QuestPanelMatch.KR_ENGINE_VARIANTS)?.entry
         }
         assertEquals("꽃의도시", kr("꽃의 도시", 0.95f, krCatalogue))
@@ -295,14 +349,29 @@ class WeeklyEngineFirstTest {
         assertEquals("미확인좌표X-A", kr("<미확인좌표 X-A>", 0.95f, krSpots, normalize = QuestPanelMatch::normalizedSpot))
         val xa = FakeWeeklyEngine.candidatesOf("<미확인좌표 X-A>", List(11) { 0.99f }).toMutableList()
         xa[9] = step('A' to 0.6f, 'B' to 0.38f, null to 0.01f)
-        assertNull(kr("<미확인좌표 X-A>", 0.95f, krSpots, List(11) { if (it == 9) 0.6f else 0.99f }, QuestPanelMatch::normalizedSpot, xa))
+        assertNull(
+            kr(
+                "<미확인좌표 X-A>",
+                0.95f,
+                krSpots,
+                List(11) { if (it == 9) 0.6f else 0.99f },
+                QuestPanelMatch::normalizedSpot,
+                xa
+            )
+        )
         // #812
-        val jura = listOf(step('<' to 0.883848f, null to 0.085485f, '«' to 0.019421f), step('쥐' to 0.873453f, '뛰' to 0.043113f,
+        val jura =
+            listOf(step('<' to 0.883848f, null to 0.085485f, '«' to 0.019421f), step('쥐' to 0.873453f, '뛰' to 0.043113f,
             '뒤' to 0.023718f), step('라' to 0.997579f, '리' to 0.001458f, '락' to 0.000226f))
         val chapter = listOf("쥐라", "리옹", "파리", "광장")
-        assertEquals("쥐라", kr("<쥐라", 0.91829f, chapter, jura.map { it[0].probability }, QuestPanelMatch::normalizedSpot, jura))
+        assertEquals(
+            "쥐라",
+            kr("<쥐라", 0.91829f, chapter, jura.map { it[0].probability }, QuestPanelMatch::normalizedSpot, jura)
+        )
         val weakJura = listOf(jura[0], step('쥐' to 0.80f, '뛰' to 0.06f, '뒤' to 0.04f), jura[2])
-        assertNull(kr("<쥐라", 0.9f, chapter, weakJura.map { it[0].probability }, QuestPanelMatch::normalizedSpot, weakJura))
+        assertNull(
+            kr("<쥐라", 0.9f, chapter, weakJura.map { it[0].probability }, QuestPanelMatch::normalizedSpot, weakJura)
+        )
         assertEquals("서쪽마을", kr("서쪽 마을", 0.99f, krSpots, normalize = QuestPanelMatch::normalizedSpot))
         val variantCatalogue = listOf("絶佳峡谷", "赦免の城")
         val variantChars = List(4) { 0.88f }
@@ -316,10 +385,15 @@ class WeeklyEngineFirstTest {
     @Test fun `no two KR quest names collide after normalization`() {
         val root = File(System.getProperty("fga.referenceImages")!!)
         val json = Json { ignoreUnknownKeys = true }
-        val names = json.parseToJsonElement(File(root, "atlas/weekly-route/KR-quest-names.json").readText()).jsonArray.map { it.jsonPrimitive.content }
+        val names = json.parseToJsonElement(
+            File(root, "atlas/weekly-route/KR-quest-names.json").readText()
+        ).jsonArray.map { it.jsonPrimitive.content }
         assertTrue(names.size >= 280, "${names.size} KR names")
         val normalized = names.map(QuestPanelMatch::normalizedName).distinct()
-        assertEquals(normalized.size, normalized.map { QuestPanelMatch.engineFold(it, QuestPanelMatch.KR_ENGINE_VARIANTS) }.distinct().size)
+        assertEquals(
+            normalized.size,
+            normalized.map { QuestPanelMatch.engineFold(it, QuestPanelMatch.KR_ENGINE_VARIANTS) }.distinct().size
+        )
         assertTrue("피가끓어오르는광연" in normalized)
     }
 
@@ -327,9 +401,13 @@ class WeeklyEngineFirstTest {
         val reader = mockk<QuestPanelReader>(relaxed = true)
         val diagnostics = mockk<io.github.fate_grand_automata.scripts.weekly.IWeeklyPanelDiagnostics>(relaxed = true)
         every { diagnostics.flushMapLog() } throws IllegalStateException("disk full")
-        val driver = io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver(mockk(relaxed = true), mockk(relaxed = true),
+        val driver = io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver(
+            mockk(relaxed = true),
+            mockk(relaxed = true),
             mockk(relaxed = true), reader, mockk(relaxed = true), mockk(relaxed = true),
-            io.github.fate_grand_automata.scripts.models.battle.BattleState(), mockk(relaxed = true), mockk(relaxed = true),
+            io.github.fate_grand_automata.scripts.models.battle.BattleState(), mockk(relaxed = true), mockk(
+                relaxed = true
+            ),
             diagnostics, mockk(relaxed = true))
         kotlin.test.assertFailsWith<IllegalStateException> { driver.close() }
         verify(exactly = 1) { reader.endRoute() }
@@ -342,7 +420,8 @@ class WeeklyEngineFirstTest {
     }
 
     @Test fun `a weak engine name gives no name, and its text stays in the reading for the log`() {
-        val (panel, _) = read(Fixture(), engine(listOf(FakeWeeklyEngine.ap(21)), listOf(FakeWeeklyEngine.text("千手千眼", 0.5f)),
+        val (panel, _) =
+            read(Fixture(), engine(listOf(FakeWeeklyEngine.ap(21)), listOf(FakeWeeklyEngine.text("千手千眼", 0.5f)),
             listOf(FakeWeeklyEngine.text("庵"))))
         assertNull(panel.nameText)
         assertEquals(listOf(OcrText("千手千眼", 50)), panel.rawNames)
@@ -361,9 +440,17 @@ class WeeklyEngineFirstTest {
         matched(text, confidence, catalogue, normalize, chars, candidates)?.entry
 
     private fun step(own: Pair<Char, Float>, vararg rest: Pair<Char?, Float>) =
-        listOf(EngineCandidate(own.first.code, own.second)) + rest.map { (c, p) -> EngineCandidate(c?.code ?: EngineCandidate.BLANK, p) }
+        listOf(EngineCandidate(own.first.code, own.second)) + rest.map { (c, p) ->
+            EngineCandidate(c?.code ?: EngineCandidate.BLANK, p)
+        }
 
-    private fun candidates(text: String, confidence: Float, vararg at: Pair<Int, List<EngineCandidate>>): Pair<List<Float>, List<List<EngineCandidate>>> {
+    private fun candidates(
+        text: String,
+        confidence: Float,
+        vararg at: Pair<Int,
+        List<EngineCandidate>>
+    ): Pair<List<Float>,
+    List<List<EngineCandidate>>> {
         val replaced = at.toMap()
         val base = FakeWeeklyEngine.candidatesOf(text, List(text.length) { confidence })
         val steps = base.indices.map { replaced[it] ?: base[it] }
@@ -373,18 +460,41 @@ class WeeklyEngineFirstTest {
     // #849
     private val jeonjeonChars = listOf(0.99962807f, 0.9993819f, 0.52737266f, 0.78155094f)
     private val jeonjeonSteps = listOf(
-        listOf(EngineCandidate(51204, 0.99962807f), EngineCandidate(51200, 1.1063395E-4f), EngineCandidate(51652, 6.8525165E-5f)),
-        listOf(EngineCandidate(51204, 0.9993819f), EngineCandidate(51652, 1.5077612E-4f), EngineCandidate(51312, 9.469123E-5f)),
-        listOf(EngineCandidate(44557, 0.52737266f), EngineCandidate(44552, 0.45700052f), EngineCandidate(44277, 0.006670086f)),
-        listOf(EngineCandidate(44552, 0.78155094f), EngineCandidate(44557, 0.16718182f), EngineCandidate(44277, 0.045790836f)),
+        listOf(
+            EngineCandidate(51204, 0.99962807f),
+            EngineCandidate(51200, 1.1063395E-4f),
+            EngineCandidate(51652, 6.8525165E-5f)
+        ),
+        listOf(
+            EngineCandidate(51204, 0.9993819f),
+            EngineCandidate(51652, 1.5077612E-4f),
+            EngineCandidate(51312, 9.469123E-5f)
+        ),
+        listOf(
+            EngineCandidate(44557, 0.52737266f),
+            EngineCandidate(44552, 0.45700052f),
+            EngineCandidate(44277, 0.006670086f)
+        ),
+        listOf(
+            EngineCandidate(44552, 0.78155094f),
+            EngineCandidate(44557, 0.16718182f),
+            EngineCandidate(44277, 0.045790836f)
+        ),
     )
 
     @Test fun `the edit floor 0 point 80 takes the real read that 0 point 90 refused, and keeps its other refusals`() {
         val names = krCatalogue + "전전긍긍"
-        fun read(text: String, chars: List<Float>, catalogue: Collection<String> = names): QuestPanelMatch.EngineCatalogueMatch? =
+        fun read(
+            text: String,
+            chars: List<Float>,
+            catalogue: Collection<String> = names
+        ): QuestPanelMatch.EngineCatalogueMatch? =
             QuestPanelMatch.engineCatalogueMatch(text, chars.average().toFloat(), chars, jeonjeonSteps, catalogue,
                 QuestPanelMatch::normalizedName, QuestPanelMatch.KR_ENGINE_VARIANTS)
-        assertEquals(QuestPanelMatch.EngineCatalogueMatch("전전긍긍", QuestPanelMatch.EngineRule.Edit), read("전전긍금", jeonjeonChars))
+        assertEquals(
+            QuestPanelMatch.EngineCatalogueMatch("전전긍긍", QuestPanelMatch.EngineRule.Edit),
+            read("전전긍금", jeonjeonChars)
+        )
         assertNull(read("전전긍금", listOf(0.99962807f, 0.9993819f, 0.4f, 0.76f)))
         assertNull(read("전전긍금", jeonjeonChars, names + "전진긍극"))
         assertEquals("전전긍긍", read("전전긍금", jeonjeonChars, names + "전진긍극해")?.entry)
@@ -412,7 +522,10 @@ class WeeklyEngineFirstTest {
         assertEquals("마수의둥지", match(name, 0.89732f, listOf("마수의둥지", "검은삼나무숲", "고요한숲"), chars = nameChars))
         val ribbon = "<검은삼나무숲"
         val ribbonChars = listOf(0.53349626f, 0.9853871f, 0.98425424f, 0.7788888f, 0.97452843f, 0.9921258f, 0.28044412f)
-        assertEquals("검은삼나무숲", match(ribbon, 0.78988f, listOf("검은삼나무숲", "고요한숲"), QuestPanelMatch::normalizedSpot, ribbonChars))
+        assertEquals(
+            "검은삼나무숲",
+            match(ribbon, 0.78988f, listOf("검은삼나무숲", "고요한숲"), QuestPanelMatch::normalizedSpot, ribbonChars)
+        )
         assertEquals("赦免の城", match("<赦免の城>", 0.767f, catalogue, QuestPanelMatch::normalizedSpot,
             listOf(0.5f, 0.9f, 0.9f, 0.9f, 0.9f, 0.5f)))
         assertNull(match("<赦免の城>", 0.85f, catalogue, QuestPanelMatch::normalizedSpot,
@@ -434,10 +547,21 @@ class WeeklyEngineFirstTest {
         // #841
         val pair = listOf("해적선", "해적섬")
         val (weakChars, weakSteps) = candidates("해적섬", 0.99f, 2 to step('섬' to 0.60f, '선' to 0.35f, '샘' to 0.02f))
-        assertNull(match("<해적섬", 0.80f, pair, QuestPanelMatch::normalizedSpot, listOf(0.3f) + weakChars, listOf(step('<' to 0.3f, null to 0.3f)) + weakSteps))
+        assertNull(
+            match(
+                "<해적섬",
+                0.80f,
+                pair,
+                QuestPanelMatch::normalizedSpot,
+                listOf(0.3f) + weakChars,
+                listOf(step('<' to 0.3f, null to 0.3f)) + weakSteps
+            )
+        )
         // #841
         val real = listOf(0.7523f, 0.9932f, 0.9763f, 0.976f)
-        val realSteps = listOf(step('<' to 0.7523f, null to 0.1513f, '«' to 0.0783f), step('해' to 0.9932f, 'H' to 0.0031f, '행' to 0.0011f),
+        val realSteps = listOf(
+            step('<' to 0.7523f, null to 0.1513f, '«' to 0.0783f),
+            step('해' to 0.9932f, 'H' to 0.0031f, '행' to 0.0011f),
             step('적' to 0.9763f, '직' to 0.0044f, null to 0.0041f), step('선' to 0.976f, '신' to 0.0136f, '션' to 0.0033f))
         assertEquals("해적선", match("<해적선", 0.92446f, pair, QuestPanelMatch::normalizedSpot, real, realSteps))
     }
@@ -483,7 +607,10 @@ class WeeklyEngineFirstTest {
         val twoSteps = listOf(step('梟' to 0.99f, '泉' to 0.009f)) + steps.drop(1)
         assertNull(match("梟の村", 0.99f, village, chars = twoSteps.map { it[0].probability }, candidates = twoSteps))
         val threeSteps = listOf(step('梟' to 0.99f, '泉' to 0.009f, '枭' to 0.001f)) + steps.drop(1)
-        assertEquals("梟の村", match("梟の村", 0.99f, village, chars = threeSteps.map { it[0].probability }, candidates = threeSteps))
+        assertEquals(
+            "梟の村",
+            match("梟の村", 0.99f, village, chars = threeSteps.map { it[0].probability }, candidates = threeSteps)
+        )
         assertEquals("赦免の城", match("赦免の城", 0.99f, catalogue, chars = emptyList(), candidates = emptyList()))
     }
 
@@ -531,10 +658,22 @@ class WeeklyEngineFirstTest {
         assertEquals(setOf(1, 2), QuestPanelMatch.differingPositions("花の都", "花都京"))
         assertEquals(mapOf(0 to setOf<Char?>('壁')), QuestPanelMatch.separatingRivals("梟の村", "壁の村"))
         assertEquals(mapOf(4 to setOf<Char?>(null)), QuestPanelMatch.separatingRivals("テリトリー", "テリトリ"))
-        assertEquals(mapOf(0 to setOf<Char?>(null), 1 to setOf<Char?>(null)), QuestPanelMatch.separatingRivals("aab", "ab"))
-        assertEquals(mapOf(1 to setOf<Char?>(null, '都'), 2 to setOf<Char?>('京')), QuestPanelMatch.separatingRivals("花の都", "花都京"))
-        assertEquals(mapOf(0 to setOf<Char?>(null, 'b'), 1 to setOf<Char?>(null, 'a')), QuestPanelMatch.separatingRivals("ab", "ba"))
-        assertEquals(mapOf(0 to setOf<Char?>('村'), 2 to setOf<Char?>('梟')), QuestPanelMatch.separatingRivals("梟の村", "村の梟"))
+        assertEquals(
+            mapOf(0 to setOf<Char?>(null), 1 to setOf<Char?>(null)),
+            QuestPanelMatch.separatingRivals("aab", "ab")
+        )
+        assertEquals(
+            mapOf(1 to setOf<Char?>(null, '都'), 2 to setOf<Char?>('京')),
+            QuestPanelMatch.separatingRivals("花の都", "花都京")
+        )
+        assertEquals(
+            mapOf(0 to setOf<Char?>(null, 'b'), 1 to setOf<Char?>(null, 'a')),
+            QuestPanelMatch.separatingRivals("ab", "ba")
+        )
+        assertEquals(
+            mapOf(0 to setOf<Char?>('村'), 2 to setOf<Char?>('梟')),
+            QuestPanelMatch.separatingRivals("梟の村", "村の梟")
+        )
     }
 
     @Test fun `a text that spells an entry outside a spot's scope stays that entry and is a mismatch`() {
@@ -545,7 +684,10 @@ class WeeklyEngineFirstTest {
         val panel = reader.readAnchored(GameServer.Jp.Original, f.anchor, whole, null, scope)
         assertEquals("梟の村", panel.nameText)
         assertNull(QuestPanelMatch.matchBy(panel, "壁の村", "", 2))
-        assertEquals("NameMismatch", QuestPanelMatch.label(QuestPanelMatch.strictVerdict(panel, 21, "壁の村", GameServer.Jp.Original)))
+        assertEquals(
+            "NameMismatch",
+            QuestPanelMatch.label(QuestPanelMatch.strictVerdict(panel, 21, "壁の村", GameServer.Jp.Original))
+        )
         assertNull(match("花の", 0.99f, listOf("花の都", "赦免の城", "雨の都")))
     }
 
@@ -586,7 +728,8 @@ class WeeklyEngineFirstTest {
         assertNull(match("第II", 0.99f, numerals, chars = c3, candidates = s3))
         val wide = "𠮷の村"
         val chars = List(wide.codePointCount(0, wide.length)) { 0.99f }
-        val steps = wide.codePoints().toArray().map { listOf(EngineCandidate(it, 0.99f), EngineCandidate(EngineCandidate.BLANK, 0.005f),
+        val steps = wide.codePoints().toArray().map {
+            listOf(EngineCandidate(it, 0.99f), EngineCandidate(EngineCandidate.BLANK, 0.005f),
             EngineCandidate('〇'.code, 0.004f)) }
         assertNull(match(wide, 0.99f, listOf("𠮷の村", "吉の村", "森"), chars = chars, candidates = steps))
     }
@@ -608,19 +751,33 @@ class WeeklyEngineFirstTest {
         val listed = candidates("未確認座標X-A", 0.99f, 7 to step('A' to 0.80f, 'Ａ' to 0.05f, 'B' to 0.03f))
         assertNull(match("未確認座標X-A", 0.97f, xs, QuestPanelMatch::normalizedSpot, listed.first, listed.second))
         val whole = candidates("未確認座標X-A", 0.99f, 7 to step('A' to 0.90f, 'Ａ' to 0.06f, null to 0.04f))
-        assertEquals("未確認座標X-A", match("未確認座標X-A", 0.97f, xs, QuestPanelMatch::normalizedSpot, whole.first, whole.second))
+        assertEquals(
+            "未確認座標X-A",
+            match("未確認座標X-A", 0.97f, xs, QuestPanelMatch::normalizedSpot, whole.first, whole.second)
+        )
     }
 
     @Test fun `nothing emitted is the blank or any class the normalization removes`() {
         val chapter = listOf("西の村", "西の村跡", "東の村", "隠れ村", "アトラス院")
         for (removed in listOf(' '.code, 0x3000, '.'.code)) {
             val steps = FakeWeeklyEngine.candidatesOf("西の村跡", List(4) { 0.99f }).toMutableList()
-            steps[3] = listOf(EngineCandidate('跡'.code, 0.80f), EngineCandidate(removed, 0.18f), EngineCandidate(EngineCandidate.BLANK, 0.01f))
-            assertNull(match("西の村跡", 0.94f, chapter, QuestPanelMatch::normalizedSpot, steps.map { it[0].probability }, steps), "$removed")
+            steps[3] = listOf(
+                EngineCandidate('跡'.code, 0.80f),
+                EngineCandidate(removed, 0.18f),
+                EngineCandidate(EngineCandidate.BLANK, 0.01f)
+            )
+            assertNull(
+                match("西の村跡", 0.94f, chapter, QuestPanelMatch::normalizedSpot, steps.map { it[0].probability }, steps),
+                "$removed"
+            )
         }
         val steps = FakeWeeklyEngine.candidatesOf("西の村跡", List(4) { 0.99f }).toMutableList()
-        steps[3] = listOf(EngineCandidate('跡'.code, 0.97f), EngineCandidate('路'.code, 0.02f), EngineCandidate(' '.code, 0.01f))
-        assertEquals("西の村跡", match("西の村跡", 0.99f, chapter, QuestPanelMatch::normalizedSpot, steps.map { it[0].probability }, steps))
+        steps[3] =
+            listOf(EngineCandidate('跡'.code, 0.97f), EngineCandidate('路'.code, 0.02f), EngineCandidate(' '.code, 0.01f))
+        assertEquals(
+            "西の村跡",
+            match("西の村跡", 0.99f, chapter, QuestPanelMatch::normalizedSpot, steps.map { it[0].probability }, steps)
+        )
     }
 
     @Test fun `a neighbour that can be read in several ways counts every way`() {
@@ -665,11 +822,26 @@ class WeeklyEngineFirstTest {
 
     @Test fun `every position holds on its own as well as jointly`() {
         val two = listOf("花の都", "雨の京", "赦免の城")
-        val a = candidates("花の都", 0.99f, 0 to step('花' to 0.95f, '雨' to 0.04f, null to 0.01f), 2 to step('都' to 0.51f, '京' to 0.48f, null to 0.01f))
+        val a = candidates(
+            "花の都",
+            0.99f,
+            0 to step('花' to 0.95f, '雨' to 0.04f, null to 0.01f),
+            2 to step('都' to 0.51f, '京' to 0.48f, null to 0.01f)
+        )
         assertNull(match("花の都", 0.95f, two, chars = a.first, candidates = a.second))
-        val b = candidates("花の都", 0.99f, 0 to step('花' to 0.82f, '雨' to 0.18f, '〇' to 0.0f), 2 to step('都' to 0.82f, '京' to 0.18f, '〇' to 0.0f))
+        val b = candidates(
+            "花の都",
+            0.99f,
+            0 to step('花' to 0.82f, '雨' to 0.18f, '〇' to 0.0f),
+            2 to step('都' to 0.82f, '京' to 0.18f, '〇' to 0.0f)
+        )
         assertNull(match("花の都", 0.95f, two, chars = b.first, candidates = b.second))
-        val c = candidates("花の都", 0.99f, 0 to step('花' to 0.96f, '雨' to 0.04f, '〇' to 0.0f), 2 to step('都' to 0.96f, '京' to 0.04f, '〇' to 0.0f))
+        val c = candidates(
+            "花の都",
+            0.99f,
+            0 to step('花' to 0.96f, '雨' to 0.04f, '〇' to 0.0f),
+            2 to step('都' to 0.96f, '京' to 0.04f, '〇' to 0.0f)
+        )
         assertEquals("花の都", match("花の都", 0.95f, two, chars = c.first, candidates = c.second))
     }
 
@@ -692,19 +864,25 @@ class WeeklyEngineFirstTest {
         assertEquals("涙の河", match("淚の河", 0.95f, listOf("涙の河", "森"), QuestPanelMatch::normalizedSpot))
         assertEquals("隠れ村", match("隱れ村", 0.95f, listOf("隠れ村", "森"), QuestPanelMatch::normalizedSpot))
         assertEquals("古戦場", match("古戰場", 0.95f, listOf("古戦場", "赦免の城")))
-        assertEquals(mapOf('絕' to '絶', '穰' to '穣', '獸' to '獣', '淚' to '涙', '隱' to '隠', '戰' to '戦'), QuestPanelMatch.ENGINE_VARIANTS)
+        assertEquals(
+            mapOf('絕' to '絶', '穰' to '穣', '獸' to '獣', '淚' to '涙', '隱' to '隠', '戰' to '戦'),
+            QuestPanelMatch.ENGINE_VARIANTS
+        )
     }
 
     @Test fun `no two JP quest or spot names fold onto the same spelling`() {
         val root = File(System.getProperty("fga.referenceImages")!!)
         val json = Json { ignoreUnknownKeys = true }
-        val names = json.parseToJsonElement(File(root, "atlas/weekly-route/JP-quest-names.json").readText()).jsonArray.map { it.jsonPrimitive.content }
+        val names = json.parseToJsonElement(
+            File(root, "atlas/weekly-route/JP-quest-names.json").readText()
+        ).jsonArray.map { it.jsonPrimitive.content }
         assertEquals(302, names.size)
         val spots = mutableSetOf<String>()
         fun collect(e: JsonElement) {
             when (e) {
                 is JsonObject -> e.forEach { (key, value) ->
-                    if (key == "spotNames") spots += value.jsonArray.map { it.jsonPrimitive.content } else collect(value)
+                    if (key == "spotNames") spots +=
+                        value.jsonArray.map { it.jsonPrimitive.content } else collect(value)
                 }
                 is JsonArray -> e.forEach(::collect)
                 else -> Unit
@@ -712,7 +890,10 @@ class WeeklyEngineFirstTest {
         }
         collect(json.parseToJsonElement(File(root, "cases/weeklyRoute.json").readText()))
         assertTrue(spots.size >= 30, "${spots.size} spot names")
-        for ((list, normalize) in listOf(names to QuestPanelMatch::normalizedName, spots to QuestPanelMatch::normalizedSpot)) {
+        for ((list, normalize) in listOf(
+            names to QuestPanelMatch::normalizedName,
+            spots to QuestPanelMatch::normalizedSpot
+        )) {
             val normalized = list.map(normalize).distinct()
             assertEquals(normalized.size, normalized.map(QuestPanelMatch::engineFold).distinct().size)
         }
@@ -721,16 +902,37 @@ class WeeklyEngineFirstTest {
     @Test fun `a panel matches by its name or its ribbon only, never by a picture`() {
         val driver = io.github.fate_grand_automata.scripts.modules.WeeklyRouteDriver
         fun quest(id: Int, name: String, spot: String, ap: Int, free: Int) =
-            io.github.fate_grand_automata.scripts.weekly.RouteQuest(id, 303, 303, "", spot, name, ap, "free", "repeatLast", spotFreeQuests = free)
+            io.github.fate_grand_automata.scripts.weekly.RouteQuest(
+                id,
+                303,
+                303,
+                "",
+                spot,
+                name,
+                ap,
+                "free",
+                "repeatLast",
+                spotFreeQuests = free
+            )
         val senju = quest(93020303, "千手千眼", "庵", 21, 1)
         val others = listOf(quest(93020305, "合戦場", "合戦場", 21, 1), quest(93000709, "豊穣祈願", "豊かな海", 9, 2),
             quest(93031004, "涙の河", "涙の河", 40, 1))
         val panels = listOf(QuestPanel(true, 21, null, null), QuestPanel(true, null, null, null),
             QuestPanel(true, 21, 4.0, 73, spotText = "庵"), QuestPanel(true, 20, 4.0, 73, nameText = "千手千眼"),
             QuestPanel(false, 21, 4.0, 73, nameText = "千手千眼"), QuestPanel(true, 40, 3.0, 55, nameText = "涙の河"),
-            QuestPanel(true, 9, 4.0, 73, nameText = "豊穣祈願", nameBySpot = true), QuestPanel(true, 21, 4.0, 73, nameText = "戦戦恐恐"))
+            QuestPanel(true, 9, 4.0, 73, nameText = "豊穣祈願", nameBySpot = true), QuestPanel(
+                true,
+                21,
+                4.0,
+                73,
+                nameText = "戦戦恐恐"
+            ))
         for (q in others + senju) for (panel in panels) {
-            assertEquals(QuestPanelMatch.matchBy(panel, q.name, q.spot, q.spotFreeQuests), driver.panelMatchBy(panel, q), "${q.id} $panel")
+            assertEquals(
+                QuestPanelMatch.matchBy(panel, q.name, q.spot, q.spotFreeQuests),
+                driver.panelMatchBy(panel, q),
+                "${q.id} $panel"
+            )
         }
         assertNull(driver.panelMatchBy(QuestPanel(true, 21, 4.0, 73), senju))
         assertEquals("quest-name", driver.panelMatchBy(QuestPanel(true, 20, 4.0, 73, nameText = "千手千眼"), senju))
@@ -743,7 +945,11 @@ class WeeklyEngineFirstTest {
             read(f, e, server)
             assertEquals(listOf(WeeklyCrop.PanelAp), e.reads, "$server")
         }
-        val e = engine(listOf(FakeWeeklyEngine.ap(21)), listOf(FakeWeeklyEngine.text("赦免の城")), listOf(FakeWeeklyEngine.text("庵")))
+        val e = engine(
+            listOf(FakeWeeklyEngine.ap(21)),
+            listOf(FakeWeeklyEngine.text("赦免の城")),
+            listOf(FakeWeeklyEngine.text("庵"))
+        )
         read(Fixture(GameServer.Jp.BetterFGO), e, GameServer.Jp.BetterFGO)
         assertEquals(listOf(WeeklyCrop.Spot, WeeklyCrop.PanelAp, WeeklyCrop.Name), e.reads)
     }
@@ -764,14 +970,18 @@ class WeeklyEngineFirstTest {
         assertNull(reader.readAnchored(GameServer.Jp.Original, f.anchor, catalogue).nameText)
         assertEquals(listOf(WeeklyCrop.PanelAp), e.reads)
         val ended = engine(listOf(FakeWeeklyEngine.engineError("panic: boom")))
-        assertFailsWith<EngineUnavailableException> { f.reader(RunEndingWeeklyEngine(ended)).readAnchored(GameServer.Jp.Original, f.anchor, catalogue) }
+        assertFailsWith<EngineUnavailableException> {
+            f.reader(RunEndingWeeklyEngine(ended)).readAnchored(GameServer.Jp.Original, f.anchor, catalogue)
+        }
     }
 
     private class VaultFixture(server: GameServer = GameServer.Jp.Original) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val loc = mockk<WeeklyRouteLocations>(relaxed = true)
         val anchor = WeeklyVaultAnchor(Location(400, 400))
-        val apCrop = mockk<Pattern>(relaxed = true, name = "vaultAp").also { every { it.width } returns 35; every { it.height } returns 30 }
+        val apCrop = mockk<Pattern>(relaxed = true, name = "vaultAp").also {
+            every { it.width } returns 35; every { it.height } returns 30
+        }
         val nameBand = mockk<Pattern>(relaxed = true, name = "vaultName").also {
             every { it.width } returns 330; every { it.height } returns 28
             every { it.grayPixels() } returns null
@@ -784,16 +994,22 @@ class WeeklyEngineFirstTest {
             every { api.useColor<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
             every { loc.scriptArea } returns Region(0, 0, 2560, 1440)
             every { loc.listArea } returns Region(100, 200, 1500, 1140)
-            every { with(api) { loc.listArea.findAll(any(), any()) } } returns listOf(io.github.lib_automata.Match(Region(400, 400, 40, 40), 0.95))
+            every { with(api) { loc.listArea.findAll(any(), any()) } } returns listOf(
+                io.github.lib_automata.Match(Region(400, 400, 40, 40), 0.95)
+            )
             every { with(api) { anchor.ap.getPattern(any()) } } returns apCrop
             every { with(api) { anchor.name.getPattern(any()) } } returns nameBand
         }
 
-        fun reader(engine: WeeklyEngine, exitManager: io.github.lib_automata.ExitManager = io.github.lib_automata.ExitManager()) =
+        fun reader(
+            engine: WeeklyEngine,
+            exitManager: io.github.lib_automata.ExitManager = io.github.lib_automata.ExitManager()
+        ) =
             WeeklyVaultReader(api, loc, exitManager, engine = engine)
     }
 
-    @Test fun `the vault AP and name are the engine's, a refusal leaves them empty, and a gone engine ends the route`() {
+    @Test
+    fun `the vault AP and name are the engine's, a refusal leaves them empty, and a gone engine ends the route`() {
         val f = VaultFixture()
         val e = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(40)),
             WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.text("宝物庫の扉を開け 極級", 0.97f))))
@@ -802,7 +1018,8 @@ class WeeklyEngineFirstTest {
         assertEquals("宝物庫の扉を開け 極級", panel.name)
         assertEquals(listOf(OcrText("宝物庫の扉を開け 極級", 97)), panel.rawNames)
         assertEquals(listOf(WeeklyCrop.VaultName, WeeklyCrop.VaultAp), e.reads)
-        val refused = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.LowConfidence, "40")),
+        val refused = FakeWeeklyEngine(
+            mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.LowConfidence, "40")),
             WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank))))
         val none = f.reader(refused).read().single()
         assertNull(none.ap)
@@ -816,8 +1033,11 @@ class WeeklyEngineFirstTest {
     @Test fun `the vault is accepted by colour whatever the engine read`() {
         val f = VaultFixture()
         val yellow = io.github.lib_automata.MeanColor(255.0, 190.0, 0.0)
-        every { with(f.api) { f.anchor.color.getPattern(any()) } } returns mockk<Pattern>(relaxed = true).also { every { it.meanColor() } returns yellow }
-        val refused = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank)),
+        every { with(f.api) { f.anchor.color.getPattern(any()) } } returns mockk<Pattern>(relaxed = true).also {
+            every { it.meanColor() } returns yellow
+        }
+        val refused = FakeWeeklyEngine(
+            mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank)),
             WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank))))
         assertTrue(f.reader(refused).read().single().accepted)
     }
@@ -833,16 +1053,29 @@ class WeeklyEngineFirstTest {
     @Test fun `a failed Korean recogniser leaves a KR vault without a name, and its AP and colour acceptance go on`() {
         val f = VaultFixture(GameServer.Kr)
         val yellow = io.github.lib_automata.MeanColor(255.0, 190.0, 0.0)
-        every { with(f.api) { f.anchor.color.getPattern(any()) } } returns mockk<Pattern>(relaxed = true).also { every { it.meanColor() } returns yellow }
+        every { with(f.api) { f.anchor.color.getPattern(any()) } } returns mockk<Pattern>(relaxed = true).also {
+            every { it.meanColor() } returns yellow
+        }
         val why = "the Korean OCR model could not be prepared"
         val diagnostics = Recorder()
         val recorder = WeeklyEngineRecorder(f.api, diagnostics)
-        val e = RunEndingWeeklyEngine(FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))), koreanWhy = why))
-        val panel = WeeklyVaultReader(f.api, f.loc, io.github.lib_automata.ExitManager(), engine = e, recorder = recorder).read().single()
+        val e = RunEndingWeeklyEngine(
+            FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))), koreanWhy = why)
+        )
+        val panel = WeeklyVaultReader(
+            f.api,
+            f.loc,
+            io.github.lib_automata.ExitManager(),
+            engine = e,
+            recorder = recorder
+        ).read().single()
         assertNull(panel.name)
         assertEquals(10, panel.ap)
         assertTrue(panel.accepted)
-        assertEquals(listOf("weekly-engine/1-KrVaultName", "weekly-engine/2-VaultAp"), diagnostics.records.map { it.first })
+        assertEquals(
+            listOf("weekly-engine/1-KrVaultName", "weekly-engine/2-VaultAp"),
+            diagnostics.records.map { it.first }
+        )
         assertTrue(why in diagnostics.records[0].third)
     }
 
@@ -858,12 +1091,22 @@ class WeeklyEngineFirstTest {
         val f = VaultFixture()
         val diagnostics = Recorder()
         val recorder = WeeklyEngineRecorder(f.api, diagnostics)
-        val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank)),
+        val fake = FakeWeeklyEngine(
+            mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.refused(EngineWeeklyUnknownReason.Blank)),
             WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.engineError("panic: boom"))))
         assertFailsWith<EngineUnavailableException> {
-            WeeklyVaultReader(f.api, f.loc, io.github.lib_automata.ExitManager(), engine = RunEndingWeeklyEngine(fake), recorder = recorder).read()
+            WeeklyVaultReader(
+                f.api,
+                f.loc,
+                io.github.lib_automata.ExitManager(),
+                engine = RunEndingWeeklyEngine(fake),
+                recorder = recorder
+            ).read()
         }
-        assertEquals(listOf("weekly-engine/1-VaultName", "weekly-engine/2-VaultAp"), diagnostics.records.map { it.first })
+        assertEquals(
+            listOf("weekly-engine/1-VaultName", "weekly-engine/2-VaultAp"),
+            diagnostics.records.map { it.first }
+        )
         assertTrue("panic: boom" in diagnostics.records[1].third, diagnostics.records[1].third)
     }
 
@@ -872,8 +1115,19 @@ class WeeklyEngineFirstTest {
         val diagnostics = Recorder()
         val recorder = WeeklyEngineRecorder(f.api, diagnostics)
         val gone = RunEndingWeeklyEngine(FakeWeeklyEngine(why = "the engine is gone"))
-        assertFailsWith<EngineUnavailableException> { WeeklyVaultReader(f.api, f.loc, io.github.lib_automata.ExitManager(), engine = gone, recorder = recorder).read() }
-        assertEquals(listOf("weekly-engine/1-VaultName", "weekly-engine/2-VaultAp"), diagnostics.records.map { it.first })
+        assertFailsWith<EngineUnavailableException> {
+            WeeklyVaultReader(
+                f.api,
+                f.loc,
+                io.github.lib_automata.ExitManager(),
+                engine = gone,
+                recorder = recorder
+            ).read()
+        }
+        assertEquals(
+            listOf("weekly-engine/1-VaultName", "weekly-engine/2-VaultAp"),
+            diagnostics.records.map { it.first }
+        )
     }
 
     @Test fun `a user stop or an interrupt while the vault name crop is cut ends the read`() {
@@ -899,16 +1153,25 @@ class WeeklyEngineFirstTest {
         val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))), koreanWhy = stopped)
         val exit = io.github.lib_automata.ExitManager().also { it.exit() }
         assertFailsWith<io.github.lib_automata.ScriptAbortException> {
-            WeeklyVaultReader(f.api, f.loc, exit, engine = RunEndingWeeklyEngine(fake), recorder = WeeklyEngineRecorder(f.api, diagnostics)).read()
+            WeeklyVaultReader(
+                f.api,
+                f.loc,
+                exit,
+                engine = RunEndingWeeklyEngine(fake),
+                recorder = WeeklyEngineRecorder(f.api, diagnostics)
+            ).read()
         }
         assertTrue(fake.reads.isEmpty())
         assertEquals(listOf("weekly-engine/1-KrVaultName"), diagnostics.records.map { it.first })
     }
 
-    @Test fun `a crop error on the vault name that the engine survives gives no name, and the AP is read and the panel accepted`() {
+    @Test
+    fun `a crop error on the vault name that the engine survives gives no name, and the AP is read and the panel accepted`() {
         val f = VaultFixture()
         val yellow = io.github.lib_automata.MeanColor(255.0, 190.0, 0.0)
-        every { with(f.api) { f.anchor.color.getPattern(any()) } } returns mockk<Pattern>(relaxed = true).also { every { it.meanColor() } returns yellow }
+        every { with(f.api) { f.anchor.color.getPattern(any()) } } returns mockk<Pattern>(relaxed = true).also {
+            every { it.meanColor() } returns yellow
+        }
         val fake = FakeWeeklyEngine(mapOf(WeeklyCrop.VaultName to listOf(FakeWeeklyEngine.cropError()),
             WeeklyCrop.VaultAp to listOf(FakeWeeklyEngine.ap(10))))
         val panel = f.reader(RunEndingWeeklyEngine(fake)).read().single()
@@ -931,7 +1194,10 @@ class WeeklyEngineFirstTest {
         val recorder = WeeklyEngineRecorder(f.api, diagnostics)
         read(f, engine(listOf(FakeWeeklyEngine.ap(9)), listOf(FakeWeeklyEngine.text("見知らぬ城")),
             listOf(FakeWeeklyEngine.text("庵"))), recorder = recorder)
-        assertEquals(listOf("weekly-engine/1-Spot", "weekly-engine/2-PanelAp", "weekly-engine/3-Name"), diagnostics.records.map { it.first })
+        assertEquals(
+            listOf("weekly-engine/1-Spot", "weekly-engine/2-PanelAp", "weekly-engine/3-Name"),
+            diagnostics.records.map { it.first }
+        )
         assertTrue("\"answeredBy\":\"engine\"" in diagnostics.records[0].third)
         assertTrue("\"rule\":\"exact\"" in diagnostics.records[0].third, diagnostics.records[0].third)
         assertTrue("\"schema\":3" in diagnostics.records[0].third)

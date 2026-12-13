@@ -21,7 +21,8 @@ class FriendListTest {
         Friend("4", "D", 100, null, listOf(101, 102, 103), listOf(201, 202, 203), 0, listOf(slot(101, 1, 500))),
     ).associateBy { it.userId })
 
-    private fun ids(filter: FriendFilter) = FriendList.select(roster, filter, now).map { it.friend.userId + ":" + it.slot.svtId }
+    private fun ids(filter: FriendFilter) =
+        FriendList.select(roster, filter, now).map { it.friend.userId + ":" + it.slot.svtId }
 
     @Test fun deckToggleSplitsMainAndEvent() {
         assertEquals(6, FriendList.select(roster, FriendFilter(), now).size)
@@ -35,21 +36,31 @@ class FriendListTest {
     @Test fun servantAndCeFilters() {
         assertEquals(listOf("1:500", "2:500", "4:500"), ids(FriendFilter(servantIds = setOf(500))))
         assertEquals(listOf("1:600", "3:600"), ids(FriendFilter(ceIds = setOf(9001))))
-        assertEquals(listOf("3:600"), ids(FriendFilter(servantIds = setOf(600), ceIds = setOf(9001), ceLimit = FriendCeLimit.Max)))
+        assertEquals(
+            listOf("3:600"),
+            ids(FriendFilter(servantIds = setOf(600), ceIds = setOf(9001), ceLimit = FriendCeLimit.Max))
+        )
     }
 
     @Test fun maxLimitBreakNeedsALimitBrokenCe() {
         assertEquals(listOf("1:500", "3:600", "2:500"), ids(FriendFilter(ceLimit = FriendCeLimit.Max)))
     }
 
-    private fun inactive(amount: Int, unit: LoginUnit, vararg offsets: Pair<String, Long>, filterNow: Long = now) = FriendList.select(
-        FriendRoster(friends = offsets.map { (id, ago) -> Friend(id, lastLogin = filterNow - ago, slots = listOf(slot(101, 1, 500))) }
+    private fun inactive(amount: Int, unit: LoginUnit, vararg offsets: Pair<String, Long>, filterNow: Long = now) =
+        FriendList.select(
+        FriendRoster(
+            friends =
+                offsets.map { (id, ago) -> Friend(id, lastLogin = filterNow - ago, slots = listOf(slot(101, 1, 500))) }
             .associateBy { it.userId } + ("unknown" to Friend("unknown", slots = listOf(slot(101, 1, 500))))),
         FriendFilter(login = FriendLogin.Inactive, loginAmount = amount, loginUnit = unit), filterNow,
     ).map { it.friend.userId }.toSet()
 
     @Test fun inactiveBoundaryIsInclusiveForMinutesHoursAndDays() {
-        for ((unit, seconds) in listOf(LoginUnit.Minutes to 60L, LoginUnit.Hours to 3_600L, LoginUnit.Days to 86_400L)) {
+        for ((unit, seconds) in listOf(
+            LoginUnit.Minutes to 60L,
+            LoginUnit.Hours to 3_600L,
+            LoginUnit.Days to 86_400L
+        )) {
             assertEquals(seconds, unit.seconds)
             assertEquals(setOf("exact", "older"),
                 inactive(5, unit, "exact" to 5 * seconds, "older" to 5 * seconds + 1, "newer" to 5 * seconds - 1))
@@ -91,7 +102,8 @@ class FriendListTest {
     }
 
     @Test fun deckIndexIsOneBased() {
-        val rows = FriendList.rows(roster, false).associate { (it.friend.userId + ":" + it.slot.deckId) to it.deckIndex }
+        val rows =
+            FriendList.rows(roster, false).associate { (it.friend.userId + ":" + it.slot.deckId) to it.deckIndex }
         assertEquals(1, rows["1:101"])
         assertEquals(3, rows["1:103"])
         val event = FriendList.rows(roster, true).single()
@@ -105,13 +117,15 @@ class FriendListTest {
         assertEquals(mapOf(500L to 1), FriendList.servantCounts(FriendList.rows(roster, true)))
     }
 
-    private val duelRoster = FriendRoster(now, mapOf("9" to Friend("9", "Duel", 100, null, listOf(101L), listOf(201L), now - 60, listOf(
+    private val duelRoster =
+        FriendRoster(now, mapOf("9" to Friend("9", "Duel", 100, null, listOf(101L), listOf(201L), now - 60, listOf(
         FriendSlot(101, 1, 800, ceId = 9000, ceLimitCount = 1, ce2Id = 9001, ce2LimitCount = 4, ce2Lv = 100),
         FriendSlot(101, 2, 801, ceId = 9000, ceLimitCount = 4, ce2Id = 9001, ce2LimitCount = 0),
         FriendSlot(101, 3, 802, ceId = 9002, ceLimitCount = 2),
     ))))
 
-    private fun duelIds(filter: FriendFilter) = FriendList.select(duelRoster, filter, now).map { it.slot.svtId }.sorted()
+    private fun duelIds(filter: FriendFilter) =
+        FriendList.select(duelRoster, filter, now).map { it.slot.svtId }.sorted()
 
     @Test fun normalCeFilterUsesOnlyTheSlotCe() {
         assertTrue(duelIds(FriendFilter(ceIds = setOf(9001))).isEmpty())

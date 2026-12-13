@@ -24,7 +24,10 @@ class ParsedResponseJsonBytesTest {
             fromBytes.isSuccess && fromText.getOrNull() == fromBytes.getOrNull() &&
                 ParsedResponseJson.encode(fromText.getOrNull()) == ParsedResponseJson.encode(fromBytes.getOrNull())
         } else {
-            fromBytes.exceptionOrNull()?.let { it.javaClass == fromText.exceptionOrNull()!!.javaClass && it.message == fromText.exceptionOrNull()!!.message } == true
+            fromBytes.exceptionOrNull()?.let {
+                it.javaClass == fromText.exceptionOrNull()!!.javaClass &&
+                    it.message == fromText.exceptionOrNull()!!.message
+            } == true
         }
     }
 
@@ -55,7 +58,11 @@ class ParsedResponseJsonBytesTest {
             val meta = Json.parseToJsonElement(File(folder, "$stem.meta.json").readText(Charsets.UTF_8)).jsonObject
             val path = (meta.getValue("path") as JsonPrimitive).content
             val encoding = (meta["contentEncoding"] as? JsonPrimitive)?.contentOrNull
-            val kotlin = parser.parse("https://${CaptureNames.GAME_HOST}/$path", File(folder, "$stem.body").readBytes(), encoding)
+            val kotlin = parser.parse(
+                "https://${CaptureNames.GAME_HOST}/$path",
+                File(folder, "$stem.body").readBytes(),
+                encoding
+            )
             if (kotlin != null && hasLoneSurrogate(ParsedResponseJson.encode(kotlin))) {
                 surrogates++
                 continue
@@ -68,11 +75,15 @@ class ParsedResponseJsonBytesTest {
     }
 
     @Test fun bytesDecodeLikeTheTextOnEveryLocalGolden() {
-        val roots = System.getenv("FGA_CAPTURE_GOLDEN_DIRS")?.split(File.pathSeparatorChar)?.filter(String::isNotBlank)?.map(::File)
+        val roots = System.getenv(
+            "FGA_CAPTURE_GOLDEN_DIRS"
+        )?.split(File.pathSeparatorChar)?.filter(String::isNotBlank)?.map(::File)
         assumeTrue(roots != null, "FGA_CAPTURE_GOLDEN_DIRS is not set")
         val files = roots!!.flatMap { root -> assertTrue(root.isDirectory, root.path); goldens(root) }
         val failed = files.filterNot(::sameAsText)
-        println("LOCAL GOLDENS files=${files.size} roots=${roots.size} differ=${failed.size} refusedByBoth=${files.count(::refused)}")
+        println(
+            "LOCAL GOLDENS files=${files.size} roots=${roots.size} differ=${failed.size} refusedByBoth=${files.count(::refused)}"
+        )
         assertTrue(files.isNotEmpty())
         assertEquals(emptyList(), failed.map { it.path })
     }
@@ -80,7 +91,8 @@ class ParsedResponseJsonBytesTest {
     @Test fun bytesKeepWhatTheTextKeeps() {
         val parsed = KotlinCaptureParser().parse(
             "https://${CaptureNames.GAME_HOST}/home/top",
-            """{"response":[{"nid":"home","resCode":"00","x":"한글 \ud83d\ude00 \u0001"}],"cache":{"updated":{"userItem":[{"itemId":1,"num":1.50}]},"serverTime":0}}""".toByteArray(),
+            """{"response":[{"nid":"home","resCode":"00","x":"한글 \ud83d\ude00 \u0001"}],"cache":{"updated":{"userItem":[{"itemId":1,"num":1.50}]},"serverTime":0}}"""
+                .toByteArray(),
             null,
         )
         val text = ParsedResponseJson.encode(parsed)

@@ -62,10 +62,14 @@ class SupportTabBarLayoutTest {
                 val pattern = firstArg<Pattern>()
                 val threshold = secondArg<Double>()
                 val score = when {
-                    region == supportLocations.extraRegion && pattern == patterns[Images.SupportExtra] -> standardExtraScore
-                    region == supportLocations.extraRegion && pattern == patterns[Images.SupportExtraCompact] -> compactExtraScore
-                    region == supportLocations.screenCheckRegion && pattern == patterns[Images.SupportScreen] -> standardScreenScore
-                    region == supportLocations.screenCheckRegion && pattern == patterns[Images.SupportScreenCompact] -> compactScreenScore
+                    region == supportLocations.extraRegion && pattern == patterns[Images.SupportExtra] ->
+                        standardExtraScore
+                    region == supportLocations.extraRegion && pattern == patterns[Images.SupportExtraCompact] ->
+                        compactExtraScore
+                    region == supportLocations.screenCheckRegion && pattern == patterns[Images.SupportScreen] ->
+                        standardScreenScore
+                    region == supportLocations.screenCheckRegion && pattern == patterns[Images.SupportScreenCompact] ->
+                        compactScreenScore
                     else -> null
                 }
                 if (score != null && score >= threshold) sequenceOf(Match(region, score)) else emptySequence()

@@ -32,7 +32,8 @@ class EventMissionParserTest {
     private fun detail(
         type: Int, link: String = "missionStart", logic: Int = 1, add: String = "[]",
         events: String = "[80476]", ids: String = "[2001]"
-    ) = """{"id":7,"missionCondType":$type,"logicType":$logic,"targetIds":$ids,"addTargetIds":$add,"targetQuestIndividualities":[{"id":55}],"conditionLinkType":"$link","targetEventIds":$events}"""
+    ) =
+        """{"id":7,"missionCondType":$type,"logicType":$logic,"targetIds":$ids,"addTargetIds":$add,"targetQuestIndividualities":[{"id":55}],"conditionLinkType":"$link","targetEventIds":$events}"""
 
     private fun single(conds: String) = EventMissionParser.parse(event(conds)).missions.single()
 
@@ -55,9 +56,14 @@ class EventMissionParserTest {
         val noted = e.missions.filter { it.partyNote != null }
         assertEquals(3, noted.size)
         assertTrue(noted.all { it.partyNote?.kind == PartyNoteKind.Servant && it.partyNote?.ids?.isNotEmpty() == true })
-        assertTrue(noted.all { it.route.kind == MissionKind.QuestClear && it.route.ids.isEmpty() && it.detailId != null })
+        assertTrue(
+            noted.all { it.route.kind == MissionKind.QuestClear && it.route.ids.isEmpty() && it.detailId != null }
+        )
         assertEquals(13, e.missions.count { it.manualReason == null && it.detailId == null })
-        assertEquals(6, e.missions.count { it.route.kind == MissionKind.QuestClear && it.detailId != null && it.partyNote == null })
+        assertEquals(
+            6,
+            e.missions.count { it.route.kind == MissionKind.QuestClear && it.detailId != null && it.partyNote == null }
+        )
         assertEquals(0, e.missions.count { it.meta })
     }
 
@@ -123,7 +129,8 @@ class EventMissionParserTest {
         val e = EventMissionParser.parse("""{"id":80639,"name":"n","missions":[]}""")
         assertTrue(e.missions.isEmpty())
         assertFalse(e.usedJp)
-        val none = EventMissionParser.parse("""{"id":80639,"name":"n","missions":[]}""", """{"id":80639,"missions":[]}""")
+        val none =
+            EventMissionParser.parse("""{"id":80639,"name":"n","missions":[]}""", """{"id":80639,"missions":[]}""")
         assertFalse(none.usedJp)
     }
 
@@ -188,8 +195,10 @@ class EventMissionParserTest {
     }
 
     @Test fun `random missions are recognised by cond type or by detail link and only counted`() {
-        val byCond = """{"id":9,"missionProgressType":"start","condType":"startRandomMission","targetIds":[1],"targetNum":1,"details":[]}"""
-        val clear = """{"id":9,"missionProgressType":"clear","condType":"questClear","targetIds":[5],"targetNum":1,"details":[]}"""
+        val byCond =
+            """{"id":9,"missionProgressType":"start","condType":"startRandomMission","targetIds":[1],"targetNum":1,"details":[]}"""
+        val clear =
+            """{"id":9,"missionProgressType":"clear","condType":"questClear","targetIds":[5],"targetNum":1,"details":[]}"""
         val e1 = EventMissionParser.parse(event("$byCond,$clear"))
         assertEquals(1, e1.randomCount)
         assertTrue(e1.missions.isEmpty())
@@ -201,7 +210,8 @@ class EventMissionParserTest {
     @Test fun `gate conds are read by cond type`() {
         fun gate(type: String, ids: String, num: Long) =
             """{"id":8,"missionProgressType":"openCondition","condType":"$type","targetIds":$ids,"targetNum":$num,"details":[]}"""
-        val clear = """{"id":9,"missionProgressType":"clear","condType":"questClear","targetIds":[5],"targetNum":1,"details":[]}"""
+        val clear =
+            """{"id":9,"missionProgressType":"clear","condType":"questClear","targetIds":[5],"targetNum":1,"details":[]}"""
         val m = single(
             listOf(
                 gate("date", "[]", 1770951600), gate("eventMissionAchieve", "[3,4]", 1), gate("questClear", "[10]", 1),
@@ -248,7 +258,8 @@ class EventMissionParserTest {
         val zero = good.replace("\"consume\":40", "\"consume\":0").replace("\"id\":1,", "\"id\":4,")
         val once = good.replace("repeatLast", "closed").replace("\"id\":1,", "\"id\":5,")
         val noPhases = good.replace("[1,3]", "[]").replace("\"id\":1,", "\"id\":6,")
-        val json = """{"id":9,"priority":2,"longName":"war","spots":[{"id":50,"name":"spot","x":1.5,"y":2.5,"mapId":7,"quests":[$good,$noLoop,$noAp,$zero,$once,$noPhases]}]}"""
+        val json =
+            """{"id":9,"priority":2,"longName":"war","spots":[{"id":50,"name":"spot","x":1.5,"y":2.5,"mapId":7,"quests":[$good,$noLoop,$noAp,$zero,$once,$noPhases]}]}"""
         val r = EventQuestParser.parse(json, 50)
         assertEquals(listOf(1), r.candidates.map { it.quest.id })
         assertEquals(listOf(NoPhaseQuest(6, "q1")), r.noPhases)
@@ -269,7 +280,8 @@ class EventMissionParserTest {
         assertFalse(EventEnemies.attach(q, null).enemyDataAvailable)
         assertFalse(EventEnemies.attach(q, text("quest-kr-94143904-1.json")).enemyDataAvailable)
         assertFalse(EventEnemies.attach(q, "not json").enemyDataAvailable)
-        val q92 = EventFixtures.quests9192(START_80534 + 10 * DAY).candidates.map { it.quest }.first { it.id == 94143904 }
+        val q92 =
+            EventFixtures.quests9192(START_80534 + 10 * DAY).candidates.map { it.quest }.first { it.id == 94143904 }
         assertFalse(EventEnemies.attach(q92, text("quest-kr-94143904-1.json")).enemyDataAvailable)
         assertTrue(EventEnemies.attach(q92, text("quest-jp-94143904-1.json")).enemyDataAvailable)
     }
@@ -282,10 +294,17 @@ class EventMissionParserTest {
     }
 
     @Test fun `a quest whose only non date release is questClearPhase is gated by that quest`() {
-        val json = """{"id":9,"priority":2,"longName":"war","spots":[{"id":50,"name":"spot","quests":[{"id":1,"name":"q1","consumeType":"ap","consume":40,"afterClear":"repeatLast","openedAt":0,"closedAt":100,"phases":[1],"flags":["displayLoopmark"],"releaseConditions":[{"type":"date","targetId":0,"value":5},{"type":"questClearPhase","targetId":77,"value":1}]}]}]}"""
+        val json =
+            """{"id":9,"priority":2,"longName":"war","spots":[{"id":50,"name":"spot","quests":[{"id":1,"name":"q1","consumeType":"ap","consume":40,"afterClear":"repeatLast","openedAt":0,"closedAt":100,"phases":[1],"flags":["displayLoopmark"],"releaseConditions":[{"type":"date","targetId":0,"value":5},{"type":"questClearPhase","targetId":77,"value":1}]}]}]}"""
         val q = EventQuestParser.parse(json, 50).candidates.single()
         assertEquals(listOf(QuestRelease("date", 0, 5), QuestRelease("questClearPhase", 77, 1)), q.releases)
-        val locked = EventMissionRoute.plan(EventFixtures.missionsOf(emptyList()), EventQuests(listOf(q), emptyList()), emptyMap(), EventProgress(), 50)
+        val locked = EventMissionRoute.plan(
+            EventFixtures.missionsOf(emptyList()),
+            EventQuests(listOf(q), emptyList()),
+            emptyMap(),
+            EventProgress(),
+            50
+        )
         assertEquals(listOf("quest 77 not cleared"), locked.lockedQuests.single().reasons)
         val open = EventMissionRoute.plan(
             EventFixtures.missionsOf(emptyList()), EventQuests(listOf(q), emptyList()), emptyMap(),

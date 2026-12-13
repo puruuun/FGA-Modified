@@ -79,7 +79,8 @@ class BattleCommandStartTest {
 
     @Test
     fun `OR starts below the card count when one colour matches`() {
-        val f = Fixture(required = 5, colours = CardColourCounts(arts = 1, quick = 1), combine = CommandStartCombineMode.Or)
+        val f =
+            Fixture(required = 5, colours = CardColourCounts(arts = 1, quick = 1), combine = CommandStartCombineMode.Or)
         every { f.card.readCommandCards() } returns hand(1).mapIndexed { index, card ->
             if (index == 0) card.copy(type = CardTypeEnum.Quick) else card
         }
@@ -141,7 +142,10 @@ class BattleCommandStartTest {
 
     @Test
     fun `first turn shuffle rechecks colour conditions with the new hand`() {
-        val f = Fixture(colours = CardColourCounts(arts = 1, quick = 1), shuffleMode = ShuffleCardsEnum.FirstTurnStartCondition)
+        val f = Fixture(
+            colours = CardColourCounts(arts = 1, quick = 1),
+            shuffleMode = ShuffleCardsEnum.FirstTurnStartCondition
+        )
         val mixed = hand(2).mapIndexed { index, card ->
             when (index) {
                 0 -> card.copy(type = CardTypeEnum.Arts)
@@ -216,8 +220,10 @@ class BattleCommandStartTest {
             every { config.tertiaryStartCardCount } returns thirdRequired
             every { config.tertiaryExecution } returns TestExecutionProfile(skillCommand = "6")
             every { config.skillCommand } returns "4"
-            every { config.cardPriority } returns io.github.fate_grand_automata.scripts.models.CardPriorityPerWave.default
-            every { config.servantPriority } returns io.github.fate_grand_automata.scripts.models.ServantPriorityPerWave.default
+            every { config.cardPriority } returns
+                io.github.fate_grand_automata.scripts.models.CardPriorityPerWave.default
+            every { config.servantPriority } returns
+                io.github.fate_grand_automata.scripts.models.ServantPriorityPerWave.default
             every { config.useServantPriority } returns false
             every { config.useServantPriorities } returns emptyList()
             every { config.cardPriorityStyles } returns emptyList()
@@ -226,7 +232,11 @@ class BattleCommandStartTest {
             every { config.spam } returns emptyList()
             every { config.shuffleCards } returns shuffleMode
             every { config.shuffleCardsWave } returns shuffleWave
-            every { tracker.deployed } returns mapOf(FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C)
+            every { tracker.deployed } returns mapOf(
+                FieldSlot.A to TeamSlot.A,
+                FieldSlot.B to TeamSlot.B,
+                FieldSlot.C to TeamSlot.C
+            )
             every { api.locations.battle.screenCheckRegion } returns screen
             every { api.locations.attack.backClick } returns back
             every { api.locations.battle.attackClick } returns attack
@@ -238,7 +248,22 @@ class BattleCommandStartTest {
             every { autoSkill.execute(any(), any()) } returns NPUsage.none
             execution = BattleExecution(config)
             gate = CommandStartGate(config)
-            battle = Battle(api, tracker, state, config, autoSkill, caster, card, spam, shuffle, stage, target, gate, execution, mockk(relaxed = true))
+            battle = Battle(
+                api,
+                tracker,
+                state,
+                config,
+                autoSkill,
+                caster,
+                card,
+                spam,
+                shuffle,
+                stage,
+                target,
+                gate,
+                execution,
+                mockk(relaxed = true)
+            )
         }
     }
 
@@ -640,8 +665,20 @@ class BattleCommandStartTest {
         val newHand = hand(0, 1)
         every { f.card.readCommandCards() } returnsMany listOf(original, newHand, newHand)
         f.battle.performBattle()
-        verify(exactly = 1) { f.card.clickCommandCards(match { it.map { card -> card.servant } == newHand.map { card -> card.servant } }, NPUsage.none, false) }
-        verify(exactly = 0) { f.card.clickCommandCards(match { it.map { card -> card.servant } == original.map { card -> card.servant } }, any(), any()) }
+        verify(exactly = 1) {
+            f.card.clickCommandCards(
+                match { it.map { card -> card.servant } == newHand.map { card -> card.servant } },
+                NPUsage.none,
+                false
+            )
+        }
+        verify(exactly = 0) {
+            f.card.clickCommandCards(
+                match { it.map { card -> card.servant } == original.map { card -> card.servant } },
+                any(),
+                any()
+            )
+        }
         assertThat(f.gate.waitingTurns).isEqualTo(1)
         assertThat(f.state.turn).isEqualTo(0)
         f.battle.performBattle()

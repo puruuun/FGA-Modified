@@ -38,7 +38,8 @@ class WeeklyRouteTest {
     @Test fun `unsupported and unachievable missions are manual and Mictlan exclusion is caller supplied`() {
         val missions=listOf(RouteMission(1,"drop",2,MissionKind.Unsupported),
             RouteMission(2,"trait",1,MissionKind.EnemyTraitAny,setOf(1)))
-        val plan=WeeklyRouteSolver.solve(missions,listOf(quest(1,1,setOf(1),307),quest(2,1,setOf(1),311)),setOf(307,311))
+        val plan=
+            WeeklyRouteSolver.solve(missions,listOf(quest(1,1,setOf(1),307),quest(2,1,setOf(1),311)),setOf(307,311))
         assertTrue(plan.items.isEmpty())
         assertEquals(listOf(1,2),plan.manual.map { it.id })
     }
@@ -46,13 +47,18 @@ class WeeklyRouteTest {
     @Test fun `official current week uses type and time and leaves drops and meta mission manual`() {
         val week=AtlasWeekly.activeWeek(fixture("jp-week-100535.json"),1792400000)
         assertEquals(100535,week.id)
-        assertEquals(listOf(2003724,2003729,2003730),week.missions.filter { it.kind==MissionKind.Unsupported }.map { it.id })
+        assertEquals(
+            listOf(2003724,2003729,2003730),
+            week.missions.filter { it.kind==MissionKind.Unsupported }.map { it.id }
+        )
         assertEquals(listOf(2003724),week.missions.filter { it.meta }.map { it.id })
         assertFailsWith<IllegalArgumentException> { AtlasWeekly.activeWeek(fixture("jp-week-100535.json"),0) }
     }
 
     @Test fun `summoned enemies do not contribute and servant class requires servant trait`() {
-        val q=quest(1,1,setOf(1000)).copy(enemies=listOf(RouteEnemy(7,1,setOf(1000)),RouteEnemy(8,1,setOf(1000),true),RouteEnemy(9,1,emptySet())))
+        val q=quest(1,1,setOf(1000)).copy(
+            enemies=listOf(RouteEnemy(7,1,setOf(1000)),RouteEnemy(8,1,setOf(1000),true),RouteEnemy(9,1,emptySet()))
+        )
         assertEquals(1,RouteMission(1,"servant",1,MissionKind.ServantClass,setOf(1)).contribution(q))
         assertEquals(3,RouteMission(1,"class",1,MissionKind.EnemyClass,setOf(1),excludeSummoned=false).contribution(q))
         assertEquals(2,RouteMission(1,"class",1,MissionKind.EnemyClass,setOf(1)).contribution(q))
@@ -67,7 +73,10 @@ class WeeklyRouteTest {
     }
 
     @Test fun `order and ties are independent of input order`() {
-        val missions=listOf(RouteMission(1,"A",1,MissionKind.EnemyTraitAny,setOf(1)),RouteMission(2,"B",1,MissionKind.EnemyTraitAny,setOf(2)))
+        val missions=listOf(
+            RouteMission(1,"A",1,MissionKind.EnemyTraitAny,setOf(1)),
+            RouteMission(2,"B",1,MissionKind.EnemyTraitAny,setOf(2))
+        )
         val quests=listOf(quest(9,1,setOf(1),201),quest(5,1,setOf(2),100),quest(10,1,setOf(1),201))
         val a=WeeklyRouteSolver.solve(missions,quests,emptySet())
         assertEquals(a,WeeklyRouteSolver.solve(missions.reversed(),quests.reversed(),emptySet()))
@@ -76,7 +85,12 @@ class WeeklyRouteTest {
 
     @Test fun `resource exhaustion never returns a claimed optimal route`() {
         assertFailsWith<IllegalStateException> {
-            WeeklyRouteSolver.solve(listOf(RouteMission(1,"A",5,MissionKind.EnemyTraitAny,setOf(1))),listOf(quest(1,1,setOf(1))),emptySet(),0)
+            WeeklyRouteSolver.solve(
+                listOf(RouteMission(1,"A",5,MissionKind.EnemyTraitAny,setOf(1))),
+                listOf(quest(1,1,setOf(1))),
+                emptySet(),
+                0
+            )
         }
     }
 
@@ -84,7 +98,9 @@ class WeeklyRouteTest {
         val rnd = java.util.Random(7)
         repeat(200) {
             val nm = 1 + rnd.nextInt(3)
-            val missions = (0 until nm).map { RouteMission(it, "m$it", 1 + rnd.nextInt(6), MissionKind.EnemyTraitAny, setOf(it + 1)) }
+            val missions = (0 until nm).map {
+                RouteMission(it, "m$it", 1 + rnd.nextInt(6), MissionKind.EnemyTraitAny, setOf(it + 1))
+            }
             val quests = (0 until 5).map { q ->
                 RouteQuest(q + 1, 100, 100, "c", "s", "q$q", 1 + rnd.nextInt(9), "free", "repeatLast",
                     enemies = (0 until nm).flatMap { m -> List(rnd.nextInt(4)) { RouteEnemy(1, 1, setOf(m + 1)) } })
@@ -94,24 +110,38 @@ class WeeklyRouteTest {
             val usable = missions.filter { m -> quests.any { m.contribution(it) > 0 } }
             fun rec(i: Int, counts: IntArray) {
                 if (i == quests.size) {
-                    if (usable.all { m -> quests.indices.sumOf { counts[it] * m.contribution(quests[it]) } >= m.target })
+                    if (usable.all { m -> quests.indices.sumOf { counts[it] * m.contribution(
+                        quests[it]
+                    ) } >= m.target })
                         best = minOf(best, quests.indices.sumOf { counts[it].toLong() * quests[it].ap })
                     return
                 }
                 for (c in 0..7) { counts[i] = c; rec(i + 1, counts) }
                 counts[i] = 0
             }
-            if (usable.isEmpty()) assertEquals(0L, plan.getOrThrow().totalAp) else { rec(0, IntArray(quests.size)); assertEquals(best, plan.getOrThrow().totalAp) }
+            if (usable.isEmpty()) assertEquals(0L, plan.getOrThrow().totalAp) else {
+                rec(0, IntArray(quests.size)); assertEquals(best, plan.getOrThrow().totalAp)
+            }
         }
     }
 
     @Test fun `dataset never offers Mictlan war 311 and drops KR quests missing or with different AP in JP`() {
-        fun war(id: Int, quests: String) = """{"id":$id,"eventId":0,"priority":$id,"longName":"w$id","spots":[{"name":"s","quests":[$quests]}]}"""
-        fun q(id: Int, ap: Int) = """{"id":$id,"name":"q$id","type":"free","consumeType":"ap","consume":$ap,"afterClear":"repeatLast","phases":[1],"openedAt":0,"closedAt":4102444800}"""
+        fun war(id: Int, quests: String) =
+            """{"id":$id,"eventId":0,"priority":$id,"longName":"w$id","spots":[{"name":"s","quests":[$quests]}]}"""
+        fun q(
+            id: Int,
+            ap: Int
+        ) =
+            """{"id":$id,"name":"q$id","type":"free","consumeType":"ap","consume":$ap,"afterClear":"repeatLast","phases":[1],"openedAt":0,"closedAt":4102444800}"""
         val jpWar = "[" + war(100, q(1, 5) + "," + q(2, 5) + "," + q(3, 5)) + "," + war(311, q(31101, 20)) + "]"
         val krWar = "[" + war(100, q(1, 5) + "," + q(2, 7) + "," + q(4, 5)) + "," + war(311, q(31101, 20)) + "]"
-        fun phase(id: Int, war: Int) = """{"id":$id,"warId":$war,"individuality":[],"phaseIndividuality":[],"stages":[{"enemies":[{"deck":"enemy","svt":{"id":1,"classId":1},"traits":[{"id":5}]}]}]}"""
-        val mission = """[{"id":1,"startedAt":0,"endedAt":4102444800,"missions":[{"id":9,"name":"m","type":"weekly","conds":[{"missionProgressType":"clear","condType":"missionConditionDetail","targetNum":1,"targetIds":[],"details":[{"missionCondType":2,"logicType":1,"targetIds":[5],"addTargetIds":[],"conditionLinkType":"masterMissionStart","targetEventIds":[],"targetQuestIndividualities":[]}]}]}]}]"""
+        fun phase(
+            id: Int,
+            war: Int
+        ) =
+            """{"id":$id,"warId":$war,"individuality":[],"phaseIndividuality":[],"stages":[{"enemies":[{"deck":"enemy","svt":{"id":1,"classId":1},"traits":[{"id":5}]}]}]}"""
+        val mission =
+            """[{"id":1,"startedAt":0,"endedAt":4102444800,"missions":[{"id":9,"name":"m","type":"weekly","conds":[{"missionProgressType":"clear","condType":"missionConditionDetail","targetNum":1,"targetIds":[],"details":[{"missionCondType":2,"logicType":1,"targetIds":[5],"addTargetIds":[],"conditionLinkType":"masterMissionStart","targetEventIds":[],"targetQuestIndividualities":[]}]}]}]}]"""
         val dir = kotlin.io.path.createTempDirectory("weekly").toFile()
         val log = java.util.Collections.synchronizedList(mutableListOf<String>())
         val repo = AtlasRouteRepository(dir, fetch = { path, target ->

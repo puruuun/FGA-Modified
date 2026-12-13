@@ -39,7 +39,12 @@ class AutoBattleFlowTest {
         val npEngine = FakeNpEngine(otherwise = NpAnswers.level(5))
         val exitManager = ExitManager()
         val support = spyk(Support(mockk(), mockk(), supportPrefs,
-            io.github.fate_grand_automata.scripts.supportSelection.SupportEngineCheck(api, supportPrefs, scoreEngine, npEngine), exitManager))
+            io.github.fate_grand_automata.scripts.supportSelection.SupportEngineCheck(
+                api,
+                supportPrefs,
+                scoreEngine,
+                npEngine
+            ), exitManager))
         val refill = mockk<Refill>(relaxed = true)
         val party = mockk<PartySelection>(relaxed = true)
         val items = mockk<QuestItems>(relaxed = true)
@@ -69,8 +74,10 @@ class AutoBattleFlowTest {
         val entry: AutoBattle
 
         init {
-            every { supportPrefs.selectionMode } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Preferred
-            every { supportPrefs.fallbackTo } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Manual
+            every { supportPrefs.selectionMode } returns
+                io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Preferred
+            every { supportPrefs.fallbackTo } returns
+                io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Manual
             every { supportPrefs.score62Check } returns false
             every { supportPrefs.grandScore16Check } returns false
             every { supportPrefs.npLevelCheck } returns false
@@ -97,7 +104,9 @@ class AutoBattleFlowTest {
                 patterns[Images.SupportScreen] == secondArg<Pattern>() && screen == "support"
             }
             every { with(api) { any<Region>().find(any<Pattern>(), any()) } } answers {
-                if (firstArg<Region>() == continueRegion && secondArg<Pattern>() == patterns[Images.Repeat] && screen == "repeat") {
+                if (firstArg<Region>() == continueRegion &&
+                    secondArg<Pattern>() == patterns[Images.Repeat] &&
+                    screen == "repeat") {
                     trace += "find:repeat"
                     if (!repeatVisible) null
                     else Match(if (repeatBoostShifted) boostRepeatRegion else normalRepeatRegion, 1.0)
@@ -159,7 +168,8 @@ class AutoBattleFlowTest {
         }
     }
 
-    @Test fun `bottom centre dialog closes without exiting and next menu counts the battle exactly once on every server`() {
+    @Test
+    fun `bottom centre dialog closes without exiting and next menu counts the battle exactly once on every server`() {
         for (server in GameServers.values) {
             val f = Fixture(server)
             f.state.nextStage()
@@ -185,7 +195,8 @@ class AutoBattleFlowTest {
         verify(exactly = 0) { f.refill.refill() }
     }
 
-    @Test fun `out of pods at quest start retains the current count and the single check after two point five seconds`() {
+    @Test
+    fun `out of pods at quest start retains the current count and the single check after two point five seconds`() {
         for (runs in listOf(0, 3)) {
             val f = Fixture()
             repeat(runs) { f.state.nextRun() }
@@ -203,14 +214,19 @@ class AutoBattleFlowTest {
         for (server in GameServers.values) {
             val f = Fixture(server); f.screen = "support"
             assertEquals(AutoBattle.ExitReason.Abort, f.run().reason)
-            assertEquals(listOf("support", "wait:4s", "party", "wait:1s", "items", "wait:1s", "start", "wait:2s", "wait:5s"), f.trace)
+            assertEquals(
+                listOf("support", "wait:4s", "party", "wait:1s", "items", "wait:1s", "start", "wait:2s", "wait:5s"),
+                f.trace
+            )
         }
     }
 
     @Test fun `continuing after support does not select a party or launch again`() {
         val f = Fixture(); f.screen = "support"
         AutoBattle::class.java.getDeclaredField("isContinuing").apply { isAccessible = true }.set(f.entry, true)
-        every { with(f.api) { 0.5.seconds.wait() } } answers { throw AutoBattle.BattleExitException(AutoBattle.ExitReason.Abort) }
+        every { with(f.api) { 0.5.seconds.wait() } } answers {
+            throw AutoBattle.BattleExitException(AutoBattle.ExitReason.Abort)
+        }
         assertEquals(AutoBattle.ExitReason.Abort, f.run().reason)
         assertEquals(listOf("support"), f.trace)
         verify(exactly = 0) { f.party.selectParty(); f.items.prepare() }
@@ -243,7 +259,8 @@ class AutoBattleFlowTest {
         )
     }
 
-    @Test fun `repeatQuest does not click repeat when button vanishes after popup taps and does not re-tap on next loop`() {
+    @Test
+    fun `repeatQuest does not click repeat when button vanishes after popup taps and does not re-tap on next loop`() {
         val f = Fixture().apply {
             screen = "repeat"
             repeatVisible = true
@@ -378,7 +395,8 @@ class AutoBattleFlowTest {
         assertEquals(0, noCondition.scoreEngine.reasonAsks)
 
         val firstMode = Fixture().apply { conditions(class62 = true, npLevel = true); screen = "menu" }
-        every { firstMode.supportPrefs.selectionMode } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.First
+        every { firstMode.supportPrefs.selectionMode } returns
+            io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.First
         firstMode.scoreEngine.reason = notLoaded
         firstMode.npEngine.why = notLoaded
         assertEquals(AutoBattle.ExitReason.Abort, firstMode.run().reason)
@@ -406,7 +424,8 @@ class AutoBattleFlowTest {
         onLoopWait = { scoreEngine.reason = lost; screen = start; onLoopWait = null }
     }
 
-    private fun Fixture.taps() = trace.filter { it.startsWith("quest") || it.startsWith("click") || it.startsWith("popup") }
+    private fun Fixture.taps() =
+        trace.filter { it.startsWith("quest") || it.startsWith("click") || it.startsWith("popup") }
 
     @Test fun `a finished run is counted before the check, and its normal end wins over the engine stop`() {
         for (start in listOf("menu", "repeat")) {
@@ -434,15 +453,19 @@ class AutoBattleFlowTest {
 
     @Test fun `the fallback mode needs the engine only when the main mode can fall back`() {
         val manual = Fixture().apply { conditions(class62 = true); screen = "menu" }
-        every { manual.supportPrefs.selectionMode } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Manual
-        every { manual.supportPrefs.fallbackTo } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Preferred
+        every { manual.supportPrefs.selectionMode } returns
+            io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Manual
+        every { manual.supportPrefs.fallbackTo } returns
+            io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Preferred
         manual.scoreEngine.reason = notLoaded
         assertEquals(AutoBattle.ExitReason.Abort, manual.run().reason)
         assertEquals(0, manual.scoreEngine.reasonAsks)
 
         val first = Fixture().apply { conditions(class62 = true); screen = "menu" }
-        every { first.supportPrefs.selectionMode } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.First
-        every { first.supportPrefs.fallbackTo } returns io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Preferred
+        every { first.supportPrefs.selectionMode } returns
+            io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.First
+        every { first.supportPrefs.fallbackTo } returns
+            io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.Preferred
         first.scoreEngine.reason = notLoaded
         assertEquals(notLoaded, assertIs<AutoBattle.ExitReason.SupportEngineUnavailable>(first.run().reason).reason)
         assertEquals(emptyList(), first.trace)

@@ -25,7 +25,8 @@ object PanelAppendEvaluation {
         fun json(path: String) = Json.parseToJsonElement(File(root, path).readText())
         val cases = json("docs/reference-images/cases/skillLevelPanel.json").jsonObject.getValue("cases").jsonArray
             .map { it.jsonObject }.filter { it.getValue("mode").jsonPrimitive.content == "Append" }
-        val crossSources = json("docs/reference-images/panel-0021-template-sources.json").jsonArray.map { it.jsonObject }
+        val crossSources =
+            json("docs/reference-images/panel-0021-template-sources.json").jsonArray.map { it.jsonObject }
         val ownSources = json("docs/reference-images/panel-0021-own-template-sources.json").jsonObject
             .getValue("samples").jsonArray.map { it.jsonObject }
         fun JsonObject.str(key: String) = getValue(key).jsonPrimitive.content
@@ -48,7 +49,8 @@ object PanelAppendEvaluation {
             MessageDigest.getInstance("SHA-256").digest(rgb(path)).joinToString("") { "%02x".format(it) }
         }
         fun sheet(server: String, own: Boolean): PanelSampleSheet {
-            val file = File(root, "app/src/main/assets/$server/skill_level_panel_append_${if (own) "own_" else ""}samples.png")
+            val file =
+                File(root, "app/src/main/assets/$server/skill_level_panel_append_${if (own) "own_" else ""}samples.png")
             val im = ImageIO.read(file)
             val pixels = ByteArray(im.width * im.height * 3) { i ->
                 (im.getRGB(i / 3 % im.width, i / 3 / im.width) shr (16 - i % 3 * 8)).toByte()
@@ -65,17 +67,24 @@ object PanelAppendEvaluation {
                 val file = case.str("file")
                 val (cross, own) = banks.getValue(server)
                 val heldOut = if (lofo) hashes.filterValues { it == hashes.getValue(file) }.keys else emptySet()
-                val crossExcluded = crossSources.filter { it.str("server") == server && it.str("reference") in heldOut }.map {
+                val crossExcluded =
+                    crossSources.filter { it.str("server") == server && it.str("reference") in heldOut }.map {
                     (it.num("level") - 1) * 4 + listOf(1, 3, 4, 5).indexOf(it.num("sourceSlot"))
                 }.toSet()
                 val ownExcluded = ownSources.filter { it.str("server") == server && it.str("reference") in heldOut }
                     .map { it.num("cellIndex") }.toSet()
                 check(!lofo || (crossSources.none { it.str("server") == server && it.str("reference") in heldOut &&
                     (it.num("level") - 1) * 4 + listOf(1, 3, 4, 5).indexOf(it.num("sourceSlot")) !in crossExcluded }))
-                check(!lofo || ownSources.none { it.str("server") == server && it.str("reference") in heldOut && it.num("cellIndex") !in ownExcluded })
+                check(!lofo ||
+                    ownSources.none {
+                        it.str("server") == server &&
+                            it.str("reference") in heldOut &&
+                            it.num("cellIndex") !in ownExcluded
+                    })
                 val matcher = PanelAppendMatcher(cross.rgb, cross.width, cross.height,
                     if (version == "beta.4") own.copy(excludedCells = ownExcluded) else null, crossExcluded)
-                val x = listOf(473, 650, 828, 1005, 1183)[slot] - 5 + if (case.str("layout") == "native-wide") 200 else 0
+                val x =
+                    listOf(473, 650, 828, 1005, 1183)[slot] - 5 + if (case.str("layout") == "native-wide") 200 else 0
                 val y = if (case.str("layout") == "native-wide") 273 else 294
                 val e = matcher.read(rgb(file, x, y, 33, 21), 33, 21, slot)
                 add(buildJsonObject {
@@ -95,10 +104,14 @@ object PanelAppendEvaluation {
         val destination = File(args[1])
         destination.parentFile.mkdirs()
         destination.writeText(Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), output) + "\n")
-        for ((group, entries) in output.map { it.jsonObject }.groupBy { it.str("version") + " / " + it.str("measurement") }) {
+        for ((group, entries) in output.map { it.jsonObject }.groupBy {
+            it.str("version") + " / " + it.str("measurement")
+        }) {
             println("$group: ${entries.groupingBy { it.str("status") }.eachCount()}")
         }
-        check(output.none { it.jsonObject.str("status") == "wrong" }) { "Wrong reading: stop; do not relax gates. See $destination" }
+        check(output.none { it.jsonObject.str("status") == "wrong" }) {
+            "Wrong reading: stop; do not relax gates. See $destination"
+        }
         println(destination)
     }
 }

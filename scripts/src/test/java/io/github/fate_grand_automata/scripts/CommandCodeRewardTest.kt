@@ -73,7 +73,10 @@ class CommandCodeRewardTest {
             every { with(api) { any<Region>().contains(any<Pattern>()) } } answers { visible(secondArg()) }
             every { with(api) { any<Region>().exists(any<Pattern>(), any(), any()) } } answers { visible(secondArg()) }
             every { with(api) { any<Region>().find(any<Pattern>(), any()) } } answers {
-                if (visible(secondArg()) && secondArg<Pattern>() == patterns[Images.Repeat]) Match(Region(1500, 1100, 100, 50), 1.0)
+                if (visible(secondArg()) && secondArg<Pattern>() == patterns[Images.Repeat]) Match(
+                    Region(1500, 1100, 100, 50),
+                    1.0
+                )
                 else null
             }
             every { with(api) { any<Region>().click(any()) } } answers { trace += "repeat" }

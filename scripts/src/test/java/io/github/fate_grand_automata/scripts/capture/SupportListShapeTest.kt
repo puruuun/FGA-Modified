@@ -39,7 +39,9 @@ class SupportListShapeTest {
         "script":{"equipTarget2SkillChange":1,"isSetClassBoardBaseIds":[3,5,1700000123],"PRIVATE-KEY-NAME":2,"big":1700000123}}"""
 
     private fun hash(key: String, slots: Map<Pair<Int, Int>, String>): String =
-        "\"$key\":[" + (1..3).flatMap { d -> (0..8).map { c -> slots[d to c] ?: slot(0, d, c, lv = 1) } }.joinToString(",") + "]"
+        "\"$key\":[" + (1..3).flatMap { d -> (0..8).map { c -> slots[d to c] ?: slot(0, d, c, lv = 1) } }.joinToString(
+            ","
+        ) + "]"
 
     private fun friend(type: Int, main: Map<Pair<Int, Int>, String>, grand: String? = null, boards: String? = null) =
         """{"type":$type,"userId":"PRIVATE-USER-ID","userName":"PRIVATE-NAME","message":"PRIVATE-MESSAGE","friendCode":"987654321",
@@ -62,7 +64,8 @@ class SupportListShapeTest {
 
     private val built = SupportListShape.build(fixture, "KR", 55)!!
     private val text = built.toString()
-    private fun hist(group: String, field: String) = built["histograms"]!!.jsonObject[group]!!.jsonObject[field]!!.jsonObject
+    private fun hist(group: String, field: String) =
+        built["histograms"]!!.jsonObject[group]!!.jsonObject[field]!!.jsonObject
     private fun values(group: String, field: String): Map<String, Int> =
         hist(group, field)["values"]!!.jsonObject.mapValues { it.value.jsonPrimitive.int }
     private fun shape(path: String) = built["shape"]!!.jsonObject[path]!!.jsonObject
@@ -79,13 +82,28 @@ class SupportListShapeTest {
         val hash = shape("$.cache.updated.userFollower[].followerInfo[].userSvtLeaderHash")
         assertEquals(27, hash["len"]!!.jsonObject["min"]!!.jsonPrimitive.int)
         assertEquals(27, hash["len"]!!.jsonObject["max"]!!.jsonPrimitive.int)
-        assertEquals(listOf("null"), shape("$.cache.updated.userFollower[].followerInfo[].userSvtLeaderHash[].equipTarget2")["types"]!!.jsonArray.map { it.jsonPrimitive.content })
-        assertNotNull(built["shape"]!!.jsonObject["$.cache.updated.userFollower[].followerInfo[].userClassBoardInfo[].squareIds[]"])
+        assertEquals(
+            listOf("null"),
+            shape(
+                "$.cache.updated.userFollower[].followerInfo[].userSvtLeaderHash[].equipTarget2"
+            )["types"]!!.jsonArray.map { it.jsonPrimitive.content }
+        )
+        assertNotNull(
+            built["shape"]!!.jsonObject[
+                "$.cache.updated.userFollower[].followerInfo[].userClassBoardInfo[].squareIds[]"
+            ]
+        )
     }
 
     @Test fun topLevelAndCacheKeysAreListedWithoutIdentifierLikeOddities() {
-        assertEquals(listOf("cache", "response", "serverTime"), built["topKeys"]!!.jsonArray.map { it.jsonPrimitive.content })
-        assertEquals(listOf("other", "replaced", "updated"), built["cacheKeys"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(
+            listOf("cache", "response", "serverTime"),
+            built["topKeys"]!!.jsonArray.map { it.jsonPrimitive.content }
+        )
+        assertEquals(
+            listOf("other", "replaced", "updated"),
+            built["cacheKeys"]!!.jsonArray.map { it.jsonPrimitive.content }
+        )
         assertEquals("KR", built["server"]!!.jsonPrimitive.content)
     }
 
@@ -134,13 +152,23 @@ class SupportListShapeTest {
     @Test fun scriptAndOtherObjectsGetKeyValueHistograms() {
         assertEquals(mapOf("true" to 81), values("userSvtLeaderHash", "script.flag"))
         assertEquals(mapOf("3" to 81), values("userSvtLeaderHash", "script.isSetClassBoardBaseIds.len"))
-        assertEquals(mapOf("1" to 81, "2" to 81, "3" to 81), values("userSvtLeaderHash", "script.isSetClassBoardBaseIds[]"))
+        assertEquals(
+            mapOf("1" to 81, "2" to 81, "3" to 81),
+            values("userSvtLeaderHash", "script.isSetClassBoardBaseIds[]")
+        )
         assertEquals(mapOf("1" to 3), values("userSvtGrandHash", "script.equipTarget2SkillChange"))
         assertEquals(3, hist("userSvtGrandHash", "script.isSetClassBoardBaseIds[]")["large"]!!.jsonPrimitive.int)
         assertEquals(3, hist("userSvtGrandHash", "script.big")["large"]!!.jsonPrimitive.int)
         assertEquals(mapOf("3" to 81), values("userSvtLeaderHash", "extraStats.a"))
         val fields = built["histograms"]!!.jsonObject["userSvtLeaderHash"]!!.jsonObject.keys
-        assertFalse(fields.any { it.contains("secretCode") || it.contains("someSvtId") || it.contains("privateTime") || it.contains("text") })
+        assertFalse(
+            fields.any {
+                it.contains("secretCode") ||
+                    it.contains("someSvtId") ||
+                    it.contains("privateTime") ||
+                    it.contains("text")
+            }
+        )
     }
 
     @Test fun classBoardsAreKeyedBySmallBaseIdsOnly() {
@@ -158,8 +186,12 @@ class SupportListShapeTest {
 
     @Test fun manyDistinctValuesFallBackToMinMaxAndCount() {
         val slots = (1..60).joinToString(",") { """{"svtId":1,"lv":$it}""" }
-        val root = parse("""{"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userSvtLeaderHash":[$slots]}]}]}}}""")
-        val lv = SupportListShape.build(root, "JP", 1)!!["histograms"]!!.jsonObject["userSvtLeaderHash"]!!.jsonObject["lv"]!!.jsonObject
+        val root = parse(
+            """{"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userSvtLeaderHash":[$slots]}]}]}}}"""
+        )
+        val lv = SupportListShape.build(root, "JP", 1)!!["histograms"]!!.jsonObject["userSvtLeaderHash"]!!.jsonObject[
+            "lv"
+        ]!!.jsonObject
         assertNull(lv["values"])
         assertEquals(1, lv["min"]!!.jsonPrimitive.int)
         assertEquals(60, lv["max"]!!.jsonPrimitive.int)
@@ -172,7 +204,8 @@ class SupportListShapeTest {
             """{"cache":{"updated":{"other":[1]}}}""",
         )) assertNull(SupportListShape.build(parse(text), "KR", 1), text)
         val odd = parse("""{"cache":{"updated":{"userFollower":["x",1,null,{"followerInfo":"x"},{"followerInfo":[1,"y",null,
-            {"type":"1","userSvtLeaderHash":[1,null,"s",{"svtId":"x","lv":"PRIVATE-STR","equipTarget1":5}],"userSvtGrandHash":7}]}]}}}""")
+            {"type":"1","userSvtLeaderHash":[1,null,"s",{"svtId":"x","lv":"PRIVATE-STR","equipTarget1":5}],"userSvtGrandHash":7}]}]}}}"""
+            )
         val out = SupportListShape.build(odd, "KR", 1)
         assertNotNull(out)
         assertFalse("PRIVATE-STR" in out.toString())

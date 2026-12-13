@@ -312,7 +312,10 @@ class CaptureBattleTrackingTest {
     @Test fun `slot log content`() {
         val text = CaptureBattleTracker.slotLog(CapturedBattle(emptyMap(), listOf(
             CapturedBond(1, 901, 9, 10, 10, 50, initPos = 3), CapturedBond(2, 902, 5, 5, 10, 7, initPos = 1))))
-        assertEquals("capture bond slots=1:svt=901 r=9->10 cap=10 +50 | 2:svt=902 r=5->5 cap=10 +7 | initPosOrder=[902, 901]", text)
+        assertEquals(
+            "capture bond slots=1:svt=901 r=9->10 cap=10 +50 | 2:svt=902 r=5->5 cap=10 +7 | initPosOrder=[902, 901]",
+            text
+        )
         assertEquals("capture bond slots=none", CaptureBattleTracker.slotLog(CapturedBattle(null, null)))
     }
 }

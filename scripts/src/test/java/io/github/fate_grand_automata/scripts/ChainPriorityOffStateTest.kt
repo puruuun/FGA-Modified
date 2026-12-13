@@ -49,7 +49,8 @@ class ChainPriorityOffStateTest {
         "Q, A, B, WQ, WA, WB, RQ, RA, RB"
     )
     private val servantLists = listOf("3,2,1,4,5,6", "2,1,3,4,5,6", "1,3,2,4,5,6")
-    private val servantCardLists = listOf("2B,2A,2Q,1B,1A,1Q,3B,3A,3Q", "1Q,3Q,2Q,1A,3A,2A,1B,3B,2B", "3B,1B,2B,3A,1A,2A,3Q,1Q,2Q")
+    private val servantCardLists =
+        listOf("2B,2A,2Q,1B,1A,1Q,3B,3A,3Q", "1Q,3Q,2Q,1A,3A,2A,1B,3B,2B", "3B,1B,2B,3A,1A,2A,3Q,1Q,2Q")
 
     private fun profile(
         styles: List<CardPriorityStyle>,
@@ -63,7 +64,8 @@ class ChainPriorityOffStateTest {
         cardPriority = CardPriorityPerWave.of(List(3) { affinityLists[(it + rotate) % 3] }.joinToString("\n")),
         cardPrioritySplit = split,
         cardPriorityStyles = styles,
-        servantCardPriority = ServantCardPriorityPerWave.of(List(3) { servantCardLists[(it + rotate) % 3] }.joinToString("\n")),
+        servantCardPriority =
+            ServantCardPriorityPerWave.of(List(3) { servantCardLists[(it + rotate) % 3] }.joinToString("\n")),
         useServantPriorities = listOf(servantPriority, !servantPriority),
         servantPriority = ServantPriorityPerWave.of(List(3) { servantLists[(it + rotate) % 3] }.joinToString("\n")),
         braveChains = listOf(brave, BraveChainEnum.None),
@@ -187,7 +189,10 @@ class ChainPriorityOffStateTest {
     private fun NPUsage.label() =
         nps.joinToString("") { "${it.autoSkillCode}" } + "/" + cardsBeforeNP + (directCards?.let { "/$it" } ?: "")
 
-    private fun record(chainShown: Boolean = ChainPriorityAvailability.SHOWN, chain: List<Boolean> = emptyList()): List<String> {
+    private fun record(
+        chainShown: Boolean = ChainPriorityAvailability.SHOWN,
+        chain: List<Boolean> = emptyList()
+    ): List<String> {
         val random = Random(654)
         val lines = mutableListOf<String>()
         val styleSets = listOf(
@@ -200,22 +205,49 @@ class ChainPriorityOffStateTest {
         for (styles in styleSets) for (servantPriority in listOf(false, true)) for (brave in braves)
             for (rearrange in listOf(false, true)) for (spam in listOf(false, true)) {
                 val clicker = Clicker(
-                    configOf(profile(styles, servantPriority, brave, rearrange, chain = chain), spam = spam), null, spam, chainShown
+                    configOf(profile(styles, servantPriority, brave, rearrange, chain = chain), spam = spam),
+                    null,
+                    spam,
+                    chainShown
                 )
                 for (npUsage in npUsages) for (stage in 0..2) repeat(2) {
                     val hand = randomHand(random)
                     val allowNpSpam = random.nextBoolean()
                     val result = clicker.click(hand, stage, 0, npUsage, allowNpSpam)
-                    lines += "wave styles=${styles.joinToString("+")} sp=$servantPriority brave=$brave rearrange=$rearrange " +
+                    lines +=
+                        "wave styles=${styles.joinToString("+")} sp=$servantPriority brave=$brave " +
+                        "rearrange=$rearrange " +
                         "spam=$spam allow=$allowNpSpam stage=$stage np=${npUsage.label()} " +
                         "hand=${hand.joinToString(" ") { it.label() }} -> $result"
                 }
             }
 
         for (brave in braves) for (rearrange in listOf(false, true)) {
-            val primary = profile(listOf(CardPriorityStyle.Affinity), false, brave, rearrange, CardPrioritySplit.Turn, chain = chain)
-            val secondary = profile(listOf(CardPriorityStyle.Servant, CardPriorityStyle.Affinity), true, brave, !rearrange, rotate = 1, chain = chain)
-            val tertiary = profile(listOf(CardPriorityStyle.Affinity), true, brave, rearrange, CardPrioritySplit.Turn, rotate = 2, chain = chain)
+            val primary = profile(
+                listOf(CardPriorityStyle.Affinity),
+                false,
+                brave,
+                rearrange,
+                CardPrioritySplit.Turn,
+                chain = chain
+            )
+            val secondary = profile(
+                listOf(CardPriorityStyle.Servant, CardPriorityStyle.Affinity),
+                true,
+                brave,
+                !rearrange,
+                rotate = 1,
+                chain = chain
+            )
+            val tertiary = profile(
+                listOf(CardPriorityStyle.Affinity),
+                true,
+                brave,
+                rearrange,
+                CardPrioritySplit.Turn,
+                rotate = 2,
+                chain = chain
+            )
             for (profileIndex in 0..2) {
                 val clicker = Clicker(configOf(primary, secondary, tertiary), profileIndex, false, chainShown)
                 for (npUsage in npUsages) for (totalTurn in 0..3) {
@@ -230,7 +262,12 @@ class ChainPriorityOffStateTest {
 
         val directCodes = listOf("baq", "b4a", "?b4a", "4ab", "?qq5", "?aaa", "?456", "ab6", "?b5b")
         for (styles in styleSets) for (servantPriority in listOf(false, true)) for (brave in braves) {
-            val clicker = Clicker(configOf(profile(styles, servantPriority, brave, true, chain = chain), spam = true), null, true, chainShown)
+            val clicker = Clicker(
+                configOf(profile(styles, servantPriority, brave, true, chain = chain), spam = true),
+                null,
+                true,
+                chainShown
+            )
             for (code in directCodes) repeat(3) {
                 val sequence = DirectCardSequence.parse(code)
                 val npUsage = NPUsage(sequence.nps, sequence.cardsBeforeNP, sequence)
@@ -269,14 +306,16 @@ class ChainPriorityOffStateTest {
         val directCodes = listOf("?bpp", "?p4p", "?ppp", "?pp6", "?aqp", "?5pp", "?p45")
         for (styles in styleSets) for (servantPriority in listOf(false, true))
             for (brave in listOf(BraveChainEnum.None, BraveChainEnum.WithNP)) {
-                val clicker = Clicker(configOf(profile(styles, servantPriority, brave, true), spam = true), null, true, false)
+                val clicker =
+                    Clicker(configOf(profile(styles, servantPriority, brave, true), spam = true), null, true, false)
                 for (code in directCodes) repeat(3) {
                     val sequence = DirectCardSequence.parse(code)
                     val npUsage = NPUsage(sequence.nps, sequence.cardsBeforeNP, sequence)
                     val hand = randomHand(random)
                     val stage = random.nextInt(3)
                     val result = clicker.click(hand, stage, 0, npUsage, true)
-                    lines += "direct-p styles=${styles.joinToString("+")} sp=$servantPriority brave=$brave stage=$stage " +
+                    lines +=
+                        "direct-p styles=${styles.joinToString("+")} sp=$servantPriority brave=$brave stage=$stage " +
                         "np=${npUsage.label()} hand=${hand.joinToString(" ") { it.label() }} -> $result"
                 }
             }
@@ -321,10 +360,16 @@ class ChainPriorityOffStateTest {
         val random = Random(2)
         for (rearrange in listOf(false, true)) {
             val always = Clicker(
-                configOf(profile(listOf(CardPriorityStyle.Affinity), false, BraveChainEnum.Always, rearrange)), null, false, true
+                configOf(profile(listOf(CardPriorityStyle.Affinity), false, BraveChainEnum.Always, rearrange)),
+                null,
+                false,
+                true
             )
             val withNp = Clicker(
-                configOf(profile(listOf(CardPriorityStyle.Affinity), false, BraveChainEnum.WithNP, rearrange)), null, false, true
+                configOf(profile(listOf(CardPriorityStyle.Affinity), false, BraveChainEnum.WithNP, rearrange)),
+                null,
+                false,
+                true
             )
             for (npUsage in npUsages) repeat(20) {
                 val hand = randomHand(random)

@@ -19,7 +19,9 @@ class ChaldeaStateParserTest {
         appendLine("ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)")
         appendLine("  topResumedActivity=ActivityRecord{1a2b u0 $top/.Main t5}")
         appendLine("  ResumedActivity: ActivityRecord{1a2b u0 $top/.Main t5}")
-        appendLine("  * Task{aa11 #7 type=standard A=10080:com.other.game U=0 visible=true visibleRequested=true mode=fullscreen sz=1}")
+        appendLine(
+            "  * Task{aa11 #7 type=standard A=10080:com.other.game U=0 visible=true visibleRequested=true mode=fullscreen sz=1}"
+        )
         val v = chaldeaVisible?.let { "visible=$it visibleRequested=$it " } ?: ""
         appendLine("  * Task{bb22 #9 type=standard A=10061:$who U=0 ${v}mode=$mode translucent=false sz=1}")
         appendLine("    mActivityComponent=$who/.MainActivity")
@@ -50,7 +52,10 @@ class ChaldeaStateParserTest {
         assertEquals(ChaldeaRunState.Visible, parse(activity("com.other.game", "true", "freeform"), window("true")))
 
     @Test fun case4_homeIsBackground() =
-        assertEquals(ChaldeaRunState.Background, parse(activity("com.android.launcher", "false", "fullscreen"), window("false")))
+        assertEquals(
+            ChaldeaRunState.Background,
+            parse(activity("com.android.launcher", "false", "fullscreen"), window("false"))
+        )
 
     @Test fun case5_screenOffWithChaldeaOnTopIsVisible() =
         assertEquals(ChaldeaRunState.Visible, parse(activity(pkg, "true", "fullscreen"), window("false")))
@@ -96,7 +101,8 @@ class ChaldeaStateParserTest {
     }
 
     @Test fun pidWithoutChaldeaTaskLineIsUnknown() {
-        val a = "ACTIVITY MANAGER\n  * Task{aa11 #7 type=standard A=10080:com.other.game U=0 visible=true mode=fullscreen}\n"
+        val a =
+            "ACTIVITY MANAGER\n  * Task{aa11 #7 type=standard A=10080:com.other.game U=0 visible=true mode=fullscreen}\n"
         assertEquals(ChaldeaRunState.Unknown, parse(a, window("false")))
     }
 
@@ -178,7 +184,10 @@ class ChaldeaStateParserTest {
     }
 
     @Test fun mumuChaldeaTaskVisibleTrueIsVisible() {
-        val a = mumuActivities.replace(chaldeaTaskHeader, "I=cc.narumi.chaldea/.MainActivity U=0 visible=true visibleRequested=true")
+        val a = mumuActivities.replace(
+            chaldeaTaskHeader,
+            "I=cc.narumi.chaldea/.MainActivity U=0 visible=true visibleRequested=true"
+        )
         assertEquals(ChaldeaRunState.Visible, parse(a, mumuWindows, pid = mumuPid))
     }
 
@@ -203,12 +212,26 @@ class ChaldeaStateParserTest {
             |        (multi-window) Task{8d32ca0 #5 type=standard I=cc.narumi.chaldea/.MainActivity}
         """.trimMargin() + "\n"
         assertEquals(ChaldeaRunState.Visible, parse(a, mumuWindows, pid = mumuPid))
-        assertEquals(ChaldeaRunState.Background, parse(a.replace("visible=true visibleRequested=true mode=multi-window", "visible=false visibleRequested=false mode=multi-window").replace("ca05488 #3 type=undefined U=0 visible=true visibleRequested=true", "ca05488 #3 type=undefined U=0 visible=false visibleRequested=false"), mumuWindows, pid = mumuPid))
+        assertEquals(
+            ChaldeaRunState.Background,
+            parse(
+                a.replace(
+                    "visible=true visibleRequested=true mode=multi-window",
+                    "visible=false visibleRequested=false mode=multi-window"
+                ).replace(
+                    "ca05488 #3 type=undefined U=0 visible=true visibleRequested=true",
+                    "ca05488 #3 type=undefined U=0 visible=false visibleRequested=false"
+                ),
+                mumuWindows,
+                pid = mumuPid
+            )
+        )
     }
 
     @Test fun pollReturnsAsSoonAsNotRunning() {
         var now = 0L
-        val states = ArrayDeque(listOf(ChaldeaRunState.Background, ChaldeaRunState.Background, ChaldeaRunState.NotRunning))
+        val states =
+            ArrayDeque(listOf(ChaldeaRunState.Background, ChaldeaRunState.Background, ChaldeaRunState.NotRunning))
         val r = ChaldeaStateParser.awaitNotRunning({ states.removeFirst() }, { now }, { now += it })
         assertEquals(ChaldeaRunState.NotRunning, r)
         assertEquals(500L, now)
@@ -225,7 +248,8 @@ class ChaldeaStateParserTest {
 
     @Test fun pollKeepsUnknownAsNotSafe() {
         var now = 0L
-        val r = ChaldeaStateParser.awaitNotRunning({ ChaldeaRunState.Unknown }, { now }, { now += it }, timeoutMs = 1000)
+        val r =
+            ChaldeaStateParser.awaitNotRunning({ ChaldeaRunState.Unknown }, { now }, { now += it }, timeoutMs = 1000)
         assertEquals(ChaldeaRunState.Unknown, r)
     }
 
@@ -248,8 +272,14 @@ class ChaldeaStateParserTest {
     @Test fun packageChoiceTakesNewestFileOrPlayDefault() {
         assertEquals(ChaldeaPackages.PLAY, ChaldeaPackages.choose(mapOf(ChaldeaPackages.PLAY to 5L)))
         assertEquals(ChaldeaPackages.FDROID, ChaldeaPackages.choose(mapOf(ChaldeaPackages.FDROID to 5L)))
-        assertEquals(ChaldeaPackages.FDROID, ChaldeaPackages.choose(mapOf(ChaldeaPackages.PLAY to 5L, ChaldeaPackages.FDROID to 9L)))
-        assertEquals(ChaldeaPackages.PLAY, ChaldeaPackages.choose(mapOf(ChaldeaPackages.PLAY to 9L, ChaldeaPackages.FDROID to 5L)))
+        assertEquals(
+            ChaldeaPackages.FDROID,
+            ChaldeaPackages.choose(mapOf(ChaldeaPackages.PLAY to 5L, ChaldeaPackages.FDROID to 9L))
+        )
+        assertEquals(
+            ChaldeaPackages.PLAY,
+            ChaldeaPackages.choose(mapOf(ChaldeaPackages.PLAY to 9L, ChaldeaPackages.FDROID to 5L))
+        )
         assertEquals(ChaldeaPackages.PLAY, ChaldeaPackages.choose(emptyMap()))
     }
 
@@ -262,8 +292,14 @@ class ChaldeaStateParserTest {
 
         assertEquals(ChaldeaGameStateResult(false), ChaldeaGameStateResult.fromJson("not json"))
         assertEquals(ChaldeaGameStateResult(false), ChaldeaGameStateResult.fromJson("{}"))
-        assertEquals(ChaldeaGameStateResult(true, ""), ChaldeaGameStateResult.fromJson("""{"visible":true,"package":""}"""))
-        assertEquals(ChaldeaGameStateResult(false, null), ChaldeaGameStateResult.fromJson("""{"visible":false,"package":null}"""))
+        assertEquals(
+            ChaldeaGameStateResult(true, ""),
+            ChaldeaGameStateResult.fromJson("""{"visible":true,"package":""}""")
+        )
+        assertEquals(
+            ChaldeaGameStateResult(false, null),
+            ChaldeaGameStateResult.fromJson("""{"visible":false,"package":null}""")
+        )
     }
 
     @Test fun gameStateJsonTreatsStringVisibleTrueAsFalse() {

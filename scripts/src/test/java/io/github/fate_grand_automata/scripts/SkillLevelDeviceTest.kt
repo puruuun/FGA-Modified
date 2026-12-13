@@ -58,7 +58,11 @@ class SkillLevelDeviceTest {
         assertEquals(0.4.seconds,SkillLevelTiming.AFTER_ENHANCE)
         assertEquals(2.seconds,SkillLevelTiming.FIND_POLL*SkillLevelTiming.DIALOG_POLLS)
         assertEquals(20.seconds,SkillLevelTiming.SKIP_INTERVAL*SkillLevelTiming.SKIP_POLLS)
-        verifyOrder { run.screens.unlockButtonVisible();with(run.api) { run.enhance.click(1);SkillLevelTiming.AFTER_ENHANCE.wait() };run.screens.dialogVisible() }
+        verifyOrder {
+            run.screens.unlockButtonVisible();with(run.api) {
+                run.enhance.click(1);SkillLevelTiming.AFTER_ENHANCE.wait()
+            };run.screens.dialogVisible()
+        }
         verify(exactly=1) { with(run.api) { any<Duration>().wait(any()) } }
     }
     @Test fun `device forwards selected slot and mode to panel reader and retains evidence`() {
@@ -75,7 +79,14 @@ class SkillLevelDeviceTest {
             SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillCurrent, 0)),
             SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 1)),
         ))
-        val device = SkillLevelDevice(f.api, SkillLevelMode.Skill, f.loc, mockk(relaxed = true), SkillLevelDigits(f.api, f.loc, engine), mockk())
+        val device = SkillLevelDevice(
+            f.api,
+            SkillLevelMode.Skill,
+            f.loc,
+            mockk(relaxed = true),
+            SkillLevelDigits(f.api, f.loc, engine),
+            mockk()
+        )
         assertEquals(SkillLevelReading(0, 1), device.readLevels())
     }
     @Test fun `confirm taps once with no added wait before the skip flow`() {
@@ -84,13 +95,21 @@ class SkillLevelDeviceTest {
         verify(exactly=1) { with(run.api) { run.confirm.click(1) } }
         verify(exactly=0) { with(run.api) { any<Duration>().wait(any()) } }
     }
-    @Test fun `the real dialog reader leaves a refused side unread with its reason and keeps next one for an inferred zero`() {
+    @Test
+    fun `the real dialog reader leaves a refused side unread with its reason and keeps next one for an inferred zero`() {
         val f = SkillReaderFixture()
         val engine = FakeSkillEngine(mapOf(
             SkillLevelCrop.SkillCurrent to listOf(FakeSkillEngine.refused(EngineSkillUnknownReason.Blank, "")),
             SkillLevelCrop.SkillNext to listOf(FakeSkillEngine.level(SkillLevelCrop.SkillNext, 1)),
         ))
-        val device = SkillLevelDevice(f.api, SkillLevelMode.Skill, f.loc, mockk(relaxed = true), SkillLevelDigits(f.api, f.loc, engine), mockk())
+        val device = SkillLevelDevice(
+            f.api,
+            SkillLevelMode.Skill,
+            f.loc,
+            mockk(relaxed = true),
+            SkillLevelDigits(f.api, f.loc, engine),
+            mockk()
+        )
         val inferred = device.readLevels().inferMissing()
         assertEquals(0, inferred.current)
         assertTrue(inferred.currentInferred)
@@ -110,12 +129,19 @@ class SkillLevelDeviceTest {
         every { run.screens.dialogVisible() } returns false
         assertTrue(run.device.cancel())
         assertEquals(0.4.seconds,SkillLevelTiming.AFTER_CANCEL)
-        verifyOrder { with(run.api) { cancel.click(1);SkillLevelTiming.AFTER_CANCEL.wait() };run.screens.dialogVisible() }
+        verifyOrder {
+            with(run.api) { cancel.click(1);SkillLevelTiming.AFTER_CANCEL.wait() };run.screens.dialogVisible()
+        }
     }
     @Test fun `exit reasons log readable names`() {
-        val names=listOf(SkillLevelScript.ExitReason.Done(emptyList()) to "Done",SkillLevelScript.ExitReason.NoServantSelected to "NoServantSelected",
-            SkillLevelScript.ExitReason.WrongScreen to "WrongScreen",SkillLevelScript.ExitReason.UnsupportedServer to "UnsupportedServer",
-            SkillLevelScript.ExitReason.NothingSelected to "NothingSelected",SkillLevelScript.ExitReason.Abort(emptyList()) to "Abort",
+        val names=listOf(
+            SkillLevelScript.ExitReason.Done(emptyList()) to "Done",
+            SkillLevelScript.ExitReason.NoServantSelected to "NoServantSelected",
+            SkillLevelScript.ExitReason.WrongScreen to "WrongScreen",
+            SkillLevelScript.ExitReason.UnsupportedServer to "UnsupportedServer",
+            SkillLevelScript.ExitReason.NothingSelected to "NothingSelected",SkillLevelScript.ExitReason.Abort(
+                emptyList()
+            ) to "Abort",
             SkillLevelScript.ExitReason.Unexpected(Exception(),emptyList()) to "Unexpected")
         names.forEach { (reason,name) -> assertEquals(name,reason.logName) }
     }
@@ -203,7 +229,14 @@ class SkillLevelDeviceTest {
     }
     @Test fun `every poll taps skip, waits, then reads the screen, with or without a retry`() {
         val run = Run()
-        val device = SkillLevelDevice(run.api, SkillLevelMode.Skill, run.loc, run.screens, mockk(relaxed = true), run.panelReader)
+        val device = SkillLevelDevice(
+            run.api,
+            SkillLevelMode.Skill,
+            run.loc,
+            run.screens,
+            mockk(relaxed = true),
+            run.panelReader
+        )
         val events = mutableListOf<String>()
         var poll = 0
         every { with(run.api) { run.retryPattern in run.retryRegion } } answers { events += "read"; poll == 2 }
@@ -219,7 +252,14 @@ class SkillLevelDeviceTest {
     }
     @Test fun `retry is checked before back and deselected on the same poll`() {
         val run = Run()
-        val device = SkillLevelDevice(run.api, SkillLevelMode.Skill, run.loc, run.screens, mockk(relaxed = true), run.panelReader)
+        val device = SkillLevelDevice(
+            run.api,
+            SkillLevelMode.Skill,
+            run.loc,
+            run.screens,
+            mockk(relaxed = true),
+            run.panelReader
+        )
         var poll = 0
         every { with(run.api) { run.retryPattern in run.retryRegion } } answers { poll == 3 }
         every { run.screens.onLabel(any()) } answers { poll >= 3 }

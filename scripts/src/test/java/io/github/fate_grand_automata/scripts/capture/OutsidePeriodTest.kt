@@ -17,7 +17,10 @@ class OutsidePeriodTest {
             .add(ChangeSource.of("unknown/a?discard=yes"), AccountDelta(mana = 1), 14)
             .add(ChangeSource.of("unknown/b"), AccountDelta(rarePri = 1), 15)
         assertEquals(AccountDelta(mapOf(1L to 7L), qp = 800, mana = 1, rarePri = 1, freeStone = 1), period.total)
-        assertEquals(AccountDelta(mapOf(1L to 10L), qp = 1000, freeStone = 1), period.sources.single { it.source == gift }.delta)
+        assertEquals(
+            AccountDelta(mapOf(1L to 10L), qp = 1000, freeStone = 1),
+            period.sources.single { it.source == gift }.delta
+        )
         assertEquals(4, period.sources.size)
         assertEquals(10, period.startedAt)
         assertEquals(15, period.endedAt)
@@ -25,7 +28,11 @@ class OutsidePeriodTest {
 
     @Test fun fruitUseCountsDecreasesOfAllFourFruitsWithoutErasingLaterClaims() {
         val period = OutsidePeriod("fictional", 10)
-            .add(ChangeSource.of("item/recover"), AccountDelta(mapOf(100L to -2L, 101L to -3L, 102L to -4L, 104L to -5L, 103L to -6L)), 11)
+            .add(
+                ChangeSource.of("item/recover"),
+                AccountDelta(mapOf(100L to -2L, 101L to -3L, 102L to -4L, 104L to -5L, 103L to -6L)),
+                11
+            )
             .add(ChangeSource.of("present/receive"), AccountDelta(mapOf(100L to 20L)), 12)
         assertEquals(mapOf(100L to 2L, 101L to 3L, 102L to 4L, 104L to 5L), period.fruitUsed)
         assertEquals(18, period.total.items[100])
@@ -43,7 +50,8 @@ class OutsidePeriodTest {
     }
 
     @Test fun oldJsonKeepsOriginalGroupAndNewScriptSourcesRoundTripSeparately() {
-        val legacy = """{"accountId":"fictional","startedAt":10,"sources":[{"source":{"group":"Lottery"},"delta":{"qp":100}}],"total":{"qp":100}}"""
+        val legacy =
+            """{"accountId":"fictional","startedAt":10,"sources":[{"source":{"group":"Lottery"},"delta":{"qp":100}}],"total":{"qp":100}}"""
         val old = Json.decodeFromString<OutsidePeriod>(legacy)
         assertEquals(ChangeSource(ChangeSource.Group.Lottery), old.sources.single().source)
         assertFalse(old.sources.single().source.script)
@@ -94,7 +102,10 @@ class OutsidePeriodTest {
         val login = LoginBreakdown(at = 1793754000, friend = 300, follow = 50, normal = LoginTopServant(100100, 120))
         val period = OutsidePeriod("fictional", 10).withLogin(login)
         val text = Json.encodeToString(OutsidePeriod.serializer(), period)
-        assertTrue(text.contains("""{"at":1793754000,"friend":300,"follow":50,"normal":{"svtId":100100,"friendPoint":120}}"""), text)
+        assertTrue(
+            text.contains("""{"at":1793754000,"friend":300,"follow":50,"normal":{"svtId":100100,"friendPoint":120}}"""),
+            text
+        )
         assertEquals(period, Json.decodeFromString<OutsidePeriod>(text))
     }
 }
