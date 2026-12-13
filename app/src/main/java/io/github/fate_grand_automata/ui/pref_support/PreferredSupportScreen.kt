@@ -479,7 +479,7 @@ private fun PreferredSupportHelp() {
         Text(
             """
                 1. You can add more images using 'Support Image Maker' script by clicking the PLAY button on support or friend list screens.
-                
+
                 2. For event CEs, it is better to use the in-game filters in FGO for CEs and MLB setting.
             """.trimIndent(),
             style = MaterialTheme.typography.bodyMedium,
