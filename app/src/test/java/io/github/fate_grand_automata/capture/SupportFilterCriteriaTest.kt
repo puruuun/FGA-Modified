@@ -212,6 +212,25 @@ class SupportFilterCriteriaTest {
         assertEquals(SupportListCriteria(servantIds = setOf(100100), ceIds = setOf(9400480)), off)
     }
 
+    private val grandRequired = grandAll.copy(
+        ces = setOf("Black Grail.png", "No.300 CE"),
+        requiredCe = "Black Grail.png",
+        bondCeEffect = BondCEEffectEnum.Ignore,
+    )
+
+    @Test fun aRequiredCeIsCarriedOverOnlyWhenTheConditionHolds() {
+        assertEquals(9400480L, buildSupportFilter(grandRequired, full).applied!!.requiredCeId)
+        assertNull(buildSupportFilter(grandRequired.copy(requiredCe = ""), full).applied!!.requiredCeId)
+        assertNull(buildSupportFilter(grandRequired.copy(bothCeSlots = false), full).applied!!.requiredCeId)
+        assertNull(buildSupportFilter(grandRequired.copy(grandServant = false), full).applied!!.requiredCeId)
+        assertNull(buildSupportFilter(grandRequired.copy(ces = setOf("Black Grail.png")), full).applied!!.requiredCeId)
+    }
+
+    @Test fun aRequiredCeOutsideThePreferredCesCanNeverBeMet() {
+        val c = buildSupportFilter(grandRequired.copy(requiredCe = "Unknown.png"), full).applied!!
+        assertTrue(c.requiredCeId != null && c.requiredCeId !in c.ceIds)
+    }
+
     @Test fun grandScoreStopsTheFilterOnAnUnknownClassLikeTheClassScore() {
         assertEquals(
             SupportFilterBuild.NoClassList,

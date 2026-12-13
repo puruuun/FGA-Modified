@@ -33,6 +33,11 @@ class CESelectionTest {
         val bond = loc.bondCeRegion.copy(y = 358 + loc.bondCeRegion.y)
         val first = mockk<Pattern>(relaxed = true)
         val third = mockk<Pattern>(relaxed = true)
+        val lunch = mockk<Pattern>(relaxed = true)
+        val grail = mockk<Pattern>(relaxed = true)
+        val place = mutableMapOf<Pattern, Region?>()
+        val nonMlbY = mutableSetOf<Int>()
+        var required = ""
         val np = mockk<Pattern>(relaxed = true)
         val default = mockk<Pattern>(relaxed = true)
         var effect = BondCEEffectEnum.NP
@@ -51,6 +56,9 @@ class CESelectionTest {
             every { messages.supportCeDiagnosticsEnabled } returns false
             every { api.images.loadSupportPattern(SupportImageKind.CE, "Foreign God") } returns listOf(first)
             every { api.images.loadSupportPattern(SupportImageKind.CE, "Chaldea Teatime") } returns listOf(third)
+            every { api.images.loadSupportPattern(SupportImageKind.CE, "Chaldea Lunchtime") } returns listOf(lunch)
+            every { api.images.loadSupportPattern(SupportImageKind.CE, "Black Grail") } returns listOf(grail)
+            every { prefs.requiredCE } answers { required }
             every { api.images[Images.BondCeEffectNP, any()] } returns np
             every { api.images[Images.BondCeEffectDefault, any()] } returns default
             every { prefs.mlb } returns true
@@ -58,7 +66,7 @@ class CESelectionTest {
             every { prefs.grandServant } answers { grandServant }
             every { prefs.bondCEEffect } answers { effect }
             every { grand.isGrand(any()) } answers { grandOnScreen }
-            every { star.isStarPresent(any()) } answers { mlb }
+            every { star.isStarPresent(any()) } answers { mlb && firstArg<Region>().y !in nonMlbY }
             val crop = mockk<Pattern>(relaxed = true)
             every { crop.width } returns 1000
             every { crop.height } returns 1000
@@ -75,6 +83,7 @@ class CESelectionTest {
                 val region = firstArg<Region>()
                 val pattern = secondArg<Pattern>()
                 val similarity = thirdArg<Double?>() ?: 0.80
+                if (place.containsKey(pattern)) return@answers place[pattern]?.let { Match(it, ceScore) }
                 val score = when (pattern) {
                     np -> npScore
                     default -> defaultScore
@@ -89,6 +98,18 @@ class CESelectionTest {
             }
             selection = CESelection(api, prefs, star, grand)
         }
+
+        fun slotRegion(slot: Region, mlbStar: Boolean = true): Region =
+            if (mlbStar) slot else Region(slot.x, slot.y + 1, slot.width, slot.height - 1).also { nonMlbY += it.y }
+
+        fun arrange(first: Pair<Pattern, Region>?, second: Pair<Pattern, Region>?) {
+            place.clear()
+            for (pattern in listOf(this.first, third, lunch, grail)) place[pattern] = null
+            first?.let { place[it.first] = it.second }
+            second?.let { place[it.first] = it.second }
+        }
+
+        fun checkThree() = selection.check(listOf("Chaldea Teatime", "Chaldea Lunchtime", "Black Grail"), bounds)
 
         fun check() = selection.check(listOf("Foreign God", "Chaldea Teatime"), bounds)
     }
@@ -248,5 +269,186 @@ class CESelectionTest {
         assertTrue(f.check())
         every { with(f.api) { any<Region>().find(f.first, any()) } } returns null
         assertFalse(f.check())
+    }
+
+    private fun Fixture.at(slot: Int, label: String?): Pair<Pattern, Region>? {
+        val pattern = when (label) {
+            "T" -> third
+            "L" -> lunch
+            "G" -> grail
+            else -> return null
+        }
+        return pattern to if (slot == 1) normal else reward
+    }
+
+    private fun Fixture.put(normalLabel: String?, rewardLabel: String?) =
+        arrange(at(1, normalLabel), at(3, rewardLabel))
+
+    private fun oldDecision(
+        grandServant: Boolean,
+        onScreen: Boolean,
+        both: Boolean,
+        effect: BondCEEffectEnum,
+        f: Fixture,
+        normalLabel: String?,
+        rewardLabel: String?,
+    ): Boolean {
+        val requireBoth = grandServant && both
+        val bondEffect = if (grandServant) effect else BondCEEffectEnum.Ignore
+        if (!onScreen) {
+            val found = normalLabel != null || rewardLabel != null
+            return found && !requireBoth && bondEffect == BondCEEffectEnum.Ignore
+        }
+        val slotMatch = if (requireBoth) {
+            normalLabel != null && rewardLabel != null
+        } else {
+            normalLabel != null || rewardLabel != null
+        }
+        val bond = when (bondEffect) {
+            BondCEEffectEnum.Default -> f.defaultScore >= 0.6
+            BondCEEffectEnum.NP -> f.npScore >= 0.6
+            BondCEEffectEnum.Ignore -> true
+        }
+        return slotMatch && bond
+    }
+
+    @Test fun `an empty or hidden required CE keeps the current decision for every combination`() {
+        val f = Fixture()
+        val labels = listOf(null, "T", "L", "G")
+        var checked = 0
+        val flags = listOf(true, false)
+        for (grandServant in flags) {
+            for (onScreen in flags) {
+                for (both in flags) {
+                    for (effect in BondCEEffectEnum.entries) {
+                        for (mlbPref in flags) {
+                            for (normalLabel in labels) {
+                                for (rewardLabel in labels) {
+                                    for (required in listOf("", "Black Grail")) {
+                                        val effective = onScreen && grandServant && both && required.isNotBlank()
+                                        if (effective) continue
+                                        f.grandServant = grandServant
+                                        f.grandOnScreen = onScreen
+                                        f.requireBoth = both
+                                        f.effect = effect
+                                        f.required = required
+                                        f.mlb = mlbPref
+                                        f.put(normalLabel, rewardLabel)
+                                        val expected = oldDecision(
+                                            grandServant,
+                                            onScreen,
+                                            both,
+                                            effect,
+                                            f,
+                                            if (!mlbPref || normalLabel == rewardLabel) null else normalLabel,
+                                            if (mlbPref) rewardLabel else null,
+                                        )
+                                        assertEquals(
+                                            expected,
+                                            f.checkThree(),
+                                            "grand=$grandServant screen=$onScreen both=$both effect=$effect " +
+                                                "mlb=$mlbPref n=$normalLabel r=$rewardLabel required=$required",
+                                        )
+                                        checked++
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(checked > 500)
+    }
+
+    @Test fun `a required CE needs itself in one slot and another preferred CE in the other`() {
+        val f = Fixture()
+        f.required = "Black Grail"
+        val table = listOf(
+            "G" to "T" to true, "G" to "L" to true, "T" to "G" to true, "L" to "G" to true,
+            "T" to "L" to false, "L" to "T" to false, "G" to null to false, null to "G" to false,
+            "T" to null to false, "G" to "G" to false, null to null to false,
+        )
+        for ((pair, expected) in table) {
+            f.put(pair.first, pair.second)
+            assertEquals(expected, f.checkThree(), "${pair.first}/${pair.second}")
+        }
+    }
+
+    @Test fun `the required CE only counts with the required CE chosen`() {
+        val f = Fixture()
+        f.required = "Black Grail"
+        f.put("T", "L")
+        assertFalse(f.checkThree())
+        f.required = ""
+        assertTrue(f.checkThree())
+    }
+
+    @Test fun `a required CE that is not among the preferred CEs rejects every row`() {
+        val f = Fixture()
+        f.required = "Foreign God"
+        for ((n, r) in listOf("G" to "T", "T" to "L", "L" to "G", "T" to "G")) {
+            f.put(n, r)
+            assertFalse(f.checkThree(), "$n/$r")
+        }
+    }
+
+    @Test fun `the required CE through two images of one entry does not fill the other slot`() {
+        val f = Fixture()
+        val grail2 = mockk<Pattern>(relaxed = true)
+        every { f.api.images.loadSupportPattern(SupportImageKind.CE, "Black Grail") } returns
+            listOf(f.grail, grail2)
+        f.required = "Black Grail"
+        f.arrange(f.grail to f.normal, grail2 to f.reward)
+        assertFalse(f.checkThree())
+        f.arrange(f.grail to f.normal, f.third to f.reward)
+        f.place[grail2] = null
+        assertTrue(f.checkThree())
+    }
+
+    @Test fun `fewer than two preferred CEs ignore the required CE`() {
+        val f = Fixture()
+        f.required = "Black Grail"
+        f.put("G", "T")
+        assertFalse(f.selection.check(listOf("Black Grail"), f.bounds))
+        f.required = ""
+        assertFalse(f.selection.check(listOf("Black Grail"), f.bounds))
+    }
+
+    @Test fun `MLB is checked on both CEs of the required pair`() {
+        val f = Fixture()
+        f.required = "Black Grail"
+        f.arrange(f.grail to f.slotRegion(f.normal), f.third to f.slotRegion(f.reward, mlbStar = false))
+        assertFalse(f.checkThree())
+        f.arrange(f.grail to f.slotRegion(f.normal, mlbStar = false), f.third to f.slotRegion(f.reward))
+        assertFalse(f.checkThree())
+        f.arrange(f.third to f.slotRegion(f.normal), f.grail to f.slotRegion(f.reward))
+        assertTrue(f.checkThree())
+    }
+
+    @Test fun `the bond effect still has to match with a required CE`() {
+        val f = Fixture()
+        f.required = "Black Grail"
+        f.put("G", "T")
+        f.effect = BondCEEffectEnum.Default
+        assertFalse(f.checkThree())
+        f.effect = BondCEEffectEnum.NP
+        assertTrue(f.checkThree())
+    }
+
+    @Test fun `diagnostics name the required CE and its slot`() {
+        val f = Fixture()
+        every { f.messages.supportCeDiagnosticsEnabled } returns true
+        f.required = "Black Grail"
+        f.put("T", "G")
+        f.checkThree()
+        verify {
+            f.messages.log(
+                match {
+                    val expected = "required=Black Grail requiredSlot=reward otherMatched=true"
+                    it is ScriptLog.SupportCe && expected in it.message
+                },
+            )
+        }
     }
 }

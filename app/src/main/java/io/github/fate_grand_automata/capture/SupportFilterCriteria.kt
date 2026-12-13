@@ -159,6 +159,7 @@ data class SupportFilterSettings(
     val grandScore16: Boolean = false,
     val bondCeEffect: BondCEEffectEnum = BondCEEffectEnum.Ignore,
     val bothCeSlots: Boolean = false,
+    val requiredCe: String = "",
 ) {
     companion object {
         // #695
@@ -179,6 +180,7 @@ data class SupportFilterSettings(
             grandScore16 = core.grandScore16Check.get(),
             bondCeEffect = core.bondCEEffect.get(),
             bothCeSlots = core.requireBothNormalAndRewardMatch.get(),
+            requiredCe = core.requiredCE.get(),
         )
 
         fun changes(core: SupportPrefsCore): Flow<Unit> = merge(
@@ -195,7 +197,7 @@ data class SupportFilterSettings(
             core.score62Check.asFlow(),
             core.friendsOnly.asFlow(),
             core.grandServant.asFlow(), core.grandScore16Check.asFlow(), core.bondCEEffect.asFlow(),
-            core.requireBothNormalAndRewardMatch.asFlow(),
+            core.requireBothNormalAndRewardMatch.asFlow(), core.requiredCE.asFlow(),
         ).map { }.onStart { emit(Unit) }
     }
 }
@@ -215,6 +217,8 @@ sealed interface SupportFilterBuild {
 
     val applied: SupportListCriteria? get() = (this as? Ready)?.criteria?.takeIf { it.hasConditions }
 }
+
+private const val NO_CE_ID = -1L
 
 // #704
 fun buildSupportFilter(settings: SupportFilterSettings, lookup: SupportIdLookup): SupportFilterBuild {
@@ -246,6 +250,17 @@ fun buildSupportFilter(settings: SupportFilterSettings, lookup: SupportIdLookup)
         ascensions.getOrPut(id) { mutableSetOf() } += shown
     }
     val ces = ceIds.values.filterNotNull().toSet()
+    val requiredCeId = if (
+        grandCes && settings.bothCeSlots && settings.requiredCe.isNotBlank() && settings.ces.size >= 2
+    ) {
+        if (settings.requiredCe in settings.ces) {
+            ceIds.getValue(settings.requiredCe)
+        } else {
+            NO_CE_ID
+        }
+    } else {
+        null
+    }
     return SupportFilterBuild.Ready(
         SupportListCriteria(
             servantIds = servantIds.values.filterNotNull().toSet(),
@@ -263,6 +278,7 @@ fun buildSupportFilter(settings: SupportFilterSettings, lookup: SupportIdLookup)
             grandScore16 = grandScore16,
             bondCeEffect = if (grandCes) settings.bondCeEffect else BondCEEffectEnum.Ignore,
             bothCeSlots = grandCes && settings.bothCeSlots,
+            requiredCeId = requiredCeId,
         ),
     )
 }

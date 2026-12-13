@@ -10,6 +10,10 @@ For Grand supports, FGA checks both the free slot and the bonus-up (reward) slot
 
 Bond CE effect icons use the same template images and the same matching threshold (`0.60`) as the original FGA instead of the global Min Similarity, because the icons are small and even a half-pixel shift lowers the score.
 
-In the beta, when inspecting a Grand support row, the `FGA.SupportCe` log prints a single line with the CE scores and regions for the free and reward slots, MLB results, the bond-effect setting and NP/default-effect scores, and the final decision. If a support is not being picked, check this log together with your support settings.
+**Required CE** appears under that switch when **Match both free slot & bonus-up (Bond/FP/QP/EXP) slot** is on and at least two CEs are preferred. Pick one of your Preferred CEs and a Grand support passes only when one of its two slots holds that CE and the other slot holds a different Preferred CE. The required CE may be in either slot. For example, with Chaldea Teatime, Chaldea Lunchtime and Black Grail preferred and Black Grail required, Black Grail/Teatime, Black Grail/Lunchtime, Teatime/Black Grail and Lunchtime/Black Grail pass, while Teatime/Lunchtime does not. With **Max-limit broken** on, both slots must be MLB, and the bond CE effect condition still applies. **None** keeps the previous behaviour exactly. Removing the CE from Preferred CEs resets the setting to **None**; turning off Grand Servant or Match both keeps the saved value but does not apply it.
+
+To require one CE and accept anything in the other slot, no new setting is needed: turn on **Grand Servant**, turn off **Match both**, and put only that CE in Preferred CEs.
+
+In the beta, when inspecting a Grand support row, the `FGA.SupportCe` log prints a single line with the CE scores and regions for the free and reward slots, MLB results, the bond-effect setting and NP/default-effect scores, the required CE with the slot that holds it (`required`, `requiredSlot`, `otherMatched`), and the final decision. If a support is not being picked, check this log together with your support settings.
 
 To have the support list itself show only matching supports while log collection runs, see [Support list filter](Support-List-Filter-EN.md).
