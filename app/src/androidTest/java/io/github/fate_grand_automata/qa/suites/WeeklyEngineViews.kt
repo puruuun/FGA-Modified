@@ -18,9 +18,12 @@ private fun FixtureApi.required(): Set<WeeklyCrop> = case.optJSONArray("engineRe
     (0 until list.length()).map {
         when (val kind = list.getString(it)) {
             "ap" -> if (case.optString("view") == "vault") WeeklyCrop.VaultAp else WeeklyCrop.PanelAp
+
             // #795
             "name" -> if (case.optString("server") == "Kr") WeeklyCrop.KrName else WeeklyCrop.Name
+
             "spot" -> if (case.optString("server") == "Kr") WeeklyCrop.KrSpot else WeeklyCrop.Spot
+
             else -> error("unknown engineRequired kind $kind")
         }
     }.toSet()
@@ -31,9 +34,13 @@ private fun FixtureApi.finishEngine(
     expectedAp: Int?,
     answered: List<Boolean>,
     report: JSONObject,
-                                    requiredMet: ((WeeklyCrop) -> Boolean)? = null): JSONObject {
-    val problems = if (requiredMet == null) engineCase.finish(expectedAp, answered, required(), report)
-        else engineCase.finish(expectedAp, answered, required(), report, requiredMet)
+    requiredMet: ((WeeklyCrop) -> Boolean)? = null,
+): JSONObject {
+    val problems = if (requiredMet == null) {
+        engineCase.finish(expectedAp, answered, required(), report)
+    } else {
+        engineCase.finish(expectedAp, answered, required(), report, requiredMet)
+    }
     check(problems.isEmpty()) { "weeklyRoute engine: ${problems.joinToString()} | $report" }
     return report
 }
@@ -71,12 +78,12 @@ internal fun FixtureApi.verifyWeeklyEngineAnchored(names: List<String>, actual: 
                     panel,
                     case.getInt("targetAp"),
                     case.getString("targetName"),
-                    prefs.gameServer
+                    prefs.gameServer,
                 )
                 actual.put("match", verdict == PanelVerdict.Match).put("ap", panel.ap ?: "unread")
                     .put("name", panel.nameText ?: "unread").put("anchorX", anchor.mark.x / 2).put(
                         "anchorY",
-                        anchor.mark.y / 2
+                        anchor.mark.y / 2,
                     )
                 report.put("ap", panel.ap ?: "unread").put("name", panel.nameText ?: "unread")
                     .put("answeredBy", JSONObject().put("name", if (panel.nameText != null) "engine" else "none"))
@@ -92,7 +99,7 @@ internal fun FixtureApi.verifyWeeklyEngineSpot(
     names: List<String>,
     warSpots: List<String>,
     spotQuests: List<String>,
-    actual: JSONObject
+    actual: JSONObject,
 ) {
     val engineCase = WeeklyEngineCase(this)
     try {
@@ -135,14 +142,16 @@ internal fun FixtureApi.verifyWeeklyEngineSpot(
                 if (found != null && targetAp != null && panel.ap != null) {
                     check(panel.ap == targetAp) { "AP ${panel.ap} of the matched panel, expected $targetAp" }
                 }
-                panels.put(JSONObject().put("name", panel.nameText ?: "unread").put("spot", panel.spotText ?: "unread")
-                    .put("ap", panel.ap ?: "unread").put("by", found ?: "mismatch")
-                    .put("nameAnsweredBy", if (nameByEngine) "engine" else "none"))
+                panels.put(
+                    JSONObject().put("name", panel.nameText ?: "unread").put("spot", panel.spotText ?: "unread")
+                        .put("ap", panel.ap ?: "unread").put("by", found ?: "mismatch")
+                        .put("nameAnsweredBy", if (nameByEngine) "engine" else "none"),
+                )
             }
             report.put("panels", panels).put("spot", spot.text ?: "unread")
             actual.put("match", by != null).put("by", by ?: "mismatch").put("found", panels.length() > 0).put(
                 "panels",
-                panels
+                panels,
             )
         }
         actual.put("engineCase", finishEngine(engineCase, null, answered, report))
@@ -162,13 +171,19 @@ internal fun FixtureApi.verifyWeeklyEngineText(actual: JSONObject) {
         }
         val kr = case.optString("server") == "Kr"
         val isName = case.getString("crop") == "name"
-        val kind = if (isName) (if (kr) WeeklyCrop.KrName else WeeklyCrop.Name) else (
-            if (kr) WeeklyCrop.KrSpot else WeeklyCrop.Spot
-        )
+        val kind = if (isName) {
+            (if (kr) WeeklyCrop.KrName else WeeklyCrop.Name)
+        } else {
+            (
+                if (kr) WeeklyCrop.KrSpot else WeeklyCrop.Spot
+                )
+        }
         val catalogue = if (isName) {
             val lexicon = JSONArray(fixtureText(imports.getJSONArray("names:${if (kr) "KR" else "JP"}").getString(0)))
             (0 until lexicon.length()).map { lexicon.getString(it) }
-        } else case.getJSONArray("spotNames").let { list -> (0 until list.length()).map { list.getString(it) } }
+        } else {
+            case.getJSONArray("spotNames").let { list -> (0 until list.length()).map { list.getString(it) } }
+        }
         val variants = if (kr) QuestPanelMatch.KR_ENGINE_VARIANTS else QuestPanelMatch.ENGINE_VARIANTS
         val normalize: (String) -> String =
             if (isName) QuestPanelMatch::normalizedName else QuestPanelMatch::normalizedSpot
@@ -182,12 +197,12 @@ internal fun FixtureApi.verifyWeeklyEngineText(actual: JSONObject) {
                 it.charCandidates,
                 catalogue,
                 normalize,
-                variants
+                variants,
             )
         }
         actual.put("entry", match?.entry ?: "none").put("rule", match?.rule?.label ?: "none").put(
             "text",
-            text?.text ?: "none"
+            text?.text ?: "none",
         )
         actual.put("engineCase", finishEngine(engineCase, null, listOf(match != null), JSONObject()))
     } finally {
@@ -204,9 +219,12 @@ internal fun FixtureApi.verifyWeeklyEngineVault(loc: WeeklyRouteLocations): Pair
         val engine = engineCase.engine ?: return report to null
         val panels = WeeklyVaultReader(this, loc, engineCase.exitManager, engine = engine).read()
         for ((kind, read) in engineCase.reads) {
-            answered += if (kind == WeeklyCrop.VaultAp) read.apOrNull != null
-                else read.field == io.github.fate_grand_automata.scripts.modules.EngineWeeklyField.Text &&
+            answered += if (kind == WeeklyCrop.VaultAp) {
+                read.apOrNull != null
+            } else {
+                read.field == io.github.fate_grand_automata.scripts.modules.EngineWeeklyField.Text &&
                     read.text.isNotBlank()
+            }
         }
         val apReads = engineCase.reads.filter { it.first == WeeklyCrop.VaultAp }
         check(apReads.size == panels.size) { "${apReads.size} engine AP reads for ${panels.size} vault panels" }
