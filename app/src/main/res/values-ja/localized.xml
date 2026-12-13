@@ -251,6 +251,9 @@
     <string name="support_img_namer_np_names">"サーヴァント名＋宝具名（再臨の区別）"</string>
     <string name="p_battle_config_support_pref_servants">"選択するサーヴァント"</string>
     <string name="p_battle_config_support_require_both_normal_and_reward_match">"通常礼装＆報酬アップ(絆/FP/QP/EXP)礼装の両方に一致"</string>
+    <string name="p_battle_config_support_required_ce">"必須の礼装"</string>
+    <string name="p_battle_config_support_required_ce_none">"なし"</string>
+    <string name="p_battle_config_support_required_ce_hint">"2つの枠のどちらかにこの礼装、もう一方の枠に他の優先礼装のいずれかが必要です。"</string>
     <string name="p_battle_config_support_selection_mode">"選択モード"</string>
     <string name="p_battle_config_use_servant_priority">"サーヴァントの優先順位を設定する"</string>
     <string name="face_card_check_auto_on">"サーヴァントカード確認: 自動 — オン (%1$s)"</string>
