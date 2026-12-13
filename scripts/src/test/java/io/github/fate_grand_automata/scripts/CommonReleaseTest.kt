@@ -52,6 +52,10 @@ class CommonReleaseTest {
         assertEquals(Rel.Unknown, eval(rows, Rel.Met, Rel.Unmet, Rel.Met, Rel.Unknown))
     }
 
+    @Test fun `no rows evaluate to unknown`() {
+        assertEquals(Rel.Unknown, CommonRelease.evaluate(emptyList()) { Rel.Met })
+    }
+
     @Test fun `parse reads the rows of a common release file`() {
         val rows = checkNotNull(CommonRelease.parse(WalkFixtures.text("common-release-kr-94097711.json")))
         assertEquals(
@@ -81,7 +85,7 @@ class CommonReleaseTest {
     private fun clears(vararg ids: Int) = EventProgress(questClears = ids.associateWith { 1 })
 
     private fun open(progress: EventProgress?, i: WalkthroughInput = input) =
-        Walkthrough.openFree(i, progress, late).map { it.id }.toSet()
+        WalkFixtures.openFree(i, progress, late).map { it.id }.toSet()
 
     private val allSections = input.war.oneTime.map { it.id }.filter { it != 94097624 && it != 94097625 }.toIntArray()
 

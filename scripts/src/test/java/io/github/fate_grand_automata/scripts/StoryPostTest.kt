@@ -75,6 +75,16 @@ class StoryPostTest {
         assertEquals(setOf(94155721), StoryChain.postStory(w.oneTime, empty))
     }
 
+    @Test fun `a quest without phases is not an ending even with a gift icon`() {
+        val json = """{"id":1,"spots":[{"id":1,"quests":[
+            {"id":5,"afterClear":"close","phases":[],"phasesNoBattle":[],"giftIcon":"x"},
+            {"id":6,"afterClear":"close","phases":[1],"phasesNoBattle":[1],"giftIcon":"x"}
+        ]}]}"""
+        val quests = EventQuestParser.parseWar(json).oneTime.associateBy { it.id }
+        assertFalse(quests.getValue(5).ending)
+        assertTrue(quests.getValue(6).ending)
+    }
+
     @Test fun `a lone tail after a quest that is not an ending stays in the chain`() {
         val list = listOf(oneTime(1, 30, false), oneTime(2, 20, false, 1), oneTime(3, 10, false, 2))
         assertEquals(setOf(1, 2, 3), StoryChain.mainChain(list, empty))

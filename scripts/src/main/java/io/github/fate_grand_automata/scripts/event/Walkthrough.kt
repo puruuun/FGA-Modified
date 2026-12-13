@@ -89,7 +89,7 @@ object StoryEnemies {
     }
 }
 
-private class Sim(
+internal class Sim(
     val input: WalkthroughInput,
     val mode: WalkthroughMode,
     var st: WalkthroughState,
@@ -137,12 +137,13 @@ private class Sim(
     }
 
     fun relRow(row: CommonReleaseRow): Rel = when (row.type) {
-        "questClear", "questClearPhase", "questNotClear" -> rel(QuestRelease(row.type, row.condId, row.condNum))
+        "questClear", "questClearPhase" -> rel(QuestRelease(row.type, row.condId, row.condNum))
 
-        "notQuestClearPhase" -> when {
-            st.clearedPhase(row.condId) < row.condNum -> if (st.clearKnown(row.condId)) Rel.Met else Rel.Unknown
-            else -> Rel.Unmet
+        "questNotClear" -> rel(QuestRelease(row.type, row.condId, row.condNum)).let {
+            if (it == Rel.Unknown) Rel.Met else it
         }
+
+        "notQuestClearPhase" -> if (st.clearedPhase(row.condId) < row.condNum) Rel.Met else Rel.Unmet
 
         else -> Rel.Unknown
     }
@@ -471,9 +472,6 @@ object Walkthrough {
         }
         return out.filterNot { it is WalkthroughStep.FirstClears && it.quests.isEmpty() }
     }
-
-    fun openFree(input: WalkthroughInput, progress: EventProgress?, now: Long): List<RouteQuest> =
-        Sim(input, WalkthroughMode.TopFirst, WalkthroughState.from(progress, input.missions, now)) { true }.openFree()
 
     fun rawChart(input: WalkthroughInput, mode: WalkthroughMode, from: WalkthroughState): List<WalkthroughStep> {
         val sim = Sim(input, mode, from.copy()) { true }

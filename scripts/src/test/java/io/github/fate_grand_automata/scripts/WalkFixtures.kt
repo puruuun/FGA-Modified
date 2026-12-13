@@ -4,12 +4,15 @@ import io.github.fate_grand_automata.scripts.event.CommonRelease
 import io.github.fate_grand_automata.scripts.event.CommonReleaseRow
 import io.github.fate_grand_automata.scripts.event.EventEnemies
 import io.github.fate_grand_automata.scripts.event.EventMissions
+import io.github.fate_grand_automata.scripts.event.EventProgress
 import io.github.fate_grand_automata.scripts.event.EventQuestParser
 import io.github.fate_grand_automata.scripts.event.EventWar
 import io.github.fate_grand_automata.scripts.event.OneTimeQuest
+import io.github.fate_grand_automata.scripts.event.Sim
 import io.github.fate_grand_automata.scripts.event.StoryEnemies
 import io.github.fate_grand_automata.scripts.event.StoryQuest
 import io.github.fate_grand_automata.scripts.event.WalkthroughInput
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import io.github.fate_grand_automata.scripts.event.WalkthroughState
 import io.github.fate_grand_automata.scripts.event.WalkthroughStep
 import io.github.fate_grand_automata.scripts.weekly.FieldAi
@@ -56,6 +59,9 @@ internal object WalkFixtures {
     val input80476Common by lazy { input80476.copy(commonReleases = commonReleases80476) }
 
     val input80534 by lazy { input(war9192, EventFixtures.kr80534, EventFixtures.START_80534) }
+
+    fun openFree(input: WalkthroughInput, progress: EventProgress?, now: Long): List<RouteQuest> =
+        Sim(input, WalkthroughMode.TopFirst, WalkthroughState.from(progress, input.missions, now)) { true }.openFree()
 
     fun fresh(input: WalkthroughInput) = WalkthroughState.from(null, input.missions, input.eventStart)
 

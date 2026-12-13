@@ -29,6 +29,7 @@ object CommonRelease {
     }.getOrNull()?.takeIf { it.isNotEmpty() }
 
     internal fun evaluate(rows: List<CommonReleaseRow>, row: (CommonReleaseRow) -> Rel): Rel {
+        if (rows.isEmpty()) return Rel.Unknown
         val groups = rows.groupBy { it.group }.values.map { g ->
             val rels = g.map(row)
             when {

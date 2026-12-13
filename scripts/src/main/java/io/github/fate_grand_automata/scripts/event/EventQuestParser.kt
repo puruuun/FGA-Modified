@@ -139,7 +139,8 @@ object EventQuestParser {
                         q.phases - q.phasesNoBattle.toSet(),
                         q.releaseConditions.map { QuestRelease(it.type, it.targetId, it.value) },
                         war.id, q.consume,
-                        ending = q.phases.all { it in q.phasesNoBattle } && q.giftIcon.isNotBlank(),
+                        ending =
+                        q.phases.isNotEmpty() && q.phases.all { it in q.phasesNoBattle } && q.giftIcon.isNotBlank(),
                     )
                     continue
                 }
