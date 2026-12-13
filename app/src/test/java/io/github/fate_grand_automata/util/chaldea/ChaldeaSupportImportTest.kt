@@ -4,17 +4,21 @@ import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.SupportPrefsCore
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum
+import io.github.fate_grand_automata.util.portraits.SupportCatalogEntry
+import io.github.fate_grand_automata.util.portraits.SupportCatalogKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
-import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import io.github.fate_grand_automata.util.portraits.SupportCatalogEntry
-import io.github.fate_grand_automata.util.portraits.SupportCatalogKind
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -22,16 +26,22 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.jsonObject
 
 class ChaldeaSupportImportTest {
-    private val member = Json.parseToJsonElement("""{"supportType":"friend","svtId":500800,"ceId":9400340,
-        "ceLimitBreak":true,"tdLv":3,"skillLvs":[10,9,10],"appendLvs":[0,10,9,10,1]}""").jsonObject
-    private fun entry(kind: SupportCatalogKind, id: Int) = SupportCatalogEntry(kind, id,
-        if (kind == SupportCatalogKind.Servant) 150 else 34, "name", "caster", 5, null, emptySet())
+    private val member = Json.parseToJsonElement(
+        """{"supportType":"friend","svtId":500800,"ceId":9400340,
+        "ceLimitBreak":true,"tdLv":3,"skillLvs":[10,9,10],"appendLvs":[0,10,9,10,1]}""",
+    ).jsonObject
+    private fun entry(kind: SupportCatalogKind, id: Int) = SupportCatalogEntry(
+        kind,
+        id,
+        if (kind == SupportCatalogKind.Servant) 150 else 34,
+        "name",
+        "caster",
+        5,
+        null,
+        emptySet(),
+    )
 
     private class Images : ChaldeaSupportImages {
         var folders = emptyList<String>()
@@ -42,8 +52,16 @@ class ChaldeaSupportImportTest {
         var cancelled = false
         override suspend fun entry(kind: SupportCatalogKind, id: Int, language: String): SupportCatalogEntry? {
             if (kind == metadataFailed) error("offline")
-            return SupportCatalogEntry(kind, id, if (kind == SupportCatalogKind.Servant) 150 else 34,
-                "name", "caster", 5, null, emptySet())
+            return SupportCatalogEntry(
+                kind,
+                id,
+                if (kind == SupportCatalogKind.Servant) 150 else 34,
+                "name",
+                "caster",
+                5,
+                null,
+                emptySet(),
+            )
         }
         override suspend fun saved(kind: SupportCatalogKind) = folders
         override fun builtin(entry: SupportCatalogEntry) = builtin
@@ -56,26 +74,49 @@ class ChaldeaSupportImportTest {
     }
 
     private fun data(friend: JsonObject = member) = buildJsonObject {
-        put("team", buildJsonObject {
-            put("onFieldSvts", JsonArray(listOf(friend, JsonNull, JsonNull)))
-            put("backupSvts", JsonArray(List(3) { JsonNull }))
-        })
+        put(
+            "team",
+            buildJsonObject {
+                put("onFieldSvts", JsonArray(listOf(friend, JsonNull, JsonNull)))
+                put("backupSvts", JsonArray(List(3) { JsonNull }))
+            },
+        )
     }
 
     @Test fun `both real links accept one friend and skip zero or multiple friends`() = runBlocking {
         for (file in listOf("user-share-url.txt", "reported-target-share-url.txt")) {
             val original = ChaldeaShare.decode(javaClass.getResource("/chaldea/$file")!!.readText())
-            assertEquals(if (file == "user-share-url.txt") 1 else 0,
-                if (ChaldeaSupportImport.friend(original) != null) 1 else 0)
+            assertEquals(
+                if (file == "user-share-url.txt") 1 else 0,
+                if (ChaldeaSupportImport.friend(original) != null) 1 else 0,
+            )
             val team = original.obj("team")!!
             for (count in listOf(0, 1, 2)) {
                 var index = 0
-                val changed = JsonObject(original + ("team" to JsonObject(team.mapValues { (key, value) ->
-                    if (key !in setOf("onFieldSvts", "backupSvts")) value else JsonArray(value.jsonArray.map {
-                        val m = (it as? JsonObject) ?: member
-                        JsonObject(m + ("supportType" to JsonPrimitive(if (index++ < count) "friend" else "none")))
-                    })
-                })))
+                val changed = JsonObject(
+                    original + (
+                        "team" to JsonObject(
+                            team.mapValues { (key, value) ->
+                                if (key !in setOf("onFieldSvts", "backupSvts")) {
+                                    value
+                                } else {
+                                    JsonArray(
+                                        value.jsonArray.map {
+                                            val m = (it as? JsonObject) ?: member
+                                            JsonObject(
+                                                m +
+                                                    (
+                                                        "supportType" to
+                                                            JsonPrimitive(if (index++ < count) "friend" else "none")
+                                                        ),
+                                            )
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                        ),
+                )
                 val plan = ChaldeaSupportImport(Images()).prepare(changed, "ko")
                 if (count == 1) {
                     assertNotNull(ChaldeaSupportImport.friend(changed))
@@ -125,19 +166,26 @@ class ChaldeaSupportImportTest {
         assertEquals(3, prefs.minimumNpLevel.get())
         assertEquals(
             listOf(true, false, true),
-            listOf(prefs.skill1Max.get(), prefs.skill2Max.get(), prefs.skill3Max.get())
+            listOf(prefs.skill1Max.get(), prefs.skill2Max.get(), prefs.skill3Max.get()),
         )
         assertTrue(prefs.appendSkillCheck.get())
         assertEquals(listOf(false, true, false, true, false), prefs.appendSkillsMax.map { it.get() })
         assertEquals(SupportClass.Caster, prefs.supportClass.get())
         before.filterKeys {
-            it in setOf("support_grand_servant", "support_score_62_check", "support_grand_score_16_check",
-            "support_friends_only", "support_max_ascended", "support_friend_names_list") }.forEach { (key, value) ->
+            it in setOf(
+                "support_grand_servant",
+                "support_score_62_check",
+                "support_grand_score_16_check",
+                "support_friends_only",
+                "support_max_ascended",
+                "support_friend_names_list",
+            )
+        }.forEach { (key, value) ->
             assertEquals(value, store.data[key], key)
         }
         ChaldeaSupportImport.settings(
             JsonObject(member + ("appendLvs" to JsonArray(List(5) { JsonPrimitive(9) }))),
-            "unknown"
+            "unknown",
         )
             .apply(prefs, null, null, false)
         assertEquals(setOf("Merlin"), prefs.preferredServants.get())
@@ -151,28 +199,28 @@ class ChaldeaSupportImportTest {
     }
 
     @Test fun `preview cancellation makes no writes and confirm isolates image failure`() {
-      runBlocking {
-        val images = Images().apply { builtin = null }
-        val importer = ChaldeaSupportImport(images)
-        val store = MemoryPrefs()
-        val prefs = SupportPrefsCore(PrefMaker(store))
-        prefs.preferredServants.set(setOf("old"))
-        prefs.preferredCEs.set(setOf("oldCE"))
-        val before = store.data.toMap()
-        val plan = importer.prepare(data(), "ko")
-        assertEquals(before, store.data)
-        assertTrue(images.writes.isEmpty())
-        images.failed = SupportCatalogKind.CE
-        val result = importer.confirm(plan)
-        assertEquals(setOf(SupportImportWarning.CEImage), result.warnings)
-        plan.settings!!.apply(prefs, result.servant, result.ce, SupportImportWarning.CEImage in result.warnings)
-        assertEquals(setOf("No.150 name"), prefs.preferredServants.get())
-        assertEquals(setOf("oldCE"), prefs.preferredCEs.get())
-        images.failed = SupportCatalogKind.Servant
-        assertNotNull(importer.confirm(plan).ce)
-        images.cancelled = true
-        assertFailsWith<CancellationException> { importer.confirm(plan) }
-      }
+        runBlocking {
+            val images = Images().apply { builtin = null }
+            val importer = ChaldeaSupportImport(images)
+            val store = MemoryPrefs()
+            val prefs = SupportPrefsCore(PrefMaker(store))
+            prefs.preferredServants.set(setOf("old"))
+            prefs.preferredCEs.set(setOf("oldCE"))
+            val before = store.data.toMap()
+            val plan = importer.prepare(data(), "ko")
+            assertEquals(before, store.data)
+            assertTrue(images.writes.isEmpty())
+            images.failed = SupportCatalogKind.CE
+            val result = importer.confirm(plan)
+            assertEquals(setOf(SupportImportWarning.CEImage), result.warnings)
+            plan.settings!!.apply(prefs, result.servant, result.ce, SupportImportWarning.CEImage in result.warnings)
+            assertEquals(setOf("No.150 name"), prefs.preferredServants.get())
+            assertEquals(setOf("oldCE"), prefs.preferredCEs.get())
+            images.failed = SupportCatalogKind.Servant
+            assertNotNull(importer.confirm(plan).ce)
+            images.cancelled = true
+            assertFailsWith<CancellationException> { importer.confirm(plan) }
+        }
     }
 
     @Test fun `metadata failures skip support or only CE and no equipped CE clears selection`() = runBlocking {
@@ -217,7 +265,7 @@ class ChaldeaSupportImportTest {
             "Skadi" to (503900 to 215),
             "Skadi (Ruler)" to (901400 to 357),
             "Tamamo" to (500300 to 62),
-            "Waver" to (501900 to 37)
+            "Waver" to (501900 to 37),
         )
         for (row in rows.filter { it.kind == "servant" && it.id != null }) {
             val files = File(assets, "servant/${row.folder}").listFiles()!!
@@ -242,10 +290,16 @@ class ChaldeaSupportImportTest {
     @Test fun `friend in backup is found and omitted default append levels disable checks`() {
         val root = data()
         val team = root.obj("team")!!
-        val moved = JsonObject(root + ("team" to JsonObject(team + mapOf(
-            "onFieldSvts" to JsonArray(List(3) { JsonNull }),
-            "backupSvts" to JsonArray(listOf(JsonNull, JsonNull, member))
-        ))))
+        val moved = JsonObject(
+            root + (
+                "team" to JsonObject(
+                    team + mapOf(
+                        "onFieldSvts" to JsonArray(List(3) { JsonNull }),
+                        "backupSvts" to JsonArray(listOf(JsonNull, JsonNull, member)),
+                    ),
+                )
+                ),
+        )
         assertEquals(member, ChaldeaSupportImport.friend(moved))
         val settings = ChaldeaSupportImport.settings(JsonObject(member - "appendLvs"), "caster")
         assertFalse(settings.appendCheck)

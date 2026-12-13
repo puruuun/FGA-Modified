@@ -36,17 +36,24 @@ class SupportFilterCriteriaTest {
         return SupportIdLookup.load(builtin, GameNames(names), catalogs)
     }
 
-    private val full by lazy { lookup(
-        jpCatalog = catalog(
-            Triple(100100, 2, "saber"), Triple(900100, 900, "beastII"), Triple(110100, 110, "avenger"),
-            Triple(230100, 230, "moonCancer"), Triple(100200, 102, "alterEgo"), Triple(250100, 250, "foreigner"),
-            Triple(280100, 280, "pretender"), Triple(800100, 1, "shielder"), Triple(910100, 91, "ruler"),
-            Triple(330100, 330, "beast"), Triple(380100, 380, "beastEresh"), Triple(400100, 400, "unBeastOlgaMarie"),
-        ),
-        krCaptured = """[{"id":200200,"type":"normal","className":"archer","collectionNo":7,"name":"k"}]""",
-        jpEquips =
+    private val full by lazy {
+        lookup(
+            jpCatalog = catalog(
+                Triple(100100, 2, "saber"), Triple(900100, 900, "beastII"), Triple(110100, 110, "avenger"),
+                Triple(230100, 230, "moonCancer"), Triple(100200, 102, "alterEgo"), Triple(250100, 250, "foreigner"),
+                Triple(280100, 280, "pretender"), Triple(800100, 1, "shielder"), Triple(910100, 91, "ruler"),
+                Triple(
+                    330100,
+                    330,
+                    "beast",
+                ),
+                Triple(380100, 380, "beastEresh"), Triple(400100, 400, "unBeastOlgaMarie"),
+            ),
+            krCaptured = """[{"id":200200,"type":"normal","className":"archer","collectionNo":7,"name":"k"}]""",
+            jpEquips =
             """[{"id":9300100,"collectionNo":300,"name":"CE","type":"servantEquip","className":"","rarity":5}]""",
-    ) }
+        )
+    }
 
     @Test fun builtInFolderNumberedFolderAndIdEntryMapToIds() {
         assertEquals(2300500, full.servantId("Arcueid"))
@@ -101,7 +108,7 @@ class SupportFilterCriteriaTest {
         assertNull(build.applied)
         assertEquals(
             setOf(100100L, 900100L),
-            buildSupportFilter(on.copy(servants = setOf("No.2 a", "No.900 beast")), full).applied!!.servantIds
+            buildSupportFilter(on.copy(servants = setOf("No.2 a", "No.900 beast")), full).applied!!.servantIds,
         )
         val none = buildSupportFilter(on.copy(score62 = true), full).applied!!
         assertTrue(none.classScore62)
@@ -120,9 +127,10 @@ class SupportFilterCriteriaTest {
             on.copy(
                 servants = setOf("Arcueid", "No.2 a"), ces = setOf("Black Grail.png"), mlb = true, maxAscended = true,
                 displayedAscensions =
-                    setOf("s1|Arcueid", "c2|Arcueid", "s4|No.2 a", "s3|No.2 a", "s2|Not chosen", "zz|Arcueid"),
+                setOf("s1|Arcueid", "c2|Arcueid", "s4|No.2 a", "s3|No.2 a", "s2|Not chosen", "zz|Arcueid"),
                 skills =
-                    listOf(true, false, true), appendCheck = true, appends = listOf(false, true, false, false, true),
+                listOf(true, false, true),
+                appendCheck = true, appends = listOf(false, true, false, false, true),
                 npCheck = true, minimumNp = 3, friendsOnly = true,
             ),
             full,
@@ -145,7 +153,7 @@ class SupportFilterCriteriaTest {
                 skills = listOf(true, true, true),
                 appendCheck = true,
                 appends = List(5) { true },
-                mlb = true
+                mlb = true,
             ),
             full,
         )
@@ -163,8 +171,12 @@ class SupportFilterCriteriaTest {
     }
 
     private val grandAll = on.copy(
-        servants = setOf("No.2 a"), ces = setOf("Black Grail.png"), grandServant = true, grandScore16 = true,
-        bondCeEffect = BondCEEffectEnum.NP, bothCeSlots = true,
+        servants = setOf("No.2 a"),
+        ces = setOf("Black Grail.png"),
+        grandServant = true,
+        grandScore16 = true,
+        bondCeEffect = BondCEEffectEnum.NP,
+        bothCeSlots = true,
     )
 
     @Test fun theGrandConditionsAreCarriedOverWithAPreferredServantAndCe() {
@@ -182,8 +194,12 @@ class SupportFilterCriteriaTest {
         assertEquals(
             SupportListCriteria(
                 ceIds =
-                    setOf(9400480), grandServant = true, grandScore16 = true, servantClassIds = full.servantClassIds,
-                bondCeEffect = BondCEEffectEnum.NP, bothCeSlots = true,
+                setOf(9400480),
+                grandServant = true,
+                grandScore16 = true,
+                servantClassIds = full.servantClassIds,
+                bondCeEffect = BondCEEffectEnum.NP,
+                bothCeSlots = true,
             ),
             noServant,
         )
@@ -199,15 +215,15 @@ class SupportFilterCriteriaTest {
     @Test fun grandScoreStopsTheFilterOnAnUnknownClassLikeTheClassScore() {
         assertEquals(
             SupportFilterBuild.NoClassList,
-            buildSupportFilter(grandAll.copy(servants = setOf("Arcueid")), lookup())
+            buildSupportFilter(grandAll.copy(servants = setOf("Arcueid")), lookup()),
         )
         val build = buildSupportFilter(grandAll.copy(servants = setOf("No.2 a", "No.900 beast")), full)
         assertEquals(SupportFilterBuild.UnknownClass(listOf("No.900 beast")), build)
         assertTrue(
             buildSupportFilter(
                 grandAll.copy(servants = setOf("No.900 beast"), grandScore16 = false),
-                full
-            ).applied!!.grandServant
+                full,
+            ).applied!!.grandServant,
         )
     }
 
