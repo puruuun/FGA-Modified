@@ -438,7 +438,7 @@
     <string name="p_root_screenshot_summary">"녹스(안드로이드 7)에서 유용. 해당 부분 활성화 후 서비스 ON."</string>
     <string name="p_runs">"반복"</string>
     <string name="p_screenshot_bond">"인연 스크린샷"</string>
-    <string name="p_screenshot_bond_summary">"실험적 기능으로, 인연 레벨 상승시 'bond' 폴더에 스크린샷을 저장합니다.\n참고: 다른 결과 화면의 자동클릭으로 인해 인연 레벨 상승을 스킵하여 스크린샷을 찍지 못 할 수 있습니다."</string>
+    <string name="p_screenshot_bond_summary">"실험적 기능으로, 인연 레벨 상승시 'bond' 폴더에 스크린샷을 저장합니다."</string>
     <string name="p_screenshot_drops">"드롭 아이템 스크린샷"</string>
     <string name="p_screenshot_drops_summary">"'drops' 폴더에 저장되었습니다"</string>
     <string name="p_screenshot_drops_unmodified">"스크린샷을 수정하지 않고 저장"</string>

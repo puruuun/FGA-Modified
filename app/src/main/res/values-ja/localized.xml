@@ -370,8 +370,7 @@
 
     <!-- Fuzzy -->
     <string name="p_screenshot_bond">"絆レベルアップのスクリーンショットを保存"</string>
-    <string name="p_screenshot_bond_summary">"レベルに関係なく絆レベルアップのスクリーンショットを 'bond' フォルダに保存します。
-注意: 別の結果画面を自動クリックすると、スクリーンショットが撮れず、絆レベルアップがスキップされる可能性があります。"</string>
+    <string name="p_screenshot_bond_summary">"レベルに関係なく絆レベルアップのスクリーンショットを 'bond' フォルダに保存します。"</string>
     <string name="p_screenshot_drops">"戦利品のスクリーンショットを保存"</string>
     <string name="p_screenshot_drops_summary">"'drops' フォルダに保存します"</string>
     <string name="p_screenshot_drops_unmodified">"未編集のスクリーンショットを保存"</string>
