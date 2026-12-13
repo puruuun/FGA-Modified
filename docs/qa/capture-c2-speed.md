@@ -20,7 +20,7 @@
 - 모드(한 번의 실행에서 같은 본문, 같은 순서로, 차례마다 새 폴더와 `CaptureTracker.init`). 차례는 `kotlin, rust, engine, engine, rust, kotlin`(ABBA)입니다. 차례마다 값이 `modes[]`에 `pass`(자리)와 `batteryTempC`(차례 시작 때 배터리 온도)와 함께 남고, `combined`가 모드마다 차례별 중앙값과 두 차례를 모은 중앙값을 줍니다. 표는 두 차례와 모은 값을 모두 적습니다. 첫 `kotlin` 차례가 C2-0의 자리입니다.
   - `kotlin`: 지금 Kotlin 해석기와 지금 Kotlin 반영입니다. **기준값은 이 열입니다**(완료 기준 5의 "지금 Kotlin").
   - `rust`: C1 해석기(Rust)와 지금 Kotlin 반영입니다. 지금 앱의 길(안정판 1.8.x)입니다.
-  - `engine`(C2-5c): `CaptureCore.Engine(CaptureTracker.captureEngine)`, C2 이후 운영 길입니다. 응답은 `onGameResponse`로 보내 엔진 `parse`를 거칩니다. 엔진이 없거나 멈췄으면(`engine.unavailable`) 이유를 `skipped.engine`에 적고 건너뜁니다.
+  - `engine`(C2-5c): `CaptureCore.Engine(CaptureTracker.captureEngine)`, C2 이후 운영 길입니다. 응답은 `onGameResponse`로 보내 엔진 `parse`를 거칩니다. 엔진이 없거나 멈췄으면(`engine.unavailable`) 이유를 `skippedModes.engine`에 적고 건너뜁니다.
 - 한 호출 안의 단계(`engine` 모드, 응답마다 `engineStages`): `parse`, `diagnose`, `writeDiagnostic`, `roster`, `load`, `writeRoster`, `merge`, `run`, `outside`, `effect`, `saveState`, `retain`(그 밖은 `other`), `all`은 합.
 
 | 열 | 뜻 |
@@ -32,6 +32,12 @@
 
   - 중앙값은 라운드(5개)마다 합을 구한 뒤 잡습니다. 이음매는 `CaptureEngine.timer`(운영에서는 `null`)이고, 응답 하나를 재는 동안만 프로브가 설정합니다. 시간을 재는 비용(호출마다 `System.nanoTime()`과 동기화된 집계)이 `total`에 조금 들어갑니다.
   - `rust`와 `kotlin` 모드의 `stages`(`merge`, `roster` 등)는 Kotlin 단계 함수를 따로 잰 값이라 엔진 모드에는 없습니다. 엔진 모드의 `parseMedianMs`는 `engineStages.parse`의 jni+decode, `restMedianMs`는 `total - parse`입니다.
+- 스크립트 시작과 끝, 저장의 단계(C2-5s-0, `engine` 모드만): 응답과 같은 모양의 `engineStages`를 이 넷에도 남깁니다.
+  - `modes[].script.outsideScriptStartEngineStages`, `startRunEngineStages`, `finishRunEngineStages`, `modes[].save.engineStages`. 한 호출 이름은 `other`, `load`, `saveState` 등이고, 한 트래커 호출이 같은 이름을 두 번 부르면(`needsDisk` 뒤 `load`) `callsMedian`에 보입니다.
+  - `...KotlinRestMs`(저장은 `kotlinRestMs`)는 라운드마다 `total - (모든 엔진 호출의 jni + decode + diskWait)`이고, `...KotlinRestMedianMs`는 그 라운드별 값의 중앙값입니다(중앙값끼리 빼지 않습니다). 엔진 밖 Kotlin 일(`outside-log.json` 쓰기, `execute`, `lifecycle`, `disk.run`으로 쓰는 `account.json`/`summary.json`)이 여기 들어갑니다.
+  - 저장은 프로브가 `CaptureAccounts.save("7001")`을 재는 스레드에서 직접 부릅니다(스케줄러 스레드가 아님). 운영의 예약 저장은 스케줄러 스레드이지만, 같은 함수가 같은 일을 하므로 총합은 같습니다. 프로브는 일을 다른 스레드로 옮기지 않습니다.
+  - `combined.engine.script`에 `...KotlinRestMs`, `combined.engine.saveStages.saveKotlinRestMs`로 두 차례를 모은 값이 있습니다.
+- 재는 스레드의 CPU(C2-5s-0, 모드 전부, `login-top-5mb`와 `friend-top-13mb`의 `cpuSamples`): 재는 라운드마다 호출 직전과 직후에 `/proc/thread-self/stat` 39번째 필드(`processor`; 없으면 `/proc/self/task/<tid>/stat`)와 그 CPU의 `scaling_cur_freq`(kHz)를 `cpuBefore`, `cpuAfter`, `freqKHzBefore`, `freqKHzAfter`에 적습니다. 못 읽으면 `null`입니다. 읽기만 하고 고정하거나 바꾸지 않으며, 읽는 일은 재는 구간 밖입니다.
 - 메모리(`modes[].memory.atStart`, `afterRun`): 모드마다 시작 때와 주회·스크립트까지 끝난 뒤(저장 프로브 앞)에, `gc()` 요청 후 300 ms 쉬고 세 번 읽습니다. `javaHeapBytes`(`totalMemory - freeMemory`), `pssKb`(`Debug.getPss()`), `nativeHeapBytes`(`Debug.getNativeHeapAllocatedSize()`, Rust 힙을 포함). 중앙값과 세 번의 폭(`...Spread`)을 함께 적습니다. 자바 힙은 `gc()`가 요청일 뿐이라 흔들리고(폭을 보세요), 앞 모드의 찌꺼기가 뒤 모드에 남을 수 있어 `atStart`와의 차이로 읽습니다. 별도 의존성은 없습니다.
 
 ## 기준값 (C2-0, 2026-12-09)
@@ -436,3 +442,19 @@
   - 응답 줄과 저장 줄은 모두 엔진이 빠릅니다. "PC (C2-5a)"에서 Rust가 느리던 `login/top`, `friend/top`은 앱의 길에서는 엔진이 빠릅니다. 지금 앱의 Kotlin 길은 C1 Rust 해석에 JNI와 보기(`view`)의 kotlinx 풀기가 붙고, 엔진 길은 보기를 만들지 않기 때문입니다(`follower/list`만 보기를 받음).
   - 스크립트 시작과 끝은 엔진이 느립니다. 이 표(0.22~0.47배)와 1차 검토에서 Opus가 다시 잰 값을 합친 범위는 시작 0.19~0.30배(Opus: Kotlin 0.0032~0.0046 ms, 엔진 0.0152~0.0166 ms), 끝 0.29~0.61배입니다. 절대값은 0.014~0.028 ms입니다. 시간을 쓰는 단계는 **JNI와 답 풀기**입니다(추정): 엔진 길은 시작에 세 호출(`outsideAccounts`, `outsideScriptStart`, `runStart`), 끝에 두 호출(`outsideScriptEnd`, `runFinish`)을 JNI로 건너고 답마다 kotlinx로 풉니다. 엔진 안의 일은 "PC (C2-5a)"에서 Rust로 바로 부를 때 0.0013 ms, 0.0011 ms였고, 상태가 상주라 `needsDisk` 왕복은 없습니다. `runFinish`에서는 어댑터가 `finished`와 `gains`를 둘 다 풉니다. 이 줄은 스크립트마다 한 번이고 자동화의 판단에 닿지 않습니다. 속도 자체는 C2-5s에 남깁니다.
 - 출력: 콘솔의 `C2-5b PC APP` 줄. 본문 파일은 쓰지 않습니다.
+
+## 기기 (C2-5c, 2026-12-11)
+
+- 커밋 `ae0448cc0`, 프로브 `captureStateTiming`, ABBA(`kotlin, rust, engine, engine, rust, kotlin`), 차례마다 5회. 배터리 온도: 태블릿 25~26 °C, MuMu 36 °C.
+- 두 차례를 모은 중앙값(ms), `kotlin / rust / engine`. 나머지 응답은 두 기기 모두 엔진이 훨씬 빠릅니다.
+
+| 항목 | 태블릿 HA29GCWH (arm64) | MuMu (x86_64) |
+|---|---|---|
+| outsideScriptStart | 6.6 / 6.9 / **12.3** | 2.12 / 1.78 / **2.61** |
+| startRun | 0.29 / 0.31 / **0.65** | 0.14 / 0.13 / **0.29** |
+| finishRun | 0.16 / 0.14 / **2.1** | 0.24 / 0.21 / **1.17** |
+| save | 4.78 / 4.80 / **6.29** | 6.59 / 6.56 / 2.77 |
+| login-top (5 MB) | 90.7 / 117.8 / 111.3 | 88.1 / 107.1 / 81.8 |
+
+- 태블릿의 엔진 두 차례는 `login/top` 해석 JNI 중앙값이 67 ms와 116 ms였고 두 번째 차례 5회가 모두 느렸습니다. MuMu는 77과 82로 고릅니다. CPU 스케줄링(big.LITTLE) 추정은 C2-5s-0의 `cpuSamples`로 확인합니다.
+- 스크립트 시작과 끝, 저장은 합계만 있어 어느 단계에 시간이 드는지 알 수 없었습니다. C2-5s-0이 단계를 넓혔고, 1라운드는 그 결과로 가장 큰 단계를 고칩니다.

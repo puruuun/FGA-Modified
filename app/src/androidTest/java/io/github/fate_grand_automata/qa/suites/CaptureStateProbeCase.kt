@@ -169,8 +169,15 @@ private fun combined(modes: JSONArray): JSONObject {
         }
         val script = JSONObject()
         for (key in listOf("outsideScriptStartMs", "startRunMs", "finishRunMs")) script.put(key, pooled(passes.map { it.getJSONObject("script") }, key))
+        val save = JSONObject().put("saveMs", pooled(passes.map { it.getJSONObject("save") }, "saveMs"))
+        if (name == "engine") {
+            for (key in listOf("outsideScriptStart", "startRun", "finishRun")) {
+                script.put("${key}KotlinRestMs", pooled(passes.map { it.getJSONObject("script") }, "${key}KotlinRestMs"))
+            }
+            save.put("saveKotlinRestMs", pooled(passes.map { it.getJSONObject("save") }, "kotlinRestMs"))
+        }
         out.put(name, JSONObject().put("passes", JSONArray(passes.map { it.getInt("pass") })).put("responses", responses).put("script", script)
-            .put("save", pooled(passes.map { it.getJSONObject("save") }, "saveMs")))
+            .put("save", pooled(passes.map { it.getJSONObject("save") }, "saveMs")).put("saveStages", save))
     }
     return out
 }
@@ -225,15 +232,45 @@ private fun sizes(root: File): JSONArray = JSONArray().also { out ->
     }
 }
 
-private fun <T> measured(prepare: () -> Unit, after: () -> Unit = {}, block: () -> T): List<Double> {
+private class CpuPoint(val cpu: Int?, val freqKHz: Long?)
+
+private fun cpuPoint(): CpuPoint = runCatching {
+    val stat = listOf("/proc/thread-self/stat", "/proc/self/task/${android.os.Process.myTid()}/stat")
+        .firstNotNullOfOrNull { path -> runCatching { File(path).readText() }.getOrNull() }
+    val cpu = stat?.let { text ->
+        val tokens = text.substring(text.lastIndexOf(')') + 1).trim().split(' ')
+        tokens.getOrNull(36)?.toIntOrNull()
+    }
+    val freq = cpu?.let { runCatching { File("/sys/devices/system/cpu/cpu$it/cpufreq/scaling_cur_freq").readText().trim().toLong() }.getOrNull() }
+    CpuPoint(cpu, freq)
+}.getOrDefault(CpuPoint(null, null))
+
+private class CpuLog {
+    val before = ArrayList<CpuPoint>()
+    val after = ArrayList<CpuPoint>()
+
+    fun json(): JSONObject {
+        fun cpus(points: List<CpuPoint>) = JSONArray(points.map { it.cpu ?: JSONObject.NULL })
+        fun freqs(points: List<CpuPoint>) = JSONArray(points.map { it.freqKHz ?: JSONObject.NULL })
+        return JSONObject().put("cpuBefore", cpus(before)).put("cpuAfter", cpus(after))
+            .put("freqKHzBefore", freqs(before)).put("freqKHzAfter", freqs(after))
+    }
+}
+
+private fun <T> measured(prepare: () -> Unit, after: () -> Unit = {}, cpu: CpuLog? = null, block: () -> T): List<Double> {
     prepare()
     block()
     after()
     return (1..ROUNDS).map {
         prepare()
+        val from = if (cpu != null) cpuPoint() else null
         val started = nowNanos()
         block()
         val millis = (nowNanos() - started) / 1_000_000.0
+        if (cpu != null && from != null) {
+            cpu.before += from
+            cpu.after += cpuPoint()
+        }
         after()
         millis
     }
@@ -283,6 +320,10 @@ private class EngineSample(val totals: List<Double>, val rounds: List<Map<String
 
     fun medianMs(name: String) = per(name) { (it.jni + it.decode) / 1_000_000.0 }
 
+    fun restMs(): List<Double> = totals.indices.map { index ->
+        totals[index] - rounds[index].values.sumOf { (it.jni + it.decode + it.wait) / 1_000_000.0 }
+    }
+
     fun stages(): JSONObject {
         val out = JSONObject()
         for (name in ENGINE_STAGES) {
@@ -301,12 +342,12 @@ private class EngineSample(val totals: List<Double>, val rounds: List<Map<String
     }
 }
 
-private fun engineMeasured(timer: ProbeTimer, prepare: () -> Unit, after: () -> Unit, block: () -> Unit): EngineSample {
-    val engine = CaptureTracker.captureEngine
+private class StageRecorder(private val timer: ProbeTimer) {
     val totals = ArrayList<Double>()
     val rounds = ArrayList<Map<String, ProbeTimer.Stage>>()
-    for (round in 0..ROUNDS) {
-        prepare()
+
+    fun time(keep: Boolean, block: () -> Unit): Double {
+        val engine = CaptureTracker.captureEngine
         timer.take()
         engine.timer = timer
         val started = nowNanos()
@@ -317,13 +358,34 @@ private fun engineMeasured(timer: ProbeTimer, prepare: () -> Unit, after: () -> 
         }
         val millis = (nowNanos() - started) / 1_000_000.0
         val stages = timer.take()
-        after()
-        if (round > 0) {
+        if (keep) {
             totals += millis
             rounds += stages
         }
+        return millis
     }
-    return EngineSample(totals, rounds)
+
+    fun sample() = EngineSample(totals, rounds)
+}
+
+private fun engineMeasured(timer: ProbeTimer, prepare: () -> Unit, after: () -> Unit, cpu: CpuLog? = null, block: () -> Unit): EngineSample {
+    val recorder = StageRecorder(timer)
+    for (round in 0..ROUNDS) {
+        prepare()
+        val from = if (cpu != null) cpuPoint() else null
+        recorder.time(round > 0, block)
+        if (round > 0 && cpu != null && from != null) {
+            cpu.before += from
+            cpu.after += cpuPoint()
+        }
+        after()
+    }
+    return recorder.sample()
+}
+
+private fun putEngineStage(into: JSONObject, name: String, sample: EngineSample) {
+    val rest = sample.restMs()
+    into.put("${name}EngineStages", sample.stages()).put("${name}KotlinRestMs", JSONArray(rest)).put("${name}KotlinRestMedianMs", median(rest))
 }
 
 private fun memory(): JSONObject {
@@ -384,12 +446,14 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
         if (engineMode) check(engineHandle.unavailable.value == null) { "mode $name: the engine became unavailable during $label: ${engineHandle.unavailable.value}" }
     }
 
-    fun response(body: Body, quiet: Boolean = true, stages: (JSONObject, ParsedResponse) -> Unit = { _, _ -> }): JSONObject {
+    fun response(body: Body, quiet: Boolean = true, cpuLog: Boolean = false, stages: (JSONObject, ParsedResponse) -> Unit = { _, _ -> }): JSONObject {
+        val cpu = if (cpuLog) CpuLog() else null
         val result = JSONObject().put("body", body.name).put("decodedBytes", body.json.toByteArray(Charsets.UTF_8).size)
             .put("payloadBytes", body.payload.size)
         if (parser == null) {
-            val sample = engineMeasured(timer, { if (quiet) settle(root) }, { processed(body.name) }) { CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
+            val sample = engineMeasured(timer, { if (quiet) settle(root) }, { processed(body.name) }, cpu) { CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
             stat(sample.totals, "total", result)
+            cpu?.let { result.put("cpuSamples", it.json()) }
             result.put("parseMedianMs", sample.medianMs("parse"))
             result.put("restMedianMs", median(sample.totals) - sample.medianMs("parse"))
             result.put("engineStages", sample.stages())
@@ -398,8 +462,9 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
             logChunks("mode $name response ${body.name}", result.toString())
             return result
         }
-        val total = measured({ if (quiet) settle(root) }, { processed(body.name) }) { CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
+        val total = measured({ if (quiet) settle(root) }, { processed(body.name) }, cpu) { CaptureTracker.onGameResponse(body.target, body.payload, body.encoding) }
         stat(total, "total", result)
+        cpu?.let { result.put("cpuSamples", it.json()) }
         val parsed = checkNotNull(parser.parse(body.target, body.payload, body.encoding)) { "${body.name}: no parse" }
         val parse = measured({}) { parser.parse(body.target, body.payload, body.encoding) }
         stat(parse, "parse", result)
@@ -413,7 +478,7 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
     }
 
     val login = Body("login-top-5mb", "login/top", login(26_500), "deflate")
-    response(login) { stage, parsed ->
+    response(login, cpuLog = true) { stage, parsed ->
         val now = System.currentTimeMillis() / 1000
         val previous = CaptureTracker.snapshot()?.second
         stat(measured({}) { AccountState.applyParsed(previous, login.target, parsed, now) }, "merge", stage)
@@ -423,7 +488,7 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
     sizeReports.put("afterLoginTop", sizes(root))
 
     val friend = Body("friend-top-13mb", "friend/top", friendTop(6_000), "deflate")
-    response(friend) { stage, parsed ->
+    response(friend, cpuLog = true) { stage, parsed ->
         val now = System.currentTimeMillis() / 1000
         stat(measured({}) { FriendRoster.update(null, "friend/top", parsed.view, now) }, "roster", stage)
     }
@@ -489,28 +554,31 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
     val start = ArrayList<Double>()
     val startRun = ArrayList<Double>()
     val finish = ArrayList<Double>()
+    val recorders = if (engineMode) listOf("outsideScriptStart", "startRun", "finishRun").associateWith { StageRecorder(timer) } else emptyMap()
+    fun step(name: String, keep: Boolean, block: () -> Unit): Double {
+        recorders[name]?.let { return it.time(keep, block) }
+        val started = nowNanos()
+        block()
+        return (nowNanos() - started) / 1_000_000.0
+    }
     for (round in 0..ROUNDS) {
         val body = nextOutside()
         CaptureTracker.onGameResponse(body.target, body.payload, body.encoding)
         processed("script item/use")
         settle(root)
-        var started = nowNanos()
-        CaptureTracker.outsideScriptStart(true, "KR")
-        val scriptStartMs = (nowNanos() - started) / 1_000_000.0
-        started = nowNanos()
-        CaptureTracker.startRun("KR")
-        val startRunMs = (nowNanos() - started) / 1_000_000.0
+        val keep = round > 0
+        val scriptStartMs = step("outsideScriptStart", keep) { CaptureTracker.outsideScriptStart(true, "KR") }
+        val startRunMs = step("startRun", keep) { CaptureTracker.startRun("KR") }
         CaptureTracker.onGameResponse(battle.target, battle.payload, battle.encoding)
         processed("script battle/result")
-        started = nowNanos()
-        CaptureTracker.finishRun()
-        val finishMs = (nowNanos() - started) / 1_000_000.0
-        if (round > 0) { start += scriptStartMs; startRun += startRunMs; finish += finishMs }
+        val finishMs = step("finishRun", keep) { CaptureTracker.finishRun() }
+        if (keep) { start += scriptStartMs; startRun += startRunMs; finish += finishMs }
     }
     val script = JSONObject()
     stat(start, "outsideScriptStart", script)
     stat(startRun, "startRun", script)
     stat(finish, "finishRun", script)
+    recorders.forEach { (name, recorder) -> putEngineStage(script, name, recorder.sample()) }
     mode.put("script", script)
 
     mode.put("memory", JSONObject().put("atStart", memoryAtStart).put("afterRun", memory()))
@@ -566,16 +634,18 @@ private fun saveProbeEngine(folder: File, capture: File): JSONObject {
             }
         }
         applied(login, now)
+        val recorder = StageRecorder(ProbeTimer())
         val saves = ArrayList<Double>()
         for (round in 0..ROUNDS) {
             applied(Body("outside-item-update", "item/use", outsideItems(), "deflate"), now + round)
-            val started = nowNanos()
-            store.save("7001")
-            val millis = (nowNanos() - started) / 1_000_000.0
+            val millis = recorder.time(round > 0) { store.save("7001") }
             if (round > 0) saves += millis
         }
         val out = JSONObject()
         stat(saves, "save", out)
+        val sample = recorder.sample()
+        val rest = sample.restMs()
+        out.put("engineStages", sample.stages()).put("kotlinRestMs", JSONArray(rest)).put("kotlinRestMedianMs", median(rest))
         out.put("files", sizes(folder))
         return out
     } finally {
