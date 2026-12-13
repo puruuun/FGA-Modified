@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.scripts
 
+import io.github.fate_grand_automata.scripts.event.CommonRelease
+import io.github.fate_grand_automata.scripts.event.CommonReleaseRow
 import io.github.fate_grand_automata.scripts.event.EventEnemies
 import io.github.fate_grand_automata.scripts.event.EventMissions
 import io.github.fate_grand_automata.scripts.event.EventQuestParser
