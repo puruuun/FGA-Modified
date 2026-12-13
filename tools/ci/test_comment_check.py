@@ -691,6 +691,15 @@ class HeldTest(RepoCase):
         self.assertIn('Own.kt:2: // new here', out)
         self.assertNotIn('Bar.kt', out)
 
+    def test_a_new_comment_in_a_file_main_holds_is_still_refused_with_held(self):
+        self.merge_main()
+        self.write('Bar.kt', 'class Bar {\n    // fork note\n    val a = 1\n    // fresh note\n}\n')
+        after = self.commit('new comment next to a held one')
+        code, out, err = self.run_cc('check', self.before + '..' + after, '--held', 'main')
+        self.assertEqual(code, 1)
+        self.assertIn('Bar.kt:4: // fresh note', out)
+        self.assertNotIn('Bar.kt:2', out)
+
     def test_the_same_text_in_another_file_is_still_refused_with_held(self):
         self.merge_main()
         self.write('Own.kt', 'class Own {\n    // fork note\n}\n')
