@@ -76,6 +76,7 @@ class ProxyServer(
     // A core-size-0 ThreadPoolExecutor hung the spike (the accept loop held its only worker), so
     // connections go to a cached pool and the accept loop has its own thread.
     private val pool = Executors.newCachedThreadPool()
+
     @Volatile
     private var server: ServerSocket? = null
 
@@ -173,11 +174,10 @@ class ProxyServer(
     }
 
     // Visible to tests so the accept loop thread can be run against a failing ServerSocket.
-    internal fun startAcceptThread(s: ServerSocket, name: String): Thread =
-        Thread({ acceptLoop(s) }, name).apply {
-            isDaemon = true
-            start()
-        }
+    internal fun startAcceptThread(s: ServerSocket, name: String): Thread = Thread({ acceptLoop(s) }, name).apply {
+        isDaemon = true
+        start()
+    }
 
     private fun acceptLoop(s: ServerSocket) {
         try {
@@ -387,8 +387,11 @@ class ProxyServer(
                     runCatching {
                         client.getOutputStream().apply {
                             write(
-                                if (isSocks5) Socks5.reply(socks5FailureCode(e))
-                                else HTTP_502_BAD_GATEWAY,
+                                if (isSocks5) {
+                                    Socks5.reply(socks5FailureCode(e))
+                                } else {
+                                    HTTP_502_BAD_GATEWAY
+                                },
                             )
                             flush()
                         }
@@ -517,10 +520,9 @@ class ProxyServer(
         }
     }
 
-    private fun remainingTimeoutMs(deadlineNs: Long): Int =
-        ((deadlineNs - System.nanoTime()) / 1_000_000L)
-            .coerceAtMost(Int.MAX_VALUE.toLong())
-            .toInt()
+    private fun remainingTimeoutMs(deadlineNs: Long): Int = ((deadlineNs - System.nanoTime()) / 1_000_000L)
+        .coerceAtMost(Int.MAX_VALUE.toLong())
+        .toInt()
 
     private fun readInto(
         client: Socket,
@@ -620,12 +622,7 @@ class ProxyServer(
     }
 
     // Visible to tests so the second pump thread can be started directly with closed sockets.
-    internal fun startPumpThread(
-        up: Socket,
-        client: Socket,
-        idleMs: Long,
-        lastActivity: AtomicLong,
-    ): Thread = Thread {
+    internal fun startPumpThread(up: Socket, client: Socket, idleMs: Long, lastActivity: AtomicLong): Thread = Thread {
         pump({ up.getInputStream() }, { client.getOutputStream() }, client, up, idleMs, lastActivity)
     }.apply {
         isDaemon = true
@@ -789,7 +786,11 @@ class ProxyServer(
             }
             val criteria = if (recordThis && reading && !account && resp.status in 200..299 &&
                 !req.method.equals("HEAD", true) && CaptureNames.path(path) == SupportListFilter.PATH
-            ) runCatching { supportListCriteria() }.getOrNull()?.takeIf { it.hasConditions } else null
+            ) {
+                runCatching { supportListCriteria() }.getOrNull()?.takeIf { it.hasConditions }
+            } else {
+                null
+            }
             val body = if (criteria != null) {
                 relaySupportList(ur, cout, resp, req.method, criteria)
             } else {
@@ -799,7 +800,7 @@ class ProxyServer(
                     cout,
                     isResponse = true,
                     requestMethod = req.method,
-                    captureBody = !account && recordThis
+                    captureBody = !account && recordThis,
                 )
             }
             cout.flush()
@@ -814,6 +815,7 @@ class ProxyServer(
                         val reason = when (dropReason) {
                             io.github.fate_grand_automata.scripts.capture.DropReason.TooLarge ->
                                 CaptureDropReason.TooLarge
+
                             io.github.fate_grand_automata.scripts.capture.DropReason.OutOfMemory ->
                                 CaptureDropReason.OutOfMemory
                         }
@@ -865,13 +867,18 @@ class ProxyServer(
             val payload = body.payload
             val filtered = if (payload != null && !held.released && !body.hadTrailers) {
                 SupportListFilter.apply(payload, resp.header("Content-Encoding"), criteria)
-            } else null
+            } else {
+                null
+            }
             val head = filtered?.let { supportListRewriteHead(resp.raw, it.wire.size) }
             if (filtered != null && head != null) {
                 val c = filtered.counts
                 Timber.d(
                     "Capture: support list filter followers %d>%d filled slots %d>%d",
-                    c.followersBefore, c.followersAfter, c.slotsBefore, c.slotsAfter,
+                    c.followersBefore,
+                    c.followersAfter,
+                    c.slotsBefore,
+                    c.slotsAfter,
                 )
                 SupportListLastResult.filtered(c)
                 head + filtered.wire
@@ -892,10 +899,7 @@ class ProxyServer(
         return body
     }
 
-    private class ReplaySocket(
-        private val delegate: Socket,
-        private val input: InputStream,
-    ) : Socket() {
+    private class ReplaySocket(private val delegate: Socket, private val input: InputStream) : Socket() {
         override fun getInputStream(): InputStream = input
         override fun getOutputStream(): OutputStream = delegate.getOutputStream()
         override fun close() {
@@ -943,7 +947,9 @@ class ProxyServer(
         private fun socks5FailureCode(e: IOException): Byte = when {
             e.message?.contains("Network is unreachable", ignoreCase = true) == true ->
                 Socks5.REP_NETWORK_UNREACHABLE
+
             e is ConnectException -> Socks5.REP_CONNECTION_REFUSED
+
             else -> Socks5.REP_HOST_UNREACHABLE
         }
 
@@ -975,11 +981,8 @@ class ProxyServer(
 }
 
 /** Holds the head and body of a response until it is either replaced ([discard]) or sent as it came ([release]). */
-internal class HeldResponse(
-    private val out: OutputStream,
-    private val head: ByteArray,
-    private val limit: Int
-) : OutputStream() {
+internal class HeldResponse(private val out: OutputStream, private val head: ByteArray, private val limit: Int) :
+    OutputStream() {
     private var buffer: ByteArrayOutputStream? = ByteArrayOutputStream()
     var released = false
         private set
@@ -1022,4 +1025,3 @@ internal class HeldResponse(
         buffer = null
     }
 }
-

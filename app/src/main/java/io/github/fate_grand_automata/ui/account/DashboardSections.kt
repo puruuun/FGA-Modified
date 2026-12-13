@@ -3,7 +3,6 @@ import io.github.fate_grand_automata.capture.DashboardData
 import io.github.fate_grand_automata.capture.STORM_POD_ID
 import io.github.fate_grand_automata.capture.SUMMON_TICKET_ID
 
-
 internal enum class DashboardSection { Overview, EventMissions, Servants, Items, Formations, Collection, PresentBox }
 
 internal fun dashboardSections(data: DashboardData, server: String): List<DashboardSection> = buildList {
@@ -15,7 +14,10 @@ internal fun dashboardSections(data: DashboardData, server: String): List<Dashbo
     if (data.commandCodes != null ||
         !data.classBoards.isNullOrEmpty() ||
         data.summons != null ||
-        data.hasQuestRecords) add(DashboardSection.Collection)
+        data.hasQuestRecords
+    ) {
+        add(DashboardSection.Collection)
+    }
     if (data.presentBox != null || data.hasShopRecords) add(DashboardSection.PresentBox)
 }
 
@@ -24,18 +26,25 @@ internal fun resolveSection(selected: DashboardSection, available: List<Dashboar
 
 internal fun sectionOfBlock(blockId: Int): DashboardSection = when (blockId) {
     DashboardBlockId.SERVANTS -> DashboardSection.Servants
+
     DashboardBlockId.ITEMS -> DashboardSection.Items
+
     DashboardBlockId.MYSTIC_CODES,
     DashboardBlockId.PARTIES,
     DashboardBlockId.SUPPORT_FORMATION,
-    DashboardBlockId.GRAND_FORMATION ->
+    DashboardBlockId.GRAND_FORMATION,
+    ->
         DashboardSection.Formations
+
     DashboardBlockId.COMMAND_CODES,
     DashboardBlockId.CLASS_SCORE,
     DashboardBlockId.SUMMONS,
-    DashboardBlockId.QUEST_RECORDS ->
+    DashboardBlockId.QUEST_RECORDS,
+    ->
         DashboardSection.Collection
+
     DashboardBlockId.PRESENT_BOX, DashboardBlockId.SHOP_RECORDS -> DashboardSection.PresentBox
+
     else -> DashboardSection.Overview
 }
 
@@ -55,9 +64,12 @@ internal data class OverviewResources(val fruits: List<Pair<Long, Long>>, val re
 internal fun overviewResources(data: DashboardData) = OverviewResources(
     fruits = FRUIT_ORDER.mapNotNull { id -> data.resources[id]?.let { id to it } },
     resources = RESOURCE_ORDER.mapNotNull { key ->
-        if (key == TEAPOT_ROW) data.teapots?.let { OverviewResource(key, null, it.iconId, it.total) }
-        else key.toLong().let { id ->
-            (data.resources[id] ?: 0L.takeIf { data.itemsCaptured })?.let { OverviewResource(key, id, id, it) }
+        if (key == TEAPOT_ROW) {
+            data.teapots?.let { OverviewResource(key, null, it.iconId, it.total) }
+        } else {
+            key.toLong().let { id ->
+                (data.resources[id] ?: 0L.takeIf { data.itemsCaptured })?.let { OverviewResource(key, id, id, it) }
+            }
         }
     },
 )

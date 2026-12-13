@@ -69,18 +69,15 @@ import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
-import io.github.fate_grand_automata.widget.WidgetStartEffect
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
+import io.github.fate_grand_automata.widget.WidgetStartEffect
 
 /** How long after a widget tap the screen may still close itself when the service comes up. */
 private const val WIDGET_START_WINDOW_MS = 3 * 60_000L
 
 @Composable
 @OptIn(ExperimentalPermissionsApi::class)
-fun MainScreen(
-    vm: MainScreenViewModel = viewModel(),
-    navigate: (MainScreenDestinations) -> Unit
-) {
+fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDestinations) -> Unit) {
     var dirPicker: ActivityResultLauncher<Uri?>? by remember { mutableStateOf(null) }
     val permissionState = rememberPermissionState(permission = POST_NOTIFICATIONS)
 
@@ -100,7 +97,7 @@ fun MainScreen(
             onSubmit = {
                 navigate(MainScreenDestinations.AccessibilitySettings)
                 toggling = true
-            }
+            },
         )
     }
 
@@ -114,7 +111,7 @@ fun MainScreen(
             onSubmit = {
                 navigate(MainScreenDestinations.OverlaySettings)
                 toggling = true
-            }
+            },
         )
     }
 
@@ -131,8 +128,8 @@ fun MainScreen(
     val pickDirectory: () -> Unit = { dirPicker?.launch(Uri.EMPTY) }
 
     val requestNotifications: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-            && !permissionState.status.isGranted
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !permissionState.status.isGranted
         ) {
             permissionState.launchPermissionRequest()
         }
@@ -149,7 +146,7 @@ fun MainScreen(
             showOverlayDisabled = { overlayDisabledDialog.show() },
             showAccessibilityDisabled = { accessibilityDisabledDialog.show() },
             startMediaProjection = { startMediaProjection.launch() },
-            onStartingService = { startTrackerWithService = true }
+            onStartingService = { startTrackerWithService = true },
         )
     }
 
@@ -225,7 +222,9 @@ fun MainScreen(
                 if (vm.ensureRootDir(context, pickDirectory)) {
                     navigate(it)
                 }
-            } else navigate(it)
+            } else {
+                navigate(it)
+            }
         },
         capture = capture.state,
         toggleCapture = capture.toggle,
@@ -238,7 +237,7 @@ fun MainScreen(
             } else {
                 navigate(MainScreenDestinations.AccessibilitySettings)
             }
-        }
+        },
     )
 }
 
@@ -250,7 +249,7 @@ private fun toggleOverlayService(
     showOverlayDisabled: () -> Unit,
     showAccessibilityDisabled: () -> Unit,
     startMediaProjection: () -> Unit,
-    onStartingService: () -> Unit
+    onStartingService: () -> Unit,
 ) {
     if (!Settings.canDrawOverlays(context)) {
         showOverlayDisabled()
@@ -309,13 +308,15 @@ internal fun MainScreenContent(
         CappedWidth(modifier = Modifier.weight(1f)) {
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxSize(),
             ) {
                 item {
                     Heading(stringResource(R.string.app_name))
                     MainBuildStatusRow(
-                        accessibilityServiceStarted, overlayServiceStarted,
-                        { navigate(MainScreenDestinations.Releases) }, toggleAccessibilityService,
+                        accessibilityServiceStarted,
+                        overlayServiceStarted,
+                        { navigate(MainScreenDestinations.Releases) },
+                        toggleAccessibilityService,
                     )
                 }
 
@@ -333,14 +334,14 @@ internal fun MainScreenContent(
                             .padding(16.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                     ) {
                         Column {
                             Preference(
                                 title = stringResource(R.string.p_battle_config),
                                 icon = icon(R.drawable.ic_formation),
-                                onClick = { navigate(MainScreenDestinations.BattleConfigs) }
+                                onClick = { navigate(MainScreenDestinations.BattleConfigs) },
                             )
 
                             HorizontalDivider()
@@ -348,7 +349,7 @@ internal fun MainScreenContent(
                             Preference(
                                 title = stringResource(R.string.p_logs),
                                 icon = icon(Icons.Default.History),
-                                onClick = { navigate(MainScreenDestinations.Logs) }
+                                onClick = { navigate(MainScreenDestinations.Logs) },
                             )
 
                             HorizontalDivider()
@@ -356,7 +357,7 @@ internal fun MainScreenContent(
                             Preference(
                                 title = stringResource(R.string.p_more_options),
                                 icon = icon(R.drawable.ic_dots_horizontal),
-                                onClick = { navigate(MainScreenDestinations.MoreOptions) }
+                                onClick = { navigate(MainScreenDestinations.MoreOptions) },
                             )
                         }
                     }
@@ -377,24 +378,28 @@ internal fun MainScreenContent(
 private fun OverlayServiceToggleButton(
     serviceStarted: Boolean,
     toggleService: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val backgroundColor by animateColorAsState(
-        if (serviceStarted)
+        if (serviceStarted) {
             MaterialTheme.colorScheme.error
-        else MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
     )
 
     val foregroundColor =
-        if (serviceStarted)
+        if (serviceStarted) {
             MaterialTheme.colorScheme.onError
-        else MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onPrimary
+        }
 
     ExtendedFloatingActionButton(
         text = {
             Text(
                 stringResource(if (serviceStarted) R.string.stop_service else R.string.start_service),
-                color = foregroundColor
+                color = foregroundColor,
             )
         },
         onClick = toggleService,
@@ -402,11 +407,11 @@ private fun OverlayServiceToggleButton(
             Icon(
                 painterResource(if (serviceStarted) R.drawable.ic_close else R.drawable.ic_launch),
                 contentDescription = "Toggle service",
-                tint = foregroundColor
+                tint = foregroundColor,
             )
         },
         containerColor = backgroundColor,
-        modifier = modifier
+        modifier = modifier,
     )
 }
 
@@ -427,9 +432,9 @@ internal fun MainBuildStatusRow(
                     label = { Text("Build: ${BuildConfig.VERSION_NAME}") },
                     colors = AssistChipDefaults.assistChipColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        labelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     ),
-                    border = null
+                    border = null,
                 )
             }
             Surface(
@@ -437,16 +442,25 @@ internal fun MainBuildStatusRow(
                 // Preserve the old guard against disabling accessibility during an overlay run.
                 enabled = !serviceStarted || !overlayServiceStarted,
                 shape = CircleShape,
-                color = if (serviceStarted) MaterialTheme.colorScheme.surfaceContainerHighest
-                    else MaterialTheme.colorScheme.errorContainer,
-                contentColor = if (serviceStarted) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onErrorContainer,
+                color = if (serviceStarted) {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                } else {
+                    MaterialTheme.colorScheme.errorContainer
+                },
+                contentColor = if (serviceStarted) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onErrorContainer
+                },
                 modifier = Modifier.testTag("accessibilityStatus"),
             ) {
                 Text(
                     stringResource(
-                        if (serviceStarted) R.string.accessibility_status_enabled
-                            else R.string.accessibility_status_disabled
+                        if (serviceStarted) {
+                            R.string.accessibility_status_enabled
+                        } else {
+                            R.string.accessibility_status_disabled
+                        },
                     ),
                     Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelMedium,
@@ -464,7 +478,7 @@ internal fun MainBuildStatusRow(
             badge.placeRelative(0, if (fits) (height - badge.height) / 2 else 0)
             status.placeRelative(
                 constraints.maxWidth - status.width,
-                if (fits) (height - status.height) / 2 else badge.height + gap
+                if (fits) (height - status.height) / 2 else badge.height + gap,
             )
         }
     }

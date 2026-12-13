@@ -76,9 +76,10 @@ object WeeklyWire {
         }
         val candidateCount = reply[candidatesIndex]
         if ((candidateCount != 0 && (candidateCount != length || count != length)) ||
-            reply.size != candidatesIndex + 1 + candidateCount * CANDIDATES * 2) {
+            reply.size != candidatesIndex + 1 + candidateCount * CANDIDATES * 2
+        ) {
             throw Malformed(
-                "$candidateCount candidate lists for $length characters and $count confidences in ${reply.size} ints"
+                "$candidateCount candidate lists for $length characters and $count confidences in ${reply.size} ints",
             )
         }
         val charCandidates = (0 until candidateCount).map { c ->
@@ -86,13 +87,18 @@ object WeeklyWire {
                 val at = candidatesIndex + 1 + (c * CANDIDATES + k) * 2
                 val codePoint = reply[at]
                 if (codePoint != EngineCandidate.BLANK && codePoint != EngineCandidate.OTHER &&
-                    (codePoint !in 0..0x10FFFF || codePoint in 0xD800..0xDFFF)) throw Malformed(
-                        "candidate code point $codePoint"
+                    (codePoint !in 0..0x10FFFF || codePoint in 0xD800..0xDFFF)
+                ) {
+                    throw Malformed(
+                        "candidate code point $codePoint",
                     )
+                }
                 val probability = Float.fromBits(reply[at + 1])
-                if (!probability.isFinite() || probability !in 0f..1f) throw Malformed(
-                    "candidate probability bits ${reply[at + 1]}"
-                )
+                if (!probability.isFinite() || probability !in 0f..1f) {
+                    throw Malformed(
+                        "candidate probability bits ${reply[at + 1]}",
+                    )
+                }
                 EngineCandidate(codePoint, probability)
             }
         }
@@ -105,22 +111,29 @@ object WeeklyWire {
         }
         when (reply[1]) {
             ScoreWire.STATUS_READ -> Unit
+
             ScoreWire.STATUS_ERROR -> {
                 // Rust sends an error with neither confidences nor candidates; anything else is not its layout.
-                if (charConfidences.isNotEmpty() || charCandidates.isNotEmpty()) throw Malformed(
-                    "an error reply with character data"
-                )
+                if (charConfidences.isNotEmpty() || charCandidates.isNotEmpty()) {
+                    throw Malformed(
+                        "an error reply with character data",
+                    )
+                }
                 return EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, text, duration)
             }
+
             else -> throw Malformed("status ${reply[1]}")
         }
         val value = reply[2]
         val reason = reply[3]
         val field = when {
             reason == ScoreWire.NO_REASON && kind.isAp() && value in AP_VALUES -> EngineWeeklyField.Ap(value)
+
             reason == ScoreWire.NO_REASON && !kind.isAp() && value == ScoreWire.NO_VALUE && text.isNotBlank() ->
                 EngineWeeklyField.Text
+
             value == ScoreWire.NO_VALUE && reason in 1..REASONS.size -> EngineWeeklyField.Unknown(REASONS[reason - 1])
+
             else -> throw Malformed("value $value with reason $reason for $kind")
         }
         // An AP passed both confidence floors in Rust and a text always carries its text confidence, so an answer
@@ -128,23 +141,33 @@ object WeeklyWire {
         if (field is EngineWeeklyField.Ap && (confidence(reply[4]) == null || confidence(reply[5]) == null)) {
             throw Malformed("an AP without its confidences")
         }
-        if (field == EngineWeeklyField.Text && confidence(reply[4]) == null) throw Malformed(
-            "a text without its confidence"
-        )
-        if (field == EngineWeeklyField.Text && charConfidences.size != length) throw Malformed(
-            "a text without its character confidences"
-        )
-        if (field == EngineWeeklyField.Text && charCandidates.size != length) throw Malformed(
-            "a text without its character candidates"
-        )
-        if (field != EngineWeeklyField.Text && charCandidates.isNotEmpty()) throw Malformed(
-            "candidates without a text answer"
-        )
+        if (field == EngineWeeklyField.Text && confidence(reply[4]) == null) {
+            throw Malformed(
+                "a text without its confidence",
+            )
+        }
+        if (field == EngineWeeklyField.Text && charConfidences.size != length) {
+            throw Malformed(
+                "a text without its character confidences",
+            )
+        }
+        if (field == EngineWeeklyField.Text && charCandidates.size != length) {
+            throw Malformed(
+                "a text without its character candidates",
+            )
+        }
+        if (field != EngineWeeklyField.Text && charCandidates.isNotEmpty()) {
+            throw Malformed(
+                "candidates without a text answer",
+            )
+        }
         val codePoints = text.codePoints().toArray()
         for ((i, list) in charCandidates.withIndex()) {
-            if (list.zipWithNext().any { (a, b) -> a.probability < b.probability }) throw Malformed(
-                "candidates of character $i out of order"
-            )
+            if (list.zipWithNext().any { (a, b) -> a.probability < b.probability }) {
+                throw Malformed(
+                    "candidates of character $i out of order",
+                )
+            }
             if (list.sumOf { it.probability.toDouble() } > 1.0 + QuestPanelMatch.ENGINE_CANDIDATE_SUM_TOLERANCE) {
                 throw Malformed("candidates of character $i sum above 1")
             }

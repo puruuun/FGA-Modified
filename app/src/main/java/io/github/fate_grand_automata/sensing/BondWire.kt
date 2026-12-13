@@ -77,13 +77,16 @@ object BondWire {
         val field = when {
             reason == ScoreWire.NO_REASON && kind == BondCrop.Gain && first >= 0 && second >= 0 ->
                 EngineBondField.Gain(first, second)
+
             reason == ScoreWire.NO_REASON &&
                 kind == BondCrop.Level &&
                 first in LEVELS &&
                 second == ScoreWire.NO_VALUE ->
                 EngineBondField.Level(first)
+
             first == ScoreWire.NO_VALUE && second == ScoreWire.NO_VALUE && reason in 1..REASONS.size ->
                 EngineBondField.Unknown(REASONS[reason - 1])
+
             else -> throw Malformed("values $first, $second with reason $reason for $kind")
         }
         // A value passed both confidence floors in Rust, so it always travels with both confidences.

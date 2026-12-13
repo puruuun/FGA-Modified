@@ -2,15 +2,10 @@ package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.OwnFormations
-import kotlinx.serialization.Serializable
 import io.github.fate_grand_automata.util.grouped
-import kotlin.math.ceil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -18,11 +13,20 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.ceil
 
 @Serializable
 data class AtlasBasic(
-    val id: Long, val name: String? = null, val type: String? = null,
-    val className: String? = null, val rarity: Long? = null, val collectionNo: Long? = null,
+    val id: Long,
+    val name: String? = null,
+    val type: String? = null,
+    val className: String? = null,
+    val rarity: Long? = null,
+    val collectionNo: Long? = null,
     val icon: String? = null,
 )
 
@@ -57,7 +61,13 @@ internal fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.conte
 // owner 2026-11-22
 enum class InventoryGroup { Grails, Materials, Gems, Pieces, Event, Coins, Other }
 enum class ServantSort(val firstTapDescending: Boolean) {
-    Name(false), Cost(true), Level(true), Bond(true), Np(true), Skills(true), Appends(true),
+    Name(false),
+    Cost(true),
+    Level(true),
+    Bond(true),
+    Np(true),
+    Skills(true),
+    Appends(true),
 }
 enum class StoredKind { Servant, Equip, Other }
 
@@ -85,13 +95,31 @@ internal fun inventoryGroup(id: Long, type: String?, name: String? = null): Inve
 data class DashboardServantCodes(val filled: Int, val unlocked: Int)
 data class DashboardCardBoost(val sum: Long, val cards: Int)
 
-data class DashboardServant(val id: Long, val atlas: AtlasBasic?, val bond: Long?, val friendship: Long?,
-    val np: Long?, val skills: List<Long?>, val maxLevel: Long?, val level: Long? = null,
+data class DashboardServant(
+    val id: Long,
+    val atlas: AtlasBasic?,
+    val bond: Long?,
+    val friendship: Long?,
+    val np: Long?,
+    val skills: List<Long?>,
+    val maxLevel: Long?,
+    val level: Long? = null,
     val appends: List<Long?> = List(5) { null },
-    val commandCodes: DashboardServantCodes? = null, val cardBoost: DashboardCardBoost? = null) {
+    val commandCodes: DashboardServantCodes? = null,
+    val cardBoost: DashboardCardBoost? = null,
+) {
     val name get() = atlas?.name ?: "#$id"
-    val cost: Int? get() = if (id == 800100L) 0 else when (atlas?.rarity) {
-        5L -> 16; 4L -> 12; 3L -> 7; 2L, 0L -> 4; 1L -> 3; else -> null
+    val cost: Int? get() = if (id == 800100L) {
+        0
+    } else {
+        when (atlas?.rarity) {
+            5L -> 16
+            4L -> 12
+            3L -> 7
+            2L, 0L -> 4
+            1L -> 3
+            else -> null
+        }
     }
 }
 data class DashboardTeapots(val total: Long, val iconId: Long?)
@@ -107,8 +135,16 @@ internal fun dashboardAp(game: JsonObject?, now: Long): DashboardAp? {
         if (recover <= now) max else (max - ceil((recover.toDouble() - now.toDouble()) / 300).toLong()).coerceIn(0, max)
     return DashboardAp(current, max, recover)
 }
-data class DashboardStorage(val total: Int?, val servants: Int?, val equips: Int?, val others: Int?,
-    val servantLimit: Long?, val equipLimit: Long?, val commandCodes: Int?, val secondStorage: Int?)
+data class DashboardStorage(
+    val total: Int?,
+    val servants: Int?,
+    val equips: Int?,
+    val others: Int?,
+    val servantLimit: Long?,
+    val equipLimit: Long?,
+    val commandCodes: Int?,
+    val secondStorage: Int?,
+)
 data class DashboardPresent(val giftType: Int, val objectId: Long, val count: Long)
 data class DashboardPresentBox(val totalCount: Int, val entries: List<DashboardPresent>)
 data class DashboardCommandCodes(val ownedIds: List<Long>, val total: Int?)
@@ -135,12 +171,7 @@ data class DashboardSummon(
     val count: Long,
 )
 
-data class DashboardSummonLog(
-    val date: String,
-    val gachaId: Long,
-    val name: String?,
-    val count: Int,
-)
+data class DashboardSummonLog(val date: String, val gachaId: Long, val name: String?, val count: Int)
 
 data class DashboardSummons(
     val friendPointTotal: Long?,
@@ -171,7 +202,7 @@ data class DashboardParty(
     val deckNo: Long,
     val name: String?,
     val slots: List<DashboardPartySlot>,
-    val mysticCodeId: Long?
+    val mysticCodeId: Long?,
 )
 
 data class DashboardEventPoint(val eventId: Long, val value: Long, val updatedAt: Long)
@@ -179,14 +210,20 @@ data class DashboardEventPoint(val eventId: Long, val value: Long, val updatedAt
 data class DashboardProgressInput(
     val snapshotTime: Long,
     val achievedMissions: Set<Long>?,
-    val eventPoints: List<DashboardEventPoint>
+    val eventPoints: List<DashboardEventPoint>,
 )
 
 data class DashboardData(
-    val profile: Map<String, String>, val snapshotTime: Long, val lastUpdateTime: Long,
-    val game: JsonObject?, val resources: Map<Long, Long>, val freePaid: Pair<Long, Long>?,
-    val storage: DashboardStorage?, val servants: List<DashboardServant>?,
-    val inventory: List<DashboardItem>?, val equips: List<DashboardEquip>?,
+    val profile: Map<String, String>,
+    val snapshotTime: Long,
+    val lastUpdateTime: Long,
+    val game: JsonObject?,
+    val resources: Map<Long, Long>,
+    val freePaid: Pair<Long, Long>?,
+    val storage: DashboardStorage?,
+    val servants: List<DashboardServant>?,
+    val inventory: List<DashboardItem>?,
+    val equips: List<DashboardEquip>?,
     val teapots: DashboardTeapots? = null,
     val formations: OwnFormations? = null,
     val presentBox: DashboardPresentBox? = null,
@@ -207,11 +244,12 @@ data class DashboardData(
 
 internal class DashboardStateTables(val state: AccountState) {
     private val parsed = mutableMapOf<String, List<JsonObject>?>()
-    fun rows(table: String): List<JsonObject>? =
-        if (table in parsed) parsed[table]
-        else state.tables[table]?.mapNotNull { it as? JsonObject }.also { parsed[table] = it }
-    fun count(table: String): Int? =
-        if (table in parsed) parsed[table]?.size else state.objectCount(table)
+    fun rows(table: String): List<JsonObject>? = if (table in parsed) {
+        parsed[table]
+    } else {
+        state.tables[table]?.mapNotNull { it as? JsonObject }.also { parsed[table] = it }
+    }
+    fun count(table: String): Int? = if (table in parsed) parsed[table]?.size else state.objectCount(table)
 }
 
 internal fun dashboardData(state: AccountState, names: GameNameMap): DashboardData =
@@ -223,7 +261,7 @@ internal fun dashboardData(state: AccountState, names: GameNameMap, timeZone: Ti
 internal fun dashboardData(
     tables: DashboardStateTables,
     names: GameNameMap,
-    timeZone: TimeZone = TimeZone.getDefault()
+    timeZone: TimeZone = TimeZone.getDefault(),
 ): DashboardData {
     val state = tables.state
     fun rows(table: String) = tables.rows(table)
@@ -253,55 +291,70 @@ internal fun dashboardData(
         ?: items?.takeIf { names.itemData.isNotEmpty() }?.let {
             DashboardTeapots(
                 0,
-                names.itemData.values.filter { row -> row.type == "friendshipUpItem" }.minOfOrNull { row -> row.id }
+                names.itemData.values.filter { row -> row.type == "friendshipUpItem" }.minOfOrNull { row -> row.id },
             )
         }
     val teapotIds = teapotHeld.keys
     val classified = names.servantData.isNotEmpty() && names.equipData.isNotEmpty()
     val svts = rows("userSvt")
     val kinds = if (classified) svts?.groupingBy { storedKind(it.number("svtId"), names) }?.eachCount() else null
-    val storage = DashboardStorage(svts?.size,
-        kinds?.getOrDefault(StoredKind.Servant, 0), kinds?.getOrDefault(StoredKind.Equip, 0), kinds?.getOrDefault(
+    val storage = DashboardStorage(
+        svts?.size,
+        kinds?.getOrDefault(StoredKind.Servant, 0),
+        kinds?.getOrDefault(StoredKind.Equip, 0),
+        kinds?.getOrDefault(
             StoredKind.Other,
-            0
+            0,
         ),
-        game?.number("svtKeep"), game?.number("svtEquipKeep"), tables.count("userCommandCode"), tables.count(
-            "userSvtStorage"
-        ))
+        game?.number("svtKeep"),
+        game?.number("svtEquipKeep"),
+        tables.count("userCommandCode"),
+        tables.count(
+            "userSvtStorage",
+        ),
+    )
         .takeIf { svts != null || it.commandCodes != null || it.secondStorage != null }
     val owned = svts.orEmpty().groupBy { it.number("svtId") }.mapValues { (_, copies) ->
         copies.maxWith(
             compareBy<JsonObject>(
                 { it.number("lv") ?: -1 },
                 { it.number("treasureDeviceLv1") ?: -1 },
-                { it.number("id") ?: -1 }
-            )
+                { it.number("id") ?: -1 },
+            ),
         )
     }
     val appendRows = rows("userSvtAppendPassiveSkillLv").orEmpty().groupBy { it.number("userSvtId") }
     val collectionRows = rows("userSvtCollection")
     val codeSlots = projectServantCodes(rows("userSvtCommandCode"))
     val cardBoosts = projectCardBoosts(rows("userSvtCommandCard"))
-    val servants = collectionRows?.takeIf { names.servantData.isNotEmpty() }?.filter { it.number(
-        "status"
-    ) == 2L }?.mapNotNull { row ->
+    val servants = collectionRows?.takeIf { names.servantData.isNotEmpty() }?.filter {
+        it.number(
+            "status",
+        ) == 2L
+    }?.mapNotNull { row ->
         val id = row.number("svtId") ?: return@mapNotNull null
         if (names.servantData[id]?.type !in PLAYABLE_SERVANT_TYPES) return@mapNotNull null
         val copy = owned[id]
         val stats = copy ?: row
         val appends = MutableList<Long?>(5) { null }
-        copy?.number("id")?.let { instance -> appendRows[instance].orEmpty().forEach { append ->
-            val nums = (append["appendPassiveSkillNums"] as? JsonArray).orEmpty()
-            val levels = (append["appendPassiveSkillLvs"] as? JsonArray).orEmpty()
-            nums.forEachIndexed { index, num ->
-                val slot = (num as? JsonPrimitive)?.intOrNull?.minus(100)
-                if (slot != null && slot in 0..4) appends[slot] =
-                    (levels.getOrNull(index) as? JsonPrimitive)?.longOrNull
+        copy?.number("id")?.let { instance ->
+            appendRows[instance].orEmpty().forEach { append ->
+                val nums = (append["appendPassiveSkillNums"] as? JsonArray).orEmpty()
+                val levels = (append["appendPassiveSkillLvs"] as? JsonArray).orEmpty()
+                nums.forEachIndexed { index, num ->
+                    val slot = (num as? JsonPrimitive)?.intOrNull?.minus(100)
+                    if (slot != null && slot in 0..4) {
+                        appends[slot] =
+                            (levels.getOrNull(index) as? JsonPrimitive)?.longOrNull
+                    }
+                }
             }
-        } }
-        DashboardServant(id, names.servantData[id], row.number("friendshipRank"), row.number("friendship"),
+        }
+        DashboardServant(
+            id, names.servantData[id], row.number("friendshipRank"), row.number("friendship"),
             stats.number("treasureDeviceLv1"), (1..3).map { stats.number("skillLv$it") }, row.number("maxLv"),
-            copy?.number("lv"), appends, codeSlots[id], cardBoosts[id])
+            copy?.number("lv"), appends, codeSlots[id], cardBoosts[id],
+        )
     }
     val aliases = mapOf(5L to 1L, 6L to 2L, 7L to 2L, 11L to 16L)
     val userItems = items?.filter { (id, count) ->
@@ -316,7 +369,7 @@ internal fun dashboardData(
         ?.sortedWith(
             compareByDescending<Map.Entry<Long, Long>> { it.value }
                 .thenBy(nullsLast()) { names.servantData[it.key]?.collectionNo }
-                .thenBy { it.key }
+                .thenBy { it.key },
         )?.map { (svtId, count) ->
             DashboardItem(id = svtId * 100 + 1, count = count, group = InventoryGroup.Coins)
         }
@@ -353,7 +406,8 @@ internal fun dashboardData(
         progressInput = projectProgressInput(state.snapshotTime, rows("userEventMission"), rows("userEventPoint")),
         hasQuestRecords = "userQuest" in state.rawTables,
         hasShopRecords = "userShop" in state.rawTables,
-        hasEventMissions = "userEventMission" in state.rawTables)
+        hasEventMissions = "userEventMission" in state.rawTables,
+    )
 }
 
 private fun JsonObject.bool(key: String) =
@@ -395,7 +449,7 @@ internal fun projectLogin(login: List<JsonObject>?, milestones: List<JsonObject>
 internal fun projectParties(
     decks: List<JsonObject>?,
     svts: List<JsonObject>?,
-    equips: List<JsonObject>?
+    equips: List<JsonObject>?,
 ): List<DashboardParty> {
     if (decks == null || svts == null) return emptyList()
     val svtById = svts.mapNotNull { row -> row.number("id")?.let { it to row } }.toMap()
@@ -406,13 +460,15 @@ internal fun projectParties(
         val slots = ((info["svts"] as? JsonArray).orEmpty()).mapIndexedNotNull { index, element ->
             val slot = element as? JsonObject ?: return@mapIndexedNotNull null
             val position = slot.number("initPos")?.toInt() ?: (index + 1)
-            if (slot.bool("isFollowerSvt")) return@mapIndexedNotNull DashboardPartySlot(
-                position,
-                null,
-                null,
-                null,
-                emptyList()
-            )
+            if (slot.bool("isFollowerSvt")) {
+                return@mapIndexedNotNull DashboardPartySlot(
+                    position,
+                    null,
+                    null,
+                    null,
+                    emptyList(),
+                )
+            }
             val own = slot.number("userSvtId")?.takeIf { it > 0L }?.let(svtById::get) ?: return@mapIndexedNotNull null
             val ceIds = ((slot["userSvtEquipIds"] as? JsonArray).orEmpty()).mapNotNull {
                 (it as? JsonPrimitive)?.longOrNull?.takeIf { id -> id > 0L }
@@ -428,7 +484,7 @@ internal fun projectParties(
                     own.number("lv"),
                     own.number("treasureDeviceLv1"),
                     ces,
-                    ceMissing = ces.size < ceIds.size
+                    ceMissing = ces.size < ceIds.size,
                 )
             }
         }.sortedBy { it.position }
@@ -443,7 +499,7 @@ private const val EVENT_POINT_WINDOW_SECONDS = 30L * 24 * 3600
 internal fun projectProgressInput(
     snapshotTime: Long,
     missions: List<JsonObject>?,
-    points: List<JsonObject>?
+    points: List<JsonObject>?,
 ): DashboardProgressInput? {
     if (missions == null && points == null) return null
     val achieved = missions?.mapNotNull { row ->
@@ -456,7 +512,7 @@ internal fun projectProgressInput(
         DashboardEventPoint(
             row.number("eventId") ?: return@mapNotNull null,
             row.number("value") ?: return@mapNotNull null,
-            updated
+            updated,
         )
     }.sortedByDescending { it.updatedAt }
     return DashboardProgressInput(snapshotTime, achieved, events)
@@ -478,7 +534,7 @@ private fun projectPresentBox(rows: List<JsonObject>?): DashboardPresentBox? {
             compareBy<DashboardPresent> { it.giftType != 2 }
                 .thenByDescending { it.count }
                 .thenBy { it.objectId }
-                .thenBy { it.giftType }
+                .thenBy { it.giftType },
         )
     return DashboardPresentBox(rows.size, entries)
 }
@@ -491,7 +547,7 @@ private fun projectCommandCodes(rows: List<JsonObject>?, names: GameNameMap): Da
         .distinct()
         .sortedWith(
             compareBy<Long, Long?>(nullsLast()) { names.commandCodeData[it]?.collectionNo?.takeIf { no -> no > 0L } }
-                .thenBy { it }
+                .thenBy { it },
         )
     val total = names.commandCodeData.size.takeIf { it > 0 }
     return DashboardCommandCodes(ownedIds, total)
@@ -594,7 +650,7 @@ private fun projectSummons(
         otherSummons.sortWith(
             compareByDescending<DashboardSummon> { it.count }
                 .thenByDescending { it.openedAt ?: Long.MIN_VALUE }
-                .thenBy { it.id }
+                .thenBy { it.id },
         )
     }
 
@@ -615,7 +671,7 @@ private fun projectSummons(
             .sortedWith(
                 compareByDescending<SummonLogAccumulator> { it.date }
                     .thenByDescending { it.latestDrawAt }
-                    .thenBy { it.gachaId }
+                    .thenBy { it.gachaId },
             )
             .map { acc ->
                 DashboardSummonLog(
@@ -634,16 +690,16 @@ internal val DashboardServant.appendSum: Long get() = appends.sumOf { it ?: 0L }
 
 private fun <T : Comparable<T>> byValue(descending: Boolean, select: (DashboardServant) -> T?) =
     Comparator<DashboardServant> { a, b ->
-    val x = select(a)
-    val y = select(b)
-    when {
-        x == null && y == null -> 0
-        x == null -> 1
-        y == null -> -1
-        descending -> y.compareTo(x)
-        else -> x.compareTo(y)
+        val x = select(a)
+        val y = select(b)
+        when {
+            x == null && y == null -> 0
+            x == null -> 1
+            y == null -> -1
+            descending -> y.compareTo(x)
+            else -> x.compareTo(y)
+        }
     }
-}
 
 private fun ServantSort.valueOrder(descending: Boolean): Comparator<DashboardServant> = when (this) {
     ServantSort.Name -> byValue(descending) { it.name.lowercase() }
@@ -658,7 +714,7 @@ private fun ServantSort.valueOrder(descending: Boolean): Comparator<DashboardSer
 internal fun List<DashboardServant>.selectServants(
     sort: ServantSort,
     descending: Boolean,
-    classes: Set<String>?
+    classes: Set<String>?,
 ): List<DashboardServant> {
     val ties = listOf(ServantSort.Bond, ServantSort.Cost, ServantSort.Level).filter { it != sort }
     val order = ties.fold(sort.valueOrder(descending)) { acc, tie -> acc.then(tie.valueOrder(true)) }.thenBy { it.id }
@@ -666,7 +722,7 @@ internal fun List<DashboardServant>.selectServants(
 }
 
 internal class DashboardProjectionCache(
-    private val project: (AccountState, GameNameMap) -> DashboardData = ::dashboardData
+    private val project: (AccountState, GameNameMap) -> DashboardData = ::dashboardData,
 ) {
     private var previous: AccountState? = null
     private var previousNames: GameNameMap? = null
@@ -681,12 +737,12 @@ internal class DashboardProjectionCache(
     }
     suspend fun getTables(tables: DashboardStateTables?, names: GameNameMap): DashboardData? =
         withContext(Dispatchers.Default) {
-        val state = tables?.state
-        if (previous !== state || previousNames !== names) {
-            projection = tables?.let { dashboardData(it, names) }
-            previous = state
-            previousNames = names
+            val state = tables?.state
+            if (previous !== state || previousNames !== names) {
+                projection = tables?.let { dashboardData(it, names) }
+                previous = state
+                previousNames = names
+            }
+            projection
         }
-        projection
-    }
 }

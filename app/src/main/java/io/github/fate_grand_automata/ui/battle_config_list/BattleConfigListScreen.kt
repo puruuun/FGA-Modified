@@ -1,12 +1,23 @@
 package io.github.fate_grand_automata.ui.battle_config_list
 
+import android.annotation.SuppressLint
+import android.content.res.Configuration
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,25 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Card
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
-import android.annotation.SuppressLint
-import android.content.res.Configuration
-import android.net.Uri
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -45,7 +37,22 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,10 +62,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -66,47 +73,37 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
+import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.HeadingButton
 import io.github.fate_grand_automata.ui.Tabbed
-import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.battle_config_item.Material
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
+import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.simpleStringRes
 import io.github.fate_grand_automata.util.stringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import io.github.fate_grand_automata.ui.CappedWidth
 
 @Composable
-fun BattleConfigListScreen(
-    vm: BattleConfigListViewModel = viewModel(),
-    navigate: (String) -> Unit
-) {
+fun BattleConfigListScreen(vm: BattleConfigListViewModel = viewModel(), navigate: (String) -> Unit) {
     val selectionMode by vm.selectionMode.collectAsState()
     val selectedConfigs by vm.selectedConfigs.collectAsState()
 
     BackHandler(
         enabled = selectionMode,
-        onBack = { vm.endSelection() }
+        onBack = { vm.endSelection() },
     )
 
     val context = LocalContext.current
 
     val battleConfigsExport = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
+        ActivityResultContracts.OpenDocumentTree(),
     ) { dirUri ->
         vm.exportBattleConfigs(context, dirUri)
     }
 
     val battleConfigImport = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments()
+        ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris ->
         vm.importBattleConfigs(context, uris)
     }
@@ -117,7 +114,7 @@ fun BattleConfigListScreen(
         message(stringResource(R.string.battle_config_list_delete_confirm_message, selectedConfigs.size))
 
         buttons(
-            onSubmit = { vm.deleteSelected() }
+            onSubmit = { vm.deleteSelected() },
         )
     }
 
@@ -138,7 +135,7 @@ fun BattleConfigListScreen(
             onApply = {
                 showMoveDialog = false
                 vm.moveSelectedToFolder(it)
-            }
+            },
         )
     }
 
@@ -151,26 +148,31 @@ fun BattleConfigListScreen(
         action = {
             when (it) {
                 BattleConfigListAction.MoveToFolder -> showMoveDialog = true
+
                 is BattleConfigListAction.ToggleFolder -> vm.toggleFolder(it.key)
+
                 BattleConfigListAction.AddNew -> {
                     navigate(vm.newConfig().id)
                 }
 
                 BattleConfigListAction.Delete -> deleteConfirmDialog.show()
+
                 is BattleConfigListAction.Edit -> {
                     navigate(it.id)
                 }
 
                 BattleConfigListAction.Export -> battleConfigsExport.launch(Uri.EMPTY)
+
                 BattleConfigListAction.Import -> battleConfigImport.launch(
-                    //octet-stream as backup in case Android doesn't detect json
-                    arrayOf("application/json", "application/octet-stream")
+                    // octet-stream as backup in case Android doesn't detect json
+                    arrayOf("application/json", "application/octet-stream"),
                 )
 
                 is BattleConfigListAction.ToggleSelected -> vm.toggleSelected(it.id)
+
                 is BattleConfigListAction.StartSelection -> vm.startSelection(it.id)
             }
-        }
+        },
     )
 }
 
@@ -194,7 +196,7 @@ internal fun BattleConfigListContent(
     selectedConfigs: Set<String>,
     expandedFolders: Set<String>,
     folderRevision: Int,
-    action: (BattleConfigListAction) -> Unit
+    action: (BattleConfigListAction) -> Unit,
 ) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -202,23 +204,25 @@ internal fun BattleConfigListContent(
         CappedWidth {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxSize(),
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxSize(),
                 ) {
                     Heading(
-                        stringResource(R.string.p_battle_config)
+                        stringResource(R.string.p_battle_config),
                     ) {
                         HeadingButton(
                             text = stringResource(
-                                if (selectionMode)
+                                if (selectionMode) {
                                     R.string.battle_config_item_export
-                                else R.string.battle_config_list_export_all
+                                } else {
+                                    R.string.battle_config_list_export_all
+                                },
                             ),
                             onClick = { action(BattleConfigListAction.Export) },
-                            icon = icon(Icons.Default.FileUpload)
+                            icon = icon(Icons.Default.FileUpload),
                         )
 
                         Crossfade(selectionMode) {
@@ -228,20 +232,20 @@ internal fun BattleConfigListContent(
                                         text = stringResource(R.string.battle_config_folder_move),
                                         onClick = { action(BattleConfigListAction.MoveToFolder) },
                                         modifier = Modifier.padding(end = 8.dp),
-                                        icon = icon(Icons.Default.Folder)
+                                        icon = icon(Icons.Default.Folder),
                                     )
                                     HeadingButton(
                                         text = stringResource(R.string.battle_config_list_delete),
                                         onClick = { action(BattleConfigListAction.Delete) },
                                         isDanger = true,
-                                        icon = icon(Icons.Default.Delete)
+                                        icon = icon(Icons.Default.Delete),
                                     )
                                 }
                             } else {
                                 HeadingButton(
                                     text = stringResource(R.string.battle_config_list_import),
                                     onClick = { action(BattleConfigListAction.Import) },
-                                    icon = icon(Icons.Default.FileDownload)
+                                    icon = icon(Icons.Default.FileDownload),
                                 )
                             }
                         }
@@ -262,7 +266,7 @@ internal fun BattleConfigListContent(
                             expandedFolders = expandedFolders,
                             folderRevision = folderRevision,
                             modifier = Modifier
-                                .weight(1f)
+                                .weight(1f),
                         )
                     } else {
                         Tabbed(
@@ -274,7 +278,7 @@ internal fun BattleConfigListContent(
                                     when (it) {
                                         BattleConfigCore.Server.NotSet -> "ALL"
                                         is BattleConfigCore.Server.Set -> stringResource(it.server.stringRes)
-                                    }
+                                    },
                                 )
                             },
                             content = { current ->
@@ -283,8 +287,8 @@ internal fun BattleConfigListContent(
                                         .filter {
                                             val server = it.server.get().asGameServer()
 
-                                            current is BattleConfigCore.Server.NotSet
-                                                    || server == current.asGameServer()
+                                            current is BattleConfigCore.Server.NotSet ||
+                                                server == current.asGameServer()
                                         }
                                 }
 
@@ -294,11 +298,11 @@ internal fun BattleConfigListContent(
                                     action = action,
                                     selectedConfigs = selectedConfigs,
                                     expandedFolders = expandedFolders,
-                                    folderRevision = folderRevision
+                                    folderRevision = folderRevision,
                                 )
                             },
                             modifier = Modifier
-                                .weight(1f)
+                                .weight(1f),
                         )
                     }
                 }
@@ -308,20 +312,24 @@ internal fun BattleConfigListContent(
         Box(
             modifier = Modifier
                 .align(if (isLandscape) Alignment.TopEnd else Alignment.BottomEnd)
-                .padding(16.dp)
+                .padding(16.dp),
         ) {
-            val enterAnimation = if (isLandscape)
+            val enterAnimation = if (isLandscape) {
                 slideInHorizontally(initialOffsetX = { it / 2 })
-            else slideInVertically(initialOffsetY = { it / 2 })
+            } else {
+                slideInVertically(initialOffsetY = { it / 2 })
+            }
 
-            val exitAnimation = if (isLandscape)
+            val exitAnimation = if (isLandscape) {
                 slideOutHorizontally(targetOffsetX = { it * 2 })
-            else slideOutVertically(targetOffsetY = { it * 2 })
+            } else {
+                slideOutVertically(targetOffsetY = { it * 2 })
+            }
 
             AnimatedVisibility(
                 !selectionMode,
                 enter = enterAnimation,
-                exit = exitAnimation
+                exit = exitAnimation,
             ) {
                 FloatingActionButton(
                     onClick = { action(BattleConfigListAction.AddNew) },
@@ -333,7 +341,7 @@ internal fun BattleConfigListContent(
                         contentDescription = "Create new config",
                         modifier = Modifier
                             .size(40.dp)
-                            .padding(7.dp)
+                            .padding(7.dp),
                     )
                 }
             }
@@ -361,7 +369,7 @@ private fun ConfigList(
     selectedConfigs: Set<String>,
     expandedFolders: Set<String>,
     folderRevision: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val configsByServer = remember(configs, folderRevision) {
         configs.groupBy { it.server.get().asGameServer() }.map { (server, list) ->
@@ -382,16 +390,16 @@ private fun ConfigList(
             contentPadding = PaddingValues(
                 start = GridHorizontalPadding,
                 top = GridTopPadding,
-                end = GridHorizontalPadding
+                end = GridHorizontalPadding,
             ),
             horizontalArrangement = Arrangement.spacedBy(ColumnGap),
-            verticalArrangement = Arrangement.spacedBy(RowGap)
+            verticalArrangement = Arrangement.spacedBy(RowGap),
         ) {
             if (configs.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         stringResource(R.string.battle_config_list_no_items),
-                        modifier = Modifier.padding(vertical = 16.dp)
+                        modifier = Modifier.padding(vertical = 16.dp),
                     )
                 }
             } else {
@@ -401,7 +409,7 @@ private fun ConfigList(
                         stickyHeader(key = "header:$serverKey") {
                             ServerGroupHeader(
                                 text = stringResource(server?.simpleStringRes ?: R.string.p_not_set),
-                                tag = "$SERVER_HEADER_TAG_PREFIX$serverKey"
+                                tag = "$SERVER_HEADER_TAG_PREFIX$serverKey",
                             )
                         }
                     }
@@ -424,7 +432,7 @@ private fun ConfigList(
                             },
                             isSelectionMode = selectionMode,
                             isSelected = selectionMode && core.id in selectedConfigs,
-                            modifier = modifier
+                            modifier = modifier,
                         )
                     }
 
@@ -434,14 +442,18 @@ private fun ConfigList(
                                 val expanded = entry.key in expandedFolders
                                 item(
                                     key = "folder:${server?.toString()}:${entry.key}",
-                                    span = { GridItemSpan(maxLineSpan) }
+                                    span = { GridItemSpan(maxLineSpan) },
                                 ) {
-                                    val selectedCount = if (selectionMode && !expanded)
+                                    val selectedCount = if (selectionMode && !expanded) {
                                         entry.items.count { it.id in selectedConfigs }
-                                    else 0
+                                    } else {
+                                        0
+                                    }
                                     val folderConfigs = if (expanded) {
                                         entry.items.mapNotNull { byId[it.id] }
-                                    } else emptyList()
+                                    } else {
+                                        emptyList()
+                                    }
                                     FolderBox(
                                         folderKey = entry.key,
                                         name = entry.displayName,
@@ -451,7 +463,7 @@ private fun ConfigList(
                                         twoColumns = twoColumns,
                                         configs = folderConfigs,
                                         onToggle = { action(BattleConfigListAction.ToggleFolder(entry.key)) },
-                                        configItem = { core, itemModifier -> configItem(core, itemModifier) }
+                                        configItem = { core, itemModifier -> configItem(core, itemModifier) },
                                     )
                                 }
                             }
@@ -464,7 +476,7 @@ private fun ConfigList(
 
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Spacer(
-                            modifier = Modifier.height(10.dp)
+                            modifier = Modifier.height(10.dp),
                         )
                     }
                 }
@@ -483,7 +495,7 @@ private fun FolderBox(
     twoColumns: Boolean,
     configs: List<BattleConfigCore>,
     onToggle: () -> Unit,
-    configItem: @Composable (BattleConfigCore, Modifier) -> Unit
+    configItem: @Composable (BattleConfigCore, Modifier) -> Unit,
 ) {
     val shape = RoundedCornerShape(FolderBoxCornerRadius)
     Column(
@@ -494,21 +506,21 @@ private fun FolderBox(
             .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))
             .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), shape)
             .padding(FolderBoxPadding),
-        verticalArrangement = Arrangement.spacedBy(RowGap)
+        verticalArrangement = Arrangement.spacedBy(RowGap),
     ) {
         FolderRow(
             name = name,
             count = count,
             expanded = expanded,
             selectedCount = selectedCount,
-            onClick = onToggle
+            onClick = onToggle,
         )
         if (expanded) {
             val columnCount = if (twoColumns) 2 else 1
             configs.chunked(columnCount).forEach { rowConfigs ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ColumnGap)
+                    horizontalArrangement = Arrangement.spacedBy(ColumnGap),
                 ) {
                     rowConfigs.forEach { core ->
                         configItem(core, Modifier.weight(1f))
@@ -523,15 +535,12 @@ private fun FolderBox(
 }
 
 @Composable
-private fun ServerGroupHeader(
-    text: String,
-    tag: String
-) {
+private fun ServerGroupHeader(text: String, tag: String) {
     Column(
         modifier = Modifier
             .fullBleedHorizontal(GridHorizontalPadding)
             .testTag(tag)
-            .fillMaxWidth()
+            .fillMaxWidth(),
     ) {
         Text(
             text = text,
@@ -541,36 +550,35 @@ private fun ServerGroupHeader(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Left,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
         )
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
-private fun Modifier.fullBleedHorizontal(horizontalPadding: Dp): Modifier =
-    layout { measurable, constraints ->
-        val paddingPx = horizontalPadding.roundToPx()
-        val expandedConstraints = if (constraints.hasBoundedWidth) {
-            constraints.copy(
-                minWidth = (constraints.minWidth + paddingPx * 2).coerceAtLeast(0),
-                maxWidth = constraints.maxWidth + paddingPx * 2
-            )
-        } else {
-            constraints
-        }
-        val placeable = measurable.measure(expandedConstraints)
-        layout(constraints.maxWidth, placeable.height) {
-            placeable.placeRelative(-paddingPx, 0)
-        }
+private fun Modifier.fullBleedHorizontal(horizontalPadding: Dp): Modifier = layout { measurable, constraints ->
+    val paddingPx = horizontalPadding.roundToPx()
+    val expandedConstraints = if (constraints.hasBoundedWidth) {
+        constraints.copy(
+            minWidth = (constraints.minWidth + paddingPx * 2).coerceAtLeast(0),
+            maxWidth = constraints.maxWidth + paddingPx * 2,
+        )
+    } else {
+        constraints
     }
+    val placeable = measurable.measure(expandedConstraints)
+    layout(constraints.maxWidth, placeable.height) {
+        placeable.placeRelative(-paddingPx, 0)
+    }
+}
 
 @Composable
 private fun BattleConfigItemSelected(
     isSelectionMode: Boolean,
     isSelected: Boolean,
     name: String,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
 ) {
     AnimatedVisibility(isSelectionMode) {
         Checkbox(
@@ -579,7 +587,7 @@ private fun BattleConfigItemSelected(
             modifier = Modifier
                 .padding(end = 4.dp)
                 .semantics { contentDescription = name }
-                .testTag("$CONFIG_CHECKBOX_TAG_PREFIX$name")
+                .testTag("$CONFIG_CHECKBOX_TAG_PREFIX$name"),
         )
     }
 }
@@ -593,7 +601,7 @@ private fun BattleConfigListItem(
     isSelected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val name by it.name.remember()
     val materialsSet by it.materials.remember()
@@ -606,26 +614,32 @@ private fun BattleConfigListItem(
         shape = RoundedCornerShape(25),
         modifier = modifier,
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+            containerColor = if (isSelected) {
+                MaterialTheme.colorScheme.secondaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            },
+            contentColor = if (isSelected) {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .combinedClickable(
                     onClick = onClick,
-                    onLongClick = { longClickState.value.invoke() }
+                    onLongClick = { longClickState.value.invoke() },
                 )
-                .padding(16.dp, 5.dp)
+                .padding(16.dp, 5.dp),
         ) {
             BattleConfigItemSelected(
                 isSelectionMode = isSelectionMode,
                 isSelected = isSelected,
                 name = name,
-                onToggle = onClick
+                onToggle = onClick,
             )
 
             Text(
@@ -633,7 +647,7 @@ private fun BattleConfigListItem(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
                 maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
 
             mats.forEach {

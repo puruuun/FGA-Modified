@@ -2,17 +2,17 @@ package io.github.fate_grand_automata.capture
 
 import android.content.Context
 import io.github.fate_grand_automata.BuildConfig
+import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import io.github.fate_grand_automata.prefs.core.LogRetentionPrefsCore
-import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.scripts.capture.AccountState
-import io.github.fate_grand_automata.widget.ApWidgetRefresh
-import io.github.fate_grand_automata.widget.WidgetRefresh
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.CapturedBattle
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
 import io.github.fate_grand_automata.scripts.capture.ICaptureParser
+import io.github.fate_grand_automata.widget.ApWidgetRefresh
+import io.github.fate_grand_automata.widget.WidgetRefresh
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,8 +20,8 @@ import timber.log.Timber
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
-import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
 
 enum class CaptureStopReason { User, Service, Revoked, Error, Unsupported }
@@ -32,23 +32,21 @@ enum class CaptureDropReason {
     HandlerFailure,
 }
 
-data class DroppedResponse(
-    val time: Long,
-    val path: String,
-    val size: Long,
-    val reason: CaptureDropReason,
-)
+data class DroppedResponse(val time: Long, val path: String, val size: Long, val reason: CaptureDropReason)
 
 object CaptureTracker {
     @Volatile var starting = false
         internal set
+
     @Volatile internal var clockSeconds: () -> Long = { System.currentTimeMillis() / 1000 }
     internal val battleInbox = CaptureBattleInbox()
     internal val rustParser = RustCaptureParser(BuildConfig.NATIVE_READER, RustCaptureNative)
+
     @Volatile internal var parser: ICaptureParser = rustParser
     val engineUnavailable: StateFlow<CaptureEngineUnavailable?> get() = rustParser.unavailable
     private const val SAVE_DELAY_SECONDS = 2L
     private val _rosterRevision = MutableStateFlow(0L)
+
     // #258
     val rosterRevision: StateFlow<Long> = _rosterRevision.asStateFlow()
     private val _accounts = MutableStateFlow<List<CaptureAccount>>(emptyList())
@@ -114,8 +112,15 @@ object CaptureTracker {
         override fun <T> run(block: () -> T): T {
             if (onDiskThread.get() == true) return block()
             return try {
-                diskExecutor.submit(Callable { onDiskThread.set(true); block() }).get()
-            } catch (e: ExecutionException) { throw e.cause ?: e }
+                diskExecutor.submit(
+                    Callable {
+                        onDiskThread.set(true)
+                        block()
+                    },
+                ).get()
+            } catch (e: ExecutionException) {
+                throw e.cause ?: e
+            }
         }
     }
     private val pendingSaves = mutableMapOf<String, ScheduledFuture<*>>()
@@ -124,8 +129,11 @@ object CaptureTracker {
     private val lock = Any()
     private val stored = CaptureAccounts({ Timber.w("Capture: %s", it) }, disk)
     private val runSession = CaptureRunSession()
-    private val outside = CaptureOutsideSession(stored, OutsideLogRepository::add,
-        warn = { Timber.w("Capture: unreadable outside period") })
+    private val outside = CaptureOutsideSession(
+        stored,
+        OutsideLogRepository::add,
+        warn = { Timber.w("Capture: unreadable outside period") },
+    )
     val openOutsideEntries = outside.openEntries
 
     fun deleteOutsideEntry(id: String) = synchronized(lock) {
@@ -230,7 +238,9 @@ object CaptureTracker {
         }
     }
 
-    fun addTlsFailure() { _tlsFailures.value += 1 }
+    fun addTlsFailure() {
+        _tlsFailures.value += 1
+    }
 
     fun onGameResponse(target: String, payload: ByteArray, contentEncoding: String?) =
         guardedCapture(CaptureNames.path(target), payload.size) { handleGameResponse(target, payload, contentEncoding) }
@@ -250,7 +260,8 @@ object CaptureTracker {
             val rosterChanged = rosterId != null && stored.applyFriends(rosterId, target, body, now)
             if (rosterChanged) _rosterRevision.value += 1
             if (rosterId != null &&
-                (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)) {
+                (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)
+            ) {
                 publish()
                 scheduleSave(rosterId)
             }
@@ -259,13 +270,15 @@ object CaptureTracker {
             } ?: return
             runSession.collect(target, body, response.previous, response.next, response.id)
             if (path == "battle/result" && runSession.collectingFor(response.id) &&
-                (runSession.expectedServer == null || CaptureNames.server(target) == runSession.expectedServer)) {
+                (runSession.expectedServer == null || CaptureNames.server(target) == runSession.expectedServer)
+            ) {
                 battleInbox.add(CapturedBattle.parse(body, response.previous))
             }
             outsideWork { outside.collect(target, response) }
             publish()
             if (response.next !== response.previous || stored.currentId != previousCurrent ||
-                stored.currentServers != previousServers || stored.isUnsaved(response.id)) {
+                stored.currentServers != previousServers || stored.isUnsaved(response.id)
+            ) {
                 scheduleSave(response.id)
             }
         }
@@ -295,11 +308,15 @@ object CaptureTracker {
         val gains = runSession.finish(runState())
         entry.copy(
             gains = gains?.withRunCount(entry.timesRan),
-            accountId = id.takeIf { gains != null }, accountName = name.takeIf { gains != null },
+            accountId = id.takeIf { gains != null },
+            accountName = name.takeIf { gains != null },
         )
     }
 
-    fun discardRun() = synchronized(lock) { outside.scriptEnd(); runSession.discard() }
+    fun discardRun() = synchronized(lock) {
+        outside.scriptEnd()
+        runSession.discard()
+    }
 
     fun delete() = synchronized(lock) {
         pendingSaves.values.forEach { it.cancel(false) }

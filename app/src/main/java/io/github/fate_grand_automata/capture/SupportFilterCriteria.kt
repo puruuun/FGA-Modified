@@ -37,12 +37,18 @@ class SupportIdLookup(
 
     private fun idOf(
         name: String,
-        builtins: Map<String,
-        Long>,
-        numbers: Map<String?,
-        Map<Int,
-        Long>>,
-        original: String = name
+        builtins: Map<
+            String,
+            Long,
+            >,
+        numbers: Map<
+            String?,
+            Map<
+                Int,
+                Long,
+                >,
+            >,
+        original: String = name,
     ): Long? {
         ID_ENTRY.matchEntire(original)?.let { return it.groupValues[1].toLongOrNull() }
         builtins[original]?.let { return it }
@@ -118,11 +124,11 @@ class SupportIdLookup(
                 servantRows = mapOf(
                     null to merged(
                         catalog("JP", SupportCatalogKind.Servant),
-                        captured("basic_servant", "JP", SERVANT_TYPES)
+                        captured("basic_servant", "JP", SERVANT_TYPES),
                     ),
                     "KR" to merged(
                         catalog("KR", SupportCatalogKind.Servant),
-                        captured("basic_servant", "KR", SERVANT_TYPES)
+                        captured("basic_servant", "KR", SERVANT_TYPES),
                     ),
                     "NA" to catalog("NA", SupportCatalogKind.Servant),
                 ),
@@ -257,6 +263,6 @@ fun buildSupportFilter(settings: SupportFilterSettings, lookup: SupportIdLookup)
             grandScore16 = grandScore16,
             bondCeEffect = if (grandCes) settings.bondCeEffect else BondCEEffectEnum.Ignore,
             bothCeSlots = grandCes && settings.bothCeSlots,
-        )
+        ),
     )
 }

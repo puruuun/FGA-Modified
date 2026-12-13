@@ -39,13 +39,11 @@ internal fun readWidgetSettings(prefs: SharedPreferences): WidgetSettings {
     )
 }
 
-fun normalizeTransparency(percent: Int): Int =
-    (
-        percent.coerceIn(0, 100) + WidgetSettings.TRANSPARENCY_STEP / 2
+fun normalizeTransparency(percent: Int): Int = (
+    percent.coerceIn(0, 100) + WidgetSettings.TRANSPARENCY_STEP / 2
     ) / WidgetSettings.TRANSPARENCY_STEP * WidgetSettings.TRANSPARENCY_STEP
 
-fun cardAlpha(transparencyPercent: Int): Int =
-    (255 * (100 - normalizeTransparency(transparencyPercent)) + 50) / 100
+fun cardAlpha(transparencyPercent: Int): Int = (255 * (100 - normalizeTransparency(transparencyPercent)) + 50) / 100
 
 data class WidgetPalette(
     @param:ColorRes val onSurface: Int,
@@ -102,7 +100,9 @@ internal fun hostSwitchesWithSystem(theme: WidgetTheme) =
 
 fun widgetPalette(theme: WidgetTheme, systemNight: Boolean = false): WidgetPalette = when (theme) {
     WidgetTheme.Dark -> darkPalette
+
     WidgetTheme.Light -> lightPalette
+
     WidgetTheme.System -> when {
         hostSwitchesWithSystem(theme) -> systemPalette
         systemNight -> darkPalette
@@ -184,12 +184,28 @@ private val systemTileCards = intArrayOf(
 fun widgetCardRes(settings: WidgetSettings, systemNight: Boolean = false): Int {
     val step = normalizeTransparency(settings.transparencyPercent) / WidgetSettings.TRANSPARENCY_STEP
     val palette = widgetPalette(settings.theme, systemNight)
-    return (if (palette.followsSystem) systemCards else if (palette.light) lightCards else darkCards)[step]
+    return (
+        if (palette.followsSystem) {
+            systemCards
+        } else if (palette.light) {
+            lightCards
+        } else {
+            darkCards
+        }
+        )[step]
 }
 
 @DrawableRes
 fun widgetTileCardRes(settings: WidgetSettings, systemNight: Boolean = false): Int {
     val step = normalizeTransparency(settings.transparencyPercent) / WidgetSettings.TRANSPARENCY_STEP
     val palette = widgetPalette(settings.theme, systemNight)
-    return (if (palette.followsSystem) systemTileCards else if (palette.light) lightTileCards else darkTileCards)[step]
+    return (
+        if (palette.followsSystem) {
+            systemTileCards
+        } else if (palette.light) {
+            lightTileCards
+        } else {
+            darkTileCards
+        }
+        )[step]
 }

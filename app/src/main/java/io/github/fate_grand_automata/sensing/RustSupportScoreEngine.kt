@@ -10,21 +10,21 @@ import io.github.fate_grand_automata.scripts.modules.EngineBondUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineGiftCount
 import io.github.fate_grand_automata.scripts.modules.EngineGiftField
 import io.github.fate_grand_automata.scripts.modules.EngineGiftUnknownReason
-import io.github.fate_grand_automata.scripts.modules.GiftCountEngine
 import io.github.fate_grand_automata.scripts.modules.EngineNpTurns
-import io.github.fate_grand_automata.scripts.modules.EngineWeekly
-import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
-import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
-import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
-import io.github.fate_grand_automata.scripts.modules.WeeklyEngine
 import io.github.fate_grand_automata.scripts.modules.EngineSkillField
 import io.github.fate_grand_automata.scripts.modules.EngineSkillLevel
 import io.github.fate_grand_automata.scripts.modules.EngineSkillUnknownReason
 import io.github.fate_grand_automata.scripts.modules.EngineTurnsField
 import io.github.fate_grand_automata.scripts.modules.EngineTurnsUnknownReason
+import io.github.fate_grand_automata.scripts.modules.EngineWeekly
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyField
+import io.github.fate_grand_automata.scripts.modules.EngineWeeklyUnknownReason
+import io.github.fate_grand_automata.scripts.modules.GiftCountEngine
 import io.github.fate_grand_automata.scripts.modules.NpTurnsEngine
 import io.github.fate_grand_automata.scripts.modules.SkillLevelCrop
 import io.github.fate_grand_automata.scripts.modules.SkillLevelEngine
+import io.github.fate_grand_automata.scripts.modules.WeeklyCrop
+import io.github.fate_grand_automata.scripts.modules.WeeklyEngine
 import io.github.fate_grand_automata.scripts.supportSelection.EngineField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpField
 import io.github.fate_grand_automata.scripts.supportSelection.EngineNpLevel
@@ -209,12 +209,12 @@ class RustSupportScoreEngine(
     private val workerKeepAlive: Duration = WORKER_KEEP_ALIVE,
     private val atDeadline: (java.util.concurrent.Future<*>) -> Unit = {},
 ) : SupportScoreEngine,
-SupportNpLevelEngine,
-SkillLevelEngine,
-NpTurnsEngine,
-BondEngine,
-WeeklyEngine,
-GiftCountEngine {
+    SupportNpLevelEngine,
+    SkillLevelEngine,
+    NpTurnsEngine,
+    BondEngine,
+    WeeklyEngine,
+    GiftCountEngine {
     private sealed interface State {
         data object NotLoaded : State
         data object Loaded : State
@@ -291,10 +291,12 @@ GiftCountEngine {
                 korean = KoreanState.NotLoaded
                 when (code) {
                     ScoreWire.CODE_YES -> Unit
+
                     ScoreWire.CODE_NO -> {
                         koreanUnloadProblem = "the Korean recogniser's unload found none loaded"
                         Timber.w("Rust Korean recogniser unload answered %d", code)
                     }
+
                     else -> {
                         if (code != null) koreanUnloadProblem = "the Korean recogniser's unload answered $code"
                         endAfterEngineError(koreanUnloadProblem)
@@ -325,13 +327,13 @@ GiftCountEngine {
                     EngineScore.unknown(
                         EngineUnknownReason.EngineError,
                         "the score field is not a grayscale image",
-                        elapsed()
+                        elapsed(),
                     )
                 } else {
                     val score = try {
                         ScoreWire.decode(
                             onWorker("readScore", readLimit) { native.readScore(pixels, field.width, field.height) },
-                            elapsed()
+                            elapsed(),
                         )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
@@ -364,7 +366,7 @@ GiftCountEngine {
                     EngineNpLevel.unknown(
                         EngineNpUnknownReason.EngineError,
                         "the NP level suffix is not a grayscale image",
-                        elapsed()
+                        elapsed(),
                     )
                 } else {
                     val read = try {
@@ -372,7 +374,7 @@ GiftCountEngine {
                             onWorker("readNpLevel", readLimit) {
                                 native.readNpLevel(pixels, suffix.width, suffix.height)
                             },
-                            elapsed()
+                            elapsed(),
                         )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
@@ -389,7 +391,7 @@ GiftCountEngine {
         val started = System.nanoTime()
         fun elapsed() = (System.nanoTime() - started).nanoseconds
         return withWork(
-            closed = { EngineSkillLevel.unknown(EngineSkillUnknownReason.Unavailable, CLOSED, elapsed()) }
+            closed = { EngineSkillLevel.unknown(EngineSkillUnknownReason.Unavailable, CLOSED, elapsed()) },
         ) {
             val why = ensureLoaded()
             if (why != null) {
@@ -404,14 +406,14 @@ GiftCountEngine {
                     return@withWork EngineSkillLevel.unknown(
                         EngineSkillUnknownReason.EngineError,
                         describe(t),
-                        elapsed()
+                        elapsed(),
                     )
                 }
                 if (pixels == null) {
                     EngineSkillLevel.unknown(
                         EngineSkillUnknownReason.EngineError,
                         "the skill level crop is not a grayscale image",
-                        elapsed()
+                        elapsed(),
                     )
                 } else {
                     val read = try {
@@ -420,7 +422,7 @@ GiftCountEngine {
                                 native.readSkillLevel(pixels, kind.code, crop.width, crop.height)
                             },
                             kind,
-                            elapsed()
+                            elapsed(),
                         )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
@@ -453,13 +455,13 @@ GiftCountEngine {
                     EngineNpTurns.unknown(
                         EngineTurnsUnknownReason.EngineError,
                         "the NP change turns crop is not a grayscale image",
-                        elapsed()
+                        elapsed(),
                     )
                 } else {
                     val read = try {
                         NpTurnsWire.decode(
                             onWorker("readNpTurns", readLimit) { native.readNpTurns(pixels, crop.width, crop.height) },
-                            elapsed()
+                            elapsed(),
                         )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
@@ -492,7 +494,7 @@ GiftCountEngine {
                     EngineGiftCount.unknown(
                         EngineGiftUnknownReason.EngineError,
                         "the gift box count crop is not a grayscale image",
-                        elapsed()
+                        elapsed(),
                     )
                 } else {
                     val read = try {
@@ -500,7 +502,7 @@ GiftCountEngine {
                             onWorker("readGiftCount", readLimit) {
                                 native.readGiftCount(pixels, crop.width, crop.height)
                             },
-                            elapsed()
+                            elapsed(),
                         )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
@@ -533,7 +535,7 @@ GiftCountEngine {
                     EngineBond.unknown(
                         EngineBondUnknownReason.EngineError,
                         "the bond crop is not a grayscale image",
-                        elapsed()
+                        elapsed(),
                     )
                 } else {
                     val read = try {
@@ -542,7 +544,7 @@ GiftCountEngine {
                                 native.readBond(pixels, kind.code, crop.width, crop.height)
                             },
                             kind,
-                            elapsed()
+                            elapsed(),
                         )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
@@ -575,7 +577,7 @@ GiftCountEngine {
                     EngineWeekly.unknown(
                         EngineWeeklyUnknownReason.EngineError,
                         "the weekly crop is not a grayscale image",
-                        elapsed()
+                        elapsed(),
                     )
                 } else {
                     val read = try {
@@ -584,7 +586,7 @@ GiftCountEngine {
                                 native.readWeekly(pixels, kind.code, crop.width, crop.height)
                             },
                             kind,
-                            elapsed()
+                            elapsed(),
                         )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
@@ -600,7 +602,11 @@ GiftCountEngine {
     override fun close() {
         closeRequested = true
         if (work.tryLock()) {
-            try { finishClose() } finally { work.unlock() }
+            try {
+                finishClose()
+            } finally {
+                work.unlock()
+            }
         }
     }
 
@@ -629,7 +635,11 @@ GiftCountEngine {
     /** Finishes a requested close if no other thread holds the lock; that thread finishes it otherwise. */
     private fun closeIfFree() {
         if (closeRequested && work.tryLock()) {
-            try { finishClose() } finally { work.unlock() }
+            try {
+                finishClose()
+            } finally {
+                work.unlock()
+            }
         }
     }
 
@@ -711,7 +721,11 @@ GiftCountEngine {
     }
 
     private fun worker(): ThreadPoolExecutor = worker ?: ThreadPoolExecutor(
-        1, 1, workerKeepAlive.inWholeMilliseconds, TimeUnit.MILLISECONDS, LinkedBlockingQueue(),
+        1,
+        1,
+        workerKeepAlive.inWholeMilliseconds,
+        TimeUnit.MILLISECONDS,
+        LinkedBlockingQueue(),
     ) { runnable -> Thread(runnable, "fga-engine-$id").apply { isDaemon = true } }
         .apply { allowCoreThreadTimeOut(true) }
         .also { worker = it }
@@ -731,7 +745,7 @@ GiftCountEngine {
         Timber.w(
             "Rust support-score engine: %s did not answer within %s; the engine makes no further call",
             call,
-            limit
+            limit,
         )
         return CallTimedOut(why)
     }
@@ -843,9 +857,10 @@ GiftCountEngine {
      * One native call on the worker. Its answer is dropped when the caller gave up on it (the cancel), and then the
      * late return is logged; nothing else happens on it (see the class KDoc, "A late return").
      */
-    private class NativeCall<T>(private val call: String, private val engine: Int, body: () -> T) : FutureTask<T>(
-        Callable(body)
-    ) {
+    private class NativeCall<T>(private val call: String, private val engine: Int, body: () -> T) :
+        FutureTask<T>(
+            Callable(body),
+        ) {
         private val started = System.nanoTime()
 
         override fun set(v: T) {
@@ -862,7 +877,10 @@ GiftCountEngine {
             if (isCancelled) {
                 Timber.w(
                     "Rust support-score engine %d: %s returned after %d ms, past its deadline; its answer is dropped",
-                    engine, call, (System.nanoTime() - started).nanoseconds.inWholeMilliseconds)
+                    engine,
+                    call,
+                    (System.nanoTime() - started).nanoseconds.inWholeMilliseconds,
+                )
             }
         }
     }

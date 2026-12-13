@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.launcher
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,21 +9,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import android.widget.Toast
-import androidx.compose.ui.platform.LocalContext
-import io.github.fate_grand_automata.ui.prefs.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.OwnerTestScript
@@ -30,15 +34,11 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.modules.SkillLevelMode
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
-import io.github.fate_grand_automata.ui.FgaScreen
 import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
-import androidx.compose.runtime.LaunchedEffect
 import io.github.fate_grand_automata.scripts.weekly.RouteItem
 import io.github.fate_grand_automata.scripts.weekly.WeeklyLauncherPolicy
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import io.github.fate_grand_automata.ui.FgaScreen
+import io.github.fate_grand_automata.ui.prefs.remember
 
 @Composable
 fun ScriptLauncher(
@@ -67,7 +67,7 @@ fun ScriptLauncher(
                 initialPanel != LauncherPanel.None -> initialPanel
                 filterOffered && prefsCore.supportFilterPanelOpen.get() -> LauncherPanel.SupportFilter
                 else -> LauncherPanel.None
-            }
+            },
         )
     }
     val weekly = remember { WeeklyPanelState() }
@@ -86,11 +86,13 @@ fun ScriptLauncher(
     LaunchedEffect(Unit) { if (panel != LauncherPanel.None) onSidePanelExpanded(panel.widen) }
     val filterPanel: (@Composable (Modifier) -> Unit)? = if (panel == LauncherPanel.SupportFilter) {
         { width -> SupportFilterLauncherPanel(prefsCore, selectedConfigId, width) }
-    } else null
+    } else {
+        null
+    }
     FgaScreen {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxSize(),
         ) {
             lateinit var responseBuilder: ScriptLauncherResponseBuilder
             Row(Modifier.weight(1f)) {
@@ -100,18 +102,26 @@ fun ScriptLauncher(
                 responseBuilder = when (shownMode) {
                     ScriptModeEnum.Battle -> expandedBattleLauncher(
                         prefs, prefsCore, panel == LauncherPanel.Weekly, weekly, prepareWeekly, prepareProbe, select,
-                        filterPanel, modifier
+                        filterPanel, modifier,
                     )
+
                     ScriptModeEnum.SupportImageMaker ->
                         battleLauncher(prefs, modifier, prefsCore, onSelectedConfig = select, sidePanel = filterPanel)
 
                     ScriptModeEnum.FP -> fpLauncher(prefs, modifier)
+
                     ScriptModeEnum.Lottery -> lotteryLauncher(prefs, modifier)
+
                     ScriptModeEnum.PresentBox -> giftBoxLauncher(prefs, modifier)
+
                     ScriptModeEnum.CEEnhance -> ceEnhanceLauncher(modifier)
+
                     ScriptModeEnum.ServantLevel -> servantLevelLauncher(prefsCore.servantEnhancement, modifier)
+
                     ScriptModeEnum.SkillLevel -> skillLevelLauncher(prefs, SkillLevelMode.Skill, modifier)
+
                     ScriptModeEnum.AppendLevel -> skillLevelLauncher(prefs, SkillLevelMode.Append, modifier)
+
                     ScriptModeEnum.WeeklyRoute ->
                         battleLauncher(prefs, modifier, prefsCore, onSelectedConfig = select, sidePanel = filterPanel)
                 }
@@ -121,13 +131,20 @@ fun ScriptLauncher(
 
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row {
                     EnhancementLauncherPolicy.switchTarget(shownMode, prefs.gameServer)?.let { target ->
                         TextButton(onClick = { shownMode = target }) {
-                            Text(stringResource(if (target == ScriptModeEnum.CEEnhance)
-                                R.string.switch_to_ce_enhancement else R.string.switch_to_servant_enhancement))
+                            Text(
+                                stringResource(
+                                    if (target == ScriptModeEnum.CEEnhance) {
+                                        R.string.switch_to_ce_enhancement
+                                    } else {
+                                        R.string.switch_to_servant_enhancement
+                                    },
+                                ),
+                            )
                         }
                     }
                     if (scriptMode == ScriptModeEnum.SupportImageMaker) {
@@ -158,7 +175,7 @@ fun ScriptLauncher(
                             selected = panel == LauncherPanel.SupportFilter,
                             onClick = { toggle(LauncherPanel.SupportFilter) },
                             label = stringResource(
-                                if (filterOn) R.string.support_filter_chip_on else R.string.support_filter_chip_off
+                                if (filterOn) R.string.support_filter_chip_on else R.string.support_filter_chip_off,
                             ),
                             modifier = Modifier.testTag(SUPPORT_FILTER_CHIP_TAG),
                         )
@@ -172,7 +189,7 @@ fun ScriptLauncher(
 
                     TextButton(
                         onClick = { onResponse(responseBuilder.build()) },
-                        enabled = responseBuilder.canBuild()
+                        enabled = responseBuilder.canBuild(),
                     ) {
                         Text(stringResource(android.R.string.ok))
                     }
@@ -195,7 +212,9 @@ private fun PanelButton(selected: Boolean, onClick: () -> Unit, label: String, m
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             )
-        } else ButtonDefaults.textButtonColors(),
+        } else {
+            ButtonDefaults.textButtonColors()
+        },
         modifier = modifier.semantics { this.selected = selected },
     ) { Text(label) }
 }
@@ -222,36 +241,52 @@ private fun expandedBattleLauncher(
     prepareProbe: (AtlasRouteRepository.Dataset, List<RouteItem>, Boolean) -> Unit,
     onSelectedConfig: (String?) -> Unit,
     filterPanel: (@Composable (Modifier) -> Unit)?,
-    modifier: Modifier
+    modifier: Modifier,
 ): ScriptLauncherResponseBuilder {
     val context = LocalContext.current
     var left = ScriptLauncherResponseBuilder({ false }, { ScriptLauncherResponse.Cancel })
     Row(modifier) {
         left = battleLauncher(
-            prefs, Modifier.weight(1f), core, showLimits =
-                !open, onSelectedConfig = onSelectedConfig, sidePanel = filterPanel
+            prefs,
+            Modifier.weight(1f),
+            core,
+            showLimits =
+            !open,
+            onSelectedConfig = onSelectedConfig,
+            sidePanel = filterPanel,
         )
-        if (open) WeeklyLauncherPanel(if (prefs.gameServer is GameServer.Kr) "KR" else "JP",
-            core, weekly, Modifier.weight(0.7f))
+        if (open) {
+            WeeklyLauncherPanel(
+                if (prefs.gameServer is GameServer.Kr) "KR" else "JP",
+                core,
+                weekly,
+                Modifier.weight(0.7f),
+            )
+        }
     }
     return ScriptLauncherResponseBuilder(
         canBuild = {
-            (left.canBuild() ||
-                WeeklyLauncherPolicy.action(
-                    open,
-                    weekly.chosen.map { it.count }
-                ) == WeeklyLauncherPolicy.Action.Empty) &&
+            (
+                left.canBuild() ||
+                    WeeklyLauncherPolicy.action(
+                        open,
+                        weekly.chosen.map { it.count },
+                    ) == WeeklyLauncherPolicy.Action.Empty
+                ) &&
                 (!open || !weekly.busy) &&
-                (!open ||
-                    !weekly.probe ||
-                    weekly.data?.let { weekly.probeItems(it, core.weeklyRoute.disabled.get()).isNotEmpty() } == true)
+                (
+                    !open ||
+                        !weekly.probe ||
+                        weekly.data?.let { weekly.probeItems(it, core.weeklyRoute.disabled.get()).isNotEmpty() } == true
+                    )
         },
         build = {
             if (WeeklyLauncherPolicy.action(
-                open,
-                weekly.chosen.map { it.count },
-                weekly.probe
-            ) == WeeklyLauncherPolicy.Action.Empty) {
+                    open,
+                    weekly.chosen.map { it.count },
+                    weekly.probe,
+                ) == WeeklyLauncherPolicy.Action.Empty
+            ) {
                 Toast.makeText(context, R.string.weekly_route_no_quests, Toast.LENGTH_SHORT).show()
                 return@ScriptLauncherResponseBuilder ScriptLauncherResponse.Cancel
             }
@@ -259,15 +294,19 @@ private fun expandedBattleLauncher(
             if (data != null &&
                 open &&
                 weekly.probe &&
-                weekly.probeItems(data, core.weeklyRoute.disabled.get()).isNotEmpty()) {
+                weekly.probeItems(data, core.weeklyRoute.disabled.get()).isNotEmpty()
+            ) {
                 prepareProbe(data, weekly.probeItems(data, core.weeklyRoute.disabled.get()), weekly.skipSucceeded)
                 ScriptLauncherResponse.WeeklyRoute
             } else if (data != null &&
                 !weekly.probe &&
-                WeeklyLauncherPolicy.weekly(open, weekly.chosen.map { it.count })) {
+                WeeklyLauncherPolicy.weekly(open, weekly.chosen.map { it.count })
+            ) {
                 prepare(data, weekly.chosen, weekly.manual)
                 ScriptLauncherResponse.WeeklyRoute
-            } else left.build()
-        }
+            } else {
+                left.build()
+            }
+        },
     )
 }

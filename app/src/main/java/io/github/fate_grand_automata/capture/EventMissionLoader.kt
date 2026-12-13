@@ -78,7 +78,10 @@ private class BasicEventDto(
     val warIds: List<Int> = emptyList(),
 )
 
-private val loaderJson = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+private val loaderJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+}
 
 internal class EventMissionLoader(
     private val store: EventMissionStore,
@@ -159,26 +162,32 @@ internal class EventMissionLoader(
             }
             val r = store.obtain(path, limit, valid, refresh)
             if (r.blocked) flags.blocked = true
-            if (r.notFound) missing[path] = nowMs else if (!r.failed && !r.blocked) missing.remove(path)
+            if (r.notFound) {
+                missing[path] = nowMs
+            } else if (!r.failed && !r.blocked) {
+                missing.remove(path)
+            }
             return r
         }
 
         val list = get(
-            "export/$server/basic_event.json", EventMissionStore.EVENT_LIST_LIMIT, ::validList
+            "export/$server/basic_event.json",
+            EventMissionStore.EVENT_LIST_LIMIT,
+            ::validList,
         ) { _, modified -> stale(modified) || nowMs - modified > EventMissionLoader.LIST_MAX_AGE_MS }
         val listText = list.text
             ?: return EventMissionOverview(
                 server,
                 cacheOnly = flags.blocked,
                 issue = EventMissionIssue.ListMissing,
-                now = now
+                now = now,
             )
         val entries = runCatching { loaderJson.decodeFromString<List<BasicEventDto>>(listText) }.getOrNull()
             ?: return EventMissionOverview(
                 server,
                 cacheOnly = flags.blocked,
                 issue = EventMissionIssue.ListMissing,
-                now = now
+                now = now,
             )
         val running = entries.filter { it.startedAt <= now && now < it.endedAt && it.warIds.isNotEmpty() }
             .sortedWith(compareByDescending<BasicEventDto> { it.startedAt }.thenByDescending { it.id })
@@ -218,7 +227,9 @@ internal class EventMissionLoader(
                             missions = parsed.copy(usedJp = true)
                             shift = EventDataMerge.shift(krText, jpText)
                             krOnly = merged.krOnly
-                        } else jpWars.clear()
+                        } else {
+                            jpWars.clear()
+                        }
                     }
                 }
             }
@@ -235,18 +246,29 @@ internal class EventMissionLoader(
                 shift,
                 krOnly,
                 jpWars,
-                ::get
+                ::get,
             )
             events += result
         }
         return EventMissionOverview(
-            server, events, raw?.lastUpdateTime, cacheOnly = flags.blocked, incomplete = flags.incomplete, now = now
+            server,
+            events,
+            raw?.lastUpdateTime,
+            cacheOnly = flags.blocked,
+            incomplete = flags.incomplete,
+            now = now,
         )
     }
 
-    private fun parsesEvent(text: String) = runCatching { EventMissionParser.parse(text); true }.getOrDefault(false)
+    private fun parsesEvent(text: String) = runCatching {
+        EventMissionParser.parse(text)
+        true
+    }.getOrDefault(false)
 
-    private fun parsesWar(text: String) = runCatching { EventQuestParser.parse(text, 0); true }.getOrDefault(false)
+    private fun parsesWar(text: String) = runCatching {
+        EventQuestParser.parse(text, 0)
+        true
+    }.getOrDefault(false)
 
     private suspend fun eventResult(
         server: String,
@@ -270,7 +292,7 @@ internal class EventMissionLoader(
             entry.startedAt,
             entry.endedAt,
             null,
-            issue
+            issue,
         )
 
         val candidates = linkedMapOf<Int, EventQuest>()
@@ -313,7 +335,10 @@ internal class EventMissionLoader(
         war.oneTime.forEach { wanted += it.id }
         war.free.forEach { wanted += it.quest.id }
         war.highDifficulty.forEach { wanted += it.quest.id }
-        missions.missions.forEach { wanted += it.gates.questIds; wanted += it.route.ids }
+        missions.missions.forEach {
+            wanted += it.gates.questIds
+            wanted += it.route.ids
+        }
         val account = eventMissionAccount(raw, wanted)
 
         val fieldEnds = HashMap<Int, FieldEnd>()
@@ -332,7 +357,9 @@ internal class EventMissionLoader(
         val texts = HashMap<Int, String?>()
         for (quest in freeFetch) {
             val file = get(
-                "nice/JP/quest/${quest.id}/${quest.repeatPhase}", EventMissionStore.QUEST_LIMIT, ::validJson
+                "nice/JP/quest/${quest.id}/${quest.repeatPhase}",
+                EventMissionStore.QUEST_LIMIT,
+                ::validJson,
             ) { text, m ->
                 m > nowMs || (recalculate && m < requestedAt && !EventEnemies.attach(quest, text).enemyDataAvailable)
             }
@@ -340,8 +367,12 @@ internal class EventMissionLoader(
             file.text?.let { fetchFieldAis(listOf(it)) }
         }
         val plan = EventMissionRoute.plan(
-            missions, EventQuests(candidates.values.toList(), noPhases.values.toList()),
-            texts, account?.progress, now, fieldAi = fieldAi
+            missions,
+            EventQuests(candidates.values.toList(), noPhases.values.toList()),
+            texts,
+            account?.progress,
+            now,
+            fieldAi = fieldAi,
         )
 
         val story = HashMap<Int, StoryQuest>()
@@ -356,7 +387,7 @@ internal class EventMissionLoader(
                 q.consume,
                 "event",
                 "close",
-                enemyDataAvailable = false
+                enemyDataAvailable = false,
             )
             if (storyTooMany) {
                 story[q.id] = StoryQuest(q, null)
@@ -364,22 +395,30 @@ internal class EventMissionLoader(
             }
             val phaseTexts = q.battlePhases.map { phase ->
                 get(
-                    "nice/JP/quest/${q.id}/$phase", EventMissionStore.QUEST_LIMIT, ::validJson
+                    "nice/JP/quest/${q.id}/$phase",
+                    EventMissionStore.QUEST_LIMIT,
+                    ::validJson,
                 ) { text, m ->
                     m > nowMs ||
-                        (recalculate &&
-                            m < requestedAt &&
-                            StoryEnemies.merge(base, listOf(text))?.enemyDataAvailable != true)
+                        (
+                            recalculate &&
+                                m < requestedAt &&
+                                StoryEnemies.merge(base, listOf(text))?.enemyDataAvailable != true
+                            )
                 }.text
             }
             fetchFieldAis(phaseTexts.filterNotNull())
             story[q.id] = StoryQuest(
                 q,
-                if (phaseTexts.any { it == null }) null else StoryEnemies.merge(
-                    base,
-                    phaseTexts.filterNotNull(),
-                    fieldAi
-                )
+                if (phaseTexts.any { it == null }) {
+                    null
+                } else {
+                    StoryEnemies.merge(
+                        base,
+                        phaseTexts.filterNotNull(),
+                        fieldAi,
+                    )
+                },
             )
         }
         coroutineContext.ensureActive()
@@ -390,7 +429,7 @@ internal class EventMissionLoader(
             war,
             freeFetch.map { EventEnemies.attach(it, texts[it.id], fieldAi) },
             war.oneTime.map { story.getValue(it.id) },
-            account?.progress, mode, now, if (storyTooMany || freeTooMany) EventMissionIssue.TooManyQuests else null
+            account?.progress, mode, now, if (storyTooMany || freeTooMany) EventMissionIssue.TooManyQuests else null,
         )
         return EventMissionEvent(
             entry.id,
@@ -400,7 +439,7 @@ internal class EventMissionLoader(
             plan,
             null,
             walkthrough,
-            krOnly
+            krOnly,
         )
     }
 

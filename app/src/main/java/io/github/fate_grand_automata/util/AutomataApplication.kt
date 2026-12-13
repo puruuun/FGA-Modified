@@ -12,13 +12,13 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.widget.WidgetRefresh
 import io.github.fate_grand_automata.widget.WidgetSettingsObserver
-import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.opencv.android.OpenCVLoader
 import timber.log.Timber
 import java.io.File
+import javax.inject.Inject
 
 @HiltAndroidApp
 class AutomataApplication : Application() {
@@ -54,14 +54,12 @@ class AutomataApplication : Application() {
     }
 
     private class FgaTree : Timber.DebugTree() {
-        override fun isLoggable(tag: String?, priority: Int): Boolean {
-            return isFgaLoggable(
-                tag,
-                priority,
-                BuildConfig.DEBUG,
-                BuildConfig.BUILD_TYPE in setOf("beta", "deviceTest")
-            )
-        }
+        override fun isLoggable(tag: String?, priority: Int): Boolean = isFgaLoggable(
+            tag,
+            priority,
+            BuildConfig.DEBUG,
+            BuildConfig.BUILD_TYPE in setOf("beta", "deviceTest"),
+        )
     }
 }
 
@@ -78,14 +76,18 @@ internal fun initGlobalUiState() {
  */
 internal fun isFgaLoggable(tag: String?, priority: Int, debug: Boolean, beta: Boolean = false): Boolean = when (tag) {
     FACE_CARDS_TAG -> priority >= Log.WARN || (beta && priority >= Log.INFO)
+
     BOND_TAG, SUPPORT_CE_TAG -> beta && priority >= Log.INFO
-    else -> debug || priority > Log.INFO || (priority >= Log.INFO &&
-        tag in setOf(
-            SUPPORT_SCORE_TAG,
-            "FGA.DirectCards",
-            FP_SELL_TAG,
-            SKILL_LEVEL_TAG,
-            WEEKLY_ROUTE_TAG,
-            GIFT_BOX_TAG
-        ))
+
+    else -> debug || priority > Log.INFO || (
+        priority >= Log.INFO &&
+            tag in setOf(
+                SUPPORT_SCORE_TAG,
+                "FGA.DirectCards",
+                FP_SELL_TAG,
+                SKILL_LEVEL_TAG,
+                WEEKLY_ROUTE_TAG,
+                GIFT_BOX_TAG,
+            )
+        )
 }
