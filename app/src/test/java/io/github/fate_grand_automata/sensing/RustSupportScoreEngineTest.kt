@@ -783,7 +783,7 @@ class RustSupportScoreEngineTest {
     }
 
     @Test
-    fun `a malformed bond reply, another reader's included, or a library throw is an engine error that ends the engine`() {
+    fun `a malformed bond reply, another reader's too, or a library throw is an engine error that ends the engine`() {
         val cases: List<(FakeNative) -> ScoreNative> = listOf(
             { n ->
                 object : ScoreNative by n {

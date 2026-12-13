@@ -1126,7 +1126,7 @@ class SupportScoreScanTest {
     }
 
     @Test
-    fun `at the band's boundary the scan asks the engine at 1056 and not at 1058, and the not-asked row keeps its crop`() {
+    fun `at the band's boundary the scan asks the engine at 1056, not at 1058, and the not-asked row keeps its crop`() {
         fun scan(pitch: Int) = Scan(
             total = 3,
             pitch = pitch,
