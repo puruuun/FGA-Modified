@@ -583,7 +583,7 @@ object CaptureTracker {
         if (!engine.available()) return@synchronized null
         quietly { engine.outsideScriptEnd() }
         try {
-            val finished = engine.runFinish(stored.indexView(), 0)
+            val finished = engine.runFinish(stored.indexView(), 0, FinishPart.Finished)
             repeat(finished.unreadable) { warn("saved account state is unreadable") }
             finished.failure?.let { throw runFailure(it) }
             finished.finished
@@ -608,7 +608,7 @@ object CaptureTracker {
         if (!engine.available()) return@synchronized nothing
         quietly { engine.outsideScriptEnd() }
         try {
-            val finished = engine.runFinish(stored.indexView(), entry.timesRan)
+            val finished = engine.runFinish(stored.indexView(), entry.timesRan, FinishPart.Gains)
             repeat(finished.unreadable) { warn("saved account state is unreadable") }
             finished.failure?.let { throw runFailure(it) }
             val id = finished.accountId

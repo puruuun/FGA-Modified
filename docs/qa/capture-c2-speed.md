@@ -458,3 +458,101 @@
 
 - 태블릿의 엔진 두 차례는 `login/top` 해석 JNI 중앙값이 67 ms와 116 ms였고 두 번째 차례 5회가 모두 느렸습니다. MuMu는 77과 82로 고릅니다. CPU 스케줄링(big.LITTLE) 추정은 C2-5s-0의 `cpuSamples`로 확인합니다.
 - 스크립트 시작과 끝, 저장은 합계만 있어 어느 단계에 시간이 드는지 알 수 없었습니다. C2-5s-0이 단계를 넓혔고, 1라운드는 그 결과로 가장 큰 단계를 고칩니다.
+
+## C2-5s 라운드 1 (PC, 2026-12-14)
+
+설계 0027 C2.7의 한 라운드입니다. 대상은 태블릿에서 엔진이 느렸던 `outsideScriptStart`와 `finishRun`입니다(기준 커밋 `rust` `a7cc84e45`). 기기는 재지 않았습니다. 태블릿 값은 planner가 잽니다.
+
+### 1. 장치
+
+- `CaptureC2ScriptSpeedTest.scriptStartAndRunFinishOnBothCoresOnThePc`(`FGA_C2_ENGINE_LIB`, `FGA_C2_SPEED_OUT`가 둘 다 있을 때만 돎). 기기 프로브와 같은 순서를 진짜 `CaptureTracker`로 돌립니다: 게임 밖 `item/use`(아이템 20행) → `outsideScriptStart` → `startRun` → 주회 중 `battle/result`(드롭 60행) → `finishRun()`. 상태는 `login/top` 행 26,500(약 5 MB)입니다.
+- 20회 데운 뒤 30회 중앙값(ms). 호출마다 `EngineTimer`로 엔진 호출의 JNI와 풀기를 나누고, `kotlin rest`는 라운드마다 `total - (jni + decode + diskWait)`의 중앙값입니다. `DiskRunner.Direct`, 저장 예약은 라운드 사이에 돌려 비웁니다.
+- 차례: `kotlin, exact, fast, fast, exact, kotlin`(ABBA). `exact`는 엔진 핵심에 스위치 `CaptureEngine.exact = true`(이번 라운드 전의 읽기), `fast`는 스위치 끔(이번 라운드의 읽기)입니다.
+- JIT 값과 함께 `-Xint`(해석기만) 값을 적습니다. 태블릿에서는 한 스크립트에 한 번 부르는 이 코드가 데워지지 않은 채 돌기 쉬워, PC JIT보다 `-Xint`가 기기의 차이를 더 닮았습니다(태블릿 `finishRun` 엔진 1.84 대 Kotlin 0.30 ms). `-Xint`는 잴 때만 로컬에서 `jvmArgs`에 넣었고 커밋하지 않았습니다.
+- 하위 단계는 로컬 임시 계측(커밋 전 지움)으로 쟀습니다. 운영 코드에 새 계측 이음매는 없습니다.
+
+### 2. 하위 단계 (바꾸기 전, `a7cc84e45` + 임시 계측)
+
+차례 `kotlin, engine, engine, kotlin`, 값은 두 차례 중앙값(ms). `-`는 그 길에 없는 단계입니다.
+
+| 단계 | Kotlin JIT | 엔진 JIT | Kotlin `-Xint` | 엔진 `-Xint` |
+|---|---|---|---|---|
+| `outsideScriptStart` 전체 | 7.01 / 7.13 | 6.34 / 6.34 | 12.95 / 12.85 | 13.24 / 13.52 |
+| ㄴ 현재 계정 파일 저장(`CaptureAccounts.save`의 `disk.run`) | 2.03 / 2.11 | 2.11 / 2.12 | 2.47 / 2.57 | 2.30 / 2.38 |
+| ㄴ `outside-log.json` 쓰기(`OutsideLogRepository.add`) | 4.27 / 4.09 | 3.57 / 3.59 | 9.62 / 9.87 | 9.46 / 9.19 |
+| ㄴ `outside-period.json` 지우기 | 0.63 / 0.63 | 0.44 / 0.45 (`effect` JNI) | 0.68 / 0.66 | 0.49 / 0.50 |
+| ㄴ 저장 뒤 `trim`(엔진은 `retain` 호출) | 0.005 / 0.003 | 0.032 / 0.022 | 0.007 / 0.007 | 0.086 / 0.089 |
+| ㄴ `outsideAccounts` + `serversOf` | - | 0.014 + 0.003 | - | 0.060 + 0.006 |
+| ㄴ `outsideScriptStart` 답 풀기(트리) | - | 0.010 | - | 0.315 |
+| ㄴ 답을 효과로 바꾸기(`outcome`, `OutsidePeriod` 트리 풀기) | - | 0.054 / 0.041 | - | 0.56 / 0.56 |
+| ㄴ `entryOf`, `publish` | 0.004, 0.009 | 0.003, 0.003 | 0.006, 0.011 | 0.006, 0.006 |
+| ㄴ `warn` | 불리지 않음 | 불리지 않음 | 불리지 않음 | 불리지 않음 |
+| `startRun` 전체 | 0.076 / 0.071 | 0.085 / 0.082 | 1.33 / 1.32 | 0.269 / 0.268 |
+| `finishRun` 전체 | 0.179 / 0.148 | 0.201 / 0.172 | 1.56 / 1.57 | 8.42 / 8.62 |
+| ㄴ `runFinish` JNI | - | 0.048 | - | 0.050 |
+| ㄴ 답 풀기(트리, `RunGains` 네 벌) | - | 0.069 / 0.058 | - | 3.85 / 3.99 |
+| ㄴ `gains` 풀기(두 번, `finished`와 `gains`) | - | 0.062 / 0.051 | - | 4.47 / 4.55 |
+| ㄴ `indexView`, `outsideScriptEnd` | - | 0.005, 0.004 | - | 0.012, 0.041 |
+| ㄴ Kotlin `runSession.finish` | 0.168 / 0.133 | - | 1.55 / 1.55 | - |
+
+- `outsideScriptStart`에서 두 번 도는 단계는 없습니다. 파일 일(현재 계정 파일, `outside-log.json`, `outside-period.json`)은 두 길이 같은 일을 같은 스레드에서 하고, 시간도 같은 범위입니다. 엔진 길에만 있는 일은 `outsideAccounts` 호출, 저장 뒤 `retain` 호출(`-Xint` 0.09 ms), 그리고 **답 풀기**(트리로 푼 뒤 효과와 `OutsidePeriod`를 다시 트리에서 풂)입니다. 이것이 엔진 길에만 있는 가장 큰 단계입니다(`-Xint` 0.87 ms).
+- `finishRun`의 가장 큰 단계는 **답 풀기**입니다. `runFinish` 답에는 `RunGains`가 네 벌(`finished`, `gains`, `stored`, `detail`) 있는데, 어댑터가 넷을 모두 트리로 풀고 둘(`finished`, `gains`)을 `RunGains`로 다시 풉니다. 부르는 쪽은 하나만 씁니다(`finishRun()`은 `finished`, `finishRun(entry)`는 `gains`). `-Xint`에서 이 둘이 8.3 ms로 엔진 `finishRun`의 거의 전부입니다.
+- 두 호출의 원인은 하나입니다: 답 전체를 kotlinx 트리로 푼 뒤 다시 타입으로 푸는 일, 그리고 쓰지 않는 부분까지 푸는 일.
+
+### 3. 고친 것
+
+- `outsideScriptStart`와 다른 게임 밖 호출(`outside`, `outsideSetRunning`, `outsideServiceStop`, `outsideDelete`, `outsideClear`, `outsideDeleteEntry`, `outsidePublish`)의 답: 트리를 거치지 않고 답 모양 그대로의 클래스로 한 번에 풉니다(`fastOutcome`). 효과의 순서, 값 확인(`text`, `bool`, `long`), 실패 메시지는 정확한 길과 같은 함수로 합니다. 모양이 다르거나(모르는 효과, 빈 효과, `null` 항목, 빠진 `period`) 풀다 실패하면 같은 바이트를 정확한 길로 다시 읽습니다. 그래서 어떤 답이든 결과와 실패가 정확한 길과 같습니다.
+- `runFinish`: 부르는 쪽이 쓸 부분(`FinishPart.Finished` 또는 `Gains`)을 넘깁니다. 바이트에서 최상위 키의 자리만 훑고(`ReplySpans`), 작은 값(`schema`, `failure`, `accountId`, `hadRun`, `unreadable`)과 쓸 `RunGains` 한 벌만 풉니다. `needsDisk`면 지금처럼 `disk.run { load() }` 뒤 다시 부르고 횟수 한도(2)도 같습니다. 훑기나 풀기가 실패하면 같은 바이트를 정확한 길로 다시 읽습니다. 쓰지 않는 부분은 돌려주는 값에서 비웁니다(`null`).
+- Rust와 답의 모양은 바꾸지 않았습니다.
+
+### 4. 바꾼 뒤 (`kotlin, exact, fast, fast, exact, kotlin`)
+
+차례별 중앙값(ms). `exact`의 값이 바꾸기 전의 읽기입니다.
+
+| 호출 | 모드 | Kotlin | exact | fast | fast | exact | Kotlin |
+|---|---|---|---|---|---|---|---|
+| `outsideScriptStart` 전체 | JIT | 8.57 | 7.81 | 9.91 | 8.62 | 7.92 | 8.43 |
+| ㄴ 엔진 답 풀기(`other` decode) | JIT | - | 0.091 | 0.098 | 0.082 | 0.082 | - |
+| `startRun` 전체 | JIT | 0.110 | 0.133 | 0.150 | 0.130 | 0.113 | 0.086 |
+| `finishRun` 전체 | JIT | 0.204 | 0.233 | 0.183 | 0.162 | 0.201 | 0.150 |
+| ㄴ 엔진 답 풀기 | JIT | - | 0.067 + `gains` 풀기(rest) | 0.096 | 0.088 | 0.061 + `gains` 풀기(rest) | - |
+| `outsideScriptStart` 전체 | `-Xint` | 17.77 | 14.20 | 13.72 | 17.61 | 13.77 | 16.05 |
+| ㄴ 엔진 답 풀기(`other` decode) | `-Xint` | - | 0.891 | 0.538 | 0.563 | 0.899 | - |
+| `startRun` 전체 | `-Xint` | 1.382 | 0.267 | 0.278 | 0.285 | 0.269 | 1.380 |
+| ㄴ 엔진 답 풀기 | `-Xint` | - | 0.151 | 0.163 | 0.161 | 0.152 | - |
+| `finishRun` 전체 | `-Xint` | 1.595 | 8.493 | 2.296 | 2.418 | 8.493 | 1.610 |
+| ㄴ 엔진 답 풀기 | `-Xint` | - | 3.911 | 2.207 | 2.307 | 3.915 | - |
+| ㄴ 엔진 `kotlin rest` | `-Xint` | - | 4.533 | 0.037 | 0.045 | 4.521 | - |
+
+- `finishRun`(엔진): `-Xint`에서 8.49 → 2.30~2.42 ms(약 3.6배). `kotlin rest`의 두 번 `gains` 풀기(4.5 ms)가 없어지고 답 풀기가 3.9 → 2.2 ms입니다. Kotlin 핵심(1.6 ms)보다는 아직 0.7~0.8 ms 느립니다. 남은 시간은 쓸 `RunGains` 한 벌의 풀기와 나머지 세 벌을 바이트로 훑는 일입니다.
+- `outsideScriptStart`(엔진): 답 풀기가 `-Xint`에서 0.89 → 0.54~0.56 ms입니다. 전체는 디스크 쓰기(`outside-log.json`의 `fsync` 쓰기, 9~12 ms)가 흔들려 차례끼리 3~4 ms씩 달라 이 차이가 보이지 않습니다. JIT에서는 답 풀기가 0.1 ms 아래라 두 길의 차이는 흔들림 안입니다.
+- JIT의 `finishRun`은 엔진 0.20~0.23 → 0.16~0.18 ms로, Kotlin(0.15~0.20 ms)과 같은 범위입니다.
+- `startRun`: 바꾼 읽기는 작은 답(효과가 없거나 짧은 답)에서 약 0.01 ms 느립니다. `-Xint` 답 풀기 0.151 → 0.162 ms(전체 0.268 → 0.278~0.285), JIT 답 풀기 0.012~0.019 → 0.026~0.039 ms(전체는 흔들림 안). JIT에서는 `outsideScriptStart`의 답 풀기도 줄지 않았습니다(0.08~0.09 ms 그대로). 작은 답만 따로 잰 값(`-Xint`, 가짜 네이티브, 3,000회): 효과 없는 답 0.054 → 0.045 ms, `delete`+빈 `publish` 답 0.070 → 0.074 ms, `handOver`가 있는 답 0.70 → 0.55 ms. 이 라운드에서는 고치지 않았습니다(아래 6).
+
+### 5. 쓰기와 스레드 (바꾸기 전과 뒤가 같음)
+
+| 쓰기 | Kotlin 길 | 엔진 길 |
+|---|---|---|
+| 현재 계정 파일(`current`, 서버별 현재) | `disk.run`(디스크 스레드), `CaptureAccounts.save` | 같음 |
+| `outside-log.json` | 부르는 스레드, `OutsideLogRepository.add` | 같음(`HandOver` 효과) |
+| `outside-period.json` 지우기 | 부르는 스레드, `CaptureOutsideSession.delete` | 부르는 스레드, Rust `effect(k)` |
+| `runFinish`의 `needsDisk` 읽기(`load`) | - | `disk.run`(바꾸기 전과 같은 횟수와 한도) |
+
+- 옮긴 쓰기는 없습니다. 계산은 모두 부르는 스레드입니다(C2.12).
+
+### 6. 스위치, 같음, 알고 있는 차이
+
+- 스위치: `CaptureEngine.exact`(기본 `false`). `true`면 이번 라운드의 두 빠른 길이 모두 꺼지고 바꾸기 전 코드(`computed(2)`와 트리 풀기, `outcome`)를 그대로 탑니다.
+- 같음(호스트 라이브러리, `FGA_CAPTURE_SAMPLES` 없음): `CaptureEngineEqualityTest` 합성 16흐름이 스위치 끔과 켬 모두 `differences=0 switchDifferences=0`(steps 283, responses 97, switches 318). 녹화 흐름 테스트 둘(스위치 끔, 켬)은 샘플이 없어 건너뜀, planner가 돌립니다.
+- `CaptureEngineFastReplyTest`: 어댑터 답 묶음(`adapter-replies.json`)의 모든 답을 두 길로 읽어 결과와 실패가 같음을 확인합니다(게임 밖 답과 `runFinish`의 쓰는 부분).
+- 알고 있는 차이(빠른 길 켬): `runFinish` 답에서 쓰지 않는 부분(`stored`, `detail`, 쓰지 않는 `RunGains` 한 벌)은 풀지 않으므로, 그 안의 잘못된 JSON, 모르는 키, 깊이 초과를 정확한 길은 실패로 보고 빠른 길은 보지 않습니다. 진짜 엔진은 이런 답을 만들지 않습니다(Rust `serde_json`이 쓰는 모양). 스위치를 켜면 정확한 길과 같습니다. 게임 밖 답의 빠른 길은 관찰되는 차이가 없습니다.
+- 다음 라운드 후보: (1) `runFinish`가 부르는 쪽이 쓸 부분만 답에 쓰게 하는 Rust 쪽 선택지(네 벌 → 한 벌, 훑기와 JNI 복사가 줄어듦), (2) 스크립트 시작마다 따로 건너는 `outsideAccounts` 호출, (3) 작은 게임 밖 답의 읽기(`startRun`의 0.01 ms).
+
+### 7. 태블릿 (planner가 채움)
+
+| 호출 | kotlin | rust | engine |
+|---|---|---|---|
+| `outsideScriptStart` | | | |
+| `startRun` | | | |
+| `finishRun` | | | |
+| save | | | |

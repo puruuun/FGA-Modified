@@ -37,7 +37,7 @@ internal object HostEngine {
     }
 }
 
-internal class TrackerDriver(private val root: File, private val engineCore: Boolean, private val disk: RecordingDisk) {
+internal class TrackerDriver(private val root: File, private val engineCore: Boolean, private val disk: RecordingDisk, exact: Boolean = false) {
     class Step(val name: String, val record: Map<String, String>, val switches: Int)
 
     private val captureDir = File(root, "capture")
@@ -50,7 +50,7 @@ internal class TrackerDriver(private val root: File, private val engineCore: Boo
     private val warnings = mutableListOf<String>()
     private var sessionStarted = false
     private var token = 0L
-    val engine = CaptureEngine(true, HostEngine.native, disk)
+    val engine = CaptureEngine(true, HostEngine.native, disk).also { it.exact = exact }
     private val parser = RustCaptureParser(true, HostEngine.parserNative)
     val steps = mutableListOf<Step>()
 
@@ -241,9 +241,9 @@ class CaptureEngineEqualityTest {
 
     class Compared(val steps: Int, val differences: List<String>, val switchDifferences: List<String>, val files: Int, val switches: Int, val parses: Int)
 
-    private fun compare(label: String, flow: List<FlowStep>, index: Int, showValues: Boolean): Compared {
+    private fun compare(label: String, flow: List<FlowStep>, index: Int, showValues: Boolean, exact: Boolean = false): Compared {
         val kotlin = TrackerDriver(File(directory, "k$index"), false, RecordingDisk()).also { it.run(flow) }
-        val engine = TrackerDriver(File(directory, "e$index"), true, RecordingDisk()).also { it.run(flow) }
+        val engine = TrackerDriver(File(directory, "e$index"), true, RecordingDisk(), exact).also { it.run(flow) }
         assertEquals(null, engine.engine.unavailable.value, label)
         val differences = mutableListOf<String>()
         val switches = mutableListOf<String>()
@@ -284,7 +284,23 @@ class CaptureEngineEqualityTest {
         assertEquals(emptyList(), results.flatMap { it.switchDifferences })
     }
 
-    @Test fun recordedFlowsGiveTheSameFilesAndStateOnBothCores() {
+    @Test fun syntheticFlowsGiveTheSameFilesAndStateWithTheFastRepliesOff() {
+        assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
+        val results = SyntheticFlows.all.mapIndexed { i, build ->
+            val flow = build()
+            compare(flow.name, flow.steps, i, showValues = true, exact = true)
+        }
+        report("synthetic exact", results)
+        assertEquals(16, results.size)
+        assertEquals(emptyList(), results.flatMap { it.differences })
+        assertEquals(emptyList(), results.flatMap { it.switchDifferences })
+    }
+
+    @Test fun recordedFlowsGiveTheSameFilesAndStateOnBothCores() = recordedFlows(exact = false)
+
+    @Test fun recordedFlowsGiveTheSameFilesAndStateWithTheFastRepliesOff() = recordedFlows(exact = true)
+
+    private fun recordedFlows(exact: Boolean) {
         assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
         val samples = System.getenv("FGA_CAPTURE_SAMPLES")?.let(::File)
         assumeTrue(samples != null, "FGA_CAPTURE_SAMPLES is not set")
@@ -309,9 +325,9 @@ class CaptureEngineEqualityTest {
             }
             steps += Op(1_800_000_060L + 60L * delivered.size, "captureOff")
             steps += Op(1_800_000_070L + 60L * delivered.size, "appStart")
-            compare("recorded-$index", steps, 100 + index, showValues = false)
+            compare("recorded-$index", steps, 100 + index, showValues = false, exact = exact)
         }
-        report("recorded", results)
+        report(if (exact) "recorded exact" else "recorded", results)
         assertTrue(results.isNotEmpty())
         assertEquals(emptyList(), results.flatMap { it.differences })
         assertEquals(emptyList(), results.flatMap { it.switchDifferences })

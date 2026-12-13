@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -22,6 +23,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.builtins.nullable
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 
@@ -81,6 +84,131 @@ internal class EngineOutcome(
 
 internal class EngineIndexed(val summary: AccountSummary, val gameName: String?)
 
+internal enum class FinishPart { Finished, Gains }
+
+private val ABSENT: JsonElement = JsonPrimitive("absent")
+
+internal object ReplySpans {
+    private const val QUOTE = '"'.code.toByte()
+    private const val BACKSLASH = '\\'.code.toByte()
+    private const val OPEN = '{'.code.toByte()
+    private const val CLOSE = '}'.code.toByte()
+    private const val OPEN_ARRAY = '['.code.toByte()
+    private const val CLOSE_ARRAY = ']'.code.toByte()
+    private const val COMMA = ','.code.toByte()
+    private const val COLON = ':'.code.toByte()
+
+    private fun space(b: Byte) = b == ' '.code.toByte() || b == '\t'.code.toByte() || b == '\n'.code.toByte() || b == '\r'.code.toByte()
+
+    private fun skipSpace(reply: ByteArray, from: Int): Int {
+        var at = from
+        while (at < reply.size && space(reply[at])) at++
+        return at
+    }
+
+    private fun stringEnd(reply: ByteArray, from: Int): Int {
+        var at = from + 1
+        while (at < reply.size) {
+            when (reply[at]) {
+                BACKSLASH -> at += 2
+                QUOTE -> return at + 1
+                else -> at++
+            }
+        }
+        return -1
+    }
+
+    private fun valueEnd(reply: ByteArray, from: Int): Int {
+        if (from >= reply.size) return -1
+        return when (reply[from]) {
+            QUOTE -> stringEnd(reply, from)
+            OPEN, OPEN_ARRAY -> {
+                var depth = 0
+                var at = from
+                while (at < reply.size) {
+                    when (reply[at]) {
+                        QUOTE -> {
+                            at = stringEnd(reply, at)
+                            if (at < 0) return -1
+                            continue
+                        }
+                        OPEN, OPEN_ARRAY -> depth++
+                        CLOSE, CLOSE_ARRAY -> {
+                            depth--
+                            if (depth == 0) return at + 1
+                        }
+                    }
+                    at++
+                }
+                -1
+            }
+            COMMA, COLON, CLOSE, CLOSE_ARRAY -> -1
+            else -> {
+                var at = from
+                while (at < reply.size && !space(reply[at]) && reply[at] != COMMA && reply[at] != CLOSE && reply[at] != CLOSE_ARRAY) at++
+                at
+            }
+        }
+    }
+
+    fun of(reply: ByteArray): Map<String, IntRange>? {
+        if (reply.isEmpty() || reply[0] != OPEN) return null
+        val spans = HashMap<String, IntRange>()
+        var at = skipSpace(reply, 1)
+        if (at < reply.size && reply[at] == CLOSE) return if (skipSpace(reply, at + 1) == reply.size) spans else null
+        while (true) {
+            if (at >= reply.size || reply[at] != QUOTE) return null
+            val keyEnd = stringEnd(reply, at)
+            if (keyEnd < 0) return null
+            if ((at + 1 until keyEnd - 1).any { reply[it] == BACKSLASH || reply[it] < 0x20 }) return null
+            val key = String(reply, at + 1, keyEnd - at - 2, Charsets.UTF_8)
+            at = skipSpace(reply, keyEnd)
+            if (at >= reply.size || reply[at] != COLON) return null
+            val start = skipSpace(reply, at + 1)
+            val end = valueEnd(reply, start)
+            if (end < 0) return null
+            spans[key] = start until end
+            at = skipSpace(reply, end)
+            if (at >= reply.size) return null
+            when (reply[at]) {
+                COMMA -> at = skipSpace(reply, at + 1)
+                CLOSE -> return if (skipSpace(reply, at + 1) == reply.size) spans else null
+                else -> return null
+            }
+        }
+    }
+}
+
+@Serializable
+private class EntryWire(
+    val id: JsonElement = ABSENT,
+    val accountId: JsonElement = ABSENT,
+    val startedAt: JsonElement = ABSENT,
+    val endedAt: JsonElement = ABSENT,
+    val period: OutsidePeriod? = null,
+)
+
+private val ABSENT_ENTRY = EntryWire()
+private val ABSENT_ENTRIES: List<EntryWire> = ArrayList(0)
+
+@Serializable
+private class EffectWire(
+    val save: JsonElement = ABSENT,
+    val unlessStateFile: JsonElement = ABSENT,
+    val write: JsonElement = ABSENT,
+    val delete: JsonElement = ABSENT,
+    val handOver: EntryWire? = ABSENT_ENTRY,
+    val publish: List<EntryWire>? = ABSENT_ENTRIES,
+)
+
+@Serializable
+private class OutcomeWire(
+    val schema: JsonElement = ABSENT,
+    val failure: JsonElement = ABSENT,
+    val periodIdUsed: JsonElement = ABSENT,
+    val effects: List<EffectWire>? = null,
+)
+
 internal sealed interface EngineFolder {
     class Listed(val indexed: EngineIndexed, val rewrite: Boolean, val friendCount: Int?, val friendUpdatedAt: Long) : EngineFolder
     class Dropped(val reason: String) : EngineFolder
@@ -111,6 +239,7 @@ internal class CaptureEngine(
     )
     val unavailable: StateFlow<CaptureEngineUnavailable?> = _unavailable.asStateFlow()
     @Volatile internal var timer: EngineTimer? = null
+    @Volatile internal var exact = false
 
     fun available(): Boolean {
         if (!checked) synchronized(loadLock) {
@@ -183,15 +312,20 @@ internal class CaptureEngine(
         return root
     }
 
-    private inline fun call(name: String = OTHER, block: () -> ByteArray?): JsonObject {
-        val timer = timer ?: return decode(raw(block))
+    private inline fun <T> callAs(name: String, block: () -> ByteArray?, read: (ByteArray) -> T): T {
+        val timer = timer ?: return read(raw(block))
         val start = System.nanoTime()
         val reply = raw(block)
         val mid = System.nanoTime()
-        val root = decode(reply)
+        val out = read(reply)
         timer.call(name, mid - start, System.nanoTime() - mid)
-        return root
+        return out
     }
+
+    private inline fun call(name: String = OTHER, block: () -> ByteArray?): JsonObject = callAs(name, block) { decode(it) }
+
+    private inline fun outcomeOf(name: String = OTHER, block: () -> ByteArray?): EngineOutcome =
+        callAs(name, block) { reply -> fastOutcome(reply) ?: outcome(decode(reply)) }
 
     private inline fun onDisk(name: String = OTHER, crossinline block: () -> ByteArray?): JsonObject {
         val timer = timer ?: return decode(disk.run { raw(block) })
@@ -308,7 +442,7 @@ internal class CaptureEngine(
     }
 
     fun outside(handle: Long, server: String?, servers: Map<String, String>, now: Long, periodId: String): EngineOutcome =
-        outcome(call("outside") { native.outside(handle, server, pairs(servers), now, periodId) })
+        outcomeOf("outside") { native.outside(handle, server, pairs(servers), now, periodId) }
 
     fun effect(index: Int) {
         call("effect") { native.effect(index) }
@@ -331,20 +465,20 @@ internal class CaptureEngine(
     fun restore(index: Int, summaryTime: Long, current: Boolean): JsonObject =
         computed(1) { native.restore(index, summaryTime, current) }
 
-    fun outsideSetRunning(value: Boolean, now: Long) = outcome(call { native.outsideSetRunning(value, now) })
+    fun outsideSetRunning(value: Boolean, now: Long) = outcomeOf { native.outsideSetRunning(value, now) }
 
     fun outsideScriptStart(battle: Boolean, server: String, servers: Map<String, String>, now: Long) =
-        outcome(call { native.outsideScriptStart(battle, server, pairs(servers), now) })
+        outcomeOf { native.outsideScriptStart(battle, server, pairs(servers), now) }
 
     fun outsideScriptEnd() {
         call { native.outsideScriptEnd() }
     }
 
-    fun outsideServiceStop(now: Long) = outcome(call { native.outsideServiceStop(now) })
-    fun outsideDelete(id: String) = outcome(call { native.outsideDelete(id) })
-    fun outsideClear() = outcome(call { native.outsideClear() })
-    fun outsideDeleteEntry(entryId: String) = outcome(call { native.outsideDeleteEntry(entryId) })
-    fun outsidePublish() = outcome(call { native.outsidePublish() })
+    fun outsideServiceStop(now: Long) = outcomeOf { native.outsideServiceStop(now) }
+    fun outsideDelete(id: String) = outcomeOf { native.outsideDelete(id) }
+    fun outsideClear() = outcomeOf { native.outsideClear() }
+    fun outsideDeleteEntry(entryId: String) = outcomeOf { native.outsideDeleteEntry(entryId) }
+    fun outsidePublish() = outcomeOf { native.outsidePublish() }
 
     fun outsideAccounts(): List<String> = strings(call { native.outsideAccounts() }, "accounts")
 
@@ -357,15 +491,89 @@ internal class CaptureEngine(
     fun runStopCollection(view: EngineIndexView): EngineRunCall =
         runCall(computed(2) { native.runStopCollection(view.idArray, view.currentArray, view.serverCurrentArray) })
 
-    fun runFinish(view: EngineIndexView, timesRan: Int?): EngineFinished {
-        val reply = computed(2) {
-            native.runFinish(view.idArray, view.currentArray, view.serverCurrentArray, timesRan != null, timesRan ?: 0)
+    fun runFinish(view: EngineIndexView, timesRan: Int?, part: FinishPart? = null): EngineFinished {
+        if (part == null || exact) {
+            val reply = computed(2) {
+                native.runFinish(view.idArray, view.currentArray, view.serverCurrentArray, timesRan != null, timesRan ?: 0)
+            }
+            return EngineFinished(
+                text(reply, "failure"), text(reply, "accountId"), bool(reply, "hadRun"),
+                gains(reply["finished"]), gains(reply["gains"]), long(reply, "unreadable").toInt(),
+            )
         }
+        var loads = 0
+        while (true) {
+            val finished = callAs(OTHER, {
+                native.runFinish(view.idArray, view.currentArray, view.serverCurrentArray, timesRan != null, timesRan ?: 0)
+            }) { reply -> finishOf(reply, part) }
+            if (finished !== ASKED) return finished
+            if (loads == 2) throw RustCaptureFailure("the capture engine asked for more files than one call may read")
+            onDisk("load") { native.load() }
+            loads++
+        }
+    }
+
+    private fun finishOf(reply: ByteArray, part: FinishPart): EngineFinished {
+        fastFinish(reply, part)?.let { return it }
+        val root = decode(reply)
+        if (root.containsKey("needsDisk")) return ASKED
         return EngineFinished(
-            text(reply, "failure"), text(reply, "accountId"), bool(reply, "hadRun"),
-            gains(reply["finished"]), gains(reply["gains"]), long(reply, "unreadable").toInt(),
+            text(root, "failure"), text(root, "accountId"), bool(root, "hadRun"),
+            gains(root["finished"]), gains(root["gains"]), long(root, "unreadable").toInt(),
         )
     }
+
+    private fun fastFinish(reply: ByteArray, part: FinishPart): EngineFinished? {
+        val spans = ReplySpans.of(reply) ?: return null
+        return try {
+            fun element(key: String): JsonElement? = spans[key]?.let { json.parseToJsonElement(String(reply, it.first, it.last - it.first + 1, Charsets.UTF_8)) }
+            if (!schemaOf(element("schema") ?: return null)) return null
+            if ("needsDisk" in spans) return ASKED
+            val failure = text(element("failure"), "failure")
+            val accountId = text(element("accountId"), "accountId")
+            val hadRun = bool(element("hadRun"), "hadRun")
+            val name = if (part == FinishPart.Finished) "finished" else "gains"
+            val gains = spans[name]?.let { span ->
+                ByteArrayInputStream(reply, span.first, span.last - span.first + 1).use {
+                    @OptIn(ExperimentalSerializationApi::class)
+                    json.decodeFromStream(RunGains.serializer().nullable, it)
+                }
+            }
+            val unreadable = long(element("unreadable"), "unreadable").toInt()
+            when (part) {
+                FinishPart.Finished -> EngineFinished(failure, accountId, hadRun, gains, null, unreadable)
+                FinishPart.Gains -> EngineFinished(failure, accountId, hadRun, null, gains, unreadable)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun fastOutcome(reply: ByteArray): EngineOutcome? {
+        if (exact || reply.isEmpty() || reply[0] != '{'.code.toByte()) return null
+        return try {
+            val wire = json.decodeFromString(OutcomeWire.serializer(), String(reply, Charsets.UTF_8))
+            if (!schemaOf(wire.schema)) return null
+            val effects = (wire.effects ?: return null).map { effect ->
+                when {
+                    effect.save !== ABSENT -> EngineEffect.Save(text(effect.save, "save") ?: bad("save"), bool(present(effect.unlessStateFile), "unlessStateFile"))
+                    effect.write !== ABSENT -> EngineEffect.Write(text(effect.write, "write") ?: bad("write"))
+                    effect.delete !== ABSENT -> EngineEffect.Delete(text(effect.delete, "delete") ?: bad("delete"))
+                    effect.handOver !== ABSENT_ENTRY -> EngineEffect.HandOver(entryOf(effect.handOver ?: return null) ?: return null)
+                    effect.publish !== ABSENT_ENTRIES -> EngineEffect.Publish((effect.publish ?: return null).map { entryOf(it) ?: return null })
+                    else -> return null
+                }
+            }
+            EngineOutcome(text(present(wire.failure), "failure"), bool(present(wire.periodIdUsed), "periodIdUsed"), effects)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun entryOf(wire: EntryWire): EngineEntry? = EngineEntry(
+        text(present(wire.id), "entry id") ?: bad("entry id"), text(present(wire.accountId), "entry account") ?: bad("entry account"),
+        long(present(wire.startedAt), "startedAt"), long(present(wire.endedAt), "endedAt"), wire.period ?: return null,
+    )
 
     fun runDiscard() {
         call { native.runDiscard() }
@@ -509,6 +717,12 @@ internal class CaptureEngine(
         @OptIn(ExperimentalSerializationApi::class)
         private val json = Json { maxNestingDepth = 401 }
 
+        private val ASKED = EngineFinished(null, null, false, null, null, 0)
+
+        private fun present(value: JsonElement): JsonElement? = value.takeUnless { it === ABSENT }
+
+        private fun schemaOf(value: JsonElement): Boolean = (value as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull == SCHEMA
+
         fun handleOf(reply: ByteArray): Long? {
             val prefix = "{\"schema\":".toByteArray()
             if (reply.size < prefix.size || !prefix.indices.all { reply[it] == prefix[it] }) return null
@@ -527,17 +741,23 @@ internal class CaptureEngine(
 
         private fun bad(what: String): Nothing = throw RustCaptureFailure("the capture engine's reply has a bad $what")
 
-        private fun text(root: JsonObject, key: String): String? = when (val value = root[key]) {
+        private fun text(root: JsonObject, key: String): String? = text(root[key], key)
+
+        private fun text(value: JsonElement?, key: String): String? = when (value) {
             null, JsonNull -> null
             is JsonPrimitive -> value.takeIf { it.isString }?.contentOrNull ?: bad(key)
             else -> bad(key)
         }
 
-        private fun bool(root: JsonObject, key: String): Boolean =
-            (root[key] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull ?: bad(key)
+        private fun bool(root: JsonObject, key: String): Boolean = bool(root[key], key)
 
-        private fun long(root: JsonObject, key: String): Long =
-            (root[key] as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull ?: bad(key)
+        private fun bool(value: JsonElement?, key: String): Boolean =
+            (value as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull ?: bad(key)
+
+        private fun long(root: JsonObject, key: String): Long = long(root[key], key)
+
+        private fun long(value: JsonElement?, key: String): Long =
+            (value as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull ?: bad(key)
 
         private fun array(root: JsonObject, key: String): JsonArray = root[key] as? JsonArray ?: bad(key)
 

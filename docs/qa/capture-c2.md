@@ -2193,6 +2193,8 @@ C2-5a 7절의 표 순서입니다.
 
 [capture-c2-speed.md](capture-c2-speed.md) "PC (C2-5b, app path)". 응답 줄과 저장 줄은 엔진이 1.3~31배 빠르고, 스크립트 시작과 끝은 엔진이 느립니다. 내 측정과 Opus의 다시 잼을 합친 범위는 시작 0.19~0.30배(Opus: Kotlin 0.0032~0.0046 ms, 엔진 0.0152~0.0166 ms), 끝 0.29~0.61배입니다. 시간은 JNI(시작 세 호출, 끝 두 호출)와 답 전체 풀기에 갑니다. `runFinish`에서는 어댑터가 `finished`와 `gains`를 둘 다 풉니다. 속도 자체는 C2-5s에 남깁니다.
 
+- C2-5s 라운드 1(#952): `runFinish`는 이제 부르는 쪽이 쓸 판 하나만 풉니다(`finishRun()`은 `finished`, `finishRun(entry)`는 `gains`). 다른 판은 돌려주는 값에서 `null`입니다. 게임 밖 호출의 답도 트리를 거치지 않고 풉니다. 스위치 `CaptureEngine.exact`를 켜면 이 절의 읽기(둘 다 풂) 그대로입니다. 값과 알고 있는 차이는 [capture-c2-speed.md](capture-c2-speed.md) "C2-5s 라운드 1".
+
 ## 9. 가드 확인
 
 보호하는 줄을 바꾸고 그 테스트만 돌려 실패를 확인한 뒤 되돌렸습니다. 13건 모두 실패했습니다.
