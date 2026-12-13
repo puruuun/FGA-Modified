@@ -23,14 +23,14 @@
 5. Shizuku-Nextを開き、**Continue** をタップします。
 6. **Wireless debugging**（ワイヤレスデバッグ）を、Root化した端末なら **Root** を選び、**Continue** をタップします。
 
-   ![Shizukuの起動方法を選ぶ画面: RootまたはWireless debugging](../img/shizuku/start-method.png)
+   ![Shizukuの起動方法を選ぶ画面: RootまたはWireless debugging](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/start-method.png)
 
 7. 各権限の横の **Allow** をタップします。
    - **Notifications**（通知）
    - **Battery optimization**（バッテリーの最適化）: アプリを常にバックグラウンドで実行してよいか確認されます。**許可** をタップします。
    - **Pairing service**（ペア設定サービス）: ユーザー補助の設定が開きます。**Use Shizuku-Next** をオンにして **許可** をタップし、戻ります。
 
-   ![任意の権限: Notifications、Battery optimization、Pairing service](../img/shizuku/permissions.png)
+   ![任意の権限: Notifications、Battery optimization、Pairing service](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/permissions.png)
 
 8. **Done** をタップします。
 
@@ -58,16 +58,16 @@
 1. Androidの設定で **開発者向けオプション** を開きます。多くの端末では **システム** の中にあります。
 2. **デバッグ** の項目で、スイッチではなく **ワイヤレスデバッグ** の文字をタップします。
 
-   ![開発者向けオプションのデバッグ項目にあるワイヤレスデバッグ](../img/shizuku/developer-options.png)
+   ![開発者向けオプションのデバッグ項目にあるワイヤレスデバッグ](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/developer-options.png)
 
 3. **ワイヤレスデバッグを使用** をオンにします。
 4. **このネットワークで常に許可する** にチェックを入れ、**許可** をタップします。
 
-   ![このネットワークでワイヤレスデバッグを許可するか確認する画面](../img/shizuku/allow-network.png)
+   ![このネットワークでワイヤレスデバッグを許可するか確認する画面](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/allow-network.png)
 
 これでShizuku-Nextが自動でペア設定して起動します。メイン画面に **Running** と表示されます。**Stopped** のままなら **Start** をタップします。
 
-![Runningと表示したShizuku-Next](../img/shizuku/running.png)
+![Runningと表示したShizuku-Next](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/running.png)
 
 **USBデバッグ** をオンにする必要はありません。
 
@@ -88,11 +88,11 @@
 2. **その他の設定 → その他** で **ユーザー補助と画面キャプチャの代わりにShizukuを使う** をオンにします。
 3. ShizukuがFGAに使用を許可するか確認します。**Always allow**（元のShizukuアプリでは **常に許可**）をタップします。
 
-   ![FGAのShizukuへのアクセスを許可するか確認する画面](../img/shizuku/allow-fga.png)
+   ![FGAのShizukuへのアクセスを許可するか確認する画面](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/allow-fga.png)
 
 4. Shizuku-Nextの下部の2番目のアイコン（アプリタブ）を開き、FGA(mod)がオンになっているか確認します。画像はオリジナル版FGAのもので、FGA(mod)は **FGA(mod)**、パッケージは正式版が `io.github.fate_grand_automata.cardcount`、ベータ版が `io.github.fate_grand_automata.beta` と表示されます。
 
-   ![Shizuku-Nextのアプリタブでオンになっている FGA](../img/shizuku/apps-tab.png)
+   ![Shizuku-Nextのアプリタブでオンになっている FGA](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/apps-tab.png)
 
 5. FGAのサービスを開始します。ユーザー補助や画面キャプチャは確認されなくなります。
 

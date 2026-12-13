@@ -23,14 +23,14 @@ This guide uses [Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next/), a
 5. Open Shizuku-Next and tap **Continue**.
 6. Choose **Wireless debugging**, or **Root** if your phone is rooted. Tap **Continue**.
 
-   ![How should Shizuku start? Root or Wireless debugging](../img/shizuku/start-method.png)
+   ![How should Shizuku start? Root or Wireless debugging](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/start-method.png)
 
 7. Tap **Allow** next to each permission:
    - **Notifications**
    - **Battery optimization**: Android asks whether the app may always run in the background. Tap **Allow**.
    - **Pairing service**: Android opens the Accessibility settings. Turn on **Use Shizuku-Next**, tap **Allow** and go back.
 
-   ![Optional permissions: Notifications, Battery optimization, Pairing service](../img/shizuku/permissions.png)
+   ![Optional permissions: Notifications, Battery optimization, Pairing service](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/permissions.png)
 
 8. Tap **Done**.
 
@@ -58,16 +58,16 @@ Only do this on a Wi-Fi network you trust, like the one at home. On public Wi-Fi
 1. Open Android's settings and go to **Developer options**. Most phones have it under **System**.
 2. In the **Debugging** section, tap the words **Wireless debugging**, not the switch next to them.
 
-   ![Wireless debugging in the Debugging section of Developer options](../img/shizuku/developer-options.png)
+   ![Wireless debugging in the Debugging section of Developer options](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/developer-options.png)
 
 3. Turn on **Use wireless debugging**.
 4. Check **Always allow on this network** and tap **Allow**.
 
-   ![Allow wireless debugging on this network?](../img/shizuku/allow-network.png)
+   ![Allow wireless debugging on this network?](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/allow-network.png)
 
 Shizuku-Next now pairs and starts by itself. Its main screen shows **Running**. If it still shows **Stopped**, tap **Start**.
 
-![Shizuku-Next shows Running](../img/shizuku/running.png)
+![Shizuku-Next shows Running](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/running.png)
 
 You don't need to turn on **USB debugging**.
 
@@ -88,11 +88,11 @@ Some phones restrict wireless debugging. Shizuku then doesn't start, or it start
 2. Go to **More options → Advanced** and turn on **Use Shizuku instead of Accessibility and screen capture**.
 3. Shizuku asks whether FGA may use it. Tap **Always allow** (**Allow all the time** in the original Shizuku app).
 
-   ![Allow FGA to access Shizuku?](../img/shizuku/allow-fga.png)
+   ![Allow FGA to access Shizuku?](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/allow-fga.png)
 
 4. Open Shizuku-Next's apps tab, the second icon at the bottom. Check that FGA(mod) is turned on. The picture shows the original FGA; FGA(mod) is listed as **FGA(mod)** with the package `io.github.fate_grand_automata.cardcount` for the stable release and `io.github.fate_grand_automata.beta` for a beta.
 
-   ![FGA turned on in Shizuku-Next's apps tab](../img/shizuku/apps-tab.png)
+   ![FGA turned on in Shizuku-Next's apps tab](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/apps-tab.png)
 
 5. Start the FGA service. It doesn't ask for Accessibility or screen capture anymore.
 
