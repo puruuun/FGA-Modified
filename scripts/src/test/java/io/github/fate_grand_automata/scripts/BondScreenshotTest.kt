@@ -21,8 +21,13 @@ class BondScreenshotTest {
         frames: List<BondFrame> = emptyList(),
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
+        private var lastFrame: BondFrame? = null
         val reader = mockk<BondReader>().also {
-            every { it.lastColumns } returns emptyList()
+            every { it.lastColumns } answers {
+                (lastFrame as? BondFrame.Normal)?.values
+                    ?.mapIndexed { column, value -> BondReader.ColumnReading(column, value, null, null) }
+                    .orEmpty()
+            }
             every { it.lastLevelUnknownReason } returns null
         }
         val messages = mockk<IScriptMessages>(relaxed = true)
@@ -47,7 +52,7 @@ class BondScreenshotTest {
             every { with(api) { any<Location>().click(any()) } } answers { taps += secondArg<Int>() }
             if (frames.isNotEmpty()) {
                 var index = 0
-                every { reader.read(any(), any(), any()) } answers { frames[minOf(index++, frames.size - 1)] }
+                every { reader.read(any(), any(), any()) } answers { frames[minOf(index++, frames.size - 1)].also { lastFrame = it } }
             }
             entry = AutoBattle(
                 mockk(relaxed = true), api, state, mockk(relaxed = true), mockk(relaxed = true),
