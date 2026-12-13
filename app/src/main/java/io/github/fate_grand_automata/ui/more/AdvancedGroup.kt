@@ -177,7 +177,6 @@ fun LazyListScope.advancedGroup(
                             ),
                         )
                     } catch (_: ActivityNotFoundException) {
-                        // Some devices provide neither settings screen.
                     }
                 }
             },

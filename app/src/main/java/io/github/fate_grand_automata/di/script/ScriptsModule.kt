@@ -60,16 +60,14 @@ abstract class ScriptsModule {
             offset = { platformImpl.windowRegion.location },
         )
 
-        /** Whether this build packages the Rust engine; a parameter of the engine provider so a test can pass either value (#774). */
+        // #774
         const val NATIVE_READER = "nativeReader"
 
         @Provides
         @Named(NATIVE_READER)
         fun provideNativeReader(): Boolean = BuildConfig.NATIVE_READER
 
-        // Issue #568: one engine per run, unloaded by ScriptManager when the run's component ends.
-        // exitManager is this component's scoped instance, the one the run's EntryPoint.stop() exits;
-        // isExitRequested, unlike checkExitRequested, does not wait while the run is paused.
+        // #568
         @ScriptScope
         @Provides
         fun provideSupportScoreEngine(
@@ -78,36 +76,30 @@ abstract class ScriptsModule {
             @Named(NATIVE_READER) nativeReader: Boolean,
         ): SupportScoreEngine = supportScoreEngine(context, nativeReader) { exitManager.isExitRequested }
 
-        // The NP level read shares the score engine's model and lifecycle: the same object when the
-        // engine can read it, so RunEngines' close of the score engine closes both.
         @ScriptScope
         @Provides
         fun provideSupportNpLevelEngine(scoreEngine: SupportScoreEngine): SupportNpLevelEngine =
             supportNpLevelEngineFor(scoreEngine)
 
-        // The skill level reads share the same model and lifecycle the same way.
         @ScriptScope
         @Provides
         fun provideSkillLevelEngine(scoreEngine: SupportScoreEngine): SkillLevelEngine =
             skillLevelEngineFor(scoreEngine)
 
-        // So does the NP type change banner's turns read.
         @ScriptScope
         @Provides
         fun provideNpTurnsEngine(scoreEngine: SupportScoreEngine): NpTurnsEngine = npTurnsEngineFor(scoreEngine)
 
-        // So do the bond reads.
         @ScriptScope
         @Provides
         fun provideBondEngine(scoreEngine: SupportScoreEngine): BondEngine = bondEngineFor(scoreEngine)
 
-        // So do the weekly route reads. The route spends AP, so a lost engine ends its run (issue #811).
+        // #811
         @ScriptScope
         @Provides
         fun provideWeeklyEngine(scoreEngine: SupportScoreEngine): WeeklyEngine =
             RunEndingWeeklyEngine(weeklyEngineFor(scoreEngine))
 
-        // So do the gift box count reads.
         @ScriptScope
         @Provides
         fun provideGiftCountEngine(scoreEngine: SupportScoreEngine): GiftCountEngine = giftCountEngineFor(scoreEngine)
@@ -149,7 +141,7 @@ abstract class ScriptsModule {
     @Binds
     abstract fun bindReaderDiagnostics(diagnostics: StorageReaderDiagnostics): IReaderDiagnostics
 
-    // Issue #811 step 3a: the selection reads scores with the engine alone.
+    // #811
     @ScriptScope
     @Binds
     abstract fun bindSupportScoreReader(reader: EngineSupportScoreReader): ISupportScoreReader

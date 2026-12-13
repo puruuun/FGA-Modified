@@ -71,7 +71,6 @@ class BattleState @Inject constructor() : AutoCloseable {
     val stage get() = runState.stage
     val turn get() = runState.turn
 
-    /** Turns taken in this run across all waves, counting the current one. */
     val runTotalTurns get() = runState.totalTurns
 
     var commandPosition: CommandPosition? = null
@@ -79,7 +78,6 @@ class BattleState @Inject constructor() : AutoCloseable {
     val commandStage get() = commandPosition?.stage ?: stage
     val commandTurn get() = commandPosition?.turn ?: turn
 
-    /** Zero-based turn of the command across waves; waiting turns before the command starts count as 0. */
     val commandTotalTurn get() = commandPosition?.totalTurn ?: 0
 
     fun nextTurn() {
@@ -88,7 +86,6 @@ class BattleState @Inject constructor() : AutoCloseable {
     }
     fun nextStage() = runState.nextStage()
 
-    /** Drops the current run without counting it: no run, turn or time statistics. */
     fun abandonRun() {
         runState.stageState.stageCountSnapshot?.close()
         runState = RunState()

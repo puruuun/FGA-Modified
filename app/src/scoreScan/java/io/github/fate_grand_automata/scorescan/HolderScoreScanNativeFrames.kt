@@ -21,21 +21,7 @@ import io.github.lib_automata.Size
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
-/**
- * Issue #600, beta and rust build types only (the scoreScan source set): the support score scan's
- * full-display frame, through [ScreenshotServiceHolder.withFullDisplayFrames], the same capture as the settings calibration's
- * [ScreenshotServiceHolder.takeFullDisplayScreenshot] with the chance to take a newer frame before the
- * restore. It is called on the script thread, the only thread that takes the run's 720p screenshots,
- * which waits in `runBlocking` while the holder runs the capture, the frame loop and the judging on a
- * `Dispatchers.Default` thread; the capture lock keeps the temporary size invisible to any other
- * screenshot. The judge only reads the stop flag, so it does not wait on a pause. The decisions are
- * in [ScoreScanNativeChecks] and [ScoreScanNativeFrameLoop].
- *
- * MediaProjection: the virtual display is resized to the full display and back. The restore installs
- * a new reader and forgets the last frame, so the next 720p screenshot waits for a new frame at the
- * restored size; a resize that threw is caught by comparing [ImageReaderScreenshotService.captureState]
- * before and after. Root: the provider takes its own screencap and changes no state.
- */
+// #600
 class HolderScoreScanNativeFrames @Inject constructor(
     private val holder: ScreenshotServiceHolder,
     private val display: DisplayHelper,
@@ -63,7 +49,6 @@ class HolderScoreScanNativeFrames @Inject constructor(
         val frame: Pattern? = try {
             runBlocking {
                 holder.withFullDisplayFrames { first, next ->
-                    // A frame of another size is dropped by the checks below; it is not judged.
                     if (first.width != landscape.width || first.height != landscape.height) {
                         first
                     } else {

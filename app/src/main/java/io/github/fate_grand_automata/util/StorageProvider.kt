@@ -141,7 +141,7 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
     override fun writeSupportImage(kind: SupportImageKind, name: String): OutputStream =
         supportImageWriter(kind).write(name)
 
-    /** NP naming saves append to an entry instead of truncating an earlier image (0006 D-14). */
+    // docs/design/0006-ascension-np-select.md
     fun appendNoblePhantasmImage(name: String): OutputStream {
         val folder = supportNpFolder.getOrCreateDir(name.substringBefore('/'))
         val stem = if ('/' in name) name.substringAfter('/') else "image"
@@ -157,7 +157,6 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
     override fun readSupportImage(kind: SupportImageKind, name: String): List<InputStream> {
         val folder = kind.imageFolder
         val file = folder.findFile(name)
-            // Older exported configs can still refer to No.444 after its folder is named.
             ?: (
                 if (kind in setOf(SupportImageKind.Servant, SupportImageKind.CE) &&
                     ServantPortraitFolder.number(name) != null
@@ -194,7 +193,6 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
         }
     }
 
-    /** Read-only lookup for import previews: never creates directories. */
     fun existingSupportEntries(kind: SupportImageKind): List<String> {
         val sub = when (kind) {
             SupportImageKind.Servant -> "servant"
@@ -212,17 +210,12 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
             .mapNotNull { it.name }
     }
 
-    /** Read-only, so it never creates the support folders the way [list] does. */
     fun supportThumbnails(kind: SupportImageKind) = SupportThumbnailIndex {
         dirRoot?.findFile(supportFolderName)?.findFile(SupportThumbnailIndex.folderName(kind))?.takeIf {
             it.isDirectory
         }
     }
 
-    /**
-     * Deletes servant folders or CE entries from the user's support folder and returns the names that are gone.
-     * Read-only lookup of the folder: it never creates one.
-     */
     fun deleteSupportEntries(
         kind: SupportImageKind,
         names: Set<String>,
@@ -236,8 +229,6 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
         return removed
     }
 
-    // A preferred image that no longer exists stops the script at the first support screen, so every config
-    // drops the entries that are really gone, and nothing else in it changes.
     private fun removeFromSelections(kind: SupportImageKind, removed: Set<String>) {
         if (removed.isEmpty()) return
         for (id in prefsCore.battleConfigList.get()) {
@@ -272,7 +263,6 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
                 it.isDirectory
             }.mapNotNull { it.name },
         )
-        // A picker download must not rewrite stored preferences or invalidate its pending keys.
         if (!updateSelections && existing != null) return existing
         if (existing != null && existing != folderName) {
             val previous = folder.findFile(existing)
@@ -288,7 +278,6 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
         } else {
             folder.getOrCreateDir(folderName)
         }
-        // Preserve all battle profiles when a generated folder acquires or changes its name.
         for (id in if (updateSelections) prefsCore.battleConfigList.get() else emptySet()) {
             val support = prefsCore.forBattleConfig(id).support
             val preferred = if (kind == SupportImageKind.CE) support.preferredCEs else support.preferredServants
@@ -367,7 +356,6 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
             folder = folder.getOrCreateDir(name)
         }
         val file = folder.getOrCreateFile(names.last(), mimeType)
-        // "wt" truncates: a rewritten diagnostic file (map.log) must not keep stale bytes.
         resolver.openOutputStream(file.uri, "wt")?.use(write)
             ?: error("Could not open diagnostic file: $path")
     }

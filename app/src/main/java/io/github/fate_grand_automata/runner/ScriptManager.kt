@@ -99,7 +99,6 @@ class ScriptManager @Inject constructor(
     var scriptState: ScriptState = ScriptState.Stopped
         private set
 
-    /** The support-score engine of the current [ScriptComponent]. */
     private val runEngines = RunEngines()
 
     fun releaseEngines() = runEngines.release()
@@ -141,7 +140,7 @@ class ScriptManager @Inject constructor(
         }
     }
 
-    /** D-25: saves the probe's CSV below the FGA storage root, remembers the successes and builds the summary text. */
+    // docs/design/0009-weekly-mission-route.md
     private fun probeSummary(context: Context, reason: AutoWeeklyRoute.ExitReason.Probed): String {
         val results = reason.results
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
@@ -230,7 +229,6 @@ class ScriptManager @Inject constructor(
             return
         }
         captureSafely("recordBattleExit") {
-            // Capture before another run or a settings edit can change the selected config.
             val entry = CaptureTracker.finishRun(
                 BattleLogEntry.snapshot(
                     exception = exception,
@@ -348,7 +346,7 @@ class ScriptManager @Inject constructor(
 
         val scriptExitedString by lazy { context.getString(R.string.script_exited) }
 
-        // Issue #568: the list is empty outside the beta and rust build types (BuildConfig.SCORE_SCAN).
+        // #568
         val ownerTestMessage = ownerTestScripts.scripts.firstNotNullOfOrNull { it.exitMessage(context, e) }
         if (ownerTestMessage != null) {
             messages.notify(ownerTestMessage)
@@ -964,8 +962,7 @@ class ScriptManager @Inject constructor(
                                 android.view.WindowManager.LayoutParams.WRAP_CONTENT,
                             )
                         } else if (decor != null && widen > 1f) {
-                            // A panel restored open (#708) asks before the window has its first layout: the width it
-                            // has then is the unwidened one, which later widening and closing need as the base.
+                            // #708
                             decor.addOnLayoutChangeListener(object : android.view.View.OnLayoutChangeListener {
                                 override fun onLayoutChange(
                                     v: android.view.View,

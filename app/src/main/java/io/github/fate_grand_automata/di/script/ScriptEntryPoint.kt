@@ -36,7 +36,7 @@ interface ScriptEntryPoint {
 
     fun autoDetect(): AutoDetect
 
-    /** Exposed so the run's Rust engine (issue #568) is unloaded when the run ends. */
+    // #568
     fun supportScoreEngine(): SupportScoreEngine
 
     /** Exposed so [ScriptComponent]'s cached screenshot can be released when the run ends. */

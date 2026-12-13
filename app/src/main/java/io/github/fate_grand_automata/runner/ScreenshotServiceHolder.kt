@@ -119,10 +119,6 @@ class ScreenshotServiceHolder @Inject constructor(
         )
     }
 
-    /**
-     * Returns true in MediaProjection mode when there is no live capture session (either none was
-     * prepared yet or its projection stopped). Root mode never needs screen capture consent.
-     */
     fun needsNewConsent(): Boolean = prefs.wantsMediaProjectionToken &&
         (screenshotService == null || (screenshotService as? StoppableScreenshotService)?.isStopped == true)
 
@@ -136,7 +132,6 @@ class ScreenshotServiceHolder @Inject constructor(
         screenshotService = null
     }
 
-    /** Does not prepare a service or consume a new MediaProjection token. Caller closes the owned frame. */
     suspend fun takeFullDisplayScreenshot(): Pattern? {
         val service = screenshotService ?: return null
         val metrics = display.metrics
@@ -151,11 +146,6 @@ class ScreenshotServiceHolder @Inject constructor(
         }
     }
 
-    /**
-     * [takeFullDisplayScreenshot] with a way to a newer full-display frame before the restore (see
-     * [ImageReaderScreenshotService.withFullDisplayFrames]); root takes a new screencap for each.
-     * Null without a service that can take one.
-     */
     suspend fun <T> withFullDisplayFrames(block: (first: Pattern, next: () -> Pattern?) -> T): T? {
         val service = screenshotService ?: return null
         val metrics = display.metrics
