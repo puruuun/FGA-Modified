@@ -26,7 +26,7 @@
 
 After installing the app, configure the following items before running scripts:
 
-1. **Accessibility Service**: Enable the FGA(mod) accessibility service from the app's prompt or Android system settings.
+1. **Accessibility Service**: Enable the FGA(mod) accessibility service from the app's prompt or Android system settings. To use Shizuku instead of the Accessibility Service and screen capture, see [Taps and screenshots through Shizuku](Shizuku-EN.md).
 2. **Display over other apps (Overlay permission)**: Allow overlay permission so the floating play/pause control button can appear over the game.
 3. **Storage folder**: Choose a folder to store support images and drop screenshots under **More options → Storage**.
 4. **Battery optimization**: Tap **More options → Advanced → Disable battery optimization** and set FGA(mod) to unrestricted / not optimized so the OS does not stop the service in the background.
