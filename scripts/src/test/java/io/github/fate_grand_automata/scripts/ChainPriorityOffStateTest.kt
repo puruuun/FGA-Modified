@@ -284,7 +284,8 @@ class ChainPriorityOffStateTest {
                             val result = clicker.click(hand, stage, totalTurn, npUsage, true)
                             lines +=
                                 "profile=$profileIndex brave=$brave rearrange=$rearrange stage=$stage " +
-                                "turn=$totalTurn np=${npUsage.label()} hand=${hand.joinToString(" ") { it.label() }} -> $result"
+                                "turn=$totalTurn np=${npUsage.label()} " +
+                                "hand=${hand.joinToString(" ") { it.label() }} -> $result"
                         }
                     }
                 }
