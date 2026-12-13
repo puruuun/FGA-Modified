@@ -5,6 +5,7 @@ import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
 import io.github.fate_grand_automata.scripts.models.CardColourCounts
 import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.github.fate_grand_automata.scripts.models.EnemyTarget
 import io.github.fate_grand_automata.scripts.models.ParsedCard
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.CommandPosition
@@ -12,13 +13,10 @@ import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 
-/** The gate latches once per quest; only actual battle counters advance while waiting. */
 @ScriptScope
 class CommandStartGate @Inject constructor(config: IBattleConfig) {
-    /** One start target: the servant whose face cards are counted and what the hand must hold. */
     class Condition(
         val slot: TeamSlot,
-        /** Count 0 means the Any row is unused; with no colour either, the gate falls back to Any 1. */
         val required: Int,
         val colours: CardColourCounts,
         val combineMode: CommandStartCombineMode
@@ -28,7 +26,6 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
     val target = TeamSlot.list[config.commandStartServant.coerceIn(1..3) - 1]
     val secondaryEnabled = mode == CommandStartMode.CardCount && config.secondaryStartEnabled
     val secondaryTarget = if (secondaryEnabled) TeamSlot.list[config.secondaryStartServant.coerceIn(1..3) - 1] else null
-    /** The third target only exists in card-count mode with the second target on as well. */
     val tertiaryEnabled = secondaryEnabled && config.tertiaryStartEnabled
     val tertiaryTarget = if (tertiaryEnabled) TeamSlot.list[config.tertiaryStartServant.coerceIn(1..3) - 1] else null
     private val primaryColours = CardColourCounts(
@@ -44,7 +41,6 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
     ) else CardColourCounts()
     val tertiaryRequired = if (tertiaryEnabled) effectiveCount(config.tertiaryStartCardCount, tertiaryColours) else 0
 
-    /** The enabled targets in check order; the index is the execution profile index. */
     val conditions: List<Condition> = listOfNotNull(
         Condition(target, requiredCards, primaryColours, config.commandStartCombineMode),
         secondaryTarget?.let { Condition(it, secondaryRequired, secondaryColours, config.secondaryStartCombineMode) },
@@ -52,6 +48,10 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
     )
     val hasDuplicateTargets get() = conditions.map { it.slot }.let { it.size != it.toSet().size }
     private val maxWaitingTurns = config.commandStartMaxTurns.coerceAtLeast(0)
+    val stunEnabled = mode == CommandStartMode.CardCount && config.commandStartStunEnabled
+    val stunSkip = config.commandStartStunSkip.coerceAtLeast(1)
+    val stunTarget: EnemyTarget? =
+        if (stunEnabled) EnemyTarget.fromCode(config.commandStartStunTarget) else null
 
     private var start: CommandPosition? = null
     private var startTotalTurns = 0
@@ -61,6 +61,7 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
         private set
 
     val isWaiting get() = mode == CommandStartMode.CardCount && start == null
+    val shouldStunNow get() = stunEnabled && isWaiting && waitingTurns == stunSkip - 1
 
     sealed class Result {
         data class Ready(val count: Int, val profileIndex: Int = 0, val colours: CardColourCounts = CardColourCounts()) : Result()
@@ -80,7 +81,6 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
         if (hasDuplicateTargets) return Result.DuplicateTargets
         if (!hasAvailableTarget(deployed)) return Result.TargetUnavailable
 
-        // Stunned cards intentionally have an unknown type and are not usable.
         if (cards.map { it.card }.toSet() != CommandCard.Face.list.toSet() ||
             cards.size != CommandCard.Face.list.size ||
             cards.any { !it.isStunned && (it.servant == TeamSlot.Unknown || it.type == CardTypeEnum.Unknown) }
@@ -143,7 +143,6 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
         start = CommandPosition(stage, turn)
     }
 
-    /** [totalTurns] is the cumulative turn counter of the run, including the current turn. */
     fun position(stage: Int, turn: Int, totalTurns: Int = 0): CommandPosition {
         if (mode == CommandStartMode.Basic) return CommandPosition(stage, turn, (totalTurns - 1).coerceAtLeast(0))
         val origin = checkNotNull(start) { "Command has not started" }

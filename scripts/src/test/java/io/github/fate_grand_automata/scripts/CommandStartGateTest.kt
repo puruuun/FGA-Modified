@@ -8,6 +8,7 @@ import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
 import io.github.fate_grand_automata.scripts.models.CardColourCounts
 import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.github.fate_grand_automata.scripts.models.EnemyTarget
 import io.github.fate_grand_automata.scripts.models.ParsedCard
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
@@ -38,7 +39,10 @@ class CommandStartGateTest {
         third: Int? = null,
         thirdRequired: Int = 2,
         thirdColours: CardColourCounts = CardColourCounts(),
-        thirdCombine: CommandStartCombineMode = CommandStartCombineMode.And
+        thirdCombine: CommandStartCombineMode = CommandStartCombineMode.And,
+        stun: Boolean = false,
+        stunTarget: String = "",
+        stunSkip: Int = 1
     ): CommandStartGate {
         val config = mockk<IBattleConfig>()
         every { config.commandStartMode } returns mode
@@ -53,6 +57,9 @@ class CommandStartGateTest {
         every { config.secondaryStartQuick } returns secondColours.quick
         every { config.secondaryStartCombineMode } returns secondCombine
         every { config.commandStartMaxTurns } returns limit
+        every { config.commandStartStunEnabled } returns stun
+        every { config.commandStartStunTarget } returns stunTarget
+        every { config.commandStartStunSkip } returns stunSkip
         every { config.secondaryStartEnabled } returns (second != null)
         every { config.secondaryStartServant } returns (second ?: 2)
         every { config.secondaryStartCardCount } returns secondRequired
@@ -194,6 +201,67 @@ class CommandStartGateTest {
         assertThat(gate.target).isEqualTo(TeamSlot.C)
         assertThat(gate.requiredCards).isEqualTo(1)
     }
+    @Test
+    fun `stun target codes map to every enemy layout and an empty code means none`() {
+        assertThat(gate(stun = true, stunTarget = "1").stunTarget).isEqualTo(EnemyTarget.A)
+        assertThat(gate(stun = true, stunTarget = "2").stunTarget).isEqualTo(EnemyTarget.B)
+        assertThat(gate(stun = true, stunTarget = "3").stunTarget).isEqualTo(EnemyTarget.C)
+        assertThat(gate(stun = true, stunTarget = "").stunTarget).isEqualTo(null)
+        assertThat(gate(stun = true, stunTarget = "5").stunTarget).isEqualTo(EnemyTarget.SixTopMiddle)
+        assertThat(gate(stun = true, stunTarget = "R").stunTarget).isEqualTo(EnemyTarget.RaidBoss)
+    }
+
+    @Test
+    fun `an unknown stun target code counts as none`() {
+        for (value in listOf("Z", "0", "10", "t5", " 5", "a")) {
+            val gate = gate(stun = true, stunTarget = value)
+            assertTrue(gate.stunEnabled)
+            assertThat(gate.stunTarget).isEqualTo(null)
+        }
+    }
+
+    @Test
+    fun `stun is never enabled in basic mode or with the switch off`() {
+        assertFalse(gate(mode = CommandStartMode.Basic, stun = true, stunTarget = "2").shouldStunNow)
+        assertThat(gate(mode = CommandStartMode.Basic, stun = true, stunTarget = "2").stunTarget).isEqualTo(null)
+        assertFalse(gate(stun = false, stunTarget = "2").shouldStunNow)
+    }
+
+    @Test
+    fun `a stored stun skip below one counts as one`() {
+        for (value in listOf(0, -3, Int.MIN_VALUE)) {
+            val gate = gate(stun = true, stunSkip = value)
+            assertThat(gate.stunSkip).isEqualTo(1)
+            assertTrue(gate.shouldStunNow)
+        }
+    }
+
+    @Test
+    fun `stun skip two is due only on the second skipped turn of a run`() {
+        val gate = gate(stun = true, stunSkip = 2)
+        assertFalse(gate.shouldStunNow)
+        gate.recordWaitingTurn()
+        assertTrue(gate.shouldStunNow)
+        gate.recordWaitingTurn()
+        assertFalse(gate.shouldStunNow)
+        gate.nextRun()
+        assertFalse(gate.shouldStunNow)
+        gate.recordWaitingTurn()
+        assertTrue(gate.shouldStunNow)
+    }
+
+    @Test
+    fun `stun is due only on the first skipped turn of a run`() {
+        val gate = gate(stun = true)
+        assertTrue(gate.shouldStunNow)
+        gate.recordWaitingTurn()
+        assertFalse(gate.shouldStunNow)
+        gate.nextRun()
+        assertTrue(gate.shouldStunNow)
+        gate.startAt(0, 0)
+        assertFalse(gate.shouldStunNow)
+    }
+
     @Test
     fun `zero colour minimums leave count as the only rule in both modes`() {
         for (mode in CommandStartCombineMode.entries) {

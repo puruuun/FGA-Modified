@@ -5,6 +5,7 @@ import android.content.Context
 import com.fredporciuncula.flow.preferences.Serializer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.scripts.enums.GameServer
+import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.modules.FpSellPolicy
@@ -20,6 +21,21 @@ const val MASTER_SKILL_MENU_DELAY_MAX_MS = 3000
 
 fun masterSkillMenuDelayOf(storedMs: Int): Duration =
     storedMs.coerceIn(MASTER_SKILL_MENU_DELAY_MIN_MS, MASTER_SKILL_MENU_DELAY_MAX_MS).milliseconds
+
+enum class WalkthroughView { Chart, Current }
+
+const val WALKTHROUGH_MODE_TOP = "top"
+const val WALKTHROUGH_MODE_STEP = "step"
+const val WALKTHROUGH_VIEW_CHART = "chart"
+const val WALKTHROUGH_VIEW_CURRENT = "current"
+
+fun walkthroughModeOf(raw: String) = if (raw == WALKTHROUGH_MODE_STEP) WalkthroughMode.Stepwise else WalkthroughMode.TopFirst
+
+fun walkthroughViewOf(raw: String) = if (raw == WALKTHROUGH_VIEW_CURRENT) WalkthroughView.Current else WalkthroughView.Chart
+
+fun WalkthroughMode.key() = if (this == WalkthroughMode.Stepwise) WALKTHROUGH_MODE_STEP else WALKTHROUGH_MODE_TOP
+
+fun WalkthroughView.key() = if (this == WalkthroughView.Current) WALKTHROUGH_VIEW_CURRENT else WALKTHROUGH_VIEW_CHART
 
 @Singleton
 class PrefsCore @Inject constructor(
@@ -121,6 +137,10 @@ class PrefsCore @Inject constructor(
     val chaldeaSyncStopMinutes = maker.int("chaldea_sync_stop_minutes", 10)
     // #362
     val chaldeaSyncRootGranted = maker.bool("chaldea_sync_root_granted", false)
+
+    // #958
+    val walkthroughMode = maker.string("walkthrough_mode", WALKTHROUGH_MODE_TOP)
+    val walkthroughView = maker.string("walkthrough_view", WALKTHROUGH_VIEW_CHART)
 
     val widgetTheme = maker.enum("widget_theme", WidgetTheme.System) // #915
     val widgetShowLogButton = maker.bool("widget_show_log_button", true)

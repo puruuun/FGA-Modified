@@ -20,11 +20,13 @@ class DashboardSectionsTest {
         itemsCaptured: Boolean = false,
         hasQuestRecords: Boolean = false,
         hasShopRecords: Boolean = false,
+        hasEventMissions: Boolean = false,
     ) = DashboardData(
         profile = emptyMap(), snapshotTime = 0, lastUpdateTime = 0, game = null, resources = resources, freePaid = null,
         storage = null, servants = servants, inventory = inventory, equips = null, teapots = teapots,
         formations = null as OwnFormations?, presentBox = presentBox, commandCodes = commandCodes, classBoards = classBoards, summons = summons,
         itemsCaptured = itemsCaptured, hasQuestRecords = hasQuestRecords, hasShopRecords = hasShopRecords,
+        hasEventMissions = hasEventMissions,
     )
 
     private val servant = DashboardServant(1, null, null, null, null, emptyList(), null)
@@ -33,7 +35,7 @@ class DashboardSectionsTest {
     private val summons = DashboardSummons(null, emptyList(), emptyList())
 
     @Test fun anAccountWithoutDataListsOnlyOverviewAndFormations() {
-        assertEquals(listOf(DashboardSection.Overview, DashboardSection.Formations), dashboardSections(data()))
+        assertEquals(listOf(DashboardSection.Overview, DashboardSection.Formations), dashboardSections(data(), "KR"))
     }
 
     @Test fun everySectionIsListedInTheSpecifiedOrder() {
@@ -46,12 +48,12 @@ class DashboardSectionsTest {
                 DashboardSection.Overview, DashboardSection.Servants, DashboardSection.Items, DashboardSection.Formations,
                 DashboardSection.Collection, DashboardSection.PresentBox,
             ),
-            dashboardSections(all),
+            dashboardSections(all, "KR"),
         )
     }
 
     @Test fun aSectionWithoutDataIsLeftOut() {
-        val sections = dashboardSections(data(servants = emptyList(), inventory = emptyList(), classBoards = emptyList()))
+        val sections = dashboardSections(data(servants = emptyList(), inventory = emptyList(), classBoards = emptyList()), "KR")
         assertFalse(DashboardSection.Servants in sections)
         assertFalse(DashboardSection.Items in sections)
         assertFalse(DashboardSection.Collection in sections)
@@ -59,18 +61,18 @@ class DashboardSectionsTest {
     }
 
     @Test fun collectionNeedsAnyOneOfItsBlocks() {
-        assertEquals(true, DashboardSection.Collection in dashboardSections(data(commandCodes = DashboardCommandCodes(emptyList(), 3))))
-        assertEquals(true, DashboardSection.Collection in dashboardSections(data(classBoards = listOf(board))))
-        assertEquals(true, DashboardSection.Collection in dashboardSections(data(summons = summons)))
-        assertEquals(true, DashboardSection.Collection in dashboardSections(data(hasQuestRecords = true)))
+        assertEquals(true, DashboardSection.Collection in dashboardSections(data(commandCodes = DashboardCommandCodes(emptyList(), 3)), "KR"))
+        assertEquals(true, DashboardSection.Collection in dashboardSections(data(classBoards = listOf(board)), "KR"))
+        assertEquals(true, DashboardSection.Collection in dashboardSections(data(summons = summons), "KR"))
+        assertEquals(true, DashboardSection.Collection in dashboardSections(data(hasQuestRecords = true), "KR"))
     }
 
     @Test fun theShopTableAloneShowsThePresentBoxSection() {
-        assertEquals(true, DashboardSection.PresentBox in dashboardSections(data(hasShopRecords = true)))
+        assertEquals(true, DashboardSection.PresentBox in dashboardSections(data(hasShopRecords = true), "KR"))
     }
 
     @Test fun anEmptyPresentBoxIsStillASection() {
-        assertEquals(true, DashboardSection.PresentBox in dashboardSections(data(presentBox = DashboardPresentBox(0, emptyList()))))
+        assertEquals(true, DashboardSection.PresentBox in dashboardSections(data(presentBox = DashboardPresentBox(0, emptyList())), "KR"))
     }
 
     @Test fun aSelectedSectionThatDisappearedFallsBackToOverview() {
@@ -138,4 +140,15 @@ class DashboardSectionsTest {
         assertEquals("146", friendLimitText("146", null))
         assertEquals("1,000", friendLimitText("1000", null))
     }
-}
+
+    @Test fun eventMissionsFollowsOverviewForKrAndJpWhenTheStateHasTheTable() {
+        val sections = dashboardSections(data(hasEventMissions = true), "KR")
+        assertEquals(listOf(DashboardSection.Overview, DashboardSection.EventMissions, DashboardSection.Formations), sections)
+        assertEquals(true, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = true), "JP"))
+    }
+
+    @Test fun eventMissionsIsHiddenWithoutTheTableAndForOtherServers() {
+        assertEquals(false, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = false), "KR"))
+        assertEquals(false, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = true), "NA"))
+        assertEquals(false, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = true), "CN"))
+    }}

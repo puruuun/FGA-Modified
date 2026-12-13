@@ -45,6 +45,19 @@ You must equip a Mystic Code whose third Master Skill shuffles cards. If card re
 
 Because this option is fixed to the first turn, the wave number selector is hidden. The existing **None**, **No effective cards**, and **No cards matching NP** options remain unchanged, and those two automatic options run on the specified command wave after a command has started. Selecting this new option in Basic mode does not trigger start-condition shuffling.
 
+## Stun on a skipped turn
+
+Turning on **Stun on a skipped turn** makes FGA stun an enemy with Mystic Code **skill 2 (Gandr)** on the skipped turn you choose. The switch is shown and used only in **Command card count mode**, and is off by default.
+
+1. **Skipped turn to stun on** (1-99, default 1) means "the Nth skipped turn". With 1 it is used on the first skipped turn. With 2 it is used only when a second turn has to be skipped, so nothing happens if only one turn is skipped before the command starts. If maximum skipped turns is set to 1 or more, a value above it never fires (0 = unlimited sets no limit).
+2. On that turn FGA returns from the card screen to the skill screen, uses Mystic Code skill 2, reopens the cards, and attacks with face cards from the new hand. Using the skill does not count as a separate waiting turn.
+3. Tapping **Stun target** opens the same enemy target screen as the skill maker (3 enemies, 6 enemies, Raid); the chosen enemy is selected before the skill is used. **None** keeps the current target.
+4. It is used once per run. If the command starts before the Nth skipped turn, it is not used. The next run, or a run restarted after a turn-limit retreat, counts again from the beginning.
+5. Combined with **Start condition not met on first turn** shuffling, the shuffle happens only on turn 1. With N = 1 the order is shuffle, recheck, then stun, and if the shuffled hand meets a condition no stun is used. With N of 2 or more the shuffle is unchanged and the stun happens on the Nth skipped turn.
+6. If FGA cannot return to the skill screen, the script stops without using the skill or attacking.
+
+FGA does not check the Mystic Code and **casts whatever skill 2 is**. Equip a Mystic Code whose skill 2 is Gandr (for example the Chaldea Combat Uniform). The skill's cooldown then applies, so a later `k` in your own command may still be on cooldown. In Basic mode it is never used even if the stored switch is on, and turning the switch or the mode off keeps the stored values.
+
 ## Selection rules
 
 Both the total card count and per-color counts count **only usable face cards belonging to that condition's target Servant**. Other Servants' cards, unusable cards such as stunned cards, and Noble Phantasm cards are excluded. Checks use the existing card-recognition results without adding new screen checks or taps.

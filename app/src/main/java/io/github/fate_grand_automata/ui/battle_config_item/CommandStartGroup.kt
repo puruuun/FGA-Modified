@@ -245,7 +245,6 @@ fun CommandStartGroup(config: BattleConfigCore) {
                     )
                     val first by config.commandStartServant.remember()
 
-                    // The third target is offered only while the second one is on.
                     var thirdEnabled by config.tertiaryStartEnabled.remember()
                     var thirdTarget by config.tertiaryStartServant.remember()
                     DropdownPreference(
@@ -286,6 +285,24 @@ fun CommandStartGroup(config: BattleConfigCore) {
                     valueRange = 0..99,
                     valueRepresentation = { if (it == 0) unlimited else "$it $turns" }
                 )
+
+                var stunEnabled by config.commandStartStunEnabled.remember()
+                Preference(
+                    title = stringResource(R.string.command_start_stun_title),
+                    summary = stringResource(R.string.command_start_stun_summary),
+                    onClick = { stunEnabled = !stunEnabled }
+                ) {
+                    Switch(checked = stunEnabled, onCheckedChange = { stunEnabled = it }, colors = FGASwitchColors())
+                }
+                if (stunEnabled) {
+                    val skipValue = stringResource(R.string.command_start_stun_skip_value)
+                    config.commandStartStunSkip.StepperPreference(
+                        title = stringResource(R.string.command_start_stun_skip),
+                        valueRange = 1..99,
+                        valueRepresentation = { skipValue.format(it) }
+                    )
+                    StunTargetPreference(config.commandStartStunTarget)
+                }
             }
         }
     }

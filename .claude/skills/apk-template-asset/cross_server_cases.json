@@ -4,7 +4,6 @@
   "append_level_dialog_title",
   "append_level_label",
   "battle_menu",
-  "bond_popup_title",
   "bond_result_title",
   "ce_enhance_execute",
   "ce_enhance_reselect",
@@ -188,14 +187,6 @@
    "Jp": {
     "path": "MenuButtonRoot/btn_menu/Sprite$",
     "how": "the JP screenshot does not show the battle menu (the template matches quest-title text there); chosen from the JP data: BattleUIAtlas/btn_master_menu draws the caption the template crops (トル of バトル)"
-   }
-  },
-  "bond_popup_title": {
-   "Kr": {
-    "art": "ResultAtlas in the KR APK holds the JP originals (img_txt_servantbonds02 shows Japanese text); the Korean title is downloaded art"
-   },
-   "Jp": {
-    "art": "the JP APK has no ResultAtlas (downloaded)"
    }
   },
   "bond_result_title": {

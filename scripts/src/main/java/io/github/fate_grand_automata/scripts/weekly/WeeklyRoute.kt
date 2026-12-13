@@ -2,38 +2,37 @@ package io.github.fate_grand_automata.scripts.weekly
 
 import kotlinx.serialization.Serializable
 
-/** Server-local Atlas data. Enemy entries represent one enemy-deck entity, never player/support decks. */
 @Serializable
 data class RouteEnemy(val id: Int, val classId: Int, val traits: Set<Int>, val summoned: Boolean = false)
+@Serializable
+data class CappedWave(val enemies: List<RouteEnemy>, val kills: Int)
+
 @Serializable
 data class RouteQuest(
     val id: Int, val warId: Int, val warOrder: Int, val chapter: String, val spot: String,
     val name: String, val ap: Int, val type: String, val afterClear: String,
     val traits: Set<Int> = emptySet(), val enemies: List<RouteEnemy> = emptyList(),
     val enemyDataAvailable: Boolean = true, val repeatPhase: Int = 1,
-    /** Where the quest sits on the chapter map (Atlas spot id, map-pixel coordinates and the map it belongs to). */
     val spotId: Int = 0, val spotX: Double = 0.0, val spotY: Double = 0.0, val mapId: Int = 0,
-    /** All Atlas free quests at the spot, before enabled/route filters. Zero means unknown. */
-    val spotFreeQuests: Int = 0
+    val spotFreeQuests: Int = 0,
+    val recommendLv: String = "", val bond: Int = 0,
+    val cappedWaves: List<CappedWave> = emptyList(), val scriptedBattle: Boolean = false,
+    val unknownBattleEnds: Set<String> = emptySet()
 ) {
-    fun repeatable(excludedWars: Set<Int>): Boolean = warId !in excludedWars && ap > 0 &&
-        (type == "free" || id in AtlasWeekly.TREASURE_VAULT_QUESTS) && afterClear == "repeatLast"
+    fun repeatable(excludedWars: Set<Int>, allowEvent: Boolean = false): Boolean = warId !in excludedWars && ap > 0 &&
+        (type == "free" || (allowEvent && type == "event") || id in AtlasWeekly.TREASURE_VAULT_QUESTS) && afterClear == "repeatLast"
 }
 
-/** One map image of a war. [width] and [height] are the display size in map pixels; the PNG itself is a power-of-two texture. */
 @Serializable
 data class WarMap(val id: Int, val image: String, val width: Int, val height: Int,
     val mapGimmicks: List<MapGimmick> = emptyList())
 
-/** Atlas image centre in display-map pixels; scale is in thousandths. */
 @Serializable
 data class MapGimmick(val image: String = "", val x: Double = 0.0, val y: Double = 0.0,
     val depthOffset: Int = 0, val scale: Int = 1000)
 
-/** Chapter data the navigation needs: the list button art and the map images. */
 @Serializable
 data class WarInfo(val id: Int, val name: String, val banner: String, val maps: List<WarMap>, val spots: Map<Int, String> = emptyMap(),
-    /** D-37: the Atlas free quest names of each spot (spot id to names, only spots that have any). */
     val spotQuests: Map<Int, List<String>> = emptyMap())
 
 enum class MissionKind { EnemyTraitAny, EnemyTraitAll, EnemyClass, ServantClass, EnemyId, QuestClear, QuestTrait, Unsupported }
@@ -41,7 +40,6 @@ data class RouteMission(
     val id: Int, val name: String, val target: Int, val kind: MissionKind,
     val ids: Set<Int> = emptySet(), val excludeSummoned: Boolean = true,
     val questTraits: Set<Int> = emptySet(),
-    /** The "clear every mission" mission: it completes by itself once the others are done, so it is neither routed nor manual. */
     val meta: Boolean = false
 ) {
     fun contribution(q: RouteQuest): Int {
@@ -50,15 +48,18 @@ data class RouteMission(
             MissionKind.QuestClear -> if (ids.isEmpty() || 0 in ids || q.id in ids) 1 else 0
             MissionKind.QuestTrait -> if (q.traits.any { it in ids }) 1 else 0
             MissionKind.Unsupported -> 0
-            else -> if (!q.enemyDataAvailable) 0 else q.enemies.count { e ->
-                (!excludeSummoned || !e.summoned) && when (kind) {
-                    MissionKind.EnemyTraitAny -> e.traits.any { it in ids }
-                    MissionKind.EnemyTraitAll -> e.traits.containsAll(ids)
-                    MissionKind.EnemyClass -> e.classId in ids
-                    MissionKind.ServantClass -> e.classId in ids && 1000 in e.traits
-                    MissionKind.EnemyId -> e.id in ids
-                    else -> false
+            else -> if (!q.enemyDataAvailable) 0 else {
+                val matches = { e: RouteEnemy ->
+                    (!excludeSummoned || !e.summoned) && when (kind) {
+                        MissionKind.EnemyTraitAny -> e.traits.any { it in ids }
+                        MissionKind.EnemyTraitAll -> e.traits.containsAll(ids)
+                        MissionKind.EnemyClass -> e.classId in ids
+                        MissionKind.ServantClass -> e.classId in ids && 1000 in e.traits
+                        MissionKind.EnemyId -> e.id in ids
+                        else -> false
+                    }
                 }
+                q.enemies.count(matches) + q.cappedWaves.sumOf { w -> maxOf(0, w.enemies.count(matches) - (w.enemies.size - w.kills)) }
             }
         }
     }
@@ -69,33 +70,23 @@ data class RoutePlan(val items: List<RouteItem>, val manual: List<RouteMission>)
     val totalAp: Long get() = items.sumOf { it.quest.ap.toLong() * it.count }
 }
 
-/**
- * Exact integer covering: minimize sum(AP * x) subject to sum(contribution * x) >= target per mission, x >= 0 integer.
- *
- * Implemented from scratch as best-first branch and bound. Each node's LP relaxation (with the branching bounds on x)
- * is solved through its dual, max b.y - u.w s.t. A^T y - w <= c, which has a feasible origin because AP > 0, so a plain
- * Bland-rule tableau simplex is enough. The primal solution is read from the slack reduced costs. Every node also
- * contributes the ceiling of its LP solution as a feasible incumbent. Because AP is integral, a node is pruned when
- * ceil(bound) cannot beat the incumbent. Hitting [maxNodes] fails explicitly rather than reporting an unproven route.
- *
- * Quests with an identical or dominated (cheaper-or-equal and covering at least as much) contribution vector are
- * dropped first. Input order never changes the answer: quests are sorted by main-record order, war ID, quest ID.
- */
 object WeeklyRouteSolver {
     val order: Comparator<RouteQuest> = compareBy<RouteQuest>({ it.warOrder }, { it.warId }, { it.id })
     private const val EPS = 1e-7
 
-    /** Lostbelt No.7 Mictlan: its maps are switched with layer buttons, so it is never a candidate (design 0009 D-9). */
+    // docs/design/0009-weekly-mission-route.md
     const val MICTLAN_WAR = 311
 
-    /** Ordeal Calls I-IV (wars 402-405) are excluded as well (design 0009 D-34), on every server. */
+    // docs/design/0009-weekly-mission-route.md
     val ORDEAL_CALL_WARS: Set<Int> = setOf(402, 403, 404, 405)
 
-    /** Chapters that are never route candidates, probe targets, settings entries or chapter-list rows. */
     val EXCLUDED_WARS: Set<Int> = setOf(MICTLAN_WAR) + ORDEAL_CALL_WARS
 
-    fun solve(missions: List<RouteMission>, quests: List<RouteQuest>, excludedWars: Set<Int>, maxNodes: Int = 200_000): RoutePlan {
-        val candidates = quests.filter { it.repeatable(excludedWars) }.sortedWith(order)
+    fun solve(
+        missions: List<RouteMission>, quests: List<RouteQuest>, excludedWars: Set<Int>, maxNodes: Int = 200_000,
+        allowEvent: Boolean = false, cost: (RouteQuest) -> Int = { it.ap }
+    ): RoutePlan {
+        val candidates = quests.filter { it.repeatable(excludedWars, allowEvent) }.sortedWith(order)
         val (supported, manual) = missions.filter { it.target > 0 && !it.meta }.partition { m ->
             m.kind != MissionKind.Unsupported && candidates.any { m.contribution(it) > 0 }
         }
@@ -106,11 +97,11 @@ object WeeklyRouteSolver {
             .filter { (_, v) -> v.any { it > 0 } }
         val cols = all.filterIndexed { i, (q, v) ->
             all.indices.none { j ->
-                j != i && all[j].first.ap <= q.ap && all[j].second.indices.all { all[j].second[it] >= v[it] } &&
-                    (all[j].first.ap < q.ap || all[j].second != v || j < i)
+                j != i && cost(all[j].first) <= cost(q) && all[j].second.indices.all { all[j].second[it] >= v[it] } &&
+                    (cost(all[j].first) < cost(q) || all[j].second != v || j < i)
             }
         }
-        val counts = branchAndBound(target, cols.map { it.first.ap }, cols.map { it.second }, maxNodes)
+        val counts = branchAndBound(target, cols.map { cost(it.first) }, cols.map { it.second }, maxNodes)
         return RoutePlan(cols.indices.filter { counts[it] > 0 }.map { RouteItem(cols[it].first, counts[it]) }, manual)
     }
 
@@ -160,7 +151,7 @@ object WeeklyRouteSolver {
                         if (ratio < best - EPS || (ratio < best + EPS && leave >= 0 && basis[r] < basis[leave])) { best = ratio; leave = r }
                     }
                 }
-                if (leave < 0) return null // dual unbounded: demand cannot be met under these bounds
+                if (leave < 0) return null
                 val pivot = t[leave][enter]
                 for (c in 0 until width) t[leave][c] /= pivot
                 for (r in 0..rows.size) if (r != leave) {

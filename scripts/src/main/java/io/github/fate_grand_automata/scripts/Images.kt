@@ -51,7 +51,6 @@ enum class Images(val path: String, val masked: Boolean = false) {
     Result("result.png"),
     Bond("bond.png"),
     BondResultTitle("bond_result_title.png"),
-    BondPopupTitle("bond_popup_title.png"),
     BondMax("bond_max.png"),
     BondLevelUpMarker("bond_level_up_marker.png"),
     Bond10Reward("bond10.png"),

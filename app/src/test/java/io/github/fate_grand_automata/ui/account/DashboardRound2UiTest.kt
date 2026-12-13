@@ -56,7 +56,7 @@ class DashboardRound2UiTest {
         assertNotEquals(other.getPixel(1, other.height / 2), selected.getPixel(1, selected.height / 2))
         val bar = compose.onNodeWithTag("dashboard-nav-bar:Overview", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals(3f, (bar.right - bar.left).value, 0.5f)
-        dashboardSections(fixture.data).forEach {
+        dashboardSections(fixture.data, "KR").forEach {
             val item = compose.onNodeWithTag("dashboard-nav:${it.name}").getUnclippedBoundsInRoot()
             assertTrue("$it ${item.bottom - item.top}", (item.bottom - item.top).value >= 48f)
         }

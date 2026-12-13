@@ -530,12 +530,25 @@ class BondEngineOnlyTest {
         val reader = reader(f, engine)
         assertEquals(BondFrame.LevelUp(11, null, true), reader.read())
         assertTrue(reader.lastLevelByEngine)
-        val popupTitle = Region(2, 2, 2, 2)
+        val popupArrow = Region(3, 3, 3, 3)
         val resultTitle = Region(1, 1, 1, 1)
-        every { with(f.api) { popupTitle.findAll(any(), any()) } } returns emptyList()
+        every { with(f.api) { popupArrow.findAll(any(), any()) } } returns emptyList()
         every { with(f.api) { resultTitle.findAll(any(), any()) } } returns listOf(io.github.lib_automata.Match(resultTitle, 0.99))
         assertEquals(BondFrame.Normal(List(5) { BondValue.Gain(815, 590) }), reader.read())
         assertEquals(false, reader.lastLevelByEngine)
         assertNull(reader.lastLevelUnknownReason)
+    }
+
+    @Test fun `the popup is taken from the arrow alone and a result frame is not taken for it`() {
+        val popup = BondReaderFixture(popup = true)
+        val popupReader = reader(popup, NoBondEngine)
+        assertTrue(popupReader.isPopup())
+        assertTrue(popupReader.isScreen())
+        assertTrue(popupReader.read() is BondFrame.LevelUp)
+        val result = BondReaderFixture(popup = false)
+        val resultReader = reader(result, NoBondEngine)
+        assertEquals(false, resultReader.isPopup())
+        assertTrue(resultReader.isScreen())
+        assertTrue(resultReader.read() is BondFrame.Normal)
     }
 }

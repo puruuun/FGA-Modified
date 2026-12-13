@@ -35,30 +35,27 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-/** Tabular figures keep digits aligned between rows and across updates. */
 private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
 
 @Composable
 internal fun DashboardOverview(
     data: DashboardData, names: GameNameMap, friendCount: Int?, battle: BattleLogEntry?, outside: OutsideLogEntry?,
     now: Long, wide: Boolean, openLogs: () -> Unit, progress: DashboardProgress = DashboardProgress(),
+    eventMissions: List<EventMissionLine> = emptyList(), openEventMissions: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().testTag("dashboard-overview"), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         val first: @Composable ColumnScope.() -> Unit = {
             OverviewResourceList(data, names)
             OverviewFruits(data, names)
-            // Narrow: right after the resources and apples. Wide: the top of the right column instead.
-            if (!wide) OverviewProgress(progress, now)
+            if (!wide) OverviewProgress(progress, now, eventMissions, openEventMissions)
             data.servants?.takeIf { it.isNotEmpty() }?.let { OverviewServants(it, data.servantCatalog) }
         }
         val second: @Composable ColumnScope.() -> Unit = {
-            if (wide) OverviewProgress(progress, now)
+            if (wide) OverviewProgress(progress, now, eventMissions, openEventMissions)
             data.storage?.let { OverviewStorage(it) }
             if (battle != null || outside != null) OverviewRecent(battle, outside, names, openLogs)
-            // The left column is the longer one, so the account block fills the empty end of the right column.
             if (wide) OverviewAccount(data, friendCount, now)
         }
-        // Narrow keeps one column in the order of the two wide columns; the account block closes it.
         if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp), content = first)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp), content = second)
@@ -71,21 +68,19 @@ internal fun DashboardOverview(
 }
 
 @Composable
-private fun OverviewTitle(text: String) {
+internal fun OverviewTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
-/** "11-17 ~ 11-23" in the device's time zone. `end - 1` keeps a set that ends at midnight on its own last day. */
 internal fun weeklyDates(start: Long, end: Long, locale: Locale = Locale.getDefault(), timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()): Pair<String, String> {
     val format = SimpleDateFormat("MM-dd", locale).apply { this.timeZone = timeZone }
     return format.format(Date(start * 1000)) to format.format(Date((end - 1) * 1000))
 }
 
-/** Hidden as a whole when it has no line; events that are not running are left out. */
 @Composable
-private fun OverviewProgress(progress: DashboardProgress, now: Long) {
-    if (progress.isEmpty(now)) return
+private fun OverviewProgress(progress: DashboardProgress, now: Long, eventMissions: List<EventMissionLine>, openEventMissions: () -> Unit) {
+    if (progress.isEmpty(now) && eventMissions.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("overview-progress")) {
         OverviewTitle(stringResource(R.string.dashboard_overview_progress))
         progress.weekly?.let { weekly ->
@@ -96,7 +91,7 @@ private fun OverviewProgress(progress: DashboardProgress, now: Long) {
             )
         }
         progress.running(now).forEach { event ->
-            // Plain text and a primary bar also when the last reward is reached (owner, 2026-11-23).
+            // owner 2026-11-23
             val color = MaterialTheme.colorScheme.primary
             Column(Modifier.fillMaxWidth().testTag("overview-progress-event:${event.eventId}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (event.max != null) {
@@ -111,6 +106,7 @@ private fun OverviewProgress(progress: DashboardProgress, now: Long) {
                 )
             }
         }
+        OverviewEventMissions(eventMissions, openEventMissions)
     }
 }
 
@@ -167,7 +163,6 @@ private fun ResourceRow(row: OverviewResource, name: String, note: String?, name
     }
 }
 
-/** Owned and NP totals, then one row per rarity. Without the server's list there are no totals and no bars. */
 @Composable
 private fun OverviewServants(servants: List<DashboardServant>, catalog: List<AtlasBasic>?) {
     val summary = remember(servants, catalog) { servantSummary(servants, catalog) }
@@ -241,7 +236,6 @@ private fun BarHeader(label: String, count: Int, limit: Long?) {
     }
 }
 
-/** Segments are fractions of the whole bar, drawn left to right over the track. */
 @Composable
 internal fun SegmentedBar(segments: List<Pair<Float, Color>>, modifier: Modifier = Modifier) {
     val track = MaterialTheme.colorScheme.surfaceVariant
@@ -355,7 +349,6 @@ private fun OverviewAccount(data: DashboardData, friendCount: Int?, now: Long) {
 private fun loginDays(days: Long): String =
     pluralStringResource(R.plurals.dashboard_login_days, days.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), days.grouped())
 
-/** "143 / 146" once a friend list was seen, the plain limit before that. */
 internal fun friendLimitText(keep: String, count: Int?): String {
     val limit = keep.toLongOrNull()?.grouped() ?: keep
     return if (count == null) limit else "$count / $limit"

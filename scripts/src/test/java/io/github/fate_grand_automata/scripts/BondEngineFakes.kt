@@ -147,7 +147,6 @@ internal class BondReaderFixture(
 
     init {
         val resultTitle = Region(1, 1, 1, 1)
-        val popupTitle = Region(2, 2, 2, 2)
         val popupArrow = Region(3, 3, 3, 3)
         val arrow = Region(1800, 724, 100, 60)
         val template = mockk<Pattern>(relaxed = true).also { every { it.width } returns 40; every { it.height } returns 20 }
@@ -155,7 +154,6 @@ internal class BondReaderFixture(
         every { api.prefs.gameServer } returns GameServer.Kr
         every { api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
         every { api.locations.bond.resultTitle } returns resultTitle
-        every { api.locations.bond.popupTitle } returns popupTitle
         every { api.locations.bond.popupArrow } returns popupArrow
         every { api.locations.bond.reachedLevel(arrow) } returns levelRegion
         for (i in 0..4) {
@@ -167,7 +165,6 @@ internal class BondReaderFixture(
         every { with(api) { levelRegion.getPattern("bond_text") } } returns levelCrop
         every { with(api) { any<Region>().findAll(any(), any()) } } returns emptyList()
         if (popup) {
-            every { with(api) { popupTitle.findAll(any(), any()) } } returns listOf(Match(popupTitle, 0.99))
             every { with(api) { popupArrow.findAll(any(), any()) } } returns listOf(Match(arrow, 0.99))
         } else {
             every { with(api) { resultTitle.findAll(any(), any()) } } returns listOf(Match(resultTitle, 0.99))

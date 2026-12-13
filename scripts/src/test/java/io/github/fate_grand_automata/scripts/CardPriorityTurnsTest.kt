@@ -153,6 +153,9 @@ class CardPriorityTurnsTest {
         every { config.commandStartQuick } returns 0
         every { config.commandStartCombineMode } returns io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode.And
         every { config.commandStartMaxTurns } returns 0
+        every { config.commandStartStunEnabled } returns false
+        every { config.commandStartStunSkip } returns 1
+        every { config.commandStartStunTarget } returns ""
         every { config.secondaryStartEnabled } returns false
         every { config.secondaryStartServant } returns 2
         every { config.secondaryStartCardCount } returns 2
