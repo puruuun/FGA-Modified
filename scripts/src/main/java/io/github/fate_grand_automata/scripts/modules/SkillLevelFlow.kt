@@ -226,10 +226,8 @@ class SkillLevelFlow(private val panel: SkillLevelPanel, private val log: (Strin
                 val stopped = checkNotNull(partial).copy(stop = reason, step = activeStep)
                 done += stopped
                 log(
-                    "stop slot=${slot + 1} step=${activeStep.token} reason=$reason error=${e::class.simpleName}:${e.message?.replace(
-                        "\n",
-                        " ",
-                    )}",
+                    "stop slot=${slot + 1} step=${activeStep.token} reason=$reason " +
+                        "error=${e::class.simpleName}:${e.message?.replace("\n", " ")}",
                 )
                 summary(stopped)
                 throw e

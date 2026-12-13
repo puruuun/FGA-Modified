@@ -1068,9 +1068,8 @@ class WeeklyRouteDriver @Inject constructor(
         panels.forEach { panel ->
             log(
                 "vault anchor=${panel.anchor.mark} hue=${panel.color?.hue} saturation=${panel.color?.saturation} " +
-                    "name=${panel.name} ap=${panel.ap} verdict=${panel.reason} tap=${panel.anchor.tap} rawNames=[${rawText(
-                        panel.rawNames,
-                    )}]",
+                    "name=${panel.name} ap=${panel.ap} verdict=${panel.reason} tap=${panel.anchor.tap} " +
+                    "rawNames=[${rawText(panel.rawNames)}]",
             )
         }
     }

@@ -39,7 +39,8 @@ class MapLocalizer {
         const val INLIER_DISTANCE = 3.0
         fun accepts(f: MapFit?): Boolean =
             f != null && listOf(f.score, f.scaleX, f.scaleY, f.originX, f.originY, f.rms).all { it.isFinite() } &&
-                f.score >= MIN_RATIO && f.inliers >= MIN_INLIERS && f.rms <= MAX_RMS && f.spanX >= 160 && f.spanY >= 100 &&
+                f.score >= MIN_RATIO && f.inliers >= MIN_INLIERS && f.rms <= MAX_RMS &&
+                f.spanX >= 160 && f.spanY >= 100 &&
                 f.scaleX in 0.35..3.5 && f.scaleY in 0.35..3.5 && abs(f.scaleX / f.scaleY - 1) <= 0.15
 
         /** The largest origin shift, in 720p pixels, between two frames of an unmoved map that still counts as the same view. */
