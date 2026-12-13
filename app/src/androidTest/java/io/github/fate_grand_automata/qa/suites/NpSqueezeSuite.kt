@@ -68,9 +68,11 @@ private fun FixtureApi.verifyRows(
         results.put(result)
         when {
             found == null -> problems += "row $rowY: no Lv. found"
+
             abs(found[0] - expected.getInt(0)) > PLACE_TOLERANCE_720 ||
                 abs(found[1] - expected.getInt(1)) > PLACE_TOLERANCE_720 ->
                 problems += "row $rowY: Lv. found at the wrong place"
+
             abs(found[2] - expectedWidth) > WIDTH_TOLERANCE_720 -> problems += "row $rowY: Lv. found at the wrong width"
         }
         if (engine == null) continue
@@ -80,17 +82,25 @@ private fun FixtureApi.verifyRows(
         result.put("np", level ?: JSONObject.NULL)
         result.put("answeredBy", if (level == null) "none" else "engine")
         result.put("unknownReason", read.unknownReason ?: JSONObject.NULL)
-        result.put("engineReads", JSONArray(recorder.reads.map { engineRead ->
-            JSONObject()
-                .put("level", engineRead.field.levelOrNull ?: JSONObject.NULL)
-                .put("reason", (engineRead.field as? EngineNpField.Unknown)?.reason?.name ?: JSONObject.NULL)
-                .put("text", engineRead.text)
-                .put("confidence", engineRead.confidence?.toDouble() ?: JSONObject.NULL)
-                .put("digitConfidence", engineRead.digitConfidence?.toDouble() ?: JSONObject.NULL)
-                .put("digitConfidenceAmongDigits", engineRead.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL)
-                .put("acceptedAmongDigits", engineRead.acceptedAmongDigits)
-                .put("detail", engineRead.detail ?: JSONObject.NULL)
-        }))
+        result.put(
+            "engineReads",
+            JSONArray(
+                recorder.reads.map { engineRead ->
+                    JSONObject()
+                        .put("level", engineRead.field.levelOrNull ?: JSONObject.NULL)
+                        .put("reason", (engineRead.field as? EngineNpField.Unknown)?.reason?.name ?: JSONObject.NULL)
+                        .put("text", engineRead.text)
+                        .put("confidence", engineRead.confidence?.toDouble() ?: JSONObject.NULL)
+                        .put("digitConfidence", engineRead.digitConfidence?.toDouble() ?: JSONObject.NULL)
+                        .put(
+                            "digitConfidenceAmongDigits",
+                            engineRead.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL,
+                        )
+                        .put("acceptedAmongDigits", engineRead.acceptedAmongDigits)
+                        .put("detail", engineRead.detail ?: JSONObject.NULL)
+                },
+            ),
+        )
         if (level != null && level != truth) problems += "row $rowY: wrong NP level"
         if (recorder.reads.any { it.field.levelOrNull?.let { value -> value != truth } == true }) {
             problems += "row $rowY: the engine read a wrong NP level"

@@ -34,44 +34,57 @@ internal class SkillEngineCase(private val api: FixtureApi) : AutoCloseable {
         scoreEngine?.close()
     }
 
-    fun finish(
-        expected: Map<SkillLevelCrop, Int>,
-        required: Set<SkillLevelCrop>,
-        report: JSONObject,
-    ): List<String> {
+    fun finish(expected: Map<SkillLevelCrop, Int>, required: Set<SkillLevelCrop>, report: JSONObject): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
-        if (packaged != nativeReader) problems +=
-            "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
+        if (packaged != nativeReader) {
+            problems +=
+                "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
+        }
         val recording = recording
         if (recording == null) {
             report.put("engine", "not in this build")
             return problems
         }
         try {
-            if (provided === NoSkillLevelEngine) problems +=
-                "the skill level provider gave no engine on an engine build"
-            val state = if (recording.loadTime == null) "never loaded"
-                else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
+            if (provided === NoSkillLevelEngine) {
+                problems +=
+                    "the skill level provider gave no engine on an engine build"
+            }
+            val state = if (recording.loadTime == null) {
+                "never loaded"
+            } else {
+                recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
+            }
             if (state != "loaded") problems += "engine $state"
             report.put("engine", state)
             if (state == "loaded" && recording.reads.isEmpty()) problems += "the engine loaded but was asked no crop"
-            report.put("engineReads", JSONArray(recording.reads.map { (kind, read) ->
-                JSONObject().put("crop", kind.name)
-                    .put("level", read.field.levelOrNull ?: JSONObject.NULL)
-                    .put("reason", (read.field as? EngineSkillField.Unknown)?.reason?.name ?: JSONObject.NULL)
-                    .put("text", read.text)
-                    .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
-                    .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
-                    .put("digitConfidenceAmongDigits", read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL)
-                    .put("acceptedAmongDigits", read.acceptedAmongDigits)
-                    .put("detail", read.detail ?: JSONObject.NULL)
-                    .put("answeredBy", if (read.field.levelOrNull != null) "engine" else "none")
-            }))
+            report.put(
+                "engineReads",
+                JSONArray(
+                    recording.reads.map { (kind, read) ->
+                        JSONObject().put("crop", kind.name)
+                            .put("level", read.field.levelOrNull ?: JSONObject.NULL)
+                            .put("reason", (read.field as? EngineSkillField.Unknown)?.reason?.name ?: JSONObject.NULL)
+                            .put("text", read.text)
+                            .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
+                            .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
+                            .put(
+                                "digitConfidenceAmongDigits",
+                                read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL,
+                            )
+                            .put("acceptedAmongDigits", read.acceptedAmongDigits)
+                            .put("detail", read.detail ?: JSONObject.NULL)
+                            .put("answeredBy", if (read.field.levelOrNull != null) "engine" else "none")
+                    },
+                ),
+            )
             for ((kind, read) in recording.reads) {
                 val level = read.field.levelOrNull ?: continue
-                if (expected[kind] != null && level != expected[kind]) problems +=
-                    "the engine read $kind as $level, expected ${expected[kind]}"
+                if (expected[kind] != null && level != expected[kind]) {
+                    problems +=
+                        "the engine read $kind as $level, expected ${expected[kind]}"
+                }
             }
             for (kind in required) {
                 if (recording.reads.none { (k, read) -> k == kind && read.field.levelOrNull == expected[kind] }) {

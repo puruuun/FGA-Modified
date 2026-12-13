@@ -34,37 +34,55 @@ internal class GiftCountEngineCase(private val api: FixtureApi) : AutoCloseable 
     fun finish(expected: Int?, required: Boolean, report: JSONObject): List<String> {
         val problems = mutableListOf<String>()
         val packaged = runCatching { api.appContext.assets.open(RustSupportScoreEngine.PIN_ASSET).close() }.isSuccess
-        if (packaged != nativeReader) problems +=
-            "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
+        if (packaged != nativeReader) {
+            problems +=
+                "provideNativeReader() is $nativeReader but the model pin is ${if (packaged) "" else "not "}packaged"
+        }
         val recording = recording
         if (recording == null) {
             report.put("engine", "not in this build")
             return problems
         }
         try {
-            if (provided === NoGiftCountEngine) problems +=
-                "the gift box count provider gave no engine on an engine build"
-            val state = if (recording.loadTime == null) "never loaded"
-                else recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
+            if (provided === NoGiftCountEngine) {
+                problems +=
+                    "the gift box count provider gave no engine on an engine build"
+            }
+            val state = if (recording.loadTime == null) {
+                "never loaded"
+            } else {
+                recording.unavailableReason?.let { "failed: $it" } ?: "loaded"
+            }
             if (state != "loaded") problems += "engine $state"
             report.put("engine", state)
             if (state == "loaded" && recording.reads.isEmpty()) problems += "the engine loaded but was asked no crop"
-            report.put("engineReads", JSONArray(recording.reads.map { read ->
-                JSONObject()
-                    .put("count", read.field.countOrNull ?: JSONObject.NULL)
-                    .put("reason", (read.field as? EngineGiftField.Unknown)?.reason?.name ?: JSONObject.NULL)
-                    .put("text", read.text)
-                    .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
-                    .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
-                    .put("digitConfidenceAmongDigits", read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL)
-                    .put("acceptedAmongDigits", read.acceptedAmongDigits)
-                    .put("detail", read.detail ?: JSONObject.NULL)
-                    .put("answeredBy", if (read.field.countOrNull != null) "engine" else "none")
-            }))
+            report.put(
+                "engineReads",
+                JSONArray(
+                    recording.reads.map { read ->
+                        JSONObject()
+                            .put("count", read.field.countOrNull ?: JSONObject.NULL)
+                            .put("reason", (read.field as? EngineGiftField.Unknown)?.reason?.name ?: JSONObject.NULL)
+                            .put("text", read.text)
+                            .put("confidence", read.confidence?.toDouble() ?: JSONObject.NULL)
+                            .put("digitConfidence", read.digitConfidence?.toDouble() ?: JSONObject.NULL)
+                            .put(
+                                "digitConfidenceAmongDigits",
+                                read.digitConfidenceAmongDigits?.toDouble() ?: JSONObject.NULL,
+                            )
+                            .put("acceptedAmongDigits", read.acceptedAmongDigits)
+                            .put("detail", read.detail ?: JSONObject.NULL)
+                            .put("answeredBy", if (read.field.countOrNull != null) "engine" else "none")
+                    },
+                ),
+            )
             for (read in recording.reads) {
                 val count = read.field.countOrNull ?: continue
-                if (expected == null) problems += "the engine read $count on a crop without a count"
-                else if (count != expected) problems += "the engine read $count, expected $expected"
+                if (expected == null) {
+                    problems += "the engine read $count on a crop without a count"
+                } else if (count != expected) {
+                    problems += "the engine read $count, expected $expected"
+                }
             }
             if (required && recording.reads.none { it.field.countOrNull == expected }) {
                 problems += "the engine did not read the count $expected"
