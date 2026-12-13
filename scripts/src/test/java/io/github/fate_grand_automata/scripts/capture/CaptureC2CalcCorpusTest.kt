@@ -38,8 +38,11 @@ class CaptureC2CalcCorpusTest {
     private val apInputs: List<Triple<Long, Long, Long>> = buildList {
         val now = 1_800_000_000L
         for (max in listOf(142L, 1L, 0L, 20L, 999L)) {
-            for (offset in listOf(-1_000_000L, -300L, -1L, 0L, 1L, 2L, 149L, 150L, 151L, 299L, 300L, 301L, 599L, 600L, 601L, 899L, 900L, 901L,
-                max * 300 - 1, max * 300, max * 300 + 1, (max + 1) * 300, 100_000L, 1_000_000_000L)) add(Triple(max, now + offset, now))
+            val offsets = listOf(
+                -1_000_000L, -300L, -1L, 0L, 1L, 2L, 149L, 150L, 151L, 299L, 300L, 301L, 599L, 600L, 601L,
+                899L, 900L, 901L, max * 300 - 1, max * 300, max * 300 + 1, (max + 1) * 300, 100_000L, 1_000_000_000L,
+            )
+            for (offset in offsets) add(Triple(max, now + offset, now))
         }
         add(Triple(142L, 0L, now)); add(Triple(142L, Long.MAX_VALUE, now)); add(Triple(142L, Long.MIN_VALUE, now))
         add(Triple(142L, now, Long.MIN_VALUE)); add(Triple(142L, now, Long.MAX_VALUE)); add(Triple(142L, Long.MAX_VALUE, Long.MIN_VALUE))

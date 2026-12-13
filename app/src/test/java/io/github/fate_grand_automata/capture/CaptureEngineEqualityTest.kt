@@ -254,7 +254,13 @@ class CaptureEngineEqualityTest {
             for (key in (k.record.keys + e.record.keys).toSortedSet()) {
                 val a = k.record[key]
                 val b = e.record[key]
-                if (a != b) differences += if (showValues) "$label #$n ${k.name} $key:\n  kotlin=$a\n  engine=$b" else "$label #$n ${k.name} $key"
+                if (a != b) {
+                    differences += if (showValues) {
+                        "$label #$n ${k.name} $key:\n  kotlin=$a\n  engine=$b"
+                    } else {
+                        "$label #$n ${k.name} $key"
+                    }
+                }
             }
             if (k.switches != e.switches) switches += "$label #$n ${k.name}: kotlin=${k.switches} engine=${e.switches}"
         }

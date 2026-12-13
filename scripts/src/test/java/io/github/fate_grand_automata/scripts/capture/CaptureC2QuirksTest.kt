@@ -160,7 +160,11 @@ class CaptureC2QuirksTest {
         assertEquals(5L, itemChange("5"))
         assertEquals(5L, itemChange("\"5\""))
         val seen = linkedMapOf<String, Long?>()
-        for (form in listOf("\"+5\"", "+5", "\"-5\"", "-5", "\"٥\"", "\"5.0\"", "5.0", "\" 5\"", "\"0x5\"", "\"1e1\"", "1e1", "\"5a\"", "true", "null")) {
+        val forms = listOf(
+            "\"+5\"", "+5", "\"-5\"", "-5", "\"٥\"", "\"5.0\"", "5.0", "\" 5\"", "\"0x5\"", "\"1e1\"", "1e1",
+            "\"5a\"", "true", "null",
+        )
+        for (form in forms) {
             seen[form] = itemChange(form)
         }
         assertEquals(EXPECTED_FORMS, seen.entries.joinToString("; ") { "${it.key}=${it.value}" })
@@ -173,7 +177,8 @@ class CaptureC2QuirksTest {
 
     @Test fun theFollowerFlagIsASupportForTrueInAnyCaseAlsoQuotedAndNotForNumbers() {
         val seen = linkedMapOf<String, Boolean>()
-        for (form in listOf("true", "false", "\"true\"", "\"false\"", "\"True\"", "\"TRUE\"", "1", "\"1\"", "null", "\"\"")) seen[form] = supportFlagIsRead(form)
+        val forms = listOf("true", "false", "\"true\"", "\"false\"", "\"True\"", "\"TRUE\"", "1", "\"1\"", "null", "\"\"")
+        for (form in forms) seen[form] = supportFlagIsRead(form)
         assertEquals(EXPECTED_FLAGS, seen.entries.joinToString("; ") { "${it.key}=${it.value}" })
     }
 
@@ -273,11 +278,13 @@ class CaptureC2QuirksTest {
 
     @Test fun battleGainsTreatsTheFollowerFlagTheTypeAndTheNpcIdAsSupportLikeCapturedBattle() {
         val seen = linkedMapOf<String, Boolean>()
-        for (extra in listOf(
-            ",\"isFollowerSvt\":true", ",\"isFollowerSvt\":false", ",\"isFollowerSvt\":\"true\"", ",\"isFollowerSvt\":\"True\"",
-            ",\"isFollowerSvt\":1", ",\"isFollowerSvt\":\"1\"", ",\"isFollowerSvt\":null", ",\"followerType\":1", ",\"followerType\":0",
+        val extras = listOf(
+            ",\"isFollowerSvt\":true", ",\"isFollowerSvt\":false", ",\"isFollowerSvt\":\"true\"",
+            ",\"isFollowerSvt\":\"True\"", ",\"isFollowerSvt\":1", ",\"isFollowerSvt\":\"1\"",
+            ",\"isFollowerSvt\":null", ",\"followerType\":1", ",\"followerType\":0",
             ",\"npcFollowerSvtId\":5", ",\"npcFollowerSvtId\":0", "",
-        )) seen[extra] = battleGainsBondSkips(extra)
+        )
+        for (extra in extras) seen[extra] = battleGainsBondSkips(extra)
         assertEquals(EXPECTED_BATTLE_GAINS_SUPPORT, seen.entries.joinToString("; ") { "${it.key}=${it.value}" })
     }
 

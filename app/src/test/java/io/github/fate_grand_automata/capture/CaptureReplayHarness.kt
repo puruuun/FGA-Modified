@@ -493,8 +493,8 @@ internal class CaptureReplayHarness(
                 val after = rosterEntry()
                 onRoster!!.invoke(
                     RosterTrace(
-                        step, body, parsed.replacesAccount, rosterId, countBefore, friendsBefore, rosterChanged, friendsFile(),
-                        after?.friendCount, after?.friendUpdatedAt, diagnostic,
+                        step, body, parsed.replacesAccount, rosterId, countBefore, friendsBefore, rosterChanged,
+                        friendsFile(), after?.friendCount, after?.friendUpdatedAt, diagnostic,
                     ),
                 )
             }
@@ -571,7 +571,8 @@ internal class CaptureReplayHarness(
                 ((stored.stateOf(response.id)?.tables?.get("userGame")?.firstOrNull() as? JsonObject)?.get("name") as? JsonPrimitive)?.contentOrNull,
             )
         } catch (t: Throwable) {
-            val reason = if (t is RustCaptureOutOfMemory) CaptureDropReason.OutOfMemory else CaptureDropReason.HandlerFailure
+            val reason =
+                if (t is RustCaptureOutOfMemory) CaptureDropReason.OutOfMemory else CaptureDropReason.HandlerFailure
             extra["dropped"] = JsonPrimitive("$reason ${t.javaClass.simpleName}")
         }
         return stepRecord("response", extra)

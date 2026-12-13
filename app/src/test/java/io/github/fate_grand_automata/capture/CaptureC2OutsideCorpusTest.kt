@@ -291,9 +291,10 @@ internal object OutsideCorpus {
 
     fun sourceCases(): List<JsonElement> {
         val targets = listOf(
-            "$KR/present/receive?x=1", "$KR/shop/buy", "$KR/shop/Verify", "$KR/shopVerify", "$KR/gacha/draw", "$KR/boxGacha/draw",
-            "$KR/card/combine", "$KR/svtCombine/execute", "$KR/svt", "$KR/item/recover", "$KR/item/recover2", "$KR/battle/result",
-            "$KR/eventMission/receive", "$KR/mission/receive", "$KR/login/top", "$KR/", "$JP/present/receive#frag", "$JP/item/use",
+            "$KR/present/receive?x=1", "$KR/shop/buy", "$KR/shop/Verify", "$KR/shopVerify", "$KR/gacha/draw",
+            "$KR/boxGacha/draw", "$KR/card/combine", "$KR/svtCombine/execute", "$KR/svt", "$KR/item/recover",
+            "$KR/item/recover2", "$KR/battle/result", "$KR/eventMission/receive", "$KR/mission/receive",
+            "$KR/login/top", "$KR/", "$JP/present/receive#frag", "$JP/item/use",
             "$JP/Present/receive", "not a url", "$KR/%E3%81%82/x", "$KR//present/receive", "$KR/a b",
         )
         return targets.map { target ->
@@ -307,10 +308,13 @@ internal object OutsideCorpus {
 
     fun gameDayCases(): List<JsonElement> {
         val instants = listOf(
-            Long.MIN_VALUE, Long.MIN_VALUE + 1, Long.MIN_VALUE + 14_400_000 - 1, Long.MIN_VALUE + 14_400_000, Long.MAX_VALUE, Long.MAX_VALUE - 1,
+            Long.MIN_VALUE, Long.MIN_VALUE + 1, Long.MIN_VALUE + 14_400_000 - 1, Long.MIN_VALUE + 14_400_000,
+            Long.MAX_VALUE, Long.MAX_VALUE - 1,
             0, -1, 1, 14_400_000 - 1, 14_400_000, -32_400_000, -18_000_001, -18_000_000,
-            -12_219_292_800_000, -12_219_292_800_001, -12_219_292_800_000 - 86_400_000 * 10, -12_219_292_800_000 - 86_400_000 * 11,
-            -12_219_324_000_000, -12_219_324_000_001, -62_135_596_800_000, -62_135_596_800_001, -62_167_219_200_000, -62_198_755_200_000,
+            -12_219_292_800_000, -12_219_292_800_001, -12_219_292_800_000 - 86_400_000 * 10,
+            -12_219_292_800_000 - 86_400_000 * 11,
+            -12_219_324_000_000, -12_219_324_000_001, -62_135_596_800_000, -62_135_596_800_001,
+            -62_167_219_200_000, -62_198_755_200_000,
             -1_000_000_000_000_000, 1_000_000_000_000_000, -9_000_000_000_000_000, 9_000_000_000_000_000,
             951_782_400_000, 951_868_800_000, 4_107_542_400_000, 253_402_300_799_999, -30_610_224_000_000,
         )

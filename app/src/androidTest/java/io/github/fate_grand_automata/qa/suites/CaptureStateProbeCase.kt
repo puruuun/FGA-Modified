@@ -293,7 +293,8 @@ private fun outsideItems(): String {
 }
 
 private val ENGINE_STAGES = listOf(
-    "parse", "diagnose", "writeDiagnostic", "roster", "load", "writeRoster", "merge", "run", "outside", "effect", "saveState", "retain", CaptureEngine.OTHER,
+    "parse", "diagnose", "writeDiagnostic", "roster", "load", "writeRoster", "merge", "run", "outside", "effect",
+    "saveState", "retain", CaptureEngine.OTHER,
 )
 
 private class ProbeTimer : EngineTimer {

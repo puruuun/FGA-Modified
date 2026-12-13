@@ -102,7 +102,11 @@ class CaptureEngineFastReplyTest {
     }
 
     @Test fun aReplyTheScannerCannotFollowHasNoSpans() {
-        for (bad in listOf(" {}", "{\"a\":1", "{\"a\" 1}", "{\"a\":1,}", "{\"a\":}", "{\"a\":1}x", "{\"a\\u0062\":1}", "{\"a\":\"open}", "{\"a\":[1}", "[1]", "")) {
+        val malformed = listOf(
+            " {}", "{\"a\":1", "{\"a\" 1}", "{\"a\":1,}", "{\"a\":}", "{\"a\":1}x", "{\"a\\u0062\":1}",
+            "{\"a\":\"open}", "{\"a\":[1}", "[1]", "",
+        )
+        for (bad in malformed) {
             assertNull(ReplySpans.of(bad.toByteArray()), bad)
         }
     }
@@ -158,7 +162,10 @@ class CaptureEngineFastReplyTest {
         }
     }
 
-    private fun battleEntry(times: Int) = BattleLogEntry("entry", 1_800_000_000_000L, "config", "reason", "reason", times, null, 0, 0, 0, 0, 0, 0L, 0L, 0, 0.0, 0)
+    private fun battleEntry(times: Int) = BattleLogEntry(
+        "entry", 1_800_000_000_000L, "config", "reason", "reason", times, null,
+        0, 0, 0, 0, 0, 0L, 0L, 0, 0.0, 0,
+    )
 
     private val previousCore = CaptureTracker.core
     private val previousDisk = CaptureTracker.diskRunner
