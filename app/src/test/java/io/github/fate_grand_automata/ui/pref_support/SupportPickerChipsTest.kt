@@ -37,13 +37,13 @@ import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.dialog.FaceChip
-import io.github.fate_grand_automata.ui.dialog.FaceDeleteMarkTag
+import io.github.fate_grand_automata.ui.dialog.FACE_DELETE_MARK_TAG
 import io.github.fate_grand_automata.ui.dialog.FaceThumbnails
 import io.github.fate_grand_automata.ui.dialog.ImageDelete
-import io.github.fate_grand_automata.ui.prefs.DeleteActionTag
-import io.github.fate_grand_automata.ui.prefs.DeleteCloseTag
-import io.github.fate_grand_automata.ui.prefs.DeleteProgressTag
-import io.github.fate_grand_automata.ui.prefs.ResetTicksTag
+import io.github.fate_grand_automata.ui.prefs.DELETE_ACTION_TAG
+import io.github.fate_grand_automata.ui.prefs.DELETE_CLOSE_TAG
+import io.github.fate_grand_automata.ui.prefs.DELETE_PROGRESS_TAG
+import io.github.fate_grand_automata.ui.prefs.RESET_TICKS_TAG
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.util.SupportImageExtractor
 import org.junit.Assert.assertEquals
@@ -137,8 +137,8 @@ class SupportPickerChipsTest {
             FGATheme {
                 fill = MaterialTheme.colorScheme.secondaryContainer.toArgb()
                 Column {
-                    FaceChip(isSelected = true, onClick = {}, modifier = Modifier_tag("on")) { Text("A") }
-                    FaceChip(isSelected = false, onClick = {}, modifier = Modifier_tag("off")) { Text("A") }
+                    FaceChip(isSelected = true, onClick = {}, modifier = modifierTag("on")) { Text("A") }
+                    FaceChip(isSelected = false, onClick = {}, modifier = modifierTag("off")) { Text("A") }
                 }
             }
         }
@@ -159,9 +159,9 @@ class SupportPickerChipsTest {
         val pref = prefsCore("chips627_noface").forBattleConfig("t").support.preferredNoblePhantasms
         compose.setContent { FGATheme { pref.SupportSelectPreference("NPs", mapOf("One" to "One")) } }
         compose.onNodeWithText("NPs").performClick()
-        compose.onAllNodesWithTag(io.github.fate_grand_automata.ui.dialog.FacePlaceholderTag, useUnmergedTree = true).assertCountEquals(0)
-        compose.onAllNodesWithTag(io.github.fate_grand_automata.ui.dialog.FaceThumbnailTag, useUnmergedTree = true).assertCountEquals(0)
-        compose.onAllNodesWithTag(FaceDeleteMarkTag, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag(io.github.fate_grand_automata.ui.dialog.FACE_PLACEHOLDER_TAG, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag(io.github.fate_grand_automata.ui.dialog.FACE_THUMBNAIL_TAG, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag(FACE_DELETE_MARK_TAG, useUnmergedTree = true).assertCountEquals(0)
         chip("One").assertIsOff()
     }
 
@@ -199,15 +199,15 @@ class SupportPickerChipsTest {
         val store = Store(listOf("Alpha", "Beta", "Gamma"), gate = gate)
         open(store, pref)
         longPress("Beta")
-        compose.onNodeWithTag(DeleteActionTag).performClick()
+        compose.onNodeWithTag(DELETE_ACTION_TAG).performClick()
         confirmDelete()
         compose.waitForIdle()
 
-        compose.onAllNodesWithTag(DeleteProgressTag).assertCountEquals(1)
+        compose.onAllNodesWithTag(DELETE_PROGRESS_TAG).assertCountEquals(1)
         chip("Gamma").performClick()
         longPress("Gamma")
         chip("Gamma").performClick()
-        compose.onNodeWithTag(DeleteCloseTag).performClick()
+        compose.onNodeWithTag(DELETE_CLOSE_TAG).performClick()
         Espresso.pressBack()
         compose.waitForIdle()
         compose.onNodeWithText("1 selected").assertExists()
@@ -219,7 +219,7 @@ class SupportPickerChipsTest {
         assertEquals(setOf("Alpha", "Gamma"), store.files)
         assertEquals(setOf("Alpha"), pref.get())
         compose.onNodeWithText("OK").assertExists()
-        compose.onAllNodesWithTag(DeleteProgressTag).assertCountEquals(0)
+        compose.onAllNodesWithTag(DELETE_PROGRESS_TAG).assertCountEquals(0)
     }
 
     // #631
@@ -245,13 +245,13 @@ class SupportPickerChipsTest {
         val store = Store(listOf("Alpha", "Beta", "Gamma"), gate = gate)
         open(store, pref)
         longPress("Beta")
-        compose.onNodeWithTag(DeleteActionTag).performClick()
+        compose.onNodeWithTag(DELETE_ACTION_TAG).performClick()
         confirmDelete()
         compose.waitForIdle()
-        compose.onAllNodesWithTag(DeleteProgressTag).assertCountEquals(1)
+        compose.onAllNodesWithTag(DELETE_PROGRESS_TAG).assertCountEquals(1)
 
         dismissRequest()
-        compose.onAllNodesWithTag(DeleteProgressTag).assertCountEquals(1)
+        compose.onAllNodesWithTag(DELETE_PROGRESS_TAG).assertCountEquals(1)
 
         gate.complete(Unit)
         compose.waitForIdle()
@@ -274,11 +274,11 @@ class SupportPickerChipsTest {
         chip("Delta").performClick()
         chip("Alpha").performClick()
         longPress("Beta")
-        compose.onNodeWithTag(DeleteActionTag).performClick()
+        compose.onNodeWithTag(DELETE_ACTION_TAG).performClick()
         confirmDelete()
         compose.waitForIdle()
         assertEquals(setOf("Alpha"), pref.get())
-        compose.onAllNodesWithTag(DeleteProgressTag).assertCountEquals(1)
+        compose.onAllNodesWithTag(DELETE_PROGRESS_TAG).assertCountEquals(1)
 
         afterWrite.complete(Unit)
         compose.waitForIdle()
@@ -297,7 +297,7 @@ class SupportPickerChipsTest {
         val store = Store(listOf("Alpha", "Beta", "Gamma"), afterWrite = afterWrite)
         open(store, pref)
         longPress("Beta")
-        compose.onNodeWithTag(DeleteActionTag).performClick()
+        compose.onNodeWithTag(DELETE_ACTION_TAG).performClick()
         confirmDelete()
         compose.waitForIdle()
         pref.set(setOf("Alpha", "Gamma"))
@@ -329,7 +329,7 @@ class SupportPickerChipsTest {
         open(Store(listOf("Alpha", "Beta", "Gamma")), pref)
         longPress("Beta")
         compose.onNodeWithText("1 selected").assertExists()
-        compose.onAllNodesWithTag(FaceDeleteMarkTag, useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithTag(FACE_DELETE_MARK_TAG, useUnmergedTree = true).assertCountEquals(1)
         chip("Beta").assertIsOn()
         chip("Gamma").performClick()
         chip("Gamma").assertIsOn()
@@ -339,7 +339,7 @@ class SupportPickerChipsTest {
         assertEquals(setOf("Alpha"), pref.get())
         compose.onNodeWithText("OK").assertDoesNotExist()
         compose.onNodeWithText("CANCEL").assertDoesNotExist()
-        compose.onNodeWithTag(DeleteCloseTag).performClick()
+        compose.onNodeWithTag(DELETE_CLOSE_TAG).performClick()
         chip("Alpha").assertIsOn()
         chip("Beta").assertIsOff()
         chip("Gamma").assertIsOff()
@@ -364,9 +364,9 @@ class SupportPickerChipsTest {
         val store = Store(listOf("Alpha", "Beta"))
         open(store, pref)
         longPress("Beta")
-        compose.onNodeWithTag(DeleteCloseTag).performClick()
+        compose.onNodeWithTag(DELETE_CLOSE_TAG).performClick()
         compose.onNodeWithText("OK").assertExists()
-        compose.onAllNodesWithTag(FaceDeleteMarkTag, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag(FACE_DELETE_MARK_TAG, useUnmergedTree = true).assertCountEquals(0)
         assertEquals(0, store.deleteCalls)
         assertEquals(setOf("Alpha", "Beta"), store.files)
         assertEquals(setOf("Alpha"), pref.get())
@@ -397,7 +397,7 @@ class SupportPickerChipsTest {
         chip("Delta").performClick()
         longPress("Beta")
         chip("Gamma").performClick()
-        compose.onNodeWithTag(DeleteActionTag).performClick()
+        compose.onNodeWithTag(DELETE_ACTION_TAG).performClick()
 
         compose.onNodeWithText("Are you sure you want to delete 2 image(s)?").assertExists()
         assertEquals(0, store.deleteCalls)
@@ -421,7 +421,7 @@ class SupportPickerChipsTest {
         val store = Store(listOf("Alpha", "Beta"))
         open(store, pref)
         longPress("Beta")
-        compose.onNodeWithTag(DeleteActionTag).performClick()
+        compose.onNodeWithTag(DELETE_ACTION_TAG).performClick()
         compose.onNodeWithText("CANCEL").performClick()
         assertEquals(0, store.deleteCalls)
         assertEquals(setOf("Alpha", "Beta"), store.files)
@@ -436,7 +436,7 @@ class SupportPickerChipsTest {
         open(store, pref)
         longPress("Beta")
         chip("Gamma").performClick()
-        compose.onNodeWithTag(DeleteActionTag).performClick()
+        compose.onNodeWithTag(DELETE_ACTION_TAG).performClick()
         confirmDelete()
         compose.waitForIdle()
 
@@ -463,7 +463,7 @@ class SupportPickerChipsTest {
         chip("Alpha").performClick()
         assertEquals(context.getString(R.string.support_picker_builtin_locked), toastText())
         compose.onNodeWithText("1 selected").assertExists()
-        compose.onNodeWithTag(DeleteActionTag).performClick()
+        compose.onNodeWithTag(DELETE_ACTION_TAG).performClick()
         compose.onNodeWithText("Are you sure you want to delete 1 image(s)?").assertExists()
     }
 
@@ -493,7 +493,7 @@ class SupportPickerChipsTest {
         pref.set(setOf("Alpha", "Beta"))
         open(Store(listOf("Alpha", "Beta", "Gamma")), pref)
         chip("Gamma").performClick()
-        compose.onNodeWithTag(ResetTicksTag).assertIsEnabled().performClick()
+        compose.onNodeWithTag(RESET_TICKS_TAG).assertIsEnabled().performClick()
         chip("Alpha").assertIsOff()
         chip("Beta").assertIsOff()
         chip("Gamma").assertIsOff()
@@ -507,7 +507,7 @@ class SupportPickerChipsTest {
         val pref = prefsCore("chips933_cancel").forBattleConfig("t").support.preferredServants
         pref.set(setOf("Alpha", "Beta"))
         open(Store(listOf("Alpha", "Beta")), pref)
-        compose.onNodeWithTag(ResetTicksTag).performClick()
+        compose.onNodeWithTag(RESET_TICKS_TAG).performClick()
         chip("Alpha").assertIsOff()
         compose.onNodeWithText("CANCEL").performClick()
         assertEquals(setOf("Alpha", "Beta"), pref.get())
@@ -518,11 +518,11 @@ class SupportPickerChipsTest {
     fun `reset is disabled with nothing ticked and enabled again after a tick`() {
         val pref = prefsCore("chips933_disabled").forBattleConfig("t").support.preferredServants
         open(Store(listOf("Alpha", "Beta")), pref)
-        compose.onNodeWithTag(ResetTicksTag).assertIsNotEnabled()
+        compose.onNodeWithTag(RESET_TICKS_TAG).assertIsNotEnabled()
         chip("Beta").performClick()
-        compose.onNodeWithTag(ResetTicksTag).assertIsEnabled()
-        compose.onNodeWithTag(ResetTicksTag).performClick()
-        compose.onNodeWithTag(ResetTicksTag).assertIsNotEnabled()
+        compose.onNodeWithTag(RESET_TICKS_TAG).assertIsEnabled()
+        compose.onNodeWithTag(RESET_TICKS_TAG).performClick()
+        compose.onNodeWithTag(RESET_TICKS_TAG).assertIsNotEnabled()
     }
 
     @Test
@@ -530,12 +530,12 @@ class SupportPickerChipsTest {
         val pref = prefsCore("chips933_delete").forBattleConfig("t").support.preferredServants
         pref.set(setOf("Alpha"))
         open(Store(listOf("Alpha", "Beta")), pref)
-        compose.onAllNodesWithTag(ResetTicksTag).assertCountEquals(1)
+        compose.onAllNodesWithTag(RESET_TICKS_TAG).assertCountEquals(1)
         longPress("Beta")
         compose.onNodeWithText("1 selected").assertExists()
-        compose.onAllNodesWithTag(ResetTicksTag).assertCountEquals(0)
-        compose.onNodeWithTag(DeleteCloseTag).performClick()
-        compose.onAllNodesWithTag(ResetTicksTag).assertCountEquals(1)
+        compose.onAllNodesWithTag(RESET_TICKS_TAG).assertCountEquals(0)
+        compose.onNodeWithTag(DELETE_CLOSE_TAG).performClick()
+        compose.onAllNodesWithTag(RESET_TICKS_TAG).assertCountEquals(1)
         chip("Alpha").assertIsOn()
     }
 
@@ -546,11 +546,11 @@ class SupportPickerChipsTest {
         compose.setContent { FGATheme { pref.SupportSelectPreference("NPs", mapOf("One" to "One", "Two" to "Two")) } }
         compose.onNodeWithText("NPs").performClick()
         chip("One").assertIsOn()
-        compose.onNodeWithTag(ResetTicksTag).assertIsEnabled().performClick()
+        compose.onNodeWithTag(RESET_TICKS_TAG).assertIsEnabled().performClick()
         chip("One").assertIsOff()
         compose.onNodeWithText("OK").performClick()
         assertEquals(emptySet<String>(), pref.get())
     }
 
-    private fun Modifier_tag(tag: String) = androidx.compose.ui.Modifier.testTag(tag)
+    private fun modifierTag(tag: String) = androidx.compose.ui.Modifier.testTag(tag)
 }

@@ -77,7 +77,7 @@ internal fun SupportListFilterHeader(config: SupportPrefsCore, ui: SupportListFi
         Preference(
             title = stringResource(R.string.support_list_filter),
             summary = stringResource(ui.summary),
-            modifier = Modifier.testTag(SupportListFilterHeaderTag),
+            modifier = Modifier.testTag(SUPPORT_LIST_FILTER_HEADER_TAG),
         )
         val notice = if (!captureAvailable) stringResource(R.string.support_list_filter_capture_off)
         else supportFilterStopReason(build)
@@ -88,7 +88,7 @@ internal fun SupportListFilterHeader(config: SupportPrefsCore, ui: SupportListFi
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier
                     .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .testTag(SupportListFilterNoticeTag),
+                    .testTag(SUPPORT_LIST_FILTER_NOTICE_TAG),
             )
         }
         ui.extra()
@@ -140,7 +140,7 @@ internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames
         summary = if (count == 0) stringResource(R.string.support_list_filter_ascension_any)
         else stringResource(R.string.support_list_filter_ascension_set, count),
         onClick = { open = true },
-        modifier = Modifier.testTag(DisplayedAscensionTag),
+        modifier = Modifier.testTag(DISPLAYED_ASCENSION_TAG),
     )
     if (!open) return
     AlertDialog(
@@ -176,7 +176,7 @@ internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames
                                     stored = if (!selected) stored + entry else if (folded) stored - entry - legacy else stored - entry
                                 },
                                 label = { Text(ascensionLabel(token)) },
-                                modifier = Modifier.testTag("$DisplayedAscensionChipTag$token:$servant"),
+                                modifier = Modifier.testTag("$DISPLAYED_ASCENSION_CHIP_TAG$token:$servant"),
                             )
                         }
                     }
@@ -186,7 +186,7 @@ internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames
     )
 }
 
-internal const val SupportListFilterHeaderTag = "supportListFilter:header"
-internal const val SupportListFilterNoticeTag = "supportListFilter:notice"
-internal const val DisplayedAscensionTag = "supportListFilter:ascension"
-internal const val DisplayedAscensionChipTag = "supportListFilter:ascension:"
+internal const val SUPPORT_LIST_FILTER_HEADER_TAG = "supportListFilter:header"
+internal const val SUPPORT_LIST_FILTER_NOTICE_TAG = "supportListFilter:notice"
+internal const val DISPLAYED_ASCENSION_TAG = "supportListFilter:ascension"
+internal const val DISPLAYED_ASCENSION_CHIP_TAG = "supportListFilter:ascension:"

@@ -24,20 +24,20 @@ import io.github.fate_grand_automata.capture.GameNameMap
 @Composable
 internal fun DashboardFormationsSection(data: DashboardData, names: GameNameMap) {
     if (data.parties.isNotEmpty()) {
-        DashboardBlock(DashboardBlockId.Parties, stringResource(R.string.dashboard_formation_parties)) {
+        DashboardBlock(DashboardBlockId.PARTIES, stringResource(R.string.dashboard_formation_parties)) {
             PartyFormation(data.parties, names)
         }
     }
-    DashboardBlock(DashboardBlockId.SupportFormation, stringResource(R.string.dashboard_formation_support)) {
+    DashboardBlock(DashboardBlockId.SUPPORT_FORMATION, stringResource(R.string.dashboard_formation_support)) {
         SupportFormation(data.formations, names)
     }
     if (data.formations?.grand?.isNotEmpty() == true) {
-        DashboardBlock(DashboardBlockId.GrandFormation, stringResource(R.string.dashboard_formation_grand)) {
+        DashboardBlock(DashboardBlockId.GRAND_FORMATION, stringResource(R.string.dashboard_formation_grand)) {
             GrandFormation(data.formations.grand, names)
         }
     }
     if (!data.equips.isNullOrEmpty()) {
-        DashboardBlock(DashboardBlockId.MysticCodes, stringResource(R.string.dashboard_mystics)) {
+        DashboardBlock(DashboardBlockId.MYSTIC_CODES, stringResource(R.string.dashboard_mystics)) {
             MysticCodes(data.equips, names)
         }
     }

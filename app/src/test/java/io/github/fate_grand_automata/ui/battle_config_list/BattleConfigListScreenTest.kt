@@ -161,7 +161,7 @@ class BattleConfigListScreenTest {
         }
         composeRule.waitForIdle()
 
-        val gridBounds = composeRule.onNodeWithTag(ConfigGridTag).getBoundsInRoot()
+        val gridBounds = composeRule.onNodeWithTag(CONFIG_GRID_TAG).getBoundsInRoot()
         val leftCard = composeRule.onNodeWithText("Alpha").onParent().getBoundsInRoot()
         val rightCard = composeRule.onNodeWithText("Beta").onParent().getBoundsInRoot()
 
@@ -192,10 +192,10 @@ class BattleConfigListScreenTest {
         }
         composeRule.waitForIdle()
 
-        val gridBounds = composeRule.onNodeWithTag(ConfigGridTag).getBoundsInRoot()
-        val jpHeader = composeRule.onNodeWithTag("${ServerHeaderTagPrefix}${GameServer.Jp.Original.serialize()}")
+        val gridBounds = composeRule.onNodeWithTag(CONFIG_GRID_TAG).getBoundsInRoot()
+        val jpHeader = composeRule.onNodeWithTag("${SERVER_HEADER_TAG_PREFIX}${GameServer.Jp.Original.serialize()}")
             .getBoundsInRoot()
-        val boxBounds = composeRule.onNodeWithTag("${FolderBoxTagPrefix}f1").getBoundsInRoot()
+        val boxBounds = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}f1").getBoundsInRoot()
         val folderBounds = composeRule.onNodeWithText("F1").getBoundsInRoot()
         val jpItemBounds = composeRule.onNodeWithText("JpUnfiled").getBoundsInRoot()
 
@@ -205,7 +205,7 @@ class BattleConfigListScreenTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val jpLabel = context.getString(R.string.game_server_jp)
         val headerTextBounds = composeRule
-            .onNodeWithTag("${ServerHeaderTagPrefix}${GameServer.Jp.Original.serialize()}")
+            .onNodeWithTag("${SERVER_HEADER_TAG_PREFIX}${GameServer.Jp.Original.serialize()}")
             .onChildren()
             .filterToOne(hasText(jpLabel))
             .getBoundsInRoot()
@@ -242,10 +242,10 @@ class BattleConfigListScreenTest {
         }
         composeRule.waitForIdle()
 
-        val gridBounds = composeRule.onNodeWithTag(ConfigGridTag).getBoundsInRoot()
-        val jpHeader = composeRule.onNodeWithTag("${ServerHeaderTagPrefix}${GameServer.Jp.Original.serialize()}")
+        val gridBounds = composeRule.onNodeWithTag(CONFIG_GRID_TAG).getBoundsInRoot()
+        val jpHeader = composeRule.onNodeWithTag("${SERVER_HEADER_TAG_PREFIX}${GameServer.Jp.Original.serialize()}")
             .getBoundsInRoot()
-        val boxBounds = composeRule.onNodeWithTag("${FolderBoxTagPrefix}f1").getBoundsInRoot()
+        val boxBounds = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}f1").getBoundsInRoot()
         val folderBounds = composeRule.onNodeWithText("F1").getBoundsInRoot()
 
         assertDpClose(jpHeader.left, gridBounds.left)
@@ -279,7 +279,7 @@ class BattleConfigListScreenTest {
         }
         composeRule.waitForIdle()
 
-        val boxBounds = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer").getBoundsInRoot()
+        val boxBounds = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}lancer").getBoundsInRoot()
         val b1 = composeRule.onNodeWithText("FirstInFolder").onParent().getBoundsInRoot()
         val b2 = composeRule.onNodeWithText("SecondInFolder").onParent().getBoundsInRoot()
         val b3 = composeRule.onNodeWithText("ThirdInFolder").onParent().getBoundsInRoot()
@@ -318,7 +318,7 @@ class BattleConfigListScreenTest {
         }
         composeRule.waitForIdle()
 
-        val boxBounds = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer").getBoundsInRoot()
+        val boxBounds = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}lancer").getBoundsInRoot()
         val folderItem = composeRule.onNodeWithText("FirstInFolder").onParent().getBoundsInRoot()
         val unfiledItem = composeRule.onNodeWithText("UnfiledItem").onParent().getBoundsInRoot()
 
@@ -418,12 +418,12 @@ class BattleConfigListScreenTest {
         }
         composeRule.waitForIdle()
 
-        val gridNode = composeRule.onNodeWithTag(ConfigGridTag)
+        val gridNode = composeRule.onNodeWithTag(CONFIG_GRID_TAG)
         val gridTop = gridNode.getBoundsInRoot().top
         gridNode.performScrollToIndex(12)
         composeRule.waitForIdle()
 
-        val jpHeaderNode = composeRule.onNodeWithTag("${ServerHeaderTagPrefix}${GameServer.Jp.Original.serialize()}")
+        val jpHeaderNode = composeRule.onNodeWithTag("${SERVER_HEADER_TAG_PREFIX}${GameServer.Jp.Original.serialize()}")
         jpHeaderNode.assertIsDisplayed()
         val headerBounds = jpHeaderNode.getBoundsInRoot()
         assertThat(headerBounds.top).isLessThan(gridTop + 20.dp)
@@ -454,20 +454,20 @@ class BattleConfigListScreenTest {
         }
         composeRule.waitForIdle()
 
-        val boxNode = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer")
+        val boxNode = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}lancer")
         boxNode.assertIsDisplayed()
         boxNode.onChildren().assertCountEquals(4)
         listOf("Alpha", "Beta", "Gamma").forEach { name ->
             boxNode.onChildren().filterToOne(hasAnyDescendant(hasText(name))).assertIsDisplayed()
             composeRule.onNode(
-                hasText(name) and hasAnyAncestor(hasTestTag("${FolderBoxTagPrefix}lancer")),
+                hasText(name) and hasAnyAncestor(hasTestTag("${FOLDER_BOX_TAG_PREFIX}lancer")),
             ).assertIsDisplayed()
         }
 
         val boxBounds = boxNode.getBoundsInRoot()
         listOf("SoloOne", "SoloTwo").forEach { name ->
             composeRule.onNode(
-                hasText(name) and hasAnyAncestor(hasTestTag("${FolderBoxTagPrefix}lancer")),
+                hasText(name) and hasAnyAncestor(hasTestTag("${FOLDER_BOX_TAG_PREFIX}lancer")),
             ).assertDoesNotExist()
             val unfiledBounds = composeRule.onNodeWithText(name).onParent().getBoundsInRoot()
             assertThat(unfiledBounds.top).isGreaterThan(boxBounds.bottom)
@@ -495,7 +495,7 @@ class BattleConfigListScreenTest {
         }
         composeRule.waitForIdle()
 
-        val boxNode = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer")
+        val boxNode = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}lancer")
         boxNode.assertIsDisplayed()
         boxNode.onChildren().assertCountEquals(1)
         composeRule.onNodeWithText("Alpha").assertDoesNotExist()
@@ -585,7 +585,7 @@ class BattleConfigListScreenTest {
         }
         composeRule.waitForIdle()
 
-        val boxBounds = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer").getBoundsInRoot()
+        val boxBounds = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}lancer").getBoundsInRoot()
         val b1 = composeRule.onNodeWithText("Alpha").onParent().getBoundsInRoot()
         val b2 = composeRule.onNodeWithText("Beta").onParent().getBoundsInRoot()
         val b3 = composeRule.onNodeWithText("Gamma").onParent().getBoundsInRoot()
@@ -596,7 +596,7 @@ class BattleConfigListScreenTest {
         assertDpClose(b3.top - b1.bottom, 10.dp)
         assertDpClose(b3.width, b1.width)
         assertDpClose(u1.top - boxBounds.bottom, 10.dp)
-        composeRule.onNodeWithTag(ConfigGridTag).onChildren().assertCountEquals(2)
+        composeRule.onNodeWithTag(CONFIG_GRID_TAG).onChildren().assertCountEquals(2)
     }
 
     @Test
@@ -623,7 +623,7 @@ class BattleConfigListScreenTest {
         }
         composeRule.waitForIdle()
 
-        val boxBounds = composeRule.onNodeWithTag("${FolderBoxTagPrefix}lancer").getBoundsInRoot()
+        val boxBounds = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}lancer").getBoundsInRoot()
         val b1 = composeRule.onNodeWithText("Alpha").onParent().getBoundsInRoot()
         val b2 = composeRule.onNodeWithText("Beta").onParent().getBoundsInRoot()
         val b3 = composeRule.onNodeWithText("Gamma").onParent().getBoundsInRoot()
@@ -634,6 +634,6 @@ class BattleConfigListScreenTest {
         assertDpClose(b2.top - b1.bottom, 10.dp)
         assertDpClose(b3.top - b2.bottom, 10.dp)
         assertDpClose(u1.top - boxBounds.bottom, 10.dp)
-        composeRule.onNodeWithTag(ConfigGridTag).onChildren().assertCountEquals(2)
+        composeRule.onNodeWithTag(CONFIG_GRID_TAG).onChildren().assertCountEquals(2)
     }
 }

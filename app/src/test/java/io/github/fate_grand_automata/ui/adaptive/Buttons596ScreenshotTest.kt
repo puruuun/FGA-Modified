@@ -26,7 +26,7 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.ui.FGATheme
-import io.github.fate_grand_automata.ui.ScreenshotDir
+import io.github.fate_grand_automata.ui.SCREENSHOT_DIR
 import io.github.fate_grand_automata.ui.battle_config_item.PartySelectionDialogContent
 import io.github.fate_grand_automata.ui.battle_config_item.RaidDelay
 import io.github.fate_grand_automata.ui.battle_config_item.SupportGroup
@@ -86,7 +86,7 @@ class Buttons596ScreenshotTest(private val dark: Boolean) {
         composeRule.mainClock.advanceTimeBy(500)
         composeRule.waitForIdle()
         composeRule.onAllNodes(isDialog()).onLast()
-            .captureRoboImage("$ScreenshotDir/buttons596/${name}_360dp_ko${if (dark) "_dark" else ""}.png")
+            .captureRoboImage("$SCREENSHOT_DIR/buttons596/${name}_360dp_ko${if (dark) "_dark" else ""}.png")
     }
 
     private fun serverConfigs(): List<BattleConfigCore> = listOf(
@@ -242,7 +242,7 @@ class Buttons596ScreenshotTest(private val dark: Boolean) {
         composeRule.mainClock.advanceTimeBy(500)
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
-            "$ScreenshotDir/buttons596/Launcher_800x480dp_ko${if (dark) "_dark" else ""}.png",
+            "$SCREENSHOT_DIR/buttons596/Launcher_800x480dp_ko${if (dark) "_dark" else ""}.png",
         )
     }
 

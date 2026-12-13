@@ -46,9 +46,9 @@ import io.github.fate_grand_automata.scripts.enums.MaterialEnum
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.ui.battle_config_item.Materials
 import io.github.fate_grand_automata.ui.battle_config_item.SupportClassPicker
-import io.github.fate_grand_automata.ui.battle_config_item.SupportClassTagPrefix
-import io.github.fate_grand_automata.ui.dialog.FacePlaceholderTag
-import io.github.fate_grand_automata.ui.dialog.FaceThumbnailTag
+import io.github.fate_grand_automata.ui.battle_config_item.SUPPORT_CLASS_TAG_PREFIX
+import io.github.fate_grand_automata.ui.dialog.FACE_PLACEHOLDER_TAG
+import io.github.fate_grand_automata.ui.dialog.FACE_THUMBNAIL_TAG
 import io.github.fate_grand_automata.ui.dialog.FaceThumbnails
 import io.github.fate_grand_automata.ui.main.MainBuildStatusRow
 import io.github.fate_grand_automata.ui.pref_support.PreferredSupport
@@ -144,7 +144,7 @@ class SmallUi613Test {
         compose.setContent { FGATheme { SupportClassPicker(selected = SupportClass.Saber, onSelectedChange = {}) } }
         val classes = SupportClass.entries.drop(1)
         val widths = classes.map { cls ->
-            val box = compose.onNodeWithTag("$SupportClassTagPrefix${cls.name}")
+            val box = compose.onNodeWithTag("$SUPPORT_CLASS_TAG_PREFIX${cls.name}")
             val bounds = box.fetchSemanticsNode().boundsInRoot
             val density = box.fetchSemanticsNode().layoutInfo.density.density
             assertTrue("touch height ${bounds.height / density}", bounds.height / density >= 47.5f)
@@ -166,7 +166,7 @@ class SmallUi613Test {
         compose.setContent {
             FGATheme { SupportClassPicker(selected = selected, onSelectedChange = { selected = it }) }
         }
-        compose.onNodeWithTag("${SupportClassTagPrefix}Archer").performClick()
+        compose.onNodeWithTag("${SUPPORT_CLASS_TAG_PREFIX}Archer").performClick()
         assertEquals(SupportClass.Archer, selected)
     }
 
@@ -259,14 +259,14 @@ class SmallUi613Test {
         compose.onNodeWithText("Servants").performClick()
         try {
             compose.waitUntil(5_000) {
-                compose.onAllNodesWithTag(FaceThumbnailTag, useUnmergedTree = true).fetchSemanticsNodes().size ==
+                compose.onAllNodesWithTag(FACE_THUMBNAIL_TAG, useUnmergedTree = true).fetchSemanticsNodes().size ==
                     2
             }
         } catch (e: Throwable) {
             throw AssertionError(compose.onNode(isDialog()).printToString(), e)
         }
-        compose.onAllNodesWithTag(FaceThumbnailTag, useUnmergedTree = true).assertCountEquals(2)
-        compose.onAllNodesWithTag(FacePlaceholderTag, useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithTag(FACE_THUMBNAIL_TAG, useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithTag(FACE_PLACEHOLDER_TAG, useUnmergedTree = true).assertCountEquals(1)
 
         val alpha = compose.onNode(hasText("Alpha") and isToggleable() and hasAnyAncestor(isDialog()))
         val beta = compose.onNode(hasText("Beta") and isToggleable() and hasAnyAncestor(isDialog()))
@@ -292,7 +292,7 @@ class SmallUi613Test {
         compose.setContent { FGATheme { pref.SupportSelectPreference("Servants", entries, thumbnails = faces) } }
         compose.onNodeWithText("Servants").performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithTag(FaceThumbnailTag, useUnmergedTree = true).fetchSemanticsNodes().size ==
+            compose.onAllNodesWithTag(FACE_THUMBNAIL_TAG, useUnmergedTree = true).fetchSemanticsNodes().size ==
                 2
         }
         compose.onNode(hasText("알파") and isToggleable() and hasAnyAncestor(isDialog())).assertIsOn()
@@ -307,8 +307,8 @@ class SmallUi613Test {
         pref.set(setOf("One"))
         compose.setContent { FGATheme { pref.SupportSelectPreference("NPs", mapOf("One" to "One", "Two" to "Two")) } }
         compose.onNodeWithText("NPs").performClick()
-        compose.onAllNodesWithTag(FacePlaceholderTag, useUnmergedTree = true).assertCountEquals(0)
-        compose.onAllNodesWithTag(FaceThumbnailTag, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag(FACE_PLACEHOLDER_TAG, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag(FACE_THUMBNAIL_TAG, useUnmergedTree = true).assertCountEquals(0)
         compose.onNode(hasText("Two") and isToggleable()).performClick()
         compose.onNodeWithText("CANCEL").performClick()
         assertEquals(setOf("One"), pref.get())

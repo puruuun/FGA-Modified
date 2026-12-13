@@ -32,7 +32,7 @@ class SkillMakerEnemyTargetScreenshotTest(
     val rules = screenshotRules(composeRule)
 
     private fun screen(name: String, selected: String) = composeRule.shoot(
-        folder = Folder,
+        folder = FOLDER,
         name = name,
         widthDp = widthDp,
         heightDp = heightDp,
@@ -55,10 +55,10 @@ class SkillMakerEnemyTargetScreenshotTest(
 
     @Test
     fun mainTopRow() = composeRule.shoot(
-        folder = Folder,
+        folder = FOLDER,
         name = "main_top_row",
         widthDp = widthDp,
-        heightDp = TopRowHeightDp,
+        heightDp = TOP_ROW_HEIGHT_DP,
         dark = dark,
         locale = locale
     ) {
@@ -77,8 +77,8 @@ class SkillMakerEnemyTargetScreenshotTest(
     }
 
     companion object {
-        private const val Folder = "skill_maker"
-        private const val TopRowHeightDp = 96
+        private const val FOLDER = "skill_maker"
+        private const val TOP_ROW_HEIGHT_DP = 96
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}x{1} dark={2} locale={3}")

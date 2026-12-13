@@ -10,11 +10,11 @@ class ServantCardPriorityPerWave private constructor(
     fun atWave(wave: Int) = perEntry[wave.coerceIn(perEntry.indices)]
 
     override fun toString() =
-        perEntry.joinToString(entrySeparator) { it.joinToString(separator) }
+        perEntry.joinToString(ENTRY_SEPARATOR) { it.joinToString(SEPARATOR) }
 
     companion object {
-        private const val entrySeparator = "\n"
-        private const val separator = ","
+        private const val ENTRY_SEPARATOR = "\n"
+        private const val SEPARATOR = ","
 
         val default get() = from(listOf(ServantCardKey.all))
 
@@ -30,8 +30,8 @@ class ServantCardPriorityPerWave private constructor(
         fun of(text: String): ServantCardPriorityPerWave =
             if (text.isBlank()) default
             else from(
-                text.split(entrySeparator).map { line ->
-                    line.split(separator).map {
+                text.split(ENTRY_SEPARATOR).map { line ->
+                    line.split(SEPARATOR).map {
                         ServantCardKey.parse(it) ?: throw IllegalArgumentException("Invalid card '$it'")
                     }
                 }

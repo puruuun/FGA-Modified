@@ -45,11 +45,11 @@ import kotlin.test.Test
 
 // #654
 class ChainPriorityForkTest {
-    private val A = CommandCard.Face.A
-    private val B = CommandCard.Face.B
-    private val C = CommandCard.Face.C
-    private val D = CommandCard.Face.D
-    private val E = CommandCard.Face.E
+    private val faceA = CommandCard.Face.A
+    private val faceB = CommandCard.Face.B
+    private val faceC = CommandCard.Face.C
+    private val faceD = CommandCard.Face.D
+    private val faceE = CommandCard.Face.E
 
     private fun card(face: CommandCard.Face, position: Int, type: CardTypeEnum) = ParsedCard(
         card = face,
@@ -154,26 +154,26 @@ class ChainPriorityForkTest {
     }
 
     private val example1 = listOf(
-        card(A, 1, CardTypeEnum.Arts),
-        card(B, 1, CardTypeEnum.Buster),
-        card(C, 2, CardTypeEnum.Buster),
-        card(D, 3, CardTypeEnum.Buster),
-        card(E, 3, CardTypeEnum.Quick)
+        card(faceA, 1, CardTypeEnum.Arts),
+        card(faceB, 1, CardTypeEnum.Buster),
+        card(faceC, 2, CardTypeEnum.Buster),
+        card(faceD, 3, CardTypeEnum.Buster),
+        card(faceE, 3, CardTypeEnum.Quick)
     )
 
     @Test
     fun `example 1 without NP`() {
-        assertThat(Harness(configOf(profile(chain = listOf(false)))).click(example1)).containsExactly(A, B, C)
-        assertThat(Harness(configOf(profile())).click(example1)).containsExactly(A, B, E)
-        assertThat(Harness(configOf(profile(order = "Buster,Mighty,Arts,Quick"))).click(example1)).containsExactly(B, C, D)
+        assertThat(Harness(configOf(profile(chain = listOf(false)))).click(example1)).containsExactly(faceA, faceB, faceC)
+        assertThat(Harness(configOf(profile())).click(example1)).containsExactly(faceA, faceB, faceE)
+        assertThat(Harness(configOf(profile(order = "Buster,Mighty,Arts,Quick"))).click(example1)).containsExactly(faceB, faceC, faceD)
     }
 
     private val example2 = listOf(
-        card(A, 1, CardTypeEnum.Buster),
-        card(B, 1, CardTypeEnum.Arts),
-        card(C, 2, CardTypeEnum.Buster),
-        card(D, 2, CardTypeEnum.Quick),
-        card(E, 3, CardTypeEnum.Arts)
+        card(faceA, 1, CardTypeEnum.Buster),
+        card(faceB, 1, CardTypeEnum.Arts),
+        card(faceC, 2, CardTypeEnum.Buster),
+        card(faceD, 2, CardTypeEnum.Quick),
+        card(faceE, 3, CardTypeEnum.Arts)
     )
     private val np1 = NPUsage(setOf(CommandCard.NP.A), 0)
     private val busterNp = mapOf<TeamSlot, CardTypeEnum>(TeamSlot.A to CardTypeEnum.Buster)
@@ -181,13 +181,13 @@ class ChainPriorityForkTest {
     @Test
     fun `example 2 with a Buster NP`() {
         val off = Harness(configOf(profile(chain = listOf(false))), busterNp).click(example2, np1)
-        assertThat(off.take(3)).containsExactly(CommandCard.NP.A, B, E)
+        assertThat(off.take(3)).containsExactly(CommandCard.NP.A, faceB, faceE)
 
         val on = Harness(configOf(profile()), busterNp).click(example2, np1)
-        assertThat(on.take(3)).containsExactly(CommandCard.NP.A, B, D)
+        assertThat(on.take(3)).containsExactly(CommandCard.NP.A, faceB, faceD)
 
         val withNp = Harness(configOf(profile(brave = BraveChainEnum.WithNP)), busterNp).click(example2, np1)
-        assertThat(withNp.take(3)).containsExactly(CommandCard.NP.A, B, A)
+        assertThat(withNp.take(3)).containsExactly(CommandCard.NP.A, faceB, faceA)
     }
 
     @Test
@@ -210,17 +210,17 @@ class ChainPriorityForkTest {
     fun `chain priority applies per wave entry`() {
         val harness = Harness(configOf(profile(chain = listOf(false, true))))
 
-        assertThat(harness.click(example1, stage = 0)).containsExactly(A, B, C)
-        assertThat(harness.click(example1, stage = 1)).containsExactly(A, B, E)
-        assertThat(harness.click(example1, stage = 2)).containsExactly(A, B, E)
+        assertThat(harness.click(example1, stage = 0)).containsExactly(faceA, faceB, faceC)
+        assertThat(harness.click(example1, stage = 1)).containsExactly(faceA, faceB, faceE)
+        assertThat(harness.click(example1, stage = 2)).containsExactly(faceA, faceB, faceE)
     }
 
     @Test
     fun `chain priority applies per turn entry`() {
         val harness = Harness(configOf(profile(chain = listOf(true, false), split = CardPrioritySplit.Turn)))
 
-        assertThat(harness.click(example1, stage = 1, totalTurn = 0)).containsExactly(A, B, E)
-        assertThat(harness.click(example1, stage = 0, totalTurn = 1)).containsExactly(A, B, C)
+        assertThat(harness.click(example1, stage = 1, totalTurn = 0)).containsExactly(faceA, faceB, faceE)
+        assertThat(harness.click(example1, stage = 0, totalTurn = 1)).containsExactly(faceA, faceB, faceC)
     }
 
     @Test
@@ -232,17 +232,17 @@ class ChainPriorityForkTest {
         assertThat(withChain.click(example1, stage = 0)).isEqualTo(withoutChain.click(example1, stage = 0))
         assertThat(withChain.lastDecision.chain).isNull()
         verify(exactly = 0) { withChain.tracker.getNpCardType(any()) }
-        assertThat(withChain.click(example1, stage = 1)).containsExactly(A, B, E)
+        assertThat(withChain.click(example1, stage = 1)).containsExactly(faceA, faceB, faceE)
     }
 
     @Test
     fun `a direct cards turn ignores chain priority, also in its fallback places`() {
         val hand = listOf(
-            card(A, 1, CardTypeEnum.Quick),
-            card(B, 2, CardTypeEnum.Buster),
-            card(C, 3, CardTypeEnum.Quick),
-            card(D, 3, CardTypeEnum.Arts),
-            card(E, 1, CardTypeEnum.Quick)
+            card(faceA, 1, CardTypeEnum.Quick),
+            card(faceB, 2, CardTypeEnum.Buster),
+            card(faceC, 3, CardTypeEnum.Quick),
+            card(faceD, 3, CardTypeEnum.Arts),
+            card(faceE, 1, CardTypeEnum.Quick)
         )
         for (code in listOf("b4a", "?b4a", "?qq5", "?aaa")) {
             val sequence = DirectCardSequence.parse(code)
@@ -261,7 +261,7 @@ class ChainPriorityForkTest {
     fun `a stored chain priority on is ignored while the feature is hidden`() {
         val harness = Harness(configOf(profile()), chainShown = false)
 
-        assertThat(harness.click(example1)).containsExactly(A, B, C)
+        assertThat(harness.click(example1)).containsExactly(faceA, faceB, faceC)
         assertThat(harness.lastDecision.chain).isNull()
     }
 
@@ -273,17 +273,17 @@ class ChainPriorityForkTest {
     @Test
     fun `spam NPs join the chain plan only when their portrait is detected`() {
         val hand = listOf(
-            card(A, 1, CardTypeEnum.Quick),
-            card(B, 2, CardTypeEnum.Quick),
-            card(C, 1, CardTypeEnum.Arts),
-            card(D, 2, CardTypeEnum.Buster),
-            card(E, 1, CardTypeEnum.Arts)
+            card(faceA, 1, CardTypeEnum.Quick),
+            card(faceB, 2, CardTypeEnum.Quick),
+            card(faceC, 1, CardTypeEnum.Arts),
+            card(faceD, 2, CardTypeEnum.Buster),
+            card(faceE, 1, CardTypeEnum.Arts)
         )
         val types = mapOf<TeamSlot, CardTypeEnum>(TeamSlot.C to CardTypeEnum.Quick)
         val config = configOf(profile(order = "Quick,Mighty"), spamSlot3 = true)
 
         val detected = Harness(config, types, detectedNps = setOf(CommandCard.NP.C))
-        assertThat(detected.click(hand).take(3)).containsExactly(CommandCard.NP.C, A, B)
+        assertThat(detected.click(hand).take(3)).containsExactly(CommandCard.NP.C, faceA, faceB)
         assertThat(detected.lastDecision.chain!!.npTypes).isEqualTo(mapOf(FieldSlot.C to CardTypeEnum.Quick))
 
         val notDetected = Harness(config, types, detectedNps = emptySet())
@@ -304,21 +304,21 @@ class ChainPriorityForkTest {
     fun `each profile keeps its own chain priority`() {
         val config = configOf(profile(chain = listOf(false)), secondary = profile(chain = listOf(true)))
 
-        assertThat(Harness(config, profileIndex = 0).click(example1)).containsExactly(A, B, C)
-        assertThat(Harness(config, profileIndex = 1).click(example1)).containsExactly(A, B, E)
+        assertThat(Harness(config, profileIndex = 0).click(example1)).containsExactly(faceA, faceB, faceC)
+        assertThat(Harness(config, profileIndex = 1).click(example1)).containsExactly(faceA, faceB, faceE)
     }
 
     @Test
     fun `an Aoko card change counts with its new type`() {
         val hand = listOf(
-            card(A, 1, CardTypeEnum.Arts).copy(swappedFrom = CardTypeEnum.Buster),
-            card(B, 2, CardTypeEnum.Arts),
-            card(C, 3, CardTypeEnum.Arts),
-            card(D, 1, CardTypeEnum.Buster),
-            card(E, 2, CardTypeEnum.Quick)
+            card(faceA, 1, CardTypeEnum.Arts).copy(swappedFrom = CardTypeEnum.Buster),
+            card(faceB, 2, CardTypeEnum.Arts),
+            card(faceC, 3, CardTypeEnum.Arts),
+            card(faceD, 1, CardTypeEnum.Buster),
+            card(faceE, 2, CardTypeEnum.Quick)
         )
 
-        assertThat(Harness(configOf(profile(order = "Arts"))).click(hand)).containsExactly(A, B, C)
+        assertThat(Harness(configOf(profile(order = "Arts"))).click(hand)).containsExactly(faceA, faceB, faceC)
     }
 
     @Test

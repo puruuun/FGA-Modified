@@ -80,7 +80,7 @@ internal fun SupportFilterLauncherPanel(
 
     Column(
         modifier
-            .testTag(SupportFilterPanelTag)
+            .testTag(SUPPORT_FILTER_PANEL_TAG)
             .fillMaxHeight()
             .padding(start = 4.dp, end = 4.dp, top = 5.dp)
     ) {
@@ -90,7 +90,7 @@ internal fun SupportFilterLauncherPanel(
             enabled = true,
             text = stringResource(R.string.support_list_filter),
             modifier = Modifier.fillMaxWidth(),
-            checkboxModifier = Modifier.testTag(SupportFilterToggleTag),
+            checkboxModifier = Modifier.testTag(SUPPORT_FILTER_TOGGLE_TAG),
             onChange = setOn,
         )
         Text(
@@ -101,7 +101,7 @@ internal fun SupportFilterLauncherPanel(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .padding(start = 8.dp)
-                .testTag(SupportFilterSourceTag),
+                .testTag(SUPPORT_FILTER_SOURCE_TAG),
         )
         Column(
             Modifier
@@ -116,7 +116,7 @@ internal fun SupportFilterLauncherPanel(
                     reason,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.testTag(SupportFilterReasonTag),
+                    modifier = Modifier.testTag(SUPPORT_FILTER_REASON_TAG),
                 )
             }
             for (line in supportFilterLines(settings)) {
@@ -144,7 +144,7 @@ internal fun SupportFilterLauncherPanel(
                 contentPadding = LauncherCompactButtonPadding,
                 modifier = Modifier
                     .height(LauncherCompactButtonHeight)
-                    .testTag(SupportFilterTakeConfigTag)
+                    .testTag(SUPPORT_FILTER_TAKE_CONFIG_TAG)
                     .semantics { contentDescription = takeConfigDescription },
             ) { LauncherCompactButtonLabel(stringResource(R.string.support_filter_take_script), textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             LoadProfileButton(prefs, profileIds, loadProfileDescription)
@@ -170,7 +170,7 @@ private fun LoadProfileButton(prefs: PrefsCore, profileIds: Set<String>, descrip
             contentPadding = LauncherCompactButtonPadding,
             modifier = Modifier
                 .height(LauncherCompactButtonHeight)
-                .testTag(SupportFilterLoadProfileTag)
+                .testTag(SUPPORT_FILTER_LOAD_PROFILE_TAG)
                 .semantics { contentDescription = description },
         ) { LauncherCompactButtonLabel(stringResource(R.string.support_filter_take_profile), textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -182,7 +182,7 @@ private fun LoadProfileButton(prefs: PrefsCore, profileIds: Set<String>, descrip
                         prefs.loadSupportFilter(profile.support, SupportFilterSource.Profile, name)
                         open = false
                     },
-                    modifier = Modifier.testTag("$SupportFilterProfileItemTag${profile.id}"),
+                    modifier = Modifier.testTag("$SUPPORT_FILTER_PROFILE_ITEM_TAG${profile.id}"),
                 )
             }
         }
@@ -275,11 +275,11 @@ internal fun supportFilterSummary(settings: SupportFilterSettings): String {
     return if (parts.isEmpty()) stringResource(R.string.support_list_filter_none) else parts.joinToString(" · ")
 }
 
-internal const val SupportFilterChipTag = "launcher:supportFilter:chip"
-internal const val SupportFilterPanelTag = "launcher:supportFilter:panel"
-internal const val SupportFilterToggleTag = "launcher:supportFilter:toggle"
-internal const val SupportFilterSourceTag = "launcher:supportFilter:source"
-internal const val SupportFilterReasonTag = "launcher:supportFilter:reason"
-internal const val SupportFilterTakeConfigTag = "launcher:supportFilter:takeConfig"
-internal const val SupportFilterLoadProfileTag = "launcher:supportFilter:loadProfile"
-internal const val SupportFilterProfileItemTag = "launcher:supportFilter:profile:"
+internal const val SUPPORT_FILTER_CHIP_TAG = "launcher:supportFilter:chip"
+internal const val SUPPORT_FILTER_PANEL_TAG = "launcher:supportFilter:panel"
+internal const val SUPPORT_FILTER_TOGGLE_TAG = "launcher:supportFilter:toggle"
+internal const val SUPPORT_FILTER_SOURCE_TAG = "launcher:supportFilter:source"
+internal const val SUPPORT_FILTER_REASON_TAG = "launcher:supportFilter:reason"
+internal const val SUPPORT_FILTER_TAKE_CONFIG_TAG = "launcher:supportFilter:takeConfig"
+internal const val SUPPORT_FILTER_LOAD_PROFILE_TAG = "launcher:supportFilter:loadProfile"
+internal const val SUPPORT_FILTER_PROFILE_ITEM_TAG = "launcher:supportFilter:profile:"

@@ -27,7 +27,7 @@ class EventMissionLoaderTest {
     private val day = 86400L
     private val now69 = start69 + 10 * day
     private val now34 = start80534 + 10 * day
-    private val STORY_PHASES_9169 = 42
+    private val storyPhases9169 = 42
 
     private fun text(name: String) = File("../scripts/src/test/resources/event/$name").readText()
 
@@ -110,7 +110,7 @@ class EventMissionLoaderTest {
         assertNotNull(event.plan)
         assertTrue(event.plan.items.isNotEmpty())
         assertEquals(1, e.source.count("export/KR/basic_event.json"))
-        assertEquals(15 + STORY_PHASES_9169, e.source.count("nice/JP/quest/"))
+        assertEquals(15 + storyPhases9169, e.source.count("nice/JP/quest/"))
         e.source.requests.clear()
         val second = load(e, now69)
         assertTrue(e.source.requests.isEmpty())

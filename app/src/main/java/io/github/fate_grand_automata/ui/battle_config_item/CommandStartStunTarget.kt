@@ -33,8 +33,8 @@ import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.ui.skill_maker.SkillMakerEnemyTarget
 
 private val MinTargetWidth = 440.dp
-internal const val StunDialogSurfaceTag = "stun_dialog_surface"
-internal const val StunDialogActionsTag = "stun_dialog_actions"
+internal const val STUN_DIALOG_SURFACE_TAG = "stun_dialog_surface"
+internal const val STUN_DIALOG_ACTIONS_TAG = "stun_dialog_actions"
 
 @Composable
 internal fun StunTargetPreference(pref: Pref<String>) {
@@ -72,7 +72,7 @@ private fun StunTargetDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
-            modifier = Modifier.fillMaxWidth(0.95f).testTag(StunDialogSurfaceTag)
+            modifier = Modifier.fillMaxWidth(0.95f).testTag(STUN_DIALOG_SURFACE_TAG)
         ) {
             Column {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -84,7 +84,7 @@ private fun StunTargetDialog(
                     }
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(8.dp).testTag(StunDialogActionsTag),
+                    modifier = Modifier.fillMaxWidth().padding(8.dp).testTag(STUN_DIALOG_ACTIONS_TAG),
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onClear) { Text(stringResource(R.string.command_start_stun_target_none)) }

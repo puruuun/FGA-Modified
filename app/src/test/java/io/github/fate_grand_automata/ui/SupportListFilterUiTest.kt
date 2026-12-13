@@ -51,30 +51,30 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.ui.launcher.LauncherPanel
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncher
-import io.github.fate_grand_automata.ui.launcher.SupportFilterChipTag
+import io.github.fate_grand_automata.ui.launcher.SUPPORT_FILTER_CHIP_TAG
 import io.github.fate_grand_automata.ui.launcher.SupportFilterLauncherPanel
-import io.github.fate_grand_automata.ui.launcher.SupportFilterLoadProfileTag
-import io.github.fate_grand_automata.ui.launcher.SupportFilterPanelTag
-import io.github.fate_grand_automata.ui.launcher.SupportFilterProfileItemTag
-import io.github.fate_grand_automata.ui.launcher.SupportFilterReasonTag
-import io.github.fate_grand_automata.ui.launcher.SupportFilterTakeConfigTag
-import io.github.fate_grand_automata.ui.launcher.SupportFilterToggleTag
-import io.github.fate_grand_automata.ui.more.ImportConfigTag
-import io.github.fate_grand_automata.ui.more.ImportFromBattleConfigTag
-import io.github.fate_grand_automata.ui.more.SupportFilterAddProfileTag
-import io.github.fate_grand_automata.ui.more.SupportFilterDeleteConfirmTag
-import io.github.fate_grand_automata.ui.more.SupportFilterDeleteTag
+import io.github.fate_grand_automata.ui.launcher.SUPPORT_FILTER_LOAD_PROFILE_TAG
+import io.github.fate_grand_automata.ui.launcher.SUPPORT_FILTER_PANEL_TAG
+import io.github.fate_grand_automata.ui.launcher.SUPPORT_FILTER_PROFILE_ITEM_TAG
+import io.github.fate_grand_automata.ui.launcher.SUPPORT_FILTER_REASON_TAG
+import io.github.fate_grand_automata.ui.launcher.SUPPORT_FILTER_TAKE_CONFIG_TAG
+import io.github.fate_grand_automata.ui.launcher.SUPPORT_FILTER_TOGGLE_TAG
+import io.github.fate_grand_automata.ui.more.IMPORT_CONFIG_TAG
+import io.github.fate_grand_automata.ui.more.IMPORT_FROM_BATTLE_CONFIG_TAG
+import io.github.fate_grand_automata.ui.more.SUPPORT_FILTER_ADD_PROFILE_TAG
+import io.github.fate_grand_automata.ui.more.SUPPORT_FILTER_DELETE_CONFIRM_TAG
+import io.github.fate_grand_automata.ui.more.SUPPORT_FILTER_DELETE_TAG
 import io.github.fate_grand_automata.ui.more.SupportFilterProfile
-import io.github.fate_grand_automata.ui.more.SupportFilterProfileMenuTag
-import io.github.fate_grand_automata.ui.more.SupportFilterRenameTag
-import io.github.fate_grand_automata.ui.more.SupportFilterUseProfileTag
+import io.github.fate_grand_automata.ui.more.SUPPORT_FILTER_PROFILE_MENU_TAG
+import io.github.fate_grand_automata.ui.more.SUPPORT_FILTER_RENAME_TAG
+import io.github.fate_grand_automata.ui.more.SUPPORT_FILTER_USE_PROFILE_TAG
 import io.github.fate_grand_automata.ui.more.SupportListFilterScreen
 import io.github.fate_grand_automata.ui.more.SupportListLastResultLine
-import io.github.fate_grand_automata.ui.pref_support.DisplayedAscensionChipTag
-import io.github.fate_grand_automata.ui.pref_support.DisplayedAscensionTag
+import io.github.fate_grand_automata.ui.pref_support.DISPLAYED_ASCENSION_CHIP_TAG
+import io.github.fate_grand_automata.ui.pref_support.DISPLAYED_ASCENSION_TAG
 import io.github.fate_grand_automata.ui.pref_support.PreferredSupport
-import io.github.fate_grand_automata.ui.pref_support.SupportListFilterHeaderTag
-import io.github.fate_grand_automata.ui.pref_support.SupportListFilterNoticeTag
+import io.github.fate_grand_automata.ui.pref_support.SUPPORT_LIST_FILTER_HEADER_TAG
+import io.github.fate_grand_automata.ui.pref_support.SUPPORT_LIST_FILTER_NOTICE_TAG
 import io.github.fate_grand_automata.ui.pref_support.SupportListFilterUi
 import io.github.fate_grand_automata.ui.pref_support.SupportViewModel
 import io.github.fate_grand_automata.util.StorageProvider
@@ -155,10 +155,10 @@ class SupportListFilterUiTest {
 
     @Test fun theProfileEditorHasNoSwitchOfItsOwn() {
         profileEditor(prefs())
-        compose.onNodeWithTag(SupportListFilterHeaderTag).assertExists()
+        compose.onNodeWithTag(SUPPORT_LIST_FILTER_HEADER_TAG).assertExists()
         compose.onNodeWithText(context.getString(R.string.support_list_filter_summary_profile)).assertExists()
         compose.onAllNodes(
-            isToggleable() and hasAnyAncestor(hasTestTag(SupportListFilterHeaderTag)),
+            isToggleable() and hasAnyAncestor(hasTestTag(SUPPORT_LIST_FILTER_HEADER_TAG)),
         ).assertCountEquals(0)
     }
 
@@ -169,7 +169,7 @@ class SupportListFilterUiTest {
 
     @Test fun noticeWhenCaptureIsOff() {
         profileEditor(prefs(), captureAvailable = false)
-        compose.onNodeWithTag(SupportListFilterNoticeTag).assertExists()
+        compose.onNodeWithTag(SUPPORT_LIST_FILTER_NOTICE_TAG).assertExists()
         compose.onNodeWithText(context.getString(R.string.support_list_filter_capture_off)).assertExists()
     }
 
@@ -185,13 +185,13 @@ class SupportListFilterUiTest {
         val profile = prefs.addSupportFilterProfile("Farming", "p1")
         profile.support.preferredServants.set(setOf("Arcueid"))
         profileScreen(prefs, profile)
-        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
-        compose.onNodeWithTag(DisplayedAscensionTag).performClick()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").performClick()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}c2:Arcueid").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DISPLAYED_ASCENSION_TAG))
+        compose.onNodeWithTag(DISPLAYED_ASCENSION_TAG).performClick()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}s3:Arcueid").performClick()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}c2:Arcueid").performClick()
         compose.waitForIdle()
         assertEquals(setOf("s3|Arcueid", "c2|Arcueid"), profile.support.displayedAscensions.get())
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").performClick()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}s3:Arcueid").performClick()
         compose.waitForIdle()
         assertEquals(setOf("c2|Arcueid"), profile.support.displayedAscensions.get())
     }
@@ -201,12 +201,12 @@ class SupportListFilterUiTest {
         val profile = prefs.addSupportFilterProfile("Farming", "p1")
         profile.support.preferredServants.set(setOf("Arcueid"))
         profileScreen(prefs, profile)
-        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
-        compose.onNodeWithTag(DisplayedAscensionTag).performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DISPLAYED_ASCENSION_TAG))
+        compose.onNodeWithTag(DISPLAYED_ASCENSION_TAG).performClick()
         for (token in listOf("s1", "s2", "s3", "c1", "c5")) {
-            compose.onNodeWithTag("${DisplayedAscensionChipTag}$token:Arcueid").assertExists()
+            compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}$token:Arcueid").assertExists()
         }
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}s4:Arcueid").assertDoesNotExist()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}s4:Arcueid").assertDoesNotExist()
         compose.onAllNodesWithText("최종").assertCountEquals(0)
     }
 
@@ -215,21 +215,21 @@ class SupportListFilterUiTest {
         val profile = prefs.addSupportFilterProfile("Farming", "p1")
         profile.support.preferredServants.set(setOf("Arcueid", "#800100"))
         profileScreen(prefs, profile)
-        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
-        compose.onNodeWithTag(DisplayedAscensionTag).performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DISPLAYED_ASCENSION_TAG))
+        compose.onNodeWithTag(DISPLAYED_ASCENSION_TAG).performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithTag("${DisplayedAscensionChipTag}c7:#800100").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}c7:#800100").fetchSemanticsNodes().isNotEmpty()
         }
         for (servant in listOf("Arcueid", "#800100")) {
             for (token in listOf("c1", "c2", "c3", "c4", "c5")) {
-                compose.onNodeWithTag("${DisplayedAscensionChipTag}$token:$servant").assertExists()
+                compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}$token:$servant").assertExists()
             }
-            compose.onNodeWithTag("${DisplayedAscensionChipTag}c6:$servant").assertDoesNotExist()
+            compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}c6:$servant").assertDoesNotExist()
         }
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}c7:#800100").assertExists()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}c10:#800100").assertExists()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}c7:Arcueid").assertDoesNotExist()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}c10:Arcueid").assertDoesNotExist()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}c7:#800100").assertExists()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}c10:#800100").assertExists()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}c7:Arcueid").assertDoesNotExist()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}c10:Arcueid").assertDoesNotExist()
         compose.onNodeWithText("팔라딘").assertExists()
         compose.onNodeWithText("한여름의 수영복 Ver.03").assertExists()
     }
@@ -240,16 +240,16 @@ class SupportListFilterUiTest {
         profile.support.preferredServants.set(setOf("Arcueid"))
         profile.support.displayedAscensions.set(setOf("c6|Arcueid", "c10|Arcueid", "s1|Arcueid"))
         profileScreen(prefs, profile)
-        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
-        compose.onNodeWithTag(DisplayedAscensionTag).performClick()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}c6:Arcueid").assertIsSelected()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}c10:Arcueid").assertIsSelected()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DISPLAYED_ASCENSION_TAG))
+        compose.onNodeWithTag(DISPLAYED_ASCENSION_TAG).performClick()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}c6:Arcueid").assertIsSelected()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}c10:Arcueid").assertIsSelected()
         compose.onNodeWithText("영의 6").assertExists()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}c6:Arcueid").performClick()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}c6:Arcueid").performClick()
         compose.waitForIdle()
         assertEquals(setOf("c10|Arcueid", "s1|Arcueid"), profile.support.displayedAscensions.get())
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}c6:Arcueid").assertDoesNotExist()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}c10:Arcueid").assertIsSelected()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}c6:Arcueid").assertDoesNotExist()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}c10:Arcueid").assertIsSelected()
     }
 
     @Test fun thePanelNamesThePaladinAndSwimsuitLooks() {
@@ -266,11 +266,11 @@ class SupportListFilterUiTest {
         profile.support.preferredServants.set(setOf("Arcueid"))
         profile.support.displayedAscensions.set(setOf("s4|Arcueid", "s3|Arcueid", "s1|Arcueid"))
         profileScreen(prefs, profile)
-        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
-        compose.onNodeWithTag(DisplayedAscensionTag).performClick()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").assertIsSelected()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}s2:Arcueid").assertIsNotSelected()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DISPLAYED_ASCENSION_TAG))
+        compose.onNodeWithTag(DISPLAYED_ASCENSION_TAG).performClick()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}s3:Arcueid").assertIsSelected()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}s2:Arcueid").assertIsNotSelected()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}s3:Arcueid").performClick()
         compose.waitForIdle()
         assertEquals(setOf("s1|Arcueid"), profile.support.displayedAscensions.get())
     }
@@ -281,13 +281,13 @@ class SupportListFilterUiTest {
         profile.support.preferredServants.set(setOf("Arcueid"))
         profile.support.displayedAscensions.set(setOf("s4|Arcueid"))
         profileScreen(prefs, profile)
-        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DisplayedAscensionTag))
-        compose.onNodeWithTag(DisplayedAscensionTag).performClick()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").assertIsSelected()
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(DISPLAYED_ASCENSION_TAG))
+        compose.onNodeWithTag(DISPLAYED_ASCENSION_TAG).performClick()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}s3:Arcueid").assertIsSelected()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}s3:Arcueid").performClick()
         compose.waitForIdle()
         assertEquals(emptySet(), profile.support.displayedAscensions.get())
-        compose.onNodeWithTag("${DisplayedAscensionChipTag}s3:Arcueid").performClick()
+        compose.onNodeWithTag("${DISPLAYED_ASCENSION_CHIP_TAG}s3:Arcueid").performClick()
         compose.waitForIdle()
         assertEquals(setOf("s3|Arcueid"), profile.support.displayedAscensions.get())
     }
@@ -297,8 +297,8 @@ class SupportListFilterUiTest {
         val prefs = prefs()
         prefs.forBattleConfig("t").support.preferredServants.set(setOf("Arcueid"))
         battleConfigScreen(prefs)
-        compose.onNodeWithTag(DisplayedAscensionTag).assertDoesNotExist()
-        compose.onNodeWithTag(SupportListFilterHeaderTag).assertDoesNotExist()
+        compose.onNodeWithTag(DISPLAYED_ASCENSION_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_LIST_FILTER_HEADER_TAG).assertDoesNotExist()
         compose.onAllNodesWithText("필터 적용").assertCountEquals(0)
         compose.onAllNodesWithText("화면 판독만").assertCountEquals(0)
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(autoFriendRequest))
@@ -413,8 +413,8 @@ class SupportListFilterUiTest {
         source.support.displayedAscensions.set(setOf("s4|Arcueid"))
         val profile = prefs.addSupportFilterProfile("P", "p2")
         profileScreen(prefs, profile)
-        compose.onNodeWithTag(ImportFromBattleConfigTag).performClick()
-        compose.onNodeWithTag("${ImportConfigTag}src").performClick()
+        compose.onNodeWithTag(IMPORT_FROM_BATTLE_CONFIG_TAG).performClick()
+        compose.onNodeWithTag("${IMPORT_CONFIG_TAG}src").performClick()
         compose.waitForIdle()
         assertEquals(setOf("Arcueid"), profile.support.preferredServants.get())
         assertTrue(profile.support.friendsOnly.get())
@@ -512,7 +512,7 @@ class SupportListFilterUiTest {
         source.bondCEEffect.set(io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum.Default)
         source.requireBothNormalAndRewardMatch.set(true)
         panel(prefs, selected = "src")
-        compose.onNodeWithTag(SupportFilterTakeConfigTag).performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).performClick()
         compose.waitForIdle()
         val active = prefs.activeSupportFilter
         assertTrue(active.grandServant.get())
@@ -527,11 +527,11 @@ class SupportListFilterUiTest {
         prefs.supportFilterOn.set(true)
         panel(prefs)
         compose.onNodeWithText(lastText).assertExists()
-        compose.onNodeWithTag(SupportFilterToggleTag, useUnmergedTree = true).assertIsOn().performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_TOGGLE_TAG, useUnmergedTree = true).assertIsOn().performClick()
         compose.waitForIdle()
         assertFalse(prefs.supportFilterOn.get())
         assertNull(SupportListLastResult.last.value)
-        compose.onNodeWithTag(SupportFilterToggleTag, useUnmergedTree = true).assertIsOff().performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_TOGGLE_TAG, useUnmergedTree = true).assertIsOff().performClick()
         compose.waitForIdle()
         assertTrue(prefs.supportFilterOn.get())
     }
@@ -551,21 +551,21 @@ class SupportListFilterUiTest {
         compose.onNodeWithText("서포트 목록은 없을 때만", substring = true).assertDoesNotExist()
         val result = compose.onNodeWithText(lastText).getUnclippedBoundsInRoot()
         val label = compose.onNodeWithText("가져오기").getUnclippedBoundsInRoot()
-        val script = compose.onNodeWithTag(SupportFilterTakeConfigTag).getUnclippedBoundsInRoot()
+        val script = compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).getUnclippedBoundsInRoot()
         assertTrue(result.bottom <= label.top && label.bottom <= script.top, "$result $label $script")
     }
 
     @Test fun theButtonsKeepTheirFullActionForAccessibility() {
         val prefs = prefs()
         panel(prefs, selected = "src")
-        compose.onNodeWithTag(SupportFilterTakeConfigTag)
+        compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG)
             .assert(
                 SemanticsMatcher.expectValue(
                     SemanticsProperties.ContentDescription,
                     listOf(context.getString(R.string.support_filter_take_config)),
                 ),
             )
-        compose.onNodeWithTag(SupportFilterLoadProfileTag)
+        compose.onNodeWithTag(SUPPORT_FILTER_LOAD_PROFILE_TAG)
             .assert(
                 SemanticsMatcher.expectValue(
                     SemanticsProperties.ContentDescription,
@@ -578,7 +578,7 @@ class SupportListFilterUiTest {
         val prefs = prefs()
         prefs.activeSupportFilter.preferredServants.set(setOf("Arcueid"))
         panel(prefs, build = SupportFilterBuild.UnknownClass(listOf("Arcueid")))
-        compose.onNodeWithTag(SupportFilterReasonTag).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_REASON_TAG).assertDoesNotExist()
         prefs.supportFilterOn.set(true)
         compose.waitForIdle()
         compose.onNodeWithText(context.getString(R.string.support_list_filter_unknown_class, "Arcueid")).assertExists()
@@ -591,7 +591,7 @@ class SupportListFilterUiTest {
         source.support.preferredServants.set(setOf("Arcueid"))
         source.support.selectionMode.set(io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum.First)
         panel(prefs, selected = "src")
-        compose.onNodeWithTag(SupportFilterTakeConfigTag).assertIsEnabled().performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).assertIsEnabled().performClick()
         compose.waitForIdle()
         assertEquals(setOf("Arcueid"), prefs.activeSupportFilter.preferredServants.get())
         assertEquals(SupportFilterSource.Config, prefs.supportFilterSource.get())
@@ -608,7 +608,7 @@ class SupportListFilterUiTest {
         source.support.displayedAscensions.set(setOf("s4|Arcueid"))
         prefs.activeSupportFilter.displayedAscensions.set(setOf("c1|Other"))
         panel(prefs, selected = "src")
-        compose.onNodeWithTag(SupportFilterTakeConfigTag).performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).performClick()
         compose.waitForIdle()
         assertEquals(setOf("Arcueid"), prefs.activeSupportFilter.preferredServants.get())
         assertEquals(emptySet(), prefs.activeSupportFilter.displayedAscensions.get())
@@ -621,8 +621,8 @@ class SupportListFilterUiTest {
         profile.support.preferredServants.set(setOf("Arcueid"))
         profile.support.displayedAscensions.set(setOf("s4|Arcueid"))
         panel(prefs)
-        compose.onNodeWithTag(SupportFilterLoadProfileTag).performClick()
-        compose.onNodeWithTag("${SupportFilterProfileItemTag}p9").performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_LOAD_PROFILE_TAG).performClick()
+        compose.onNodeWithTag("${SUPPORT_FILTER_PROFILE_ITEM_TAG}p9").performClick()
         compose.waitForIdle()
         assertEquals(setOf("s4|Arcueid"), prefs.activeSupportFilter.displayedAscensions.get())
     }
@@ -630,8 +630,8 @@ class SupportListFilterUiTest {
     @Test fun withoutASelectedConfigOrAProfileTheButtonsAreOff() {
         val prefs = prefs()
         panel(prefs)
-        compose.onNodeWithTag(SupportFilterTakeConfigTag).assertIsNotEnabled()
-        compose.onNodeWithTag(SupportFilterLoadProfileTag).assertIsNotEnabled()
+        compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(SUPPORT_FILTER_LOAD_PROFILE_TAG).assertIsNotEnabled()
         compose.onNodeWithText("조건 출처: 아직 없음").assertExists()
     }
 
@@ -640,8 +640,8 @@ class SupportListFilterUiTest {
         val profile = prefs.addSupportFilterProfile("고난도", "p3")
         profile.support.friendsOnly.set(true)
         panel(prefs)
-        compose.onNodeWithTag(SupportFilterLoadProfileTag).assertIsEnabled().performClick()
-        compose.onNodeWithTag("${SupportFilterProfileItemTag}p3").performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_LOAD_PROFILE_TAG).assertIsEnabled().performClick()
+        compose.onNodeWithTag("${SUPPORT_FILTER_PROFILE_ITEM_TAG}p3").performClick()
         compose.waitForIdle()
         assertTrue(prefs.activeSupportFilter.friendsOnly.get())
         assertEquals("고난도", prefs.supportFilterSourceName.get())
@@ -680,20 +680,20 @@ class SupportListFilterUiTest {
         val add = context.getString(R.string.support_filter_profile_add)
         val rename = context.getString(R.string.support_filter_profile_rename)
 
-        compose.onNodeWithTag(SupportFilterAddProfileTag).performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_ADD_PROFILE_TAG).performClick()
         compose.onNodeWithTag("fake-name:$add").performClick()
         compose.waitForIdle()
         val id = prefs.supportFilterProfiles.get().single()
         assertEquals(id, edited)
         assertEquals("주회용", prefs.forSupportFilterProfile(id).name.get())
 
-        compose.onNodeWithTag("$SupportFilterUseProfileTag$id").performClick()
+        compose.onNodeWithTag("$SUPPORT_FILTER_USE_PROFILE_TAG$id").performClick()
         compose.waitForIdle()
         assertEquals("주회용", prefs.supportFilterSourceName.get())
 
         typed = "고난도"
-        compose.onNodeWithTag("$SupportFilterProfileMenuTag$id").performClick()
-        compose.onNodeWithTag(SupportFilterRenameTag).performClick()
+        compose.onNodeWithTag("$SUPPORT_FILTER_PROFILE_MENU_TAG$id").performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_RENAME_TAG).performClick()
         compose.onNodeWithTag("fake-name:$rename").performClick()
         compose.waitForIdle()
         assertEquals("고난도", prefs.forSupportFilterProfile(id).name.get())
@@ -711,7 +711,7 @@ class SupportListFilterUiTest {
         compose.waitForIdle()
         compose.onNodeWithText("이 기능 사용").assertDoesNotExist()
         compose.onAllNodes(androidx.compose.ui.test.isToggleable()).assertCountEquals(0)
-        compose.onNodeWithTag(SupportFilterAddProfileTag).assertExists()
+        compose.onNodeWithTag(SUPPORT_FILTER_ADD_PROFILE_TAG).assertExists()
 
         compose.onNodeWithText("새 프로필").performTouchInput {
             click(androidx.compose.ui.geometry.Offset(40f, height / 2f))
@@ -719,7 +719,7 @@ class SupportListFilterUiTest {
         compose.waitForIdle()
         assertEquals(id, edited)
 
-        compose.onNodeWithTag("$SupportFilterUseProfileTag$id").performClick()
+        compose.onNodeWithTag("$SUPPORT_FILTER_USE_PROFILE_TAG$id").performClick()
         compose.waitForIdle()
         assertTrue(prefs.activeSupportFilter.friendsOnly.get())
         assertEquals(SupportFilterSource.Profile, prefs.supportFilterSource.get())
@@ -729,10 +729,10 @@ class SupportListFilterUiTest {
         compose.waitForIdle()
         compose.onNodeWithText("이름 바꿈").assertExists()
 
-        compose.onNodeWithTag("$SupportFilterProfileMenuTag$id").performClick()
-        compose.onNodeWithTag(SupportFilterRenameTag).assertExists()
-        compose.onNodeWithTag(SupportFilterDeleteTag).performClick()
-        compose.onNodeWithTag(SupportFilterDeleteConfirmTag).performClick()
+        compose.onNodeWithTag("$SUPPORT_FILTER_PROFILE_MENU_TAG$id").performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_RENAME_TAG).assertExists()
+        compose.onNodeWithTag(SUPPORT_FILTER_DELETE_TAG).performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_DELETE_CONFIRM_TAG).performClick()
         compose.waitForIdle()
         assertEquals(emptySet(), prefs.supportFilterProfiles.get())
         compose.onNodeWithText(context.getString(R.string.support_filter_profiles_none)).assertExists()
@@ -758,8 +758,8 @@ class SupportListFilterUiTest {
     fun withCaptureOffTheLauncherHasNoChipAndNoPanel() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture, initial = LauncherPanel.SupportFilter, captureOn = false)
-        compose.onNodeWithTag(SupportFilterChipTag).assertDoesNotExist()
-        compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_CHIP_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -768,19 +768,19 @@ class SupportListFilterUiTest {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture)
         compose.onNodeWithText("서포트 필터 · 꺼짐").assertExists()
-        compose.onNodeWithTag(SupportFilterChipTag).performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_CHIP_TAG).performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(SupportFilterPanelTag).assertExists()
-        compose.onNodeWithTag(SupportFilterTakeConfigTag).assertIsEnabled()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertExists()
+        compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).assertIsEnabled()
         compose.onNodeWithText(context.getString(R.string.weekly_route_title)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
-        compose.onNodeWithTag(SupportFilterChipTag).performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_CHIP_TAG).performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(SupportFilterPanelTag).assertExists()
-        compose.onNodeWithTag(SupportFilterChipTag).performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertExists()
+        compose.onNodeWithTag(SUPPORT_FILTER_CHIP_TAG).performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertDoesNotExist()
         assertFalse(fixture.core.supportFilterPanelOpen.get())
     }
 
@@ -788,12 +788,12 @@ class SupportListFilterUiTest {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture, initial = LauncherPanel.SupportFilter)
         val list = compose.onNodeWithTag(
-            io.github.fate_grand_automata.ui.launcher.LauncherConfigListTag,
+            io.github.fate_grand_automata.ui.launcher.LAUNCHER_CONFIG_LIST_TAG,
         ).getUnclippedBoundsInRoot()
-        val panel = compose.onNodeWithTag(SupportFilterPanelTag).getUnclippedBoundsInRoot()
+        val panel = compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).getUnclippedBoundsInRoot()
         assertEquals(list.width.value, panel.width.value, 1f / 1.5f + 0.01f)
-        val script = compose.onNodeWithTag(SupportFilterTakeConfigTag).getUnclippedBoundsInRoot()
-        val profile = compose.onNodeWithTag(SupportFilterLoadProfileTag).getUnclippedBoundsInRoot()
+        val script = compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).getUnclippedBoundsInRoot()
+        val profile = compose.onNodeWithTag(SUPPORT_FILTER_LOAD_PROFILE_TAG).getUnclippedBoundsInRoot()
         assertTrue(script.left >= panel.left && profile.right <= panel.right, "$script $profile in $panel")
         assertTrue(script.right <= profile.left, "$script is left of $profile")
         assertEquals(script.top.value, profile.top.value, 0.5f)
@@ -805,8 +805,8 @@ class SupportListFilterUiTest {
             listOf("스크립트", "프로필")
         }
         for ((tag, label) in listOf(
-            SupportFilterTakeConfigTag to labels[0],
-            SupportFilterLoadProfileTag to labels[1],
+            SUPPORT_FILTER_TAKE_CONFIG_TAG to labels[0],
+            SUPPORT_FILTER_LOAD_PROFILE_TAG to labels[1],
         )) {
             val text = compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
             text.assertExists()
@@ -831,31 +831,31 @@ class SupportListFilterUiTest {
     fun theLimitsHideOnlyNextToTheWeeklyPanel() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture, initial = LauncherPanel.Weekly)
-        val settings = compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LauncherSettingsListTag)
+        val settings = compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LAUNCHER_SETTINGS_LIST_TAG)
         repeat(5) { settings.performTouchInput { swipeUp() } }
         compose.waitForIdle()
-        compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag).assertDoesNotExist()
-        compose.onNodeWithTag(SupportFilterChipTag).performClick()
+        compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LAUNCHER_RESET_ALL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_CHIP_TAG).performClick()
         compose.waitForIdle()
-        settings.performScrollToNode(hasTestTag(io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag))
-        compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag).assertExists()
+        settings.performScrollToNode(hasTestTag(io.github.fate_grand_automata.ui.launcher.LAUNCHER_RESET_ALL_TAG))
+        compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LAUNCHER_RESET_ALL_TAG).assertExists()
     }
 
     // #719
     private fun assertImportButtonsAreAsHighAsResetAll() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture, initial = LauncherPanel.SupportFilter)
-        val settings = compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LauncherSettingsListTag)
-        settings.performScrollToNode(hasTestTag(io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag))
+        val settings = compose.onNodeWithTag(io.github.fate_grand_automata.ui.launcher.LAUNCHER_SETTINGS_LIST_TAG)
+        settings.performScrollToNode(hasTestTag(io.github.fate_grand_automata.ui.launcher.LAUNCHER_RESET_ALL_TAG))
         compose.waitForIdle()
         val reset = compose.onNodeWithTag(
-            io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag,
+            io.github.fate_grand_automata.ui.launcher.LAUNCHER_RESET_ALL_TAG,
         ).getUnclippedBoundsInRoot()
-        val script = compose.onNodeWithTag(SupportFilterTakeConfigTag).getUnclippedBoundsInRoot()
-        val profile = compose.onNodeWithTag(SupportFilterLoadProfileTag).getUnclippedBoundsInRoot()
+        val script = compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).getUnclippedBoundsInRoot()
+        val profile = compose.onNodeWithTag(SUPPORT_FILTER_LOAD_PROFILE_TAG).getUnclippedBoundsInRoot()
         assertEquals(reset.height, script.height, "reset $reset script $script")
         assertEquals(reset.height, profile.height, "reset $reset profile $profile")
-        val panelWidth = compose.onNodeWithTag(SupportFilterPanelTag).getUnclippedBoundsInRoot().width
+        val panelWidth = compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).getUnclippedBoundsInRoot().width
         assertTrue(script.width < panelWidth / 2 && profile.width < panelWidth / 2, "$script $profile $panelWidth")
     }
 
@@ -884,8 +884,8 @@ class SupportListFilterUiTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithTag(SupportFilterChipTag).assertDoesNotExist()
-        compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_CHIP_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertDoesNotExist()
         compose.onNodeWithText("서포트 필터 · 켜짐").assertDoesNotExist()
         assertEquals(emptyList(), asked)
         assertTrue(fixture.core.supportFilterPanelOpen.get())
@@ -915,17 +915,17 @@ class SupportListFilterUiTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithTag(SupportFilterChipTag).assertExists()
-        compose.onNodeWithTag(SupportFilterPanelTag).assertExists()
+        compose.onNodeWithTag(SUPPORT_FILTER_CHIP_TAG).assertExists()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertExists()
         assertEquals(listOf(LauncherPanel.SupportFilter.widen), asked)
         val list = compose.onNodeWithTag(
-            io.github.fate_grand_automata.ui.launcher.LauncherConfigListTag,
+            io.github.fate_grand_automata.ui.launcher.LAUNCHER_CONFIG_LIST_TAG,
         ).getUnclippedBoundsInRoot()
-        val panel = compose.onNodeWithTag(SupportFilterPanelTag).getUnclippedBoundsInRoot()
+        val panel = compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).getUnclippedBoundsInRoot()
         assertEquals(list.width.value, panel.width.value, 1f / 1.5f + 0.01f)
-        compose.onNodeWithTag(SupportFilterChipTag).performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_CHIP_TAG).performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertDoesNotExist()
         assertFalse(fixture.core.supportFilterPanelOpen.get())
     }
 
@@ -949,7 +949,7 @@ class SupportListFilterUiTest {
     fun theTakeFromConfigButtonIsUsableInTheImageMakerModeLauncher() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         launcher(fixture, ScriptModeEnum.SupportImageMaker, LauncherPanel.SupportFilter)
-        compose.onNodeWithTag(SupportFilterTakeConfigTag).assertIsEnabled()
+        compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).assertIsEnabled()
     }
 
     @Test
@@ -962,21 +962,21 @@ class SupportListFilterUiTest {
             FGATheme { if (show) ScriptLauncher(ScriptModeEnum.Battle, {}, fixture.prefs, fixture.core) }
         }
         compose.waitForIdle()
-        compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
-        compose.onNodeWithTag(SupportFilterChipTag).performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_CHIP_TAG).performClick()
         compose.waitForIdle()
         show = false
         compose.waitForIdle()
         show = true
         compose.waitForIdle()
-        compose.onNodeWithTag(SupportFilterPanelTag).assertExists()
-        compose.onNodeWithTag(SupportFilterChipTag).performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertExists()
+        compose.onNodeWithTag(SUPPORT_FILTER_CHIP_TAG).performClick()
         compose.waitForIdle()
         show = false
         compose.waitForIdle()
         show = true
         compose.waitForIdle()
-        compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -985,10 +985,10 @@ class SupportListFilterUiTest {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         fixture.core.supportFilterPanelOpen.set(true)
         launcher(fixture)
-        compose.onNodeWithTag(SupportFilterPanelTag).assertExists()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertExists()
         compose.onNodeWithText(context.getString(R.string.weekly_route_title)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertDoesNotExist()
         assertFalse(fixture.core.supportFilterPanelOpen.get())
     }
 
@@ -998,8 +998,8 @@ class SupportListFilterUiTest {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         fixture.core.supportFilterPanelOpen.set(true)
         launcher(fixture, captureOn = false)
-        compose.onNodeWithTag(SupportFilterPanelTag).assertDoesNotExist()
-        compose.onNodeWithTag(SupportFilterChipTag).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_PANEL_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_CHIP_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -1030,7 +1030,7 @@ class SupportListFilterUiTest {
             hasText(context.getString(R.string.weekly_route_title)) and
                 SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected),
         )
-        val filter = compose.onNodeWithTag(SupportFilterChipTag)
+        val filter = compose.onNodeWithTag(SUPPORT_FILTER_CHIP_TAG)
         val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
         val notSelected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, false)
         weekly.assert(notSelected)

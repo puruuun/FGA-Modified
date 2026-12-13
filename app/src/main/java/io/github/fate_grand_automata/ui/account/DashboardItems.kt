@@ -73,7 +73,7 @@ internal fun DashboardItemsSection(items: List<DashboardItem>, names: GameNameMa
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     DashboardBlock(
-        DashboardBlockId.Items, stringResource(R.string.dashboard_items),
+        DashboardBlockId.ITEMS, stringResource(R.string.dashboard_items),
         actions = {
             if (!searching) IconButton(onClick = { searching = true }, modifier = Modifier.testTag("items-search-open")) {
                 Icon(Icons.Default.Search, stringResource(R.string.dashboard_items_search_open))

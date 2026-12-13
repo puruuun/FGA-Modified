@@ -41,10 +41,10 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-const val DeleteCloseTag = "deleteModeClose"
-const val DeleteActionTag = "deleteModeAction"
-const val DeleteProgressTag = "deleteModeProgress"
-const val ResetTicksTag = "resetTicks"
+const val DELETE_CLOSE_TAG = "deleteModeClose"
+const val DELETE_ACTION_TAG = "deleteModeAction"
+const val DELETE_PROGRESS_TAG = "deleteModeProgress"
+const val RESET_TICKS_TAG = "resetTicks"
 
 @Composable
 fun <T> multiSelectListDialog(
@@ -160,7 +160,7 @@ private fun ResetTitle(title: String, canReset: Boolean, onReset: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.weight(1f).padding(vertical = 8.dp)
         )
-        TextButton(onClick = onReset, enabled = canReset, modifier = Modifier.testTag(ResetTicksTag)) {
+        TextButton(onClick = onReset, enabled = canReset, modifier = Modifier.testTag(RESET_TICKS_TAG)) {
             Text(stringResource(R.string.reset))
         }
     }
@@ -172,7 +172,7 @@ private fun DeleteModeTitle(count: Int, deleting: Boolean, onClose: () -> Unit, 
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(start = 8.dp, end = 24.dp, top = 8.dp, bottom = 8.dp)
     ) {
-        IconButton(onClick = onClose, modifier = Modifier.testTag(DeleteCloseTag)) {
+        IconButton(onClick = onClose, modifier = Modifier.testTag(DELETE_CLOSE_TAG)) {
             Icon(Icons.Default.Close, contentDescription = stringResource(android.R.string.cancel))
         }
         Text(
@@ -181,14 +181,14 @@ private fun DeleteModeTitle(count: Int, deleting: Boolean, onClose: () -> Unit, 
             modifier = Modifier.weight(1f)
         )
         if (deleting) {
-            CircularProgressIndicator(modifier = Modifier.size(24.dp).testTag(DeleteProgressTag), strokeWidth = 2.dp)
+            CircularProgressIndicator(modifier = Modifier.size(24.dp).testTag(DELETE_PROGRESS_TAG), strokeWidth = 2.dp)
         } else {
             HeadingButton(
                 text = stringResource(R.string.battle_config_list_delete),
                 onClick = onDelete,
                 isDanger = true,
                 icon = icon(Icons.Default.Delete),
-                modifier = Modifier.testTag(DeleteActionTag)
+                modifier = Modifier.testTag(DELETE_ACTION_TAG)
             )
         }
     }

@@ -74,7 +74,7 @@ class DashboardItemsUiTest {
                 CompositionLocalProvider(LocalNavigateBack provides {}) {
                     fixture.Icons {
                         AccountDashboardContent(fixture.data.copy(inventory = items), names, "샘플", {
-                        }, {}, initialSection = DashboardBlockId.Items)
+                        }, {}, initialSection = DashboardBlockId.ITEMS)
                     }
                 }
             }

@@ -10,7 +10,7 @@ import org.robolectric.RuntimeEnvironment
 
 internal val ScreenshotWidths = listOf(360, 600, 840, 1280, 1600)
 
-internal const val ScreenshotDir = "build/outputs/roborazzi"
+internal const val SCREENSHOT_DIR = "build/outputs/roborazzi"
 
 internal fun ComposeContentTestRule.shoot(
     folder: String,
@@ -35,7 +35,7 @@ internal fun ComposeContentTestRule.shoot(
     mainClock.advanceTimeBy(500)
     waitForIdle()
 
-    onRoot().captureRoboImage("$ScreenshotDir/$folder/${name}_${widthDp}x${heightDp}dp${locale?.let { "_$it" } ?: ""}${if (dark) "_dark" else ""}.png")
+    onRoot().captureRoboImage("$SCREENSHOT_DIR/$folder/${name}_${widthDp}x${heightDp}dp${locale?.let { "_$it" } ?: ""}${if (dark) "_dark" else ""}.png")
 }
 
 internal class ComposeHostActivityRule : org.junit.rules.TestWatcher() {

@@ -12,7 +12,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
-import io.github.fate_grand_automata.ui.ScreenshotDir
+import io.github.fate_grand_automata.ui.SCREENSHOT_DIR
 import io.github.fate_grand_automata.ui.account.DashboardUiFixture
 import io.github.fate_grand_automata.ui.log.LogFilterDialog
 import io.github.fate_grand_automata.ui.log.LogResource
@@ -59,7 +59,7 @@ class CaptureGatingScreenshotTest(private val width: Int) {
         compose.onNodeWithTag("log-filter-search").performTextInput("사과")
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(500)
-        compose.onNode(isDialog()).captureRoboImage("$ScreenshotDir/issue-239/log-filter-search_${width}dp.png")
+        compose.onNode(isDialog()).captureRoboImage("$SCREENSHOT_DIR/issue-239/log-filter-search_${width}dp.png")
     }
 
     @Test fun additionalFeaturesSwitchOff() = additional(false)

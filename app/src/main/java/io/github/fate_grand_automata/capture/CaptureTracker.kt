@@ -62,14 +62,14 @@ object CaptureTracker {
     private val _stopReason = MutableStateFlow<CaptureStopReason?>(null)
     val stopReason: StateFlow<CaptureStopReason?> = _stopReason.asStateFlow()
 
-    private val _droppedTotal = MutableStateFlow(0)
-    val droppedCount: StateFlow<Int> = _droppedTotal.asStateFlow()
+    private val _droppedCount = MutableStateFlow(0)
+    val droppedCount: StateFlow<Int> = _droppedCount.asStateFlow()
     private val _lastDroppedPath = MutableStateFlow<String?>(null)
     val lastDroppedPath: StateFlow<String?> = _lastDroppedPath.asStateFlow()
     private val _droppedCounts = MutableStateFlow<Map<CaptureDropReason, Int>>(emptyMap())
     val droppedCounts: StateFlow<Map<CaptureDropReason, Int>> = _droppedCounts.asStateFlow()
-    private val _droppedRecent = MutableStateFlow<List<DroppedResponse>>(emptyList())
-    val droppedEntries: StateFlow<List<DroppedResponse>> = _droppedRecent.asStateFlow()
+    private val _droppedEntries = MutableStateFlow<List<DroppedResponse>>(emptyList())
+    val droppedEntries: StateFlow<List<DroppedResponse>> = _droppedEntries.asStateFlow()
     private val droppedQueue = ArrayDeque<DroppedResponse>()
     private val droppedCountsMap = mutableMapOf<CaptureDropReason, Int>()
 
@@ -84,18 +84,18 @@ object CaptureTracker {
         droppedQueue.addLast(entry)
         while (droppedQueue.size > 10) droppedQueue.removeFirst()
         droppedCountsMap[reason] = (droppedCountsMap[reason] ?: 0) + 1
-        _droppedTotal.value += 1
+        _droppedCount.value += 1
         _lastDroppedPath.value = cleanPath
-        _droppedRecent.value = droppedQueue.toList()
+        _droppedEntries.value = droppedQueue.toList()
         _droppedCounts.value = droppedCountsMap.toMap()
     }
 
     private fun resetDropped() {
         droppedQueue.clear()
         droppedCountsMap.clear()
-        _droppedTotal.value = 0
+        _droppedCount.value = 0
         _lastDroppedPath.value = null
-        _droppedRecent.value = emptyList()
+        _droppedEntries.value = emptyList()
         _droppedCounts.value = emptyMap()
     }
 

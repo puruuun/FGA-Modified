@@ -89,7 +89,7 @@ class QuestRecordsUiTest {
                         "Alias",
                         {},
                         {},
-                        initialSection = DashboardBlockId.QuestRecords,
+                        initialSection = DashboardBlockId.QUEST_RECORDS,
                         questRecords = source,
                     )
                 }
@@ -105,7 +105,7 @@ class QuestRecordsUiTest {
         show(questSource(QuestRecordsState(questRecordsFixture(), RecordNameStatus.Ready)))
         compose.onNodeWithTag("dashboard-nav:Collection").assertTextContains("도감·기록")
         waitFor("quest:93000001")
-        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.QuestRecords}").assertExists()
+        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.QUEST_RECORDS}").assertExists()
         compose.onNodeWithText("퀘스트 기록").assertExists()
         compose.onNodeWithTag("quest-records-summary").assertTextEquals("클리어 1,984회 · 클리어한 퀘스트 9개")
         compose.onNodeWithTag("quest-clears:93000001").assertTextEquals("687회")
@@ -209,7 +209,7 @@ class QuestRecordsUiTest {
 
     @Test fun noBlockWithoutTheTable() {
         show(questSource(QuestRecordsState(questRecordsFixture(), RecordNameStatus.Ready)), hasQuests = false)
-        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.QuestRecords}").assertDoesNotExist()
+        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.QUEST_RECORDS}").assertDoesNotExist()
     }
 }
 

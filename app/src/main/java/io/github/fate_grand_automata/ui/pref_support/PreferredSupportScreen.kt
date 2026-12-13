@@ -323,7 +323,7 @@ internal fun PreferredSupport(
                             AnimatedVisibility(appendEnabled) {
                                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                                     Row(modifier = Modifier.padding(top = 8.dp)) {
-                                        MaxSkills(config.appendSkillsMax, compact = true, tagPrefix = MaxAppendSkillTagPrefix)
+                                        MaxSkills(config.appendSkillsMax, compact = true, tagPrefix = MAX_APPEND_SKILL_TAG_PREFIX)
                                     }
                                 }
                             }
@@ -475,14 +475,14 @@ private fun PreferredSupportHelp() {
     }
 }
 
-internal const val MaxSkillTagPrefix = "maxSkill:"
-internal const val MaxAppendSkillTagPrefix = "maxAppendSkill:"
+internal const val MAX_SKILL_TAG_PREFIX = "maxSkill:"
+internal const val MAX_APPEND_SKILL_TAG_PREFIX = "maxAppendSkill:"
 
 @Composable
 internal fun MaxSkills(
     skills: List<Pref<Boolean>>,
     compact: Boolean = false,
-    tagPrefix: String = MaxSkillTagPrefix
+    tagPrefix: String = MAX_SKILL_TAG_PREFIX
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically

@@ -29,7 +29,7 @@ import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
 import io.github.fate_grand_automata.ui.FGATheme
-import io.github.fate_grand_automata.ui.ScreenshotDir
+import io.github.fate_grand_automata.ui.SCREENSHOT_DIR
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
 import org.junit.Assert.assertTrue
@@ -81,7 +81,7 @@ class LogSourceScreenshotTest(private val width: Int, private val locale: String
         rule.waitForIdle()
         rule.onNodeWithTag(
             "log-filter-dialog",
-        ).captureRoboImage(ScreenshotDir + "/log-source-filter/Dialog_" + width + "x800dp_" + locale + ".png")
+        ).captureRoboImage(SCREENSHOT_DIR + "/log-source-filter/Dialog_" + width + "x800dp_" + locale + ".png")
     }
 
     @Test fun scriptSourceDetail() =

@@ -44,7 +44,7 @@ import io.github.fate_grand_automata.ui.prefs.listDialog
 import io.github.fate_grand_automata.util.stringRes
 import kotlinx.coroutines.launch
 
-const val SpamServantTabTagPrefix = "spamServantTab:"
+const val SPAM_SERVANT_TAB_TAG_PREFIX = "spamServantTab:"
 
 @Composable
 fun SpamScreen(
@@ -89,7 +89,7 @@ fun SpamScreen(
                             selected = pagerState.currentPage == it - 1,
                             onClick = { scope.launch { pagerState.animateScrollToPage(it - 1) } },
                             text = { Text(it.toString()) },
-                            modifier = Modifier.testTag("$SpamServantTabTagPrefix${it - 1}")
+                            modifier = Modifier.testTag("$SPAM_SERVANT_TAB_TAG_PREFIX${it - 1}")
                         )
                     }
                 }

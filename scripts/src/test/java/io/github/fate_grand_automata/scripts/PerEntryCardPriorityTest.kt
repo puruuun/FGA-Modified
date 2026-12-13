@@ -37,11 +37,11 @@ import io.mockk.mockk
 import kotlin.test.Test
 
 class PerEntryCardPriorityTest {
-    private val A = CommandCard.Face.A
-    private val B = CommandCard.Face.B
-    private val C = CommandCard.Face.C
-    private val D = CommandCard.Face.D
-    private val E = CommandCard.Face.E
+    private val faceA = CommandCard.Face.A
+    private val faceB = CommandCard.Face.B
+    private val faceC = CommandCard.Face.C
+    private val faceD = CommandCard.Face.D
+    private val faceE = CommandCard.Face.E
 
     private fun card(face: CommandCard.Face, slot: FieldSlot, type: CardTypeEnum) = ParsedCard(
         card = face,
@@ -56,19 +56,19 @@ class PerEntryCardPriorityTest {
     )
 
     private val hand = listOf(
-        card(A, FieldSlot.A, CardTypeEnum.Buster),
-        card(B, FieldSlot.B, CardTypeEnum.Arts),
-        card(C, FieldSlot.A, CardTypeEnum.Arts),
-        card(D, FieldSlot.C, CardTypeEnum.Quick),
-        card(E, FieldSlot.B, CardTypeEnum.Buster)
+        card(faceA, FieldSlot.A, CardTypeEnum.Buster),
+        card(faceB, FieldSlot.B, CardTypeEnum.Arts),
+        card(faceC, FieldSlot.A, CardTypeEnum.Arts),
+        card(faceD, FieldSlot.C, CardTypeEnum.Quick),
+        card(faceE, FieldSlot.B, CardTypeEnum.Buster)
     )
 
     private val affinityList = "B, A, Q, WB, WA, WQ, RB, RA, RQ"
     private val servantList = "2B,2A,2Q,1B,1A,1Q,3B,3A,3Q"
 
-    private val affinityOrder = listOf(A, E, B, C, D)
-    private val servantOrder = listOf(E, B, A, C, D)
-    private val servantPriorityOrder = listOf(D, E, B, A, C)
+    private val affinityOrder = listOf(faceA, faceE, faceB, faceC, faceD)
+    private val servantOrder = listOf(faceE, faceB, faceA, faceC, faceD)
+    private val servantPriorityOrder = listOf(faceD, faceE, faceB, faceA, faceC)
 
     private fun entries(n: Int, text: String) = List(n) { text }.joinToString("\n")
 
@@ -173,9 +173,9 @@ class PerEntryCardPriorityTest {
     fun `rearrange is applied on affinity entries and skipped only on servant entries`() {
         val c = clicker(profile(styles = listOf(Affinity, Servant, Affinity), entryCount = 3, rearrange = listOf(true, true, true)))
 
-        assertThat(c.click(hand, 0)).containsExactly(A, B, E)
+        assertThat(c.click(hand, 0)).containsExactly(faceA, faceB, faceE)
         assertThat(c.click(hand, 1)).containsExactly(*servantOrder.take(3).toTypedArray())
-        assertThat(c.click(hand, 2)).containsExactly(A, B, E)
+        assertThat(c.click(hand, 2)).containsExactly(faceA, faceB, faceE)
     }
 
     @Test
@@ -261,8 +261,8 @@ class PerEntryCardPriorityTest {
         val c = clicker(profile(styles = listOf(Affinity, Servant)))
         val usage = AutoSkillAction.Atk.direct(DirectCardSequence.parse("?aaa")).toNPUsage()
 
-        assertThat(c.click(hand, 0, npUsage = usage).toSet()).isEqualTo(setOf(B, C, A))
-        assertThat(c.click(hand, 1, npUsage = usage).toSet()).isEqualTo(setOf(B, C, E))
+        assertThat(c.click(hand, 0, npUsage = usage).toSet()).isEqualTo(setOf(faceB, faceC, faceA))
+        assertThat(c.click(hand, 1, npUsage = usage).toSet()).isEqualTo(setOf(faceB, faceC, faceE))
     }
 
     @Test
@@ -299,8 +299,8 @@ class PerEntryCardPriorityTest {
         )
         val c = clicker(differing)
 
-        assertThat(c.click(hand, 0)).containsExactly(A, C, E)
-        assertThat(c.click(hand, 1)).containsExactly(E, B, A)
-        assertThat(c.click(hand, 2)).containsExactly(E, B, A)
+        assertThat(c.click(hand, 0)).containsExactly(faceA, faceC, faceE)
+        assertThat(c.click(hand, 1)).containsExactly(faceE, faceB, faceA)
+        assertThat(c.click(hand, 2)).containsExactly(faceE, faceB, faceA)
     }
 }

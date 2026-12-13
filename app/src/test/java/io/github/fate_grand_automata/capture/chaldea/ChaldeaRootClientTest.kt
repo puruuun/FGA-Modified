@@ -199,7 +199,7 @@ class ChaldeaRootClientTest {
             unbindService = { unbinds++ },
         )
 
-        var session: ChaldeaSyncClient.Session? = FakeSessionPlaceholder()
+        var session: ChaldeaSyncClient.Session? = fakeSessionPlaceholder()
         val job = launch(Dispatchers.Default) { session = client.open(timeoutMs = 5_000) }
         pumpMainUntil { job.isCompleted }
         shadowOf(Looper.getMainLooper()).idle()
@@ -255,6 +255,6 @@ class ChaldeaRootClientTest {
         )
     }
 
-    private fun FakeSessionPlaceholder(): ChaldeaSyncClient.Session =
+    private fun fakeSessionPlaceholder(): ChaldeaSyncClient.Session =
         ChaldeaSyncClient.Session(ChaldeaSyncService()) {}
 }

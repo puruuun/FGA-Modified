@@ -41,7 +41,7 @@ import kotlin.test.Test
 // #654
 class ChainPriorityOffStateTest {
     private val fixturePath = "src/test/resources/chain654/off-state-card-choices.txt"
-    private val EXTRA_FIXTURE = "src/test/resources/chain654/off-state-card-choices-extra.txt"
+    private val extraFixture = "src/test/resources/chain654/off-state-card-choices-extra.txt"
 
     private val affinityLists = listOf(
         "WB, WA, WQ, B, A, Q, RB, RA, RQ",
@@ -303,7 +303,7 @@ class ChainPriorityOffStateTest {
 
     @Test
     fun `a stored Always while hidden and direct cards with unselected places match the recorded choices`() {
-        assertMatchesFixture(recordExtra(BraveChainEnum.Always), EXTRA_FIXTURE)
+        assertMatchesFixture(recordExtra(BraveChainEnum.Always), extraFixture)
     }
 
     @Test

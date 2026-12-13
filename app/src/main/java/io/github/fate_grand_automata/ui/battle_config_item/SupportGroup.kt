@@ -167,7 +167,7 @@ fun SupportGroup(
     }
 }
 
-const val SupportClassTagPrefix = "supportClass:"
+const val SUPPORT_CLASS_TAG_PREFIX = "supportClass:"
 
 val SupportClassIconMax = 30.dp
 
@@ -222,7 +222,7 @@ fun SupportClassPicker(
                             }
                         )
                         .padding(horizontal = 2.dp, vertical = 4.dp)
-                        .testTag("$SupportClassTagPrefix${it.name}")
+                        .testTag("$SUPPORT_CLASS_TAG_PREFIX${it.name}")
                 ) {
                     AsyncImage(
                         it.drawable,

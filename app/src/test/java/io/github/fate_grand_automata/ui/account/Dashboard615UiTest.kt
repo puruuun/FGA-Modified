@@ -219,7 +219,7 @@ class Dashboard615UiTest {
     }
 
     @Test fun onlyPartiesWithServantsGetAChipAndTheFirstOneIsSelected() {
-        show(360, section = DashboardBlockId.SupportFormation)
+        show(360, section = DashboardBlockId.SUPPORT_FORMATION)
         assertEquals(
             listOf("파티 1", "파티 2", "파티 5"),
             chips().fetchSemanticsNodes().map {
@@ -235,7 +235,7 @@ class Dashboard615UiTest {
     }
 
     @Test fun selectingAChipShowsThatPartyAndItsRows() {
-        show(360, section = DashboardBlockId.SupportFormation)
+        show(360, section = DashboardBlockId.SUPPORT_FORMATION)
         val first = hasAnyAncestor(hasTestTag("dashboard-party:1"))
         assertEquals(5, compose.onAllNodes(hasTestTag("dashboard-party-row") and first).fetchSemanticsNodes().size)
         compose.onNode(hasText("샘플 서번트 10") and first).assertExists()
@@ -280,12 +280,12 @@ class Dashboard615UiTest {
                 },
             )
         }
-        show(360, data = fixture.data().copy(parties = listOf(unknown)), section = DashboardBlockId.SupportFormation)
+        show(360, data = fixture.data().copy(parties = listOf(unknown)), section = DashboardBlockId.SUPPORT_FORMATION)
         assertEquals(1, compose.onAllNodes(hasText("예장 없음")).fetchSemanticsNodes().size)
     }
 
     @Test fun theSupportSlotIsARowWithAPlaceholderAndNoLevelLine() {
-        show(360, section = DashboardBlockId.SupportFormation)
+        show(360, section = DashboardBlockId.SUPPORT_FORMATION)
         val support = compose.onNodeWithTag("dashboard-party-support")
         support.assertExists()
         compose.onNode(hasText("서포트") and hasAnyAncestor(hasTestTag("dashboard-party-support"))).assertExists()
@@ -298,7 +298,7 @@ class Dashboard615UiTest {
     }
 
     @Test fun theMysticLineStartsAtTheSameXAsTheServantRowsAndKeepsAPlaceholderWithoutAnIcon() {
-        show(360, section = DashboardBlockId.SupportFormation)
+        show(360, section = DashboardBlockId.SUPPORT_FORMATION)
         val face = compose.onAllNodes(hasTestTag("dashboard-party-row")).onFirst().getUnclippedBoundsInRoot().left
         val mystic = compose.onNodeWithTag("dashboard-party-mystic").getUnclippedBoundsInRoot()
         assertEquals(face.value, mystic.left.value, 0.5f)
@@ -307,19 +307,19 @@ class Dashboard615UiTest {
     }
 
     @Test fun thePartyGroupLeadsTheSupportFormationAndTheSupportDecksShowTheirNames() {
-        show(1280, section = DashboardBlockId.SupportFormation)
+        show(1280, section = DashboardBlockId.SUPPORT_FORMATION)
         assertTrue(
-            bounds("dashboard-section:${DashboardBlockId.Parties}").bottom <=
-                bounds("dashboard-section:${DashboardBlockId.SupportFormation}").top,
+            bounds("dashboard-section:${DashboardBlockId.PARTIES}").bottom <=
+                bounds("dashboard-section:${DashboardBlockId.SUPPORT_FORMATION}").top,
         )
         compose.onNode(hasText("편성 1 · 샘플 서포트")).assertExists()
         compose.onNode(hasText("편성 2")).assertExists()
     }
 
     @Test fun noPartiesMeansNoPartyGroup() {
-        show(360, data = fixture.data().copy(parties = emptyList()), section = DashboardBlockId.SupportFormation)
-        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.Parties}").assertDoesNotExist()
-        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.SupportFormation}").assertExists()
+        show(360, data = fixture.data().copy(parties = emptyList()), section = DashboardBlockId.SUPPORT_FORMATION)
+        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.PARTIES}").assertDoesNotExist()
+        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.SUPPORT_FORMATION}").assertExists()
     }
 
     @Test fun theWideTableHasTwoMoreColumnsWhenSomeServantHasCodesOrBoost() {

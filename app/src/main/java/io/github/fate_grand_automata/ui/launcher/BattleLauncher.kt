@@ -264,7 +264,7 @@ fun battleLauncher(
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
-                    .testTag(LauncherConfigListTag)
+                    .testTag(LAUNCHER_CONFIG_LIST_TAG)
                     .scrollbar(
                         state = configListState,
                         hiddenAlpha = 0.3f,
@@ -291,7 +291,7 @@ fun battleLauncher(
                                     else expandedFolders + row.folder.key
                                 },
                                 modifier = Modifier
-                                    .testTag("$LauncherFolderBoxTagPrefix${row.folder.key}")
+                                    .testTag("$LAUNCHER_FOLDER_BOX_TAG_PREFIX${row.folder.key}")
                                     .folderBoxSegment(
                                         isTop = true,
                                         isBottom = !row.expanded || row.folder.items.isEmpty(),
@@ -307,7 +307,7 @@ fun battleLauncher(
                             onSelected = { selectedConfigId = row.item.id },
                             modifier = if (row.folderKey != null) {
                                 Modifier
-                                    .testTag("$LauncherFolderBoxItemTagPrefix${row.folderKey}")
+                                    .testTag("$LAUNCHER_FOLDER_BOX_ITEM_TAG_PREFIX${row.folderKey}")
                                     .folderBoxSegment(
                                         isTop = false,
                                         isBottom = row.isLastInFolder,
@@ -336,7 +336,7 @@ fun battleLauncher(
         LazyColumn(
             modifier = Modifier
                 .weight(1.5f)
-                .testTag(LauncherSettingsListTag)
+                .testTag(LAUNCHER_SETTINGS_LIST_TAG)
                 .scrollbar(
                     state = mainConfigState,
                     hiddenAlpha = 0.3f,
@@ -477,7 +477,7 @@ fun battleLauncher(
                                         .toggleable(value = slot in bond.ignored, role = Role.Checkbox, onValueChange = { checked ->
                                             changeBond(bond.copy(ignored = if (checked) bond.ignored + slot else bond.ignored - slot))
                                         })
-                                        .testTag("$LauncherBondIgnoreTagPrefix$slot"),
+                                        .testTag("$LAUNCHER_BOND_IGNORE_TAG_PREFIX$slot"),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -485,7 +485,7 @@ fun battleLauncher(
                                     // Without its own click the checkbox takes no 48dp area of its own.
                                     Checkbox(
                                         checked = slot in bond.ignored, onCheckedChange = null,
-                                        modifier = Modifier.testTag("$LauncherBondIgnoreBoxTagPrefix$slot")
+                                        modifier = Modifier.testTag("$LAUNCHER_BOND_IGNORE_BOX_TAG_PREFIX$slot")
                                     )
                                 }
                             }
@@ -528,7 +528,7 @@ fun battleLauncher(
                                 contentPadding = LauncherCompactButtonPadding,
                                 modifier = Modifier
                                     .height(LauncherCompactButtonHeight)
-                                    .testTag(LauncherResetAllTag)
+                                    .testTag(LAUNCHER_RESET_ALL_TAG)
                             ) {
                                 LauncherCompactButtonLabel(stringResource(R.string.reset_all).uppercase())
                             }
@@ -625,13 +625,13 @@ internal fun LauncherCompactButtonLabel(
     overflow = overflow
 )
 
-internal const val LauncherResetAllTag = "launcher-reset-all"
-internal const val LauncherBondIgnoreTagPrefix = "launcher-bond-ignore:"
-internal const val LauncherBondIgnoreBoxTagPrefix = "launcher-bond-ignore-box:"
-internal const val LauncherConfigListTag = "launcher-config-list"
-internal const val LauncherSettingsListTag = "launcher-settings-list"
-internal const val LauncherFolderBoxTagPrefix = "launcher-folder-box:"
-internal const val LauncherFolderBoxItemTagPrefix = "launcher-folder-box-item:"
+internal const val LAUNCHER_RESET_ALL_TAG = "launcher-reset-all"
+internal const val LAUNCHER_BOND_IGNORE_TAG_PREFIX = "launcher-bond-ignore:"
+internal const val LAUNCHER_BOND_IGNORE_BOX_TAG_PREFIX = "launcher-bond-ignore-box:"
+internal const val LAUNCHER_CONFIG_LIST_TAG = "launcher-config-list"
+internal const val LAUNCHER_SETTINGS_LIST_TAG = "launcher-settings-list"
+internal const val LAUNCHER_FOLDER_BOX_TAG_PREFIX = "launcher-folder-box:"
+internal const val LAUNCHER_FOLDER_BOX_ITEM_TAG_PREFIX = "launcher-folder-box-item:"
 
 private val LauncherScrollbarThickness = 4.dp
 private val LauncherScrollbarGap = 4.dp

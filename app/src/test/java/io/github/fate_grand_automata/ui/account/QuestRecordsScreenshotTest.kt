@@ -52,7 +52,7 @@ class QuestRecordsScreenshotTest(private val width: Int, private val dark: Boole
                     "샘플 별명",
                     {},
                     {},
-                    initialSection = DashboardBlockId.QuestRecords,
+                    initialSection = DashboardBlockId.QUEST_RECORDS,
                     userId = "synthetic",
                     questRecords = questSource(state),
                 )

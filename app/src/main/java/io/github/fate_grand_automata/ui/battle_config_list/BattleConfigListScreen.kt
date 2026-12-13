@@ -339,9 +339,9 @@ internal fun BattleConfigListContent(
     }
 }
 
-internal const val ConfigGridTag = "battle_config_grid"
-internal const val ServerHeaderTagPrefix = "server_header_"
-internal const val FolderBoxTagPrefix = "config-folder-box:"
+internal const val CONFIG_GRID_TAG = "battle_config_grid"
+internal const val SERVER_HEADER_TAG_PREFIX = "server_header_"
+internal const val FOLDER_BOX_TAG_PREFIX = "config-folder-box:"
 
 private val TwoColumnBreakpoint = 600.dp
 private val GridHorizontalPadding = 16.dp
@@ -376,7 +376,7 @@ private fun ConfigList(
             columns = GridCells.Fixed(if (twoColumns) 2 else 1),
             modifier = Modifier
                 .fillMaxSize()
-                .testTag(ConfigGridTag),
+                .testTag(CONFIG_GRID_TAG),
             contentPadding = PaddingValues(
                 start = GridHorizontalPadding,
                 top = GridTopPadding,
@@ -399,7 +399,7 @@ private fun ConfigList(
                         stickyHeader(key = "header:$serverKey") {
                             ServerGroupHeader(
                                 text = stringResource(server?.simpleStringRes ?: R.string.p_not_set),
-                                tag = "$ServerHeaderTagPrefix$serverKey"
+                                tag = "$SERVER_HEADER_TAG_PREFIX$serverKey"
                             )
                         }
                     }
@@ -487,7 +487,7 @@ private fun FolderBox(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("$FolderBoxTagPrefix$folderKey")
+            .testTag("$FOLDER_BOX_TAG_PREFIX$folderKey")
             .clip(shape)
             .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))
             .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), shape)
@@ -577,12 +577,12 @@ private fun BattleConfigItemSelected(
             modifier = Modifier
                 .padding(end = 4.dp)
                 .semantics { contentDescription = name }
-                .testTag("$ConfigCheckboxTagPrefix$name")
+                .testTag("$CONFIG_CHECKBOX_TAG_PREFIX$name")
         )
     }
 }
 
-const val ConfigCheckboxTagPrefix = "configCheckbox:"
+const val CONFIG_CHECKBOX_TAG_PREFIX = "configCheckbox:"
 
 @Composable
 private fun BattleConfigListItem(

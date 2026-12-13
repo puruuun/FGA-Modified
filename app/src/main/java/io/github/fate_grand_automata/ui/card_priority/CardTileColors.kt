@@ -26,8 +26,8 @@ internal val DarkBusterHue = CardTileHue(Color(0xFFC62828), Color(0xFFFFD6D2))
 internal val DarkArtsHue = CardTileHue(Color(0xFF1565C0), Color(0xFFD2E6FF))
 internal val DarkQuickHue = CardTileHue(Color(0xFF2E7D32), Color(0xFFD4F2D6))
 
-internal const val NormalTileMix = 0.72f
-internal const val ResistTileMix = 0.45f
+internal const val NORMAL_TILE_MIX = 0.72f
+internal const val RESIST_TILE_MIX = 0.45f
 
 internal fun cardTileHue(type: CardTypeEnum, dark: Boolean): CardTileHue? = when (type) {
     CardTypeEnum.Buster -> if (dark) DarkBusterHue else LightBusterHue
@@ -47,8 +47,8 @@ internal fun cardTileColors(
 
     return when (affinity) {
         CardAffinityEnum.Weak -> CardTileColors(hue.full, Color.White)
-        CardAffinityEnum.Normal -> CardTileColors(mixOver(hue.full, panel, NormalTileMix), Color.White)
-        CardAffinityEnum.Resist -> CardTileColors(mixOver(hue.full, panel, ResistTileMix), hue.resistText)
+        CardAffinityEnum.Normal -> CardTileColors(mixOver(hue.full, panel, NORMAL_TILE_MIX), Color.White)
+        CardAffinityEnum.Resist -> CardTileColors(mixOver(hue.full, panel, RESIST_TILE_MIX), hue.resistText)
     }
 }
 

@@ -30,7 +30,7 @@ import io.github.fate_grand_automata.util.grouped
 @Composable
 internal fun DashboardPresentBoxSection(presentBox: DashboardPresentBox, names: GameNameMap) {
     DashboardBlock(
-        DashboardBlockId.PresentBox,
+        DashboardBlockId.PRESENT_BOX,
         stringResource(R.string.dashboard_present_box_header, presentBox.totalCount),
     ) {
         PresentBox(presentBox, names)

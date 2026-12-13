@@ -65,7 +65,7 @@ internal fun ShopRecordsBlock(source: ShopRecordsSource) {
     val state by flow.collectAsStateWithLifecycle(ShopRecordsState())
     val search = rememberRecordsSearch()
     val actions: (@Composable RowScope.() -> Unit)? = if (state.records != null) { { RecordsSearchButton(search, shopTexts) } } else null
-    DashboardBlock(DashboardBlockId.ShopRecords, stringResource(R.string.dashboard_shop_records), actions = actions) {
+    DashboardBlock(DashboardBlockId.SHOP_RECORDS, stringResource(R.string.dashboard_shop_records), actions = actions) {
         ShopRecordsContent(state, source.retry, search)
     }
 }

@@ -50,10 +50,10 @@ import io.github.fate_grand_automata.util.entryStringRes
 /** Wave or turn entries a profile can hold. */
 const val CARD_PRIORITY_MAX_ENTRIES = 10
 
-const val WaveAddTag = "waveAdd"
-const val WaveRemoveTag = "waveRemove"
-const val WaveTabTagPrefix = "waveTab:"
-const val WaveTabRowTag = "waveTabRow"
+const val WAVE_ADD_TAG = "waveAdd"
+const val WAVE_REMOVE_TAG = "waveRemove"
+const val WAVE_TAB_TAG_PREFIX = "waveTab:"
+const val WAVE_TAB_ROW_TAG = "waveTabRow"
 
 /*
  * Tabs size to their label and the add button is a plain icon button, not a tab. Material's scrollable
@@ -91,7 +91,7 @@ fun CardPriorityWaveSelector(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .weight(1f)
-                    .testTag(WaveTabRowTag)
+                    .testTag(WAVE_TAB_ROW_TAG)
                     .horizontalScroll(scrollState)
                     .selectableGroup()
             ) {
@@ -103,7 +103,7 @@ fun CardPriorityWaveSelector(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .testTag("$WaveTabTagPrefix$index")
+                            .testTag("$WAVE_TAB_TAG_PREFIX$index")
                             .heightIn(min = 48.dp)
                             .selectable(selected = selected, role = Role.Tab, onClick = { onSelectedWaveChange(index) })
                             .drawBehind {
@@ -161,7 +161,7 @@ fun CardPriorityWaveSelector(
                         },
                         modifier = Modifier
                             .size(48.dp)
-                            .testTag(WaveAddTag)
+                            .testTag(WAVE_ADD_TAG)
                     ) {
                         Icon(
                             Icons.Default.Add,
@@ -182,7 +182,7 @@ fun CardPriorityWaveSelector(
                             items.removeAt(items.lastIndex)
                         }
                     },
-                    modifier = Modifier.testTag(WaveRemoveTag)
+                    modifier = Modifier.testTag(WAVE_REMOVE_TAG)
                 ) {
                     Icon(
                         painterResource(R.drawable.ic_close),

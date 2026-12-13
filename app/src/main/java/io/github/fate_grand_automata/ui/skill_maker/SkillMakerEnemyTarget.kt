@@ -40,7 +40,7 @@ internal fun enemyLayoutOf(code: String?): EnemyLayout = when {
 
 private val RaidButtonHeight = 48.dp
 private val CompactTargetGroupHeight = RaidButtonHeight * 3 + 16.dp * 2
-internal const val EnemyLayoutSwitchTag = "enemy_layout_switch"
+internal const val ENEMY_LAYOUT_SWITCH_TAG = "enemy_layout_switch"
 
 @Composable
 internal fun SkillMakerEnemyTarget(
@@ -96,7 +96,7 @@ internal fun SkillMakerEnemyTarget(
             EnemyLayout.Raid to R.string.skill_maker_enemy_layout_raid
         )
 
-        SingleChoiceSegmentedButtonRow(modifier = modifier.testTag(EnemyLayoutSwitchTag)) {
+        SingleChoiceSegmentedButtonRow(modifier = modifier.testTag(ENEMY_LAYOUT_SWITCH_TAG)) {
             options.forEach { (value, label) ->
                 SegmentedButton(
                     selected = layout == value,

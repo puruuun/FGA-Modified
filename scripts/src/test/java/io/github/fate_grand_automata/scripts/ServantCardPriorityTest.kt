@@ -34,11 +34,11 @@ import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 class ServantCardPriorityTest {
-    private val A = CommandCard.Face.A
-    private val B = CommandCard.Face.B
-    private val C = CommandCard.Face.C
-    private val D = CommandCard.Face.D
-    private val E = CommandCard.Face.E
+    private val faceA = CommandCard.Face.A
+    private val faceB = CommandCard.Face.B
+    private val faceC = CommandCard.Face.C
+    private val faceD = CommandCard.Face.D
+    private val faceE = CommandCard.Face.E
 
     private fun card(
         face: CommandCard.Face,
@@ -61,11 +61,11 @@ class ServantCardPriorityTest {
     )
 
     private val hand = listOf(
-        card(A, FieldSlot.A, CardTypeEnum.Buster),
-        card(B, FieldSlot.B, CardTypeEnum.Arts),
-        card(C, FieldSlot.A, CardTypeEnum.Arts),
-        card(D, FieldSlot.C, CardTypeEnum.Quick),
-        card(E, FieldSlot.B, CardTypeEnum.Buster)
+        card(faceA, FieldSlot.A, CardTypeEnum.Buster),
+        card(faceB, FieldSlot.B, CardTypeEnum.Arts),
+        card(faceC, FieldSlot.A, CardTypeEnum.Arts),
+        card(faceD, FieldSlot.C, CardTypeEnum.Quick),
+        card(faceE, FieldSlot.B, CardTypeEnum.Buster)
     )
 
     private fun servantPriority(text: String, vararg more: String) =
@@ -84,43 +84,43 @@ class ServantCardPriorityTest {
     fun `cards interleave across servants in list order`() {
         val sorted = sorter(servantPriority(interleaved)).sort(hand, 0).map { it.card }
 
-        assertThat(sorted).containsExactly(A, E, C, D, B)
+        assertThat(sorted).containsExactly(faceA, faceE, faceC, faceD, faceB)
     }
 
     @Test
     fun `affinity and the servant priority toggle do not matter`() {
         val weakHand = hand.map { it.copy(affinity = CardAffinityEnum.Weak) }
 
-        assertThat(sorter(servantPriority(interleaved)).sort(weakHand, 0).map { it.card }).containsExactly(A, E, C, D, B)
+        assertThat(sorter(servantPriority(interleaved)).sort(weakHand, 0).map { it.card }).containsExactly(faceA, faceE, faceC, faceD, faceB)
     }
 
     @Test
     fun `cards with the same position and type keep the hand order`() {
         val twins = listOf(
-            card(E, FieldSlot.B, CardTypeEnum.Buster),
-            card(C, FieldSlot.A, CardTypeEnum.Buster),
-            card(A, FieldSlot.B, CardTypeEnum.Buster),
-            card(D, FieldSlot.A, CardTypeEnum.Buster, CardAffinityEnum.Weak)
+            card(faceE, FieldSlot.B, CardTypeEnum.Buster),
+            card(faceC, FieldSlot.A, CardTypeEnum.Buster),
+            card(faceA, FieldSlot.B, CardTypeEnum.Buster),
+            card(faceD, FieldSlot.A, CardTypeEnum.Buster, CardAffinityEnum.Weak)
         )
 
         val sorted = sorter(servantPriority("2B,1B,1A,1Q,2A,2Q,3B,3A,3Q")).sort(twins, 0).map { it.card }
 
-        assertThat(sorted).containsExactly(E, A, C, D)
+        assertThat(sorted).containsExactly(faceE, faceA, faceC, faceD)
     }
 
     @Test
     fun `stunned unknown type and unknown position cards go last in hand order`() {
         val mixed = listOf(
-            card(A, FieldSlot.A, CardTypeEnum.Unknown, stunned = true),
-            card(B, null, CardTypeEnum.Arts),
-            card(C, FieldSlot.C, CardTypeEnum.Quick),
-            card(D, FieldSlot.A, CardTypeEnum.Arts, stunned = true),
-            card(E, FieldSlot.B, CardTypeEnum.Buster)
+            card(faceA, FieldSlot.A, CardTypeEnum.Unknown, stunned = true),
+            card(faceB, null, CardTypeEnum.Arts),
+            card(faceC, FieldSlot.C, CardTypeEnum.Quick),
+            card(faceD, FieldSlot.A, CardTypeEnum.Arts, stunned = true),
+            card(faceE, FieldSlot.B, CardTypeEnum.Buster)
         )
 
         val sorted = sorter(servantPriority("3Q,2B,1A,1B,1Q,2A,2Q,3B,3A")).sort(mixed, 0).map { it.card }
 
-        assertThat(sorted).containsExactly(C, E, A, B, D)
+        assertThat(sorted).containsExactly(faceC, faceE, faceA, faceB, faceD)
     }
 
     @Test
@@ -128,9 +128,9 @@ class ServantCardPriorityTest {
         val list = servantPriority(interleaved, "3Q,3B,3A,2Q,2B,2A,1Q,1B,1A")
         val sorter = sorter(list)
 
-        assertThat(sorter.sort(hand, 0).map { it.card }).containsExactly(A, E, C, D, B)
-        assertThat(sorter.sort(hand, 1).map { it.card }).containsExactly(D, E, B, A, C)
-        assertThat(sorter.sort(hand, 9).map { it.card }).containsExactly(D, E, B, A, C)
+        assertThat(sorter.sort(hand, 0).map { it.card }).containsExactly(faceA, faceE, faceC, faceD, faceB)
+        assertThat(sorter.sort(hand, 1).map { it.card }).containsExactly(faceD, faceE, faceB, faceA, faceC)
+        assertThat(sorter.sort(hand, 9).map { it.card }).containsExactly(faceD, faceE, faceB, faceA, faceC)
     }
 
     @Test
@@ -227,7 +227,7 @@ class ServantCardPriorityTest {
 
         assertThat(active.braveChainAt(0)).isEqualTo(BraveChainEnum.None)
         assertThat(active.rearrangeAt(0)).isEqualTo(false)
-        assertThat(active.priority.sort(hand, 0).map { it.card }).containsExactly(A, E, C, D, B)
+        assertThat(active.priority.sort(hand, 0).map { it.card }).containsExactly(faceA, faceE, faceC, faceD, faceB)
     }
 
     @Test
@@ -244,7 +244,7 @@ class ServantCardPriorityTest {
 
         assertThat(active.braveChainAt(0)).isEqualTo(affinity.braveChains[0])
         assertThat(active.rearrangeAt(0)).isEqualTo(affinity.rearrangeCards[0])
-        assertThat(active.priority.sort(hand, 0).first().card).isEqualTo(D)
+        assertThat(active.priority.sort(hand, 0).first().card).isEqualTo(faceD)
     }
 
     private fun clicked(profile: TestExecutionProfile, npUsage: NPUsage = NPUsage.none): List<CommandCard> {
@@ -273,7 +273,7 @@ class ServantCardPriorityTest {
                 rearrangeCards = listOf(true)
             )
 
-            assertThat(clicked(p)).containsExactly(A, E, C)
+            assertThat(clicked(p)).containsExactly(faceA, faceE, faceC)
         }
     }
 

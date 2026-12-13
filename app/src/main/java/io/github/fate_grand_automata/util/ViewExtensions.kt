@@ -24,7 +24,7 @@ val overlayType: Int
 fun Context.dayNightThemed() = ContextThemeWrapper(this, androidx.appcompat.R.style.Theme_AppCompat_DayNight_Dialog)
 
 /** The launcher and every other overlay dialog use this radius on every device (owner, #613). */
-const val OverlayDialogCornerDp = 4
+const val OVERLAY_DIALOG_CORNER_DP = 4
 
 fun showOverlayDialog(context: Context, builder: AlertDialog.Builder.() -> Unit): AlertDialog {
     val alertDialog = AlertDialog.Builder(context.dayNightThemed())
@@ -53,7 +53,7 @@ internal fun AlertDialog.applyOverlayShape() {
     }
     val shape = GradientDrawable().apply {
         setColor(surface)
-        cornerRadius = OverlayDialogCornerDp * context.resources.displayMetrics.density
+        cornerRadius = OVERLAY_DIALOG_CORNER_DP * context.resources.displayMetrics.density
     }
     window.setBackgroundDrawable(InsetDrawable(shape, insets.left, insets.top, insets.right, insets.bottom))
 }

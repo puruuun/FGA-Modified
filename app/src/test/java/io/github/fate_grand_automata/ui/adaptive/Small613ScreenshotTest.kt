@@ -30,11 +30,11 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.ui.FGATheme
-import io.github.fate_grand_automata.ui.ScreenshotDir
+import io.github.fate_grand_automata.ui.SCREENSHOT_DIR
 import io.github.fate_grand_automata.ui.battle_config_item.Materials
 import io.github.fate_grand_automata.ui.battle_config_item.SupportClassPicker
 import io.github.fate_grand_automata.ui.dialog.FaceThumbnails
-import io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag
+import io.github.fate_grand_automata.ui.launcher.LAUNCHER_RESET_ALL_TAG
 import io.github.fate_grand_automata.ui.launcher.battleLauncher
 import io.github.fate_grand_automata.ui.main.MainBuildStatusRow
 import io.github.fate_grand_automata.ui.pref_support.PreferredSupport
@@ -97,7 +97,7 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
             composeRule.waitForIdle()
         }
         composeRule.onAllNodes(isDialog()).onLast()
-            .captureRoboImage("$ScreenshotDir/$dir/${name}_${width}x800dp_ko${if (dark) "_dark" else ""}.png")
+            .captureRoboImage("$SCREENSHOT_DIR/$dir/${name}_${width}x800dp_ko${if (dark) "_dark" else ""}.png")
     }
 
     @Composable
@@ -208,7 +208,7 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
     @Test
     fun launcherLimits() {
         val fixture = CaptureLauncherFixture(context, GameServer.Jp.Original)
-        shoot("LauncherLimits", beforeCapture = { composeRule.onNodeWithTag(LauncherResetAllTag).performScrollTo() }) {
+        shoot("LauncherLimits", beforeCapture = { composeRule.onNodeWithTag(LAUNCHER_RESET_ALL_TAG).performScrollTo() }) {
             battleLauncher(fixture.prefs, prefsCore = fixture.core)
         }
     }

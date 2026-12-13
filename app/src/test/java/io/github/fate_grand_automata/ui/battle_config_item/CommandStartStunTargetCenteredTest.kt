@@ -12,7 +12,7 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.screenshotRules
-import io.github.fate_grand_automata.ui.skill_maker.EnemyLayoutSwitchTag
+import io.github.fate_grand_automata.ui.skill_maker.ENEMY_LAYOUT_SWITCH_TAG
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -44,9 +44,9 @@ abstract class CommandStartStunTargetCenteredBase {
         composeRule.onNodeWithText(context.getString(layoutLabel)).performClick()
         composeRule.waitForIdle()
 
-        val switch = composeRule.onNodeWithTag(EnemyLayoutSwitchTag).fetchSemanticsNode().boundsInWindow
-        val actions = composeRule.onNodeWithTag(StunDialogActionsTag).fetchSemanticsNode().boundsInWindow
-        val surfaceNode = composeRule.onNodeWithTag(StunDialogSurfaceTag).fetchSemanticsNode()
+        val switch = composeRule.onNodeWithTag(ENEMY_LAYOUT_SWITCH_TAG).fetchSemanticsNode().boundsInWindow
+        val actions = composeRule.onNodeWithTag(STUN_DIALOG_ACTIONS_TAG).fetchSemanticsNode().boundsInWindow
+        val surfaceNode = composeRule.onNodeWithTag(STUN_DIALOG_SURFACE_TAG).fetchSemanticsNode()
 
         val gapDp = (actions.top - switch.bottom) / density
         assertTrue("gap between layout switch and actions was $gapDp dp", gapDp <= 32f)

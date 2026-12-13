@@ -5,7 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.capture.CaptureLauncherFixture
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.ui.FGATheme
-import io.github.fate_grand_automata.ui.ScreenshotDir
+import io.github.fate_grand_automata.ui.SCREENSHOT_DIR
 import io.github.fate_grand_automata.ui.launcher.battleLauncher
 import io.github.fate_grand_automata.util.FakedComposeView
 import io.github.fate_grand_automata.util.showOverlayDialog
@@ -41,7 +41,7 @@ class LauncherDialog613ScreenshotTest(private val dark: Boolean) {
         val canvas = android.graphics.Canvas(bitmap)
         canvas.drawColor(0xFF808080.toInt())
         decor.draw(canvas)
-        val out = java.io.File("$ScreenshotDir/ui613/LauncherDialog_800x360dp_ko${if (dark) "_dark" else ""}.png")
+        val out = java.io.File("$SCREENSHOT_DIR/ui613/LauncherDialog_800x360dp_ko${if (dark) "_dark" else ""}.png")
         out.parentFile!!.mkdirs()
         out.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         dialog.dismiss()

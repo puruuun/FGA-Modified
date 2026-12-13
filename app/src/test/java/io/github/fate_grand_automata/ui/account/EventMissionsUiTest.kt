@@ -56,7 +56,7 @@ import io.github.fate_grand_automata.scripts.weekly.RouteMission
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
-import io.github.fate_grand_automata.ui.ScreenshotDir
+import io.github.fate_grand_automata.ui.SCREENSHOT_DIR
 import io.github.fate_grand_automata.ui.screenshotRules
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -753,7 +753,7 @@ class EventMissionsUiTest {
         show(full())
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("$ScreenshotDir/walkthrough/Chart_1280x800dp.png")
+        compose.onRoot().captureRoboImage("$SCREENSHOT_DIR/walkthrough/Chart_1280x800dp.png")
     }
 
     @Test
@@ -762,6 +762,6 @@ class EventMissionsUiTest {
         show(full(), view = WalkthroughView.Current)
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("$ScreenshotDir/walkthrough/Current_800x1280dp.png")
+        compose.onRoot().captureRoboImage("$SCREENSHOT_DIR/walkthrough/Current_800x1280dp.png")
     }
 }

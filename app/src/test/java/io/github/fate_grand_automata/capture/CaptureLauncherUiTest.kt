@@ -21,8 +21,8 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.ui.FGATheme
-import io.github.fate_grand_automata.ui.launcher.LauncherBondIgnoreBoxTagPrefix
-import io.github.fate_grand_automata.ui.launcher.LauncherBondIgnoreTagPrefix
+import io.github.fate_grand_automata.ui.launcher.LAUNCHER_BOND_IGNORE_BOX_TAG_PREFIX
+import io.github.fate_grand_automata.ui.launcher.LAUNCHER_BOND_IGNORE_TAG_PREFIX
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncherResponseBuilder
 import io.github.fate_grand_automata.ui.launcher.battleLauncher
 import io.github.fate_grand_automata.ui.screenshotRules
@@ -76,13 +76,13 @@ class CaptureLauncherUiTest {
             useUnmergedTree = true,
         ).getUnclippedBoundsInRoot()
         val box = compose.onNodeWithTag(
-            "${LauncherBondIgnoreBoxTagPrefix}1",
+            "${LAUNCHER_BOND_IGNORE_BOX_TAG_PREFIX}1",
             useUnmergedTree = true,
         ).getUnclippedBoundsInRoot()
         assertTrue("title to label ${label.top - title.bottom}", label.top - title.bottom >= 6.dp)
         val drawnTop = (box.top + box.bottom) / 2 - 10.dp
         assertTrue("label to box ${drawnTop - label.bottom}", drawnTop - label.bottom <= 8.dp)
-        val slot = compose.onNodeWithTag("${LauncherBondIgnoreTagPrefix}1")
+        val slot = compose.onNodeWithTag("${LAUNCHER_BOND_IGNORE_TAG_PREFIX}1")
         assertTrue(slot.getUnclippedBoundsInRoot().height >= 48.dp)
         compose.onNodeWithText(context.getString(R.string.p_bond_position, 1)).performClick()
         slot.assertIsOn()

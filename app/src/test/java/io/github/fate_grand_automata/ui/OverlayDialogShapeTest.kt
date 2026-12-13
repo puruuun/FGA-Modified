@@ -7,7 +7,7 @@ import android.graphics.drawable.InsetDrawable
 import android.os.Build
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.test.core.app.ApplicationProvider
-import io.github.fate_grand_automata.util.OverlayDialogCornerDp
+import io.github.fate_grand_automata.util.OVERLAY_DIALOG_CORNER_DP
 import io.github.fate_grand_automata.util.showOverlayDialog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -44,7 +44,7 @@ class OverlayDialogShapeTest {
     @Test
     fun `corner radius is 4dp even when the theme asks for large corners`() {
         val (radius, _, density) = radiusAndInsets(context)
-        assertEquals(OverlayDialogCornerDp * density, radius, 0.01f)
+        assertEquals(OVERLAY_DIALOG_CORNER_DP * density, radius, 0.01f)
         assertEquals(4f * density, radius, 0.01f)
     }
 

@@ -52,7 +52,7 @@ class ShopRecordsScreenshotTest(private val width: Int, private val dark: Boolea
                     "샘플 별명",
                     {},
                     {},
-                    initialSection = DashboardBlockId.ShopRecords,
+                    initialSection = DashboardBlockId.SHOP_RECORDS,
                     userId = "synthetic",
                     shopRecords = shopSource(state),
                 )

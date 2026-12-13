@@ -87,7 +87,7 @@ private fun PartySelectionItem(
                 onClick = onSelectedChange,
                 role = Role.RadioButton
             )
-            .testTag("$PartyItemTagPrefix$text")
+            .testTag("$PARTY_ITEM_TAG_PREFIX$text")
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -106,7 +106,7 @@ private fun PartySelectionItem(
     }
 }
 
-const val PartyItemTagPrefix = "partyItem:"
+const val PARTY_ITEM_TAG_PREFIX = "partyItem:"
 
 @Composable
 fun PartySelectionDialogContent(

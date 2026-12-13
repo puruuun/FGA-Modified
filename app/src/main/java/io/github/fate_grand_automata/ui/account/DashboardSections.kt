@@ -20,11 +20,11 @@ internal fun resolveSection(selected: DashboardSection, available: List<Dashboar
     if (selected in available) selected else DashboardSection.Overview
 
 internal fun sectionOfBlock(blockId: Int): DashboardSection = when (blockId) {
-    DashboardBlockId.Servants -> DashboardSection.Servants
-    DashboardBlockId.Items -> DashboardSection.Items
-    DashboardBlockId.MysticCodes, DashboardBlockId.Parties, DashboardBlockId.SupportFormation, DashboardBlockId.GrandFormation -> DashboardSection.Formations
-    DashboardBlockId.CommandCodes, DashboardBlockId.ClassScore, DashboardBlockId.Summons, DashboardBlockId.QuestRecords -> DashboardSection.Collection
-    DashboardBlockId.PresentBox, DashboardBlockId.ShopRecords -> DashboardSection.PresentBox
+    DashboardBlockId.SERVANTS -> DashboardSection.Servants
+    DashboardBlockId.ITEMS -> DashboardSection.Items
+    DashboardBlockId.MYSTIC_CODES, DashboardBlockId.PARTIES, DashboardBlockId.SUPPORT_FORMATION, DashboardBlockId.GRAND_FORMATION -> DashboardSection.Formations
+    DashboardBlockId.COMMAND_CODES, DashboardBlockId.CLASS_SCORE, DashboardBlockId.SUMMONS, DashboardBlockId.QUEST_RECORDS -> DashboardSection.Collection
+    DashboardBlockId.PRESENT_BOX, DashboardBlockId.SHOP_RECORDS -> DashboardSection.PresentBox
     else -> DashboardSection.Overview
 }
 

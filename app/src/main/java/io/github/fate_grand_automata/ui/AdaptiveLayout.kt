@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
  */
 val LocalAdaptiveLayout = compositionLocalOf { true }
 
-internal const val CappedContentTag = "capped_content"
+internal const val CAPPED_CONTENT_TAG = "capped_content"
 
 /** Centres content within [maxWidth], leaving the window background at its full width. */
 @Composable
@@ -41,7 +41,7 @@ fun CappedWidth(
             modifier = Modifier
                 .widthIn(max = maxWidth)
                 .fillMaxSize()
-                .testTag(CappedContentTag),
+                .testTag(CAPPED_CONTENT_TAG),
             content = content
         )
     }

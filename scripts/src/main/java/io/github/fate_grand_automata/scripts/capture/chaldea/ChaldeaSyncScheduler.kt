@@ -90,15 +90,15 @@ class ChaldeaSyncScheduler(
     private val _status = MutableStateFlow<ChaldeaSyncStatus>(ChaldeaSyncStatus.Idle)
     val status: StateFlow<ChaldeaSyncStatus> = _status.asStateFlow()
 
-    private val _results = MutableStateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>>(emptyMap())
+    private val _serverResults = MutableStateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>>(emptyMap())
 
     /** The last result of each server, kept apart so that one server's success never hides the other's failure. */
-    val serverResults: StateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>> = _results.asStateFlow()
+    val serverResults: StateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>> = _serverResults.asStateFlow()
 
-    private val _scriptRunning = MutableStateFlow(false)
+    private val _scriptRunningState = MutableStateFlow(false)
 
     /** Whether a script is running, for the "sync now" button. */
-    val scriptRunningState: StateFlow<Boolean> = _scriptRunning.asStateFlow()
+    val scriptRunningState: StateFlow<Boolean> = _scriptRunningState.asStateFlow()
 
     private val events = ConcurrentLinkedQueue<Event>()
     private val savedIds = ConcurrentHashMap.newKeySet<String>()
@@ -171,7 +171,7 @@ class ChaldeaSyncScheduler(
     fun onScriptStart() {
         if (!active) return
         scriptRunning = true
-        _scriptRunning.value = true
+        _scriptRunningState.value = true
         scriptStamp = clock()
         post(Event.ScriptStart)
     }
@@ -179,7 +179,7 @@ class ChaldeaSyncScheduler(
     fun onScriptEnd() {
         if (!active) return
         scriptRunning = false
-        _scriptRunning.value = false
+        _scriptRunningState.value = false
         post(Event.ScriptEnd)
     }
 
@@ -201,7 +201,7 @@ class ChaldeaSyncScheduler(
         if (!scriptRunning) return false
         if (clock() - scriptStamp > timing.scriptStaleMs) {
             scriptRunning = false
-            _scriptRunning.value = false
+            _scriptRunningState.value = false
             return false
         }
         return true
@@ -321,7 +321,7 @@ class ChaldeaSyncScheduler(
             recoveryGaveUp = false
             lastRecoveryCode = null
         }
-        _results.value = emptyMap()
+        _serverResults.value = emptyMap()
         _status.value = ChaldeaSyncStatus.Idle
     }
 
@@ -413,7 +413,7 @@ class ChaldeaSyncScheduler(
 
     /** The result of the account of [server]; replaced only by that server's next result. */
     private fun setServerResult(server: ChaldeaServer, s: ChaldeaSyncStatus) {
-        _results.value = _results.value + (server to s)
+        _serverResults.value = _serverResults.value + (server to s)
         if (s is ChaldeaSyncStatus.Synced) _status.value = ChaldeaSyncStatus.Idle
     }
 

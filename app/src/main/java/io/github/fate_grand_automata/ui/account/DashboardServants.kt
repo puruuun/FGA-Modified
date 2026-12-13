@@ -67,7 +67,7 @@ import androidx.compose.runtime.setValue
 @Composable
 internal fun DashboardServantsSection(data: DashboardData) {
     // The list is lazy and fills the pane, so the pane must not scroll this section (see SectionPane).
-    DashboardBlock(DashboardBlockId.Servants, stringResource(R.string.dashboard_servants), Modifier.fillMaxSize()) { Servants(data) }
+    DashboardBlock(DashboardBlockId.SERVANTS, stringResource(R.string.dashboard_servants), Modifier.fillMaxSize()) { Servants(data) }
 }
 
 internal enum class CellKind { Normal, Maxed, Locked }

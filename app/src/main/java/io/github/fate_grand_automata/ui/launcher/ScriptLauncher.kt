@@ -158,7 +158,7 @@ fun ScriptLauncher(
                             selected = panel == LauncherPanel.SupportFilter,
                             onClick = { toggle(LauncherPanel.SupportFilter) },
                             label = stringResource(if (filterOn) R.string.support_filter_chip_on else R.string.support_filter_chip_off),
-                            modifier = Modifier.testTag(SupportFilterChipTag),
+                            modifier = Modifier.testTag(SUPPORT_FILTER_CHIP_TAG),
                         )
                     }
                 }

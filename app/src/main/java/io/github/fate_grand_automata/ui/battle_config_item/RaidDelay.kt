@@ -27,7 +27,7 @@ import io.github.fate_grand_automata.ui.Stepper
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.prefs.remember
 
-const val RaidDelayToggleTagPrefix = "raidDelay:"
+const val RAID_DELAY_TOGGLE_TAG_PREFIX = "raidDelay:"
 
 @Composable
 fun RaidDelay(
@@ -89,7 +89,7 @@ fun RaidDelay(
                         selected = currentAddRaidTurnDelay == value,
                         onClick = { currentAddRaidTurnDelay = value },
                         shape = SegmentedButtonDefaults.itemShape(index, 2),
-                        modifier = Modifier.testTag("$RaidDelayToggleTagPrefix$value")
+                        modifier = Modifier.testTag("$RAID_DELAY_TOGGLE_TAG_PREFIX$value")
                     ) {
                         Text(label.uppercase())
                     }

@@ -48,22 +48,22 @@ import androidx.compose.runtime.setValue
  * so callers and tests keep addressing a block even though blocks now live inside navigation sections.
  */
 internal object DashboardBlockId {
-    const val Profile = 0
-    const val Resources = 1
-    const val Storage = 2
-    const val Servants = 3
-    const val Items = 4
-    const val MysticCodes = 5
-    const val Recent = 6
-    const val SupportFormation = 7
-    const val GrandFormation = 8
-    const val PresentBox = 10
-    const val CommandCodes = 12
-    const val ClassScore = 13
-    const val Summons = 14
-    const val Parties = 15
-    const val QuestRecords = 16
-    const val ShopRecords = 17
+    const val PROFILE = 0
+    const val RESOURCES = 1
+    const val STORAGE = 2
+    const val SERVANTS = 3
+    const val ITEMS = 4
+    const val MYSTIC_CODES = 5
+    const val RECENT = 6
+    const val SUPPORT_FORMATION = 7
+    const val GRAND_FORMATION = 8
+    const val PRESENT_BOX = 10
+    const val COMMAND_CODES = 12
+    const val CLASS_SCORE = 13
+    const val SUMMONS = 14
+    const val PARTIES = 15
+    const val QUEST_RECORDS = 16
+    const val SHOP_RECORDS = 17
 }
 
 internal class DashboardTarget(val blockId: Int, val requester: BringIntoViewRequester)

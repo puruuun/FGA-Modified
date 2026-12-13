@@ -48,17 +48,17 @@ internal fun DashboardCollectionSection(
     questRecords: QuestRecordsSource? = null,
 ) {
     data.commandCodes?.let { codes ->
-        DashboardBlock(DashboardBlockId.CommandCodes, stringResource(R.string.dashboard_command_code_collection)) {
+        DashboardBlock(DashboardBlockId.COMMAND_CODES, stringResource(R.string.dashboard_command_code_collection)) {
             CommandCodeCollection(codes, names)
         }
     }
     if (!data.classBoards.isNullOrEmpty()) {
-        DashboardBlock(DashboardBlockId.ClassScore, stringResource(R.string.dashboard_class_score)) {
+        DashboardBlock(DashboardBlockId.CLASS_SCORE, stringResource(R.string.dashboard_class_score)) {
             ClassScore(data.classBoards)
         }
     }
     data.summons?.let { summons ->
-        DashboardBlock(DashboardBlockId.Summons, stringResource(R.string.dashboard_summon_history)) {
+        DashboardBlock(DashboardBlockId.SUMMONS, stringResource(R.string.dashboard_summon_history)) {
             SummonHistory(summons)
         }
     }

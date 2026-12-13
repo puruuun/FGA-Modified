@@ -16,7 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
-import io.github.fate_grand_automata.ui.CappedContentTag
+import io.github.fate_grand_automata.ui.CAPPED_CONTENT_TAG
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalAdaptiveLayout
 import io.github.fate_grand_automata.ui.battle_config_item.BattleConfigContent
@@ -96,7 +96,7 @@ class BattleConfigCompactIdentityTest {
         val (legacy, default) = renderBoth(1600, 800)
 
         assertFalse("1600 dp render must differ from the uncapped single column", legacy.identicalTo(default))
-        composeRule.onNodeWithTag(CappedContentTag)
+        composeRule.onNodeWithTag(CAPPED_CONTENT_TAG)
             .assertWidthIsEqualTo(1280.dp)
             .assertLeftPositionInRootIsEqualTo(160.dp)
     }

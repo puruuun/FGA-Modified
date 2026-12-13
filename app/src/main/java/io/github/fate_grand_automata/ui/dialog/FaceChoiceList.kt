@@ -46,9 +46,9 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 
-const val FaceThumbnailTag = "faceThumbnail"
-const val FacePlaceholderTag = "facePlaceholder"
-const val FaceDeleteMarkTag = "faceDeleteMark"
+const val FACE_THUMBNAIL_TAG = "faceThumbnail"
+const val FACE_PLACEHOLDER_TAG = "facePlaceholder"
+const val FACE_DELETE_MARK_TAG = "faceDeleteMark"
 
 /**
  * Resolves the image of one choice. It runs off the main thread, and `null` means the choice has none.
@@ -255,7 +255,7 @@ fun FaceThumbnail(thumbnails: FaceThumbnails, name: String, marked: Boolean = fa
                     .size(24.dp)
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .testTag(FacePlaceholderTag)
+                    .testTag(FACE_PLACEHOLDER_TAG)
             ) {
                 Icon(
                     Icons.Default.Image,
@@ -274,7 +274,7 @@ fun FaceThumbnail(thumbnails: FaceThumbnails, name: String, marked: Boolean = fa
                 modifier = Modifier
                     .size(24.dp)
                     .clip(shape)
-                    .testTag(FaceThumbnailTag)
+                    .testTag(FACE_THUMBNAIL_TAG)
             )
         }
         if (marked) {
@@ -283,7 +283,7 @@ fun FaceThumbnail(thumbnails: FaceThumbnails, name: String, marked: Boolean = fa
                 modifier = Modifier
                     .size(14.dp)
                     .background(MaterialTheme.colorScheme.error, CircleShape)
-                    .testTag(FaceDeleteMarkTag)
+                    .testTag(FACE_DELETE_MARK_TAG)
             ) {
                 Icon(
                     Icons.Default.Delete,

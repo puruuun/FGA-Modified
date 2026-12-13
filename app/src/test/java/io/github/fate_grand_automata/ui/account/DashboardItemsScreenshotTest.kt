@@ -113,7 +113,7 @@ class DashboardItemsScreenshotTest(private val width: Int, private val height: I
                         {
                         },
                         {},
-                        initialSection = DashboardBlockId.Items,
+                        initialSection = DashboardBlockId.ITEMS,
                         userId = "synthetic",
                         friendCount = 24,
                     )

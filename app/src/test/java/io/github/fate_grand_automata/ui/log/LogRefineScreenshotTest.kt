@@ -25,7 +25,7 @@ import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
 import io.github.fate_grand_automata.ui.FGATheme
-import io.github.fate_grand_automata.ui.ScreenshotDir
+import io.github.fate_grand_automata.ui.SCREENSHOT_DIR
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
 import org.junit.Assert.assertEquals
@@ -89,7 +89,7 @@ class LogRefineScreenshotTest(private val width: Int, private val height: Int, p
         rule.waitForIdle()
         rule.onNodeWithTag(
             tag,
-        ).captureRoboImage("$ScreenshotDir/log-screen-refine/${name}_${width}x${height}dp_$locale.png")
+        ).captureRoboImage("$SCREENSHOT_DIR/log-screen-refine/${name}_${width}x${height}dp_$locale.png")
     }
 
     @Test fun dateRangeHeadlineStaysOnOneLineWithoutTruncation() {

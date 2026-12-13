@@ -55,9 +55,9 @@ class ChainSummaryLayoutTest(private val widthDp: Int, private val locale: Strin
 
         assertEquals(
             1,
-            composeRule.onAllNodesWithTag(ChainSummaryTag, useUnmergedTree = true).fetchSemanticsNodes().size,
+            composeRule.onAllNodesWithTag(CHAIN_SUMMARY_TAG, useUnmergedTree = true).fetchSemanticsNodes().size,
         )
-        val chain = composeRule.onNodeWithTag(ChainSummaryTag, useUnmergedTree = true).fetchSemanticsNode().size
+        val chain = composeRule.onNodeWithTag(CHAIN_SUMMARY_TAG, useUnmergedTree = true).fetchSemanticsNode().size
         val root = composeRule.onRoot().fetchSemanticsNode().size.width
         val lineHeight = with(composeRule.density) { 16.sp.toPx() }
         assertTrue(

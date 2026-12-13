@@ -513,7 +513,7 @@ private val CardScore.color: Color
         return colorResource(getColorRes())
     }
 
-internal const val ChainSummaryTag = "chainSummary"
+internal const val CHAIN_SUMMARY_TAG = "chainSummary"
 
 /**
  * One row per wave or turn entry. Each row shows the list that matches the entry's own style,
@@ -630,7 +630,7 @@ private fun CardPrioritySummary(profile: ExecutionProfileCore) {
                             stringResource(R.string.card_priority_summary_chain_priority, order.joinToString(">")),
                             modifier = Modifier
                                 .padding(top = 2.dp)
-                                .testTag(ChainSummaryTag),
+                                .testTag(CHAIN_SUMMARY_TAG),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }

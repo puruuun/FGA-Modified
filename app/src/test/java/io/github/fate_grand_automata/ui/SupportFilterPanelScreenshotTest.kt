@@ -11,8 +11,8 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.ui.launcher.LauncherPanel
-import io.github.fate_grand_automata.ui.launcher.LauncherResetAllTag
-import io.github.fate_grand_automata.ui.launcher.LauncherSettingsListTag
+import io.github.fate_grand_automata.ui.launcher.LAUNCHER_RESET_ALL_TAG
+import io.github.fate_grand_automata.ui.launcher.LAUNCHER_SETTINGS_LIST_TAG
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncher
 import org.junit.Rule
 import org.junit.Test
@@ -42,7 +42,7 @@ class SupportFilterPanelScreenshotTest(private val locale: String, private val d
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         fixture.core.captureTrackerEnabled.set(true)
         compose.shoot("ui718", "SupportFilterPanel", 840, 900, dark = dark, locale = locale, beforeCapture = {
-            compose.onNodeWithTag(LauncherSettingsListTag).performScrollToNode(hasTestTag(LauncherResetAllTag))
+            compose.onNodeWithTag(LAUNCHER_SETTINGS_LIST_TAG).performScrollToNode(hasTestTag(LAUNCHER_RESET_ALL_TAG))
         }) {
             ScriptLauncher(ScriptModeEnum.Battle, {
             }, fixture.prefs, fixture.core, initialPanel = LauncherPanel.SupportFilter)

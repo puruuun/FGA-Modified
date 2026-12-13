@@ -60,7 +60,7 @@ internal fun QuestRecordsBlock(source: QuestRecordsSource) {
     } else {
         null
     }
-    DashboardBlock(DashboardBlockId.QuestRecords, stringResource(R.string.dashboard_quest_records), actions = actions) {
+    DashboardBlock(DashboardBlockId.QUEST_RECORDS, stringResource(R.string.dashboard_quest_records), actions = actions) {
         QuestRecordsContent(state, source.retry, search)
     }
 }

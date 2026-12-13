@@ -57,7 +57,7 @@ class ShopRecordsUiTest {
                         "Alias",
                         {},
                         {},
-                        initialSection = DashboardBlockId.ShopRecords,
+                        initialSection = DashboardBlockId.SHOP_RECORDS,
                         shopRecords = source,
                     )
                 }
@@ -174,6 +174,6 @@ class ShopRecordsUiTest {
 
     @Test fun noBlockWithoutTheTable() {
         show(shopSource(ShopRecordsState(shopRecordsFixture(), RecordNameStatus.Ready)), hasShops = false)
-        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.ShopRecords}").assertDoesNotExist()
+        compose.onNodeWithTag("dashboard-section:${DashboardBlockId.SHOP_RECORDS}").assertDoesNotExist()
     }
 }
