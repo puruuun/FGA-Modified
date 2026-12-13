@@ -1788,6 +1788,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="walkthrough_ex">EX</string>
     <string name="walkthrough_ex_farm">Farm %1$s</string>
     <string name="walkthrough_ex_high">Clear the high difficulty quest: %1$s</string>
+    <string name="walkthrough_ex_raids">%1$d raid quests are left out of the calculation</string>
     <string name="walkthrough_ex_missions">Missions that open it: %1$s</string>
     <string name="walkthrough_mission_number">Mission %1$d</string>
     <string name="walkthrough_stopped">Calculation stopped here</string>

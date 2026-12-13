@@ -41,8 +41,12 @@ sealed interface WalkthroughStep {
         val notes: List<StepNote>,
         val firstClearIds: Set<Int> = emptySet(),
     ) : WalkthroughStep
-    data class Ex(val farm: RouteQuest?, val highDifficulty: List<RouteQuest>, val highDifficultyMissions: List<Int>) :
-        WalkthroughStep
+    data class Ex(
+        val farm: RouteQuest?,
+        val highDifficulty: List<RouteQuest>,
+        val highDifficultyMissions: List<Int>,
+        val raidCount: Int = 0,
+    ) : WalkthroughStep
     data class Stopped(
         val reason: String,
         val beforeQuest: OneTimeQuest? = null,
@@ -99,6 +103,7 @@ private class Sim(
     val oneTimeById = oneTime.associateBy { it.id }
     val storyById = input.story.associateBy { it.quest.id }
     val chain = StoryChain.mainChain(oneTime, input.missions)
+    val post = StoryChain.postStory(oneTime, input.missions)
     val chainOrder = oneTime.filter { it.id in chain }
     val freeEvent = input.war.free.associateBy { it.quest.id }
     val trainingSeen = mutableSetOf<Int>()
@@ -135,7 +140,11 @@ private class Sim(
     fun rel(r: QuestRelease): Rel = when (r.type) {
         "date", "none" -> Rel.Met
 
-        "questNotClear" -> if ((st.cleared[r.targetId] ?: 0) == 0) Rel.Met else Rel.Unmet
+        "questNotClear" -> when {
+            (st.cleared[r.targetId] ?: 0) > 0 -> Rel.Unmet
+            st.clearKnown(r.targetId) -> Rel.Met
+            else -> Rel.Unknown
+        }
 
         "questClear", "questClearPhase" -> if (st.questCleared(r.targetId)) Rel.Met else Rel.Unmet
 
@@ -149,7 +158,7 @@ private class Sim(
     }
 
     fun unknownTypes(releases: List<QuestRelease>) =
-        releases.filter { rel(it) == Rel.Unknown }.map { it.type }.distinct()
+        releases.filter { it.type != "questNotClear" && rel(it) == Rel.Unknown }.map { it.type }.distinct()
 
     fun storyRoute(q: OneTimeQuest): RouteQuest = storyById[q.id]?.enemies
         ?: RouteQuest(q.id, q.warId, 0, "", q.spot, q.name, 0, "event", "close", enemyDataAvailable = false)
@@ -163,7 +172,7 @@ private class Sim(
 
     fun openFree() = input.free.filter { isFreeOpen(it) }
 
-    fun clearStory(onlyLeaves: Boolean = false): Pair<List<OneTimeQuest>, List<StepNote>> {
+    fun clearStory(onlyLeaves: Boolean = false, withPost: Boolean = false): Pair<List<OneTimeQuest>, List<StepNote>> {
         val cleared = mutableListOf<OneTimeQuest>()
         val notes = mutableListOf<StepNote>()
         var any = true
@@ -172,6 +181,7 @@ private class Sim(
             for (q in oneTime) {
                 if ((st.cleared[q.id] ?: 0) > 0 || q.openedAt > st.clock) continue
                 if (onlyLeaves && q.id in chain) continue
+                if (q.id in post && !withPost) continue
                 if (q.releases.any { rel(it) == Rel.Unmet }) continue
                 unknownTypes(q.releases).forEach { t ->
                     if (notes.none { it is StepNote.CheckCondition && it.type == t }) {
@@ -378,7 +388,7 @@ private class Sim(
         val allTargets = linkedSetOf<EventMission>()
         var guard = 0
         while (guard++ < 1000) {
-            val before = clearStory(onlyLeaves = true)
+            val before = clearStory(onlyLeaves = true, withPost = true)
             extra += before.first
             val targets = ml.filter { st.counted(it) && it.id !in st.done && st.isOpen(it) && st.remaining(it) > 0 }
             val res = WalkthroughRuns.runs(mode, targets, st, openFree(), missions = ml)
@@ -401,7 +411,7 @@ private class Sim(
         val farm = openFree().sortedWith(QuestEfficiency.order).firstOrNull()
         val high = input.war.highDifficulty
         val missions = high.flatMap { h -> h.releases.filter { it.type == "eventMissionAchieve" }.map { it.targetId } }
-        return put(WalkthroughStep.Ex(farm, high.map { it.quest }, missions.distinct()))
+        return put(WalkthroughStep.Ex(farm, high.map { it.quest }, missions.distinct(), input.war.raids.size))
     }
 
     fun run() {

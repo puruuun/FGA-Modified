@@ -9,8 +9,12 @@ class WalkthroughState(
     val counters: MutableMap<Int, Int> = mutableMapOf(),
     val done: MutableSet<Int> = mutableSetOf(),
     var tracked: Set<Int>? = null,
+    var account: Boolean = false,
 ) {
-    fun copy() = WalkthroughState(clock, cleared.toMutableMap(), counters.toMutableMap(), done.toMutableSet(), tracked)
+    fun copy() =
+        WalkthroughState(clock, cleared.toMutableMap(), counters.toMutableMap(), done.toMutableSet(), tracked, account)
+
+    fun clearKnown(id: Int) = account || tracked == null || id in tracked!!
 
     fun counted(m: EventMission) = m.manualReason == null && m.route.kind != MissionKind.Unsupported && !m.meta
 
@@ -63,6 +67,7 @@ class WalkthroughState(
         fun from(progress: EventProgress?, missions: EventMissions, clock: Long): WalkthroughState {
             val state = WalkthroughState(clock)
             if (progress == null) return state
+            state.account = true
             progress.questClears.forEach { (id, n) -> if (n > 0) state.cleared[id] = n }
             progress.conditionProgress.forEach { (id, n) -> if (n > 0) state.counters[id] = n }
             for (m in missions.missions) {

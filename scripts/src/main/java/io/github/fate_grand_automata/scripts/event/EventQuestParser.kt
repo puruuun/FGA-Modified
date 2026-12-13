@@ -27,6 +27,7 @@ data class OneTimeQuest(
     val releases: List<QuestRelease>,
     val warId: Int = 0,
     val consume: Int = 0,
+    val ending: Boolean = false,
 )
 
 data class EventWar(
@@ -34,6 +35,7 @@ data class EventWar(
     val oneTime: List<OneTimeQuest>,
     val highDifficulty: List<EventQuest>,
     val noPhases: List<NoPhaseQuest>,
+    val raids: List<EventQuest> = emptyList(),
 )
 
 @Serializable
@@ -69,6 +71,7 @@ internal class EventQuestDto(
     val phases: List<Int> = emptyList(),
     val phasesNoBattle: List<Int> = emptyList(),
     val flags: List<String> = emptyList(),
+    val giftIcon: String = "",
     val releaseConditions: List<EventReleaseDto> = emptyList(),
 )
 
@@ -123,14 +126,20 @@ object EventQuestParser {
         val high = mutableListOf<EventQuest>()
         val oneTime = mutableListOf<OneTimeQuest>()
         val noPhases = mutableListOf<NoPhaseQuest>()
+        val raids = mutableListOf<EventQuest>()
         for (spot in war.spots) {
             for (q in spot.quests) {
+                if ("raid" in q.flags) {
+                    q.phases.maxOrNull()?.let { raids += eventQuest(route(war, spot, q, it), q) }
+                    continue
+                }
                 if (q.afterClear != "repeatLast") {
                     oneTime += OneTimeQuest(
                         q.id, q.name, q.type, spot.name, q.priority, q.openedAt, q.closedAt,
                         q.phases - q.phasesNoBattle.toSet(),
                         q.releaseConditions.map { QuestRelease(it.type, it.targetId, it.value) },
                         war.id, q.consume,
+                        ending = q.phases.all { it in q.phasesNoBattle } && q.giftIcon.isNotBlank(),
                     )
                     continue
                 }
@@ -149,6 +158,7 @@ object EventQuestParser {
             oneTime.distinctBy { it.id }.sortedByDescending { it.priority },
             high.distinctBy { it.quest.id },
             noPhases,
+            raids.distinctBy { it.quest.id },
         )
     }
 }

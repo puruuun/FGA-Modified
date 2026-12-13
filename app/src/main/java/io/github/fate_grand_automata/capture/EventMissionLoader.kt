@@ -321,6 +321,7 @@ internal class EventMissionLoader(
             wars.flatMap { it.oneTime }.distinctBy { it.id }.sortedByDescending { it.priority },
             wars.flatMap { it.highDifficulty }.distinctBy { it.quest.id },
             wars.flatMap { it.noPhases }.distinctBy { it.id },
+            wars.flatMap { it.raids }.distinctBy { it.quest.id },
         )
         val freeTooMany = war.free.size > MAX_CANDIDATES
         val freeFetch = if (freeTooMany) candidates.values.map { it.quest } else war.free.map { it.quest }

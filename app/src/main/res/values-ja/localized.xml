@@ -1570,6 +1570,7 @@
     <string name="walkthrough_ex">EX</string>
     <string name="walkthrough_ex_farm">%1$s を周回</string>
     <string name="walkthrough_ex_high">高難易度クエストをクリア: %1$s</string>
+    <string name="walkthrough_ex_raids">レイドクエスト%1$d個は計算から除外しました</string>
     <string name="walkthrough_ex_missions">解放ミッション: %1$s</string>
     <string name="walkthrough_mission_number">ミッション %1$d</string>
     <string name="walkthrough_stopped">ここで計算を停止しました</string>

@@ -26,6 +26,7 @@ A numbered chart from the start of the event to the end. Every account gets the 
 - After the story: quests and counts that finish all remaining missions, then an EX step with the quest to farm and the high difficulty quest.
 - Notes: party needed, training missions open, check yourself, and **Check the unlock condition** for quests whose release condition the app cannot judge.
 - The EX step also names the missions that open the high difficulty quest ("Mission N" when a name is missing).
+- Raid quests (quests with the raid flag) are neither free quests nor high difficulty quests, so they are left out of the calculation; the EX step only says how many were left out. A single bonus scenario that opens after the final epilogue is shown as an extra quest after the story, not as the last chapter. Without account data, a "not cleared" condition on a quest outside the event counts as open and gets no mark.
 - If the calculation cannot continue, the step says where it stopped, for example "Calculation stopped here: before the quest, missions left: ...", and the chart stops. With too many quests a notice replaces the full chart.
 
 ### Current step (KR and JP)

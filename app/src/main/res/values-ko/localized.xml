@@ -1759,6 +1759,7 @@
     <string name="walkthrough_ex">EX</string>
     <string name="walkthrough_ex_farm">%1$s 주회</string>
     <string name="walkthrough_ex_high">고난이도 퀘스트 클리어: %1$s</string>
+    <string name="walkthrough_ex_raids">레이드 %1$d개는 계산에서 뺐습니다</string>
     <string name="walkthrough_ex_missions">해금 미션: %1$s</string>
     <string name="walkthrough_mission_number">미션 %1$d</string>
     <string name="walkthrough_stopped">여기서 계산을 멈췄습니다</string>
