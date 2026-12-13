@@ -53,16 +53,27 @@ internal fun SupportFormation(formations: OwnFormations?, names: GameNameMap) {
     val deck = decks.firstOrNull { it.index == deckIndex } ?: decks.firstOrNull()
     if (formations.main.isNotEmpty() && formations.event.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            FilterChip(selected = !showEvent, onClick = { event = false }, label = { Text(stringResource(R.string.dashboard_formation_main)) },
+            FilterChip(
+                selected = !showEvent,
+                onClick = { event = false },
+                label = { Text(stringResource(R.string.dashboard_formation_main)) },
                 modifier = Modifier.testTag("formation-kind-main"))
-            FilterChip(selected = showEvent, onClick = { event = true }, label = { Text(stringResource(R.string.dashboard_formation_event)) },
+            FilterChip(
+                selected = showEvent,
+                onClick = { event = true },
+                label = { Text(stringResource(R.string.dashboard_formation_event)) },
                 modifier = Modifier.testTag("formation-kind-event"))
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("formation-decks")) {
         decks.forEach { option ->
             FilterChip(selected = option.index == deck?.index, onClick = { deckIndex = option.index },
-                label = { Text(option.name?.let { stringResource(R.string.dashboard_formation_deck_named, option.index, it) } ?: stringResource(R.string.dashboard_formation_deck, option.index)) })
+                label = {
+                    Text(
+                        option.name?.let { stringResource(R.string.dashboard_formation_deck_named, option.index, it) }
+                            ?: stringResource(R.string.dashboard_formation_deck, option.index)
+                    )
+                })
         }
     }
     if (deck == null) {
@@ -128,7 +139,8 @@ internal fun ResponsiveSlotRow(
         val rest = maxWidth - iconSpace
         // The servant column wraps its content, capped at 45% of the row; the CE column gets the rest.
         val servantW = with(density) {
-            val nameW = measurer.measure(svtName, typography.titleSmall, maxLines = 1, softWrap = false).size.width.toDp() +
+            val nameW =
+                measurer.measure(svtName, typography.titleSmall, maxLines = 1, softWrap = false).size.width.toDp() +
                 if (grand) 40.dp else 0.dp
             val detailW = if (detail.isEmpty()) 0.dp
             else measurer.measure(detail, typography.labelSmall, maxLines = 1, softWrap = false).size.width.toDp()
@@ -146,8 +158,15 @@ internal fun ResponsiveSlotRow(
                 seatNumber?.let { Modifier.testTag("formation-seat:$it") } ?: Modifier),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 AtlasIcon("servants", svtId, names.servantData[svtId]?.icon)
-                Column(Modifier.widthIn(max = if (stacked) rest else rest * 0.45f).then(if (stacked) Modifier.weight(1f) else Modifier)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.widthIn(max = if (stacked) rest else rest * 0.45f).then(
+                        if (stacked) Modifier.weight(1f) else Modifier
+                    )
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(svtName, Modifier.weight(1f, fill = false),
                             style = typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (grand) Text(stringResource(R.string.friends_grand),
@@ -157,7 +176,12 @@ internal fun ResponsiveSlotRow(
                             style = typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
                             maxLines = 1, softWrap = false)
                     }
-                    if (detail.isNotEmpty()) Text(detail, style = typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (detail.isNotEmpty()) Text(
+                        detail,
+                        style = typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 if (!stacked) ces(Modifier.weight(1f))
             }
@@ -192,8 +216,12 @@ internal fun FormationCe(id: Long, limitCount: Int, level: Int?, names: GameName
             Text(stringResource(R.string.friends_ce_none), style = MaterialTheme.typography.bodySmall,
                 maxLines = 1, softWrap = false)
         } else {
-            Text(names.equips[id] ?: names.equipData[id]?.name ?: "#$id", Modifier.weight(1f, fill = false).alignByBaseline(),
-                style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Simple), maxLines = 1, softWrap = false,
+            Text(
+                names.equips[id] ?: names.equipData[id]?.name ?: "#$id",
+                Modifier.weight(1f, fill = false).alignByBaseline(),
+                style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Simple),
+                maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis)
             level?.let {
                 Text(" · ${stringResource(R.string.friends2_level_compact, it)}", Modifier.alignByBaseline(),

@@ -456,9 +456,13 @@ fun battleLauncher(
                     Text(stringResource(R.string.p_bond), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(start = 8.dp))
                     if (!captureRunningAtOpen) {
-                        QuestItemCheckbox(bond.track, true, stringResource(R.string.p_bond_track)) { changeBond(bond.copy(track = it)) }
+                        QuestItemCheckbox(bond.track, true, stringResource(R.string.p_bond_track)) {
+                            changeBond(bond.copy(track = it))
+                        }
                     }
-                    QuestItemCheckbox(bond.stop, true, stringResource(R.string.p_bond_stop)) { changeBond(bond.copy(stop = it)) }
+                    QuestItemCheckbox(bond.stop, true, stringResource(R.string.p_bond_stop)) {
+                        changeBond(bond.copy(stop = it))
+                    }
                     if (bond.stop) {
                         Text(
                             stringResource(R.string.p_bond_ignore_characters),
@@ -474,14 +478,24 @@ fun battleLauncher(
                                     Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
-                                        .toggleable(value = slot in bond.ignored, role = Role.Checkbox, onValueChange = { checked ->
-                                            changeBond(bond.copy(ignored = if (checked) bond.ignored + slot else bond.ignored - slot))
+                                        .toggleable(
+                                            value = slot in bond.ignored,
+                                            role = Role.Checkbox,
+                                            onValueChange = { checked ->
+                                            changeBond(
+                                                bond.copy(
+                                                    ignored = if (checked) bond.ignored + slot else bond.ignored - slot
+                                                )
+                                            )
                                         })
                                         .testTag("$LAUNCHER_BOND_IGNORE_TAG_PREFIX$slot"),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text(stringResource(R.string.p_bond_position, slot), style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        stringResource(R.string.p_bond_position, slot),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
                                     // Without its own click the checkbox takes no 48dp area of its own.
                                     Checkbox(
                                         checked = slot in bond.ignored, onCheckedChange = null,
@@ -840,7 +854,12 @@ internal fun QuestItemCheckbox(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.clickable(enabled = enabled) { onChange(!checked) }
     ) {
-        Checkbox(checked = checked, enabled = enabled, onCheckedChange = onChange, modifier = checkboxModifier.padding(end = 5.dp))
+        Checkbox(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = onChange,
+            modifier = checkboxModifier.padding(end = 5.dp)
+        )
         Text(
             text,
             style = MaterialTheme.typography.bodyMedium,

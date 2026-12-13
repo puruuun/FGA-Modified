@@ -222,7 +222,13 @@ class GainsTrackerViewModel @Inject constructor(
         ) { running, failures, reason, dropped, lastPath ->
             VpnStatus(running, failures, reason, dropped, lastPath)
         },
-        combine(CaptureTracker.accounts, clock, savedPath, CertificateSaveGuard.saving, CaptureTracker.engineUnavailable) { _, now, path, busy, engine ->
+        combine(
+            CaptureTracker.accounts,
+            clock,
+            savedPath,
+            CertificateSaveGuard.saving,
+            CaptureTracker.engineUnavailable
+        ) { _, now, path, busy, engine ->
             SaveStatus(now, path, busy, engine)
         },
     ) { enabled, stopWithService, (exists, installed), vpn, (now, path, busy, engine) ->
@@ -321,7 +327,8 @@ class GainsTrackerViewModel @Inject constructor(
         ownsCertificateSave = true
         certificateJob = viewModelScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { runCatching { CertStore.createAndExport(context) }.getOrNull() }
+                val result =
+                    withContext(Dispatchers.IO) { runCatching { CertStore.createAndExport(context) }.getOrNull() }
                 report(result?.second, result?.first)
             } finally { if (saveRequest.value == null) finishCertificateSave() }
         }.also { job -> job.invokeOnCompletion { if (saveRequest.value == null) finishCertificateSave() } }
@@ -332,7 +339,9 @@ class GainsTrackerViewModel @Inject constructor(
         saveRequest.value = null
         certificateJob = viewModelScope.launch {
             try {
-                val saved = uri?.let { withContext(Dispatchers.IO) { CaptureFileSaver.writePicked(context, it, request.bytes) } }
+                val saved = uri?.let {
+                    withContext(Dispatchers.IO) { CaptureFileSaver.writePicked(context, it, request.bytes) }
+                }
                 if (saved == null) {
                     if (uri != null) toast(context.getString(R.string.capture_cert_failed))
                     return@launch
@@ -421,7 +430,11 @@ class GainsTrackerViewModel @Inject constructor(
     private fun toastStopFailed() {
         val refused = prefsCore.captureConnectionMode.get() == CaptureConnectionMode.Root &&
             !canLeaveRootMode(CaptureProxyStatus.state.value)
-        toast(context.getString(if (refused) R.string.capture_root_switch_refused_cleanup else R.string.capture_start_failed))
+        toast(
+            context.getString(
+                if (refused) R.string.capture_root_switch_refused_cleanup else R.string.capture_start_failed
+            )
+        )
     }
 
     fun switchToAdGuard() {
@@ -568,7 +581,9 @@ fun GainsTrackerScreen(vm: GainsTrackerViewModel = viewModel()) {
         onCreateCertificate = vm::createCertificate,
         onExportCertificate = vm::exportCertificate,
         onOpenSecuritySettings = {
-            runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
         },
         onStart = {
             agreement(false) {
@@ -659,20 +674,27 @@ fun GainsTrackerContent(
         title = { Text(stringResource(R.string.capture_cert_recreate_title)) },
         text = { Text(stringResource(R.string.capture_cert_recreate_message)) },
         confirmButton = {
-            TextButton(onClick = { confirmRecreate = false; onCreateCertificate() }, enabled = !state.running && !state.certSaving) {
+            TextButton(
+                onClick = { confirmRecreate = false; onCreateCertificate() },
+                enabled = !state.running && !state.certSaving
+            ) {
                 Text(stringResource(R.string.capture_cert_create_new))
             }
         },
-        dismissButton = { TextButton(onClick = { confirmRecreate = false }) { Text(stringResource(android.R.string.cancel)) } },
+        dismissButton =
+            { TextButton(onClick = { confirmRecreate = false }) { Text(stringResource(android.R.string.cancel)) } },
     )
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text(stringResource(R.string.capture_delete)) },
         text = { Text(stringResource(R.string.capture_delete_message)) },
         confirmButton = {
-            TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(stringResource(R.string.capture_delete)) }
+            TextButton(onClick = { confirmDelete = false; onDelete() }) {
+                Text(stringResource(R.string.capture_delete))
+            }
         },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) } },
+        dismissButton =
+            { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) } },
     )
     if (showGuide) AlertDialog(
         onDismissRequest = { showGuide = false },
@@ -727,7 +749,10 @@ fun GainsTrackerContent(
     CappedWidth {
         Column(Modifier.fillMaxSize()) {
             Heading(stringResource(R.string.capture_title))
-            LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+            LazyColumn(
+                Modifier.weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
+            ) {
                 item {
                     Preference(
                         title = stringResource(R.string.capture_enable),
@@ -757,7 +782,10 @@ fun GainsTrackerContent(
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        if (state.running) Text(stringResource(R.string.capture_cert_stop_first), style = MaterialTheme.typography.bodySmall)
+                        if (state.running) Text(
+                            stringResource(R.string.capture_cert_stop_first),
+                            style = MaterialTheme.typography.bodySmall
+                        )
                         state.certSavedPath?.let {
                             Text(
                                 stringResource(R.string.capture_cert_exported, it),
@@ -770,14 +798,23 @@ fun GainsTrackerContent(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (state.certExists) {
-                                Button(onClick = onExportCertificate, enabled = !state.certSaving) { Text(stringResource(R.string.capture_cert_export)) }
-                                OutlinedButton(onClick = { confirmRecreate = true }, enabled = !state.running && !state.certSaving) {
+                                Button(onClick = onExportCertificate, enabled = !state.certSaving) {
+                                    Text(stringResource(R.string.capture_cert_export))
+                                }
+                                OutlinedButton(
+                                    onClick = { confirmRecreate = true },
+                                    enabled = !state.running && !state.certSaving
+                                ) {
                                     Text(stringResource(R.string.capture_cert_create_new))
                                 }
                             } else {
-                                Button(onClick = onCreateCertificate, enabled = !state.running && !state.certSaving) { Text(stringResource(R.string.capture_cert_create)) }
+                                Button(onClick = onCreateCertificate, enabled = !state.running && !state.certSaving) {
+                                    Text(stringResource(R.string.capture_cert_create))
+                                }
                             }
-                            OutlinedButton(onClick = { showGuide = true }) { Text(stringResource(R.string.capture_guide_button)) }
+                            OutlinedButton(onClick = { showGuide = true }) {
+                                Text(stringResource(R.string.capture_guide_button))
+                            }
                         }
                     }
                 }
@@ -876,7 +913,10 @@ fun GainsTrackerContent(
 
                             CaptureConnectionMode.Vpn -> {
                                 Text(
-                                    stringResource(if (state.running) R.string.capture_vpn_running else R.string.capture_vpn_stopped),
+                                    stringResource(
+                                        if (state.running) R.string.capture_vpn_running
+                                            else R.string.capture_vpn_stopped
+                                    ),
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                                 if (!state.running) state.stopReason?.let {
@@ -897,7 +937,8 @@ fun GainsTrackerContent(
                             }
                         }
 
-                        if (state.connectionMode != CaptureConnectionMode.Root && state.proxyStatus.rootCleanupRetrying) {
+                        if (state.connectionMode != CaptureConnectionMode.Root &&
+                            state.proxyStatus.rootCleanupRetrying) {
                             Text(
                                 text = stringResource(R.string.capture_root_cleanup_retry_warning),
                                 style = MaterialTheme.typography.bodySmall,
@@ -919,9 +960,13 @@ fun GainsTrackerContent(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
-                        if (state.connectionMode == CaptureConnectionMode.AdGuard && state.proxyStatus.upstreamFailureCount > 0) {
+                        if (state.connectionMode == CaptureConnectionMode.AdGuard &&
+                            state.proxyStatus.upstreamFailureCount > 0) {
                             Text(
-                                stringResource(R.string.capture_adguard_upstream_warning, state.proxyStatus.upstreamFailureCount),
+                                stringResource(
+                                    R.string.capture_adguard_upstream_warning,
+                                    state.proxyStatus.upstreamFailureCount
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -934,8 +979,10 @@ fun GainsTrackerContent(
                         if (state.running) state.engineUnavailable?.let { engine ->
                             Text(
                                 when (engine) {
-                                    CaptureEngineUnavailable.NotPackaged -> stringResource(R.string.capture_engine_not_packaged)
-                                    is CaptureEngineUnavailable.LoadFailed -> stringResource(R.string.capture_engine_load_failed, engine.message)
+                                    CaptureEngineUnavailable.NotPackaged ->
+                                        stringResource(R.string.capture_engine_not_packaged)
+                                    is CaptureEngineUnavailable.LoadFailed ->
+                                        stringResource(R.string.capture_engine_load_failed, engine.message)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
@@ -959,7 +1006,8 @@ fun GainsTrackerContent(
                         } else {
                             Button(
                                 onClick = onStart,
-                                enabled = state.enabled && state.certExists && !state.certSaving && !state.modeSwitching,
+                                enabled =
+                                    state.enabled && state.certExists && !state.certSaving && !state.modeSwitching,
                             ) {
                                 Text(
                                     stringResource(
@@ -980,7 +1028,11 @@ fun GainsTrackerContent(
                         summary = stringResource(R.string.capture_stop_with_service_summary),
                         onClick = { onStopWithService(!state.stopWithService) },
                     ) {
-                        androidx.compose.material3.Switch(checked = state.stopWithService, onCheckedChange = onStopWithService, colors = FGASwitchColors())
+                        androidx.compose.material3.Switch(
+                            checked = state.stopWithService,
+                            onCheckedChange = onStopWithService,
+                            colors = FGASwitchColors()
+                        )
                     }
                 }
                 extraItems()
@@ -988,7 +1040,9 @@ fun GainsTrackerContent(
                 captureAccountCards(state.accounts, state.currentId, onRenameAccount, onDeleteAccount)
                 item {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-                        OutlinedButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.capture_delete)) }
+                        OutlinedButton(onClick = { confirmDelete = true }) {
+                            Text(stringResource(R.string.capture_delete))
+                        }
                     }
                 }
             }
@@ -1363,7 +1417,8 @@ private fun AdGuardProxyCard(
                         Text(stringResource(R.string.capture_adguard_automation_password_help))
                     },
                     singleLine = true,
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    visualTransformation =
+                        if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Done,
@@ -1372,7 +1427,8 @@ private fun AdGuardProxyCard(
                     trailingIcon = {
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             Icon(
-                                imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                imageVector =
+                                    if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                                 contentDescription = stringResource(
                                     if (passwordVisible) R.string.capture_adguard_automation_password_hide
                                     else R.string.capture_adguard_automation_password_show

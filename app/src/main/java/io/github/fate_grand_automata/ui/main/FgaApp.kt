@@ -170,13 +170,15 @@ fun FgaApp(
                     }
                     entry<Route.SupportListFilter> {
                         io.github.fate_grand_automata.ui.more.SupportListFilterScreen(
-                            prefs = hiltViewModel<io.github.fate_grand_automata.ui.more.SupportListFilterViewModel>().prefsCore,
+                            prefs = hiltViewModel<io.github.fate_grand_automata.ui.more.SupportListFilterViewModel>()
+                                .prefsCore,
                             editProfile = { backStack.add(Route.SupportFilterProfile(it)) }
                         )
                     }
                     entry<Route.SupportFilterProfile> { key ->
                         io.github.fate_grand_automata.ui.more.SupportFilterProfileScreen(
-                            prefs = hiltViewModel<io.github.fate_grand_automata.ui.more.SupportListFilterViewModel>().prefsCore,
+                            prefs = hiltViewModel<io.github.fate_grand_automata.ui.more.SupportListFilterViewModel>()
+                                .prefsCore,
                             id = key.id,
                             supportVm = supportVm
                         )
@@ -191,7 +193,10 @@ fun FgaApp(
                         io.github.fate_grand_automata.ui.more.GainsTrackerScreen(vm = hiltViewModel())
                     }
                     entry<Route.FriendManager> { key ->
-                        io.github.fate_grand_automata.ui.more.FriendManagerScreen(vm = hiltViewModel(), requestedId = key.userId)
+                        io.github.fate_grand_automata.ui.more.FriendManagerScreen(
+                            vm = hiltViewModel(),
+                            requestedId = key.userId
+                        )
                     }
                     entry<Route.License> {
                         LicenseScreen()

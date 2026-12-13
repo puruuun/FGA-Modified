@@ -48,7 +48,8 @@ class ScriptRunnerServiceController @Inject constructor(
     private val screenOffReceiver = ScreenOffReceiver()
 
     suspend fun captureDisplayForCalibration() =
-        if (scriptManager.scriptState is ScriptState.Stopped) screenshotServiceHolder.takeFullDisplayScreenshot() else null
+        if (scriptManager.scriptState is ScriptState.Stopped) screenshotServiceHolder.takeFullDisplayScreenshot()
+            else null
 
     fun onDestroy() {
         Timber.i("Script runner service destroyed")

@@ -321,7 +321,9 @@ internal fun MainScreenContent(
 
                 if (capture.profiles.isNotEmpty()) {
                     item {
-                        CaptureProfileRow(capture.profiles, capture.now) { navigate(MainScreenDestinations.AccountDashboard(it)) }
+                        CaptureProfileRow(capture.profiles, capture.now) {
+                            navigate(MainScreenDestinations.AccountDashboard(it))
+                        }
                     }
                 }
 
@@ -435,12 +437,17 @@ internal fun MainBuildStatusRow(
                 // Preserve the old guard against disabling accessibility during an overlay run.
                 enabled = !serviceStarted || !overlayServiceStarted,
                 shape = CircleShape,
-                color = if (serviceStarted) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.errorContainer,
-                contentColor = if (serviceStarted) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onErrorContainer,
+                color = if (serviceStarted) MaterialTheme.colorScheme.surfaceContainerHighest
+                    else MaterialTheme.colorScheme.errorContainer,
+                contentColor = if (serviceStarted) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.testTag("accessibilityStatus"),
             ) {
                 Text(
-                    stringResource(if (serviceStarted) R.string.accessibility_status_enabled else R.string.accessibility_status_disabled),
+                    stringResource(
+                        if (serviceStarted) R.string.accessibility_status_enabled
+                            else R.string.accessibility_status_disabled
+                    ),
                     Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelMedium,
                 )
@@ -455,7 +462,10 @@ internal fun MainBuildStatusRow(
         val height = if (fits) maxOf(badge.height, status.height) else badge.height + gap + status.height
         layout(constraints.maxWidth, height) {
             badge.placeRelative(0, if (fits) (height - badge.height) / 2 else 0)
-            status.placeRelative(constraints.maxWidth - status.width, if (fits) (height - status.height) / 2 else badge.height + gap)
+            status.placeRelative(
+                constraints.maxWidth - status.width,
+                if (fits) (height - status.height) / 2 else badge.height + gap
+            )
         }
     }
 }

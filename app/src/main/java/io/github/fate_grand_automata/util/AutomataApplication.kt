@@ -55,7 +55,12 @@ class AutomataApplication : Application() {
 
     private class FgaTree : Timber.DebugTree() {
         override fun isLoggable(tag: String?, priority: Int): Boolean {
-            return isFgaLoggable(tag, priority, BuildConfig.DEBUG, BuildConfig.BUILD_TYPE in setOf("beta", "deviceTest"))
+            return isFgaLoggable(
+                tag,
+                priority,
+                BuildConfig.DEBUG,
+                BuildConfig.BUILD_TYPE in setOf("beta", "deviceTest")
+            )
         }
     }
 }
@@ -75,5 +80,12 @@ internal fun isFgaLoggable(tag: String?, priority: Int, debug: Boolean, beta: Bo
     FACE_CARDS_TAG -> priority >= Log.WARN || (beta && priority >= Log.INFO)
     BOND_TAG, SUPPORT_CE_TAG -> beta && priority >= Log.INFO
     else -> debug || priority > Log.INFO || (priority >= Log.INFO &&
-        tag in setOf(SUPPORT_SCORE_TAG, "FGA.DirectCards", FP_SELL_TAG, SKILL_LEVEL_TAG, WEEKLY_ROUTE_TAG, GIFT_BOX_TAG))
+        tag in setOf(
+            SUPPORT_SCORE_TAG,
+            "FGA.DirectCards",
+            FP_SELL_TAG,
+            SKILL_LEVEL_TAG,
+            WEEKLY_ROUTE_TAG,
+            GIFT_BOX_TAG
+        ))
 }

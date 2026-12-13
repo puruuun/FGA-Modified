@@ -75,7 +75,10 @@ internal fun DashboardItemsSection(items: List<DashboardItem>, names: GameNameMa
     DashboardBlock(
         DashboardBlockId.ITEMS, stringResource(R.string.dashboard_items),
         actions = {
-            if (!searching) IconButton(onClick = { searching = true }, modifier = Modifier.testTag("items-search-open")) {
+            if (!searching) IconButton(
+                onClick = { searching = true },
+                modifier = Modifier.testTag("items-search-open")
+            ) {
                 Icon(Icons.Default.Search, stringResource(R.string.dashboard_items_search_open))
             }
         },
@@ -87,7 +90,8 @@ internal fun DashboardItemsSection(items: List<DashboardItem>, names: GameNameMa
 private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
 
 @Composable private fun Inventory(
-    items: List<DashboardItem>, names: GameNameMap, searching: Boolean, searchText: String, onQuery: (String) -> Unit, onCloseSearch: () -> Unit,
+    items: List<DashboardItem>, names: GameNameMap, searching: Boolean, searchText: String, onQuery: (String) ->
+        Unit, onCloseSearch: () -> Unit,
 ) {
     val query = if (searching) searchText else ""
     var groups by remember { mutableStateOf(emptyMap<InventoryGroup, List<DashboardItem>>()) }
@@ -103,7 +107,9 @@ private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
             if (searching) ItemSearchField(searchText, onQuery, onCloseSearch)
             if (query.isNotBlank() && views.isEmpty()) {
                 Text(
-                    stringResource(R.string.dashboard_items_no_match), Modifier.padding(vertical = 12.dp).testTag("items-no-match"),
+                    stringResource(R.string.dashboard_items_no_match), Modifier.padding(vertical = 12.dp).testTag(
+                        "items-no-match"
+                    ),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -154,9 +160,14 @@ private fun toggleName(list: String, name: String): String =
     val searching = query.isNotBlank()
     val open = isItemGroupOpen(query, openByUser)
     Column(Modifier.fillMaxWidth().testTag("items-group:${group.name}")) {
-        if (topDivider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.testTag("items-group-divider:${group.name}"))
+        if (topDivider) HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant,
+            modifier = Modifier.testTag("items-group-divider:${group.name}")
+        )
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !searching, role = Role.Button) { onFlip() }
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !searching, role = Role.Button) {
+                onFlip()
+            }
                 .testTag("items-group-header:${group.name}"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -166,19 +177,24 @@ private fun toggleName(list: String, name: String): String =
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
-            if (!searching) Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+            if (!searching) Icon(
+                if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null
+            )
         }
         if (open) when (group) {
             InventoryGroup.Gems -> ItemTableView(ItemTableKind.Gems, view, searching, names, widthDp)
             InventoryGroup.Pieces -> ItemTableView(ItemTableKind.Pieces, view, searching, names, widthDp)
             InventoryGroup.Grails -> ItemList(view.matches, 1, Int.MAX_VALUE, showAll, onShowAll, group, names)
-            else -> ItemList(view.matches, itemListColumns(widthDp), itemListLimit(group), showAll, onShowAll, group, names)
+            else ->
+                ItemList(view.matches, itemListColumns(widthDp), itemListLimit(group), showAll, onShowAll, group, names)
         }
     }
 }
 
 @Composable private fun ItemList(
-    rows: List<DashboardItem>, columns: Int, limit: Int, showAll: Boolean, onShowAll: () -> Unit, group: InventoryGroup, names: GameNameMap,
+    rows: List<DashboardItem>, columns: Int, limit: Int, showAll: Boolean, onShowAll: () ->
+        Unit, group: InventoryGroup, names: GameNameMap,
 ) {
     val shown = if (showAll) rows else rows.take(limit)
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -188,7 +204,10 @@ private fun toggleName(list: String, name: String): String =
                 repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        if (shown.size < rows.size) TextButton(onClick = onShowAll, modifier = Modifier.testTag("items-more:${group.name}")) {
+        if (shown.size < rows.size) TextButton(
+            onClick = onShowAll,
+            modifier = Modifier.testTag("items-more:${group.name}")
+        ) {
             Text(stringResource(R.string.dashboard_items_show_more, rows.size - shown.size))
         }
     }
@@ -203,18 +222,37 @@ private fun toggleName(list: String, name: String): String =
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.size(32.dp)) { ResourceIcon(2, item.id, names) }
-        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(item.count.grouped(), style = MaterialTheme.typography.bodyLarge.tabular(), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+        Text(
+            name,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            item.count.grouped(),
+            style = MaterialTheme.typography.bodyLarge.tabular(),
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
 private val CLASS_LABELS = listOf(
-    R.string.p_support_class_saber, R.string.p_support_class_archer, R.string.p_support_class_lancer, R.string.p_support_class_rider,
+    R.string.p_support_class_saber,
+    R.string.p_support_class_archer,
+    R.string.p_support_class_lancer,
+    R.string.p_support_class_rider,
     R.string.p_support_class_caster, R.string.p_support_class_assassin, R.string.p_support_class_berserker,
 )
 private val CLASS_SHORT_LABELS = listOf(
-    R.string.dashboard_item_class_short_saber, R.string.dashboard_item_class_short_archer, R.string.dashboard_item_class_short_lancer,
-    R.string.dashboard_item_class_short_rider, R.string.dashboard_item_class_short_caster, R.string.dashboard_item_class_short_assassin,
+    R.string.dashboard_item_class_short_saber,
+    R.string.dashboard_item_class_short_archer,
+    R.string.dashboard_item_class_short_lancer,
+    R.string.dashboard_item_class_short_rider,
+    R.string.dashboard_item_class_short_caster,
+    R.string.dashboard_item_class_short_assassin,
     R.string.dashboard_item_class_short_berserker,
 )
 
@@ -230,9 +268,17 @@ private val CLASS_SHORT_LABELS = listOf(
  * Classes across, one row per kind. Narrow widths use short class labels; the full name stays in the content
  * description. Counts are right-aligned under right-aligned headers so the digits line up.
  */
-@Composable private fun ItemTableView(kind: ItemTableKind, view: ItemGroupView, searching: Boolean, names: GameNameMap, widthDp: Float) {
+@Composable
+private fun ItemTableView(
+    kind: ItemTableKind,
+    view: ItemGroupView,
+    searching: Boolean,
+    names: GameNameMap,
+    widthDp: Float
+) {
     val table = remember(kind, view.all) { buildItemTable(kind, view.all) }
-    val matchIds = remember(view.matches, searching) { if (searching) view.matches.mapTo(mutableSetOf()) { it.id } else null }
+    val matchIds =
+        remember(view.matches, searching) { if (searching) view.matches.mapTo(mutableSetOf()) { it.id } else null }
     val compact = widthDp < ITEM_TABLE_SHORT_LABEL_BELOW_DP
     val labelWidth = if (compact) 56.dp else 88.dp
     val textStyle = (if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium).tabular()
@@ -252,7 +298,9 @@ private val CLASS_SHORT_LABELS = listOf(
                     else -> full.take(2)
                 }
                 Text(
-                    shown, Modifier.weight(1f).padding(end = 4.dp).semantics { contentDescription = full }.testTag("item-table-header:${kind.name}:$suffix"),
+                    shown, Modifier.weight(1f).padding(end = 4.dp).semantics { contentDescription = full }.testTag(
+                        "item-table-header:${kind.name}:$suffix"
+                    ),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
                 )
@@ -269,7 +317,13 @@ private val CLASS_SHORT_LABELS = listOf(
                 table.suffixes.forEachIndexed { index, suffix ->
                     val id = tableItemId(row.base, suffix)
                     ItemTableCell(
-                        id, row.cells[index], matchIds?.contains(id) == true, textStyle, names, "$rowText ${fulls[index]}", none,
+                        id,
+                        row.cells[index],
+                        matchIds?.contains(id) == true,
+                        textStyle,
+                        names,
+                        "$rowText ${fulls[index]}",
+                        none,
                         Modifier.weight(1f),
                     )
                 }
@@ -279,16 +333,36 @@ private val CLASS_SHORT_LABELS = listOf(
 }
 
 @Composable private fun ItemTableCell(
-    id: Long, count: Long?, highlighted: Boolean, style: TextStyle, names: GameNameMap, slotName: String, none: String, modifier: Modifier,
+    id: Long,
+    count: Long?,
+    highlighted: Boolean,
+    style: TextStyle,
+    names: GameNameMap,
+    slotName: String,
+    none: String,
+    modifier: Modifier,
 ) {
     val name = if (count == null) slotName else names.item(id)
     Box(
-        modifier.heightIn(min = 32.dp).padding(horizontal = 1.dp).testTag("item-cell:$id").semantics(mergeDescendants = true) {
+        modifier.heightIn(min = 32.dp).padding(horizontal = 1.dp).testTag("item-cell:$id").semantics(
+            mergeDescendants = true
+        ) {
             contentDescription = "$name, ${count?.grouped() ?: none}"
-        }.then(if (highlighted) Modifier.background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.extraSmall) else Modifier),
+        }.then(
+            if (highlighted) Modifier.background(
+                MaterialTheme.colorScheme.secondaryContainer,
+                MaterialTheme.shapes.extraSmall
+            ) else Modifier
+        ),
         contentAlignment = Alignment.CenterEnd,
     ) {
-        if (count == null) Text("–", Modifier.padding(end = 4.dp), style = style, color = MaterialTheme.colorScheme.outline, maxLines = 1)
+        if (count == null) Text(
+            "–",
+            Modifier.padding(end = 4.dp),
+            style = style,
+            color = MaterialTheme.colorScheme.outline,
+            maxLines = 1
+        )
         else Text(
             count.grouped(), Modifier.padding(end = 4.dp), style = style, maxLines = 1, softWrap = false,
             color = if (isLowItemCount(count)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,

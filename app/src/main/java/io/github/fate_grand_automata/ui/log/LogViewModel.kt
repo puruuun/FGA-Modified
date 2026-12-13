@@ -45,7 +45,9 @@ class LogViewModel @Inject constructor(
     suspend fun battlesOf(id: String) = repository.battles(id)
 
     fun delete(id: String) { viewModelScope.launch {
-        if (id.startsWith("outside:")) withContext(Dispatchers.IO) { CaptureTracker.deleteOutsideEntry(id.removePrefix("outside:")) }
+        if (id.startsWith("outside:")) withContext(Dispatchers.IO) {
+            CaptureTracker.deleteOutsideEntry(id.removePrefix("outside:"))
+        }
         else repository.delete(id)
     } }
     fun clear() { viewModelScope.launch {

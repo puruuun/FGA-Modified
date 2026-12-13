@@ -133,7 +133,9 @@ fun LogScreenContent(
 ) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var time by rememberSaveable { mutableStateOf(LogTimeFilter.All) }
-    var resources by rememberSaveable(stateSaver = LogResourceSetSaver) { mutableStateOf(LogFilterState.DEFAULT.resources) }
+    var resources by rememberSaveable(stateSaver = LogResourceSetSaver) {
+        mutableStateOf(LogFilterState.DEFAULT.resources)
+    }
     var profile by rememberSaveable { mutableStateOf<String?>(null) }
     var source by rememberSaveable { mutableStateOf<LogSourceFilter?>(null) }
     var start by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -153,19 +155,46 @@ fun LogScreenContent(
     val activeProfile = availableLogProfile(profile, profiles, hasLogWithoutProfile(all))
     val now = System.currentTimeMillis()
     val activeResources = availableLogResources(resources, logResources(
-        filterCaptureLogs(all, time, emptySet(), now, customStart = start, customEnd = end, profile = activeProfile, source = source)))
-    val sorted = filterCaptureLogs(all, time, activeResources, now, customStart = start, customEnd = end, profile = activeProfile, source = source)
+        filterCaptureLogs(
+            all,
+            time,
+            emptySet(),
+            now,
+            customStart = start,
+            customEnd = end,
+            profile = activeProfile,
+            source = source
+        )))
+    val sorted = filterCaptureLogs(
+        all,
+        time,
+        activeResources,
+        now,
+        customStart = start,
+        customEnd = end,
+        profile = activeProfile,
+        source = source
+    )
     val filtered = time != LogTimeFilter.All || activeResources.isNotEmpty() || activeProfile != null || source != null
     val emptyText = stringResource(if (filtered) R.string.capture_log_filter_empty else R.string.battle_log_empty)
     val days = if (dayView) logDayRows(groupLogDays(sorted, logProfiles(all), accountServers)) else emptyList()
     val cancelDelete = { deletion = deletion.cancel(); pendingIds = null; confirmAll = false }
     val noProfileLabel = stringResource(R.string.capture_log_no_profile)
     val (resourceNames, hiddenResources) = resourceSummaryParts(activeResources.map { resourceLabel(it, names) })
-    val resourceSummaryText = if (hiddenResources > 0) stringResource(R.string.capture_log_resources_more, resourceNames, hiddenResources) else resourceNames
+    val resourceSummaryText = if (hiddenResources > 0) stringResource(
+        R.string.capture_log_resources_more,
+        resourceNames,
+        hiddenResources
+    ) else resourceNames
     val summary = if (filtered || dayView) listOfNotNull(
         if (dayView) stringResource(R.string.capture_log_view_day) else null,
-        if (time == LogTimeFilter.Custom) customRangeLabel(start, end) else if (time != LogTimeFilter.All) timeFilterLabel(time) else null,
-        activeProfile?.let { if (it == NO_LOG_PROFILE) noProfileLabel else profiles[it]?.let(PlayerName::plain) }, resourceSummaryText.takeIf { it.isNotEmpty() }, source?.let { sourceFilterLabel(it) }).joinToString(" · ") else null
+        if (time == LogTimeFilter.Custom) customRangeLabel(
+            start,
+            end
+        ) else if (time != LogTimeFilter.All) timeFilterLabel(time) else null,
+        activeProfile?.let { if (it == NO_LOG_PROFILE) noProfileLabel else profiles[it]?.let(PlayerName::plain) },
+        resourceSummaryText.takeIf { it.isNotEmpty() },
+        source?.let { sourceFilterLabel(it) }).joinToString(" · ") else null
     BackHandler(enabled = deletion.active) { cancelDelete() }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -192,11 +221,24 @@ fun LogScreenContent(
                     Column(Modifier.weight(0.48f).fillMaxHeight(), content = list)
                     Column(Modifier.weight(0.52f).fillMaxHeight()) {
                         if (dayView) {
-                            if (dayBattle != null) BattleLogDetail(dayBattle, onBack = { dayBattleId = null }, names = names, loadBattles = loadBattles)
-                            else if (selectedDay != null) LogDayDetail(selectedDay, names, now, onBack = null, onBattle = { dayBattleId = it })
+                            if (dayBattle != null) BattleLogDetail(
+                                dayBattle,
+                                onBack = { dayBattleId = null },
+                                names = names,
+                                loadBattles = loadBattles
+                            )
+                            else if (selectedDay != null) LogDayDetail(
+                                selectedDay,
+                                names,
+                                now,
+                                onBack = null,
+                                onBattle = { dayBattleId = it }
+                            )
                             else Text(emptyText, Modifier.padding(16.dp))
                         } else if (selected == null) Text(emptyText, Modifier.padding(16.dp))
-                        else LazyColumn(Modifier.fillMaxSize()) { captureLogDetailItems(selected, names, loadBattles, source) }
+                        else LazyColumn(Modifier.fillMaxSize()) {
+                            captureLogDetailItems(selected, names, loadBattles, source)
+                        }
                     }
                 }
             }
@@ -206,18 +248,37 @@ fun LogScreenContent(
                 if (dayBattle != null) dayBattleId = null else selectedDayKey = null
             }
             if (dayView) {
-                if (dayBattle != null) BattleLogDetail(dayBattle, onBack = { dayBattleId = null }, names = names, loadBattles = loadBattles)
+                if (dayBattle != null) BattleLogDetail(
+                    dayBattle,
+                    onBack = { dayBattleId = null },
+                    names = names,
+                    loadBattles = loadBattles
+                )
                 else if (selectedDay != null) CappedWidth {
-                    LogDayDetail(selectedDay, names, now, onBack = { selectedDayKey = null }, onBattle = { dayBattleId = it })
+                    LogDayDetail(
+                        selectedDay,
+                        names,
+                        now,
+                        onBack = { selectedDayKey = null },
+                        onBattle = { dayBattleId = it }
+                    )
                 } else CappedWidth { Column(Modifier.fillMaxSize(), content = list) }
             } else if (selected != null && !deletion.active) {
-                selected.battle?.let { BattleLogDetail(it, onBack = { selectedId = null }, names = names, loadBattles = loadBattles) }
-                selected.outside?.let { OutsideLogDetail(it, onBack = { selectedId = null }, names = names, source = source) }
+                selected.battle?.let {
+                    BattleLogDetail(it, onBack = { selectedId = null }, names = names, loadBattles = loadBattles)
+                }
+                selected.outside?.let {
+                    OutsideLogDetail(it, onBack = { selectedId = null }, names = names, source = source)
+                }
             } else CappedWidth { Column(Modifier.fillMaxSize(), content = list) }
         }
     }
     if (showFilters) LogFilterDialog(time, activeResources, start, end, retention, entries.size, outsideEntries.size,
-        all, names, profile, onDismiss = { showFilters = false }, onApply = { newTime, newResources, newStart, newEnd, newRetention, newProfile, newSource ->
+        all,
+        names,
+        profile,
+        onDismiss = { showFilters = false },
+        onApply = { newTime, newResources, newStart, newEnd, newRetention, newProfile, newSource ->
             time = newTime; resources = newResources; start = newStart; end = newEnd
             profile = newProfile; source = newSource
             if (newRetention != retention) onRetention(newRetention)
@@ -226,14 +287,22 @@ fun LogScreenContent(
         onViewApply = { if (it) cancelDelete(); dayView = it })
     if (pendingIds != null) AlertDialog(
         onDismissRequest = { pendingIds = null; confirmAll = false },
-        title = { Text(stringResource(if (confirmAll) R.string.battle_log_delete_all else R.string.capture_log_delete_selected)) },
+        title = {
+            Text(
+                stringResource(if (confirmAll) R.string.battle_log_delete_all else R.string.capture_log_delete_selected)
+            )
+        },
         text = { Text(if (confirmAll) stringResource(R.string.capture_log_confirm_clear) else
             stringResource(R.string.capture_log_confirm_selected, pendingIds!!.size)) },
         confirmButton = { TextButton(onClick = {
             if (confirmAll) onClear() else pendingIds.orEmpty().forEach(onDelete)
             cancelDelete()
         }) { Text(stringResource(R.string.battle_log_delete)) } },
-        dismissButton = { TextButton(onClick = { pendingIds = null; confirmAll = false }) { Text(stringResource(android.R.string.cancel)) } },
+        dismissButton = {
+            TextButton(onClick = { pendingIds = null; confirmAll = false }) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
     )
 }
 
@@ -267,19 +336,37 @@ internal fun ColumnScope.LogList(
         }
     })
     if (deletion.active) FlowRow(Modifier.padding(horizontal = 8.dp)) {
-        TextButton(onClick = onDeleteSelected, enabled = deletion.selected.isNotEmpty()) { Text(stringResource(R.string.capture_log_delete_selected)) }
+        TextButton(onClick = onDeleteSelected, enabled = deletion.selected.isNotEmpty()) {
+            Text(stringResource(R.string.capture_log_delete_selected))
+        }
         TextButton(onClick = onClear) { Text(stringResource(R.string.battle_log_delete_all)) }
         TextButton(onClick = onCancelDelete) { Text(stringResource(android.R.string.cancel)) }
     }
-    if (filterSummary != null) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).testTag("log-filter-summary"),
+    if (filterSummary != null) Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).testTag("log-filter-summary"),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(filterSummary, Modifier.weight(1f).clickable(onClick = onFilter).padding(vertical = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+        Text(
+            filterSummary,
+            Modifier.weight(1f).clickable(onClick = onFilter).padding(vertical = 8.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodySmall
+        )
     }
     if (sorted.isEmpty()) {
         if (emptyText.isNotEmpty()) Text(emptyText, Modifier.padding(16.dp))
-    } else if (dayView) LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+    } else if (dayView) LazyColumn(
+        Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(vertical = 8.dp)
+    ) {
         items(days, key = { it.key }) { LogDayCard(it, it.key == selectedDay, now) { onSelectDay(it.key) } }
-    } else LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+    } else LazyColumn(
+        Modifier.weight(1f),
+        state = listState,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(bottom = 8.dp)
+    ) {
         items(sorted, key = { it.id }) { entry ->
             val selected = if (deletion.active) entry.id in deletion.selected else entry.id == selectedId
             val check = if (deletion.active) entry.id in deletion.selected else null
@@ -289,7 +376,12 @@ internal fun ColumnScope.LogList(
     }
 }
 
-private fun LazyListScope.captureLogDetailItems(entry: CaptureLogItem, names: GameNameMap, loadBattles: (suspend (String) -> List<BattleGains>?)?, source: LogSourceFilter?) {
+private fun LazyListScope.captureLogDetailItems(
+    entry: CaptureLogItem,
+    names: GameNameMap,
+    loadBattles: (suspend (String) -> List<BattleGains>?)?,
+    source: LogSourceFilter?
+) {
     entry.battle?.let { battleLogDetailItems(it, names, loadBattles) }
     entry.outside?.let { outsideLogDetailItems(it, names, source) }
 }
@@ -302,24 +394,59 @@ internal fun LogCardFrame(id: String, title: String, account: String?, time: Str
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
         .testTag("log-card:$id").semantics { this.selected = selected },
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-        colors = CardDefaults.cardColors(containerColor = if (outside) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)) {
+        colors = CardDefaults.cardColors(
+            containerColor =
+                if (outside) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
+        )) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (checked != null) Checkbox(checked = checked, onCheckedChange = { onClick() }, modifier = Modifier.size(32.dp))
+            if (checked != null) Checkbox(
+                checked = checked,
+                onCheckedChange = { onClick() },
+                modifier = Modifier.size(32.dp)
+            )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (outside) Icon(Icons.AutoMirrored.Default.CompareArrows, null, Modifier.size(16.dp).testTag("log-outside-icon"))
-                    else if (collected) Icon(painterResource(R.drawable.ic_swords), stringResource(R.string.capture_log_recorded_with_collection), Modifier.size(16.dp))
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (outside) Icon(
+                        Icons.AutoMirrored.Default.CompareArrows,
+                        null,
+                        Modifier.size(16.dp).testTag("log-outside-icon")
+                    )
+                    else if (collected) Icon(
+                        painterResource(R.drawable.ic_swords),
+                        stringResource(R.string.capture_log_recorded_with_collection),
+                        Modifier.size(16.dp)
+                    )
+                    Row(
+                        Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            title,
+                            Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (!account.isNullOrEmpty()) PlayerNameText(account, Modifier.widthIn(max = 64.dp), style = MaterialTheme.typography.labelSmall,
+                        if (!account.isNullOrEmpty()) PlayerNameText(
+                            account,
+                            Modifier.widthIn(max = 64.dp),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            background = if (outside) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            background = if (outside) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(time, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
-                Text(summary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -328,7 +455,9 @@ internal fun LogCardFrame(id: String, title: String, account: String?, time: Str
 @Composable
 internal fun battleSummaryText(entry: BattleLogEntry): String =
     listOfNotNull(stringResource(R.string.battle_log_card_runs, entry.timesRan, entry.averageTurnsPerRun),
-        if (entry.gains != null) stringResource(R.string.capture_gains_tracked) else null, entry.reasonText.takeIf { it.isNotBlank() }).joinToString(" · ")
+        if (entry.gains != null) stringResource(R.string.capture_gains_tracked) else null, entry.reasonText.takeIf {
+            it.isNotBlank()
+        }).joinToString(" · ")
 
 @Composable
 internal fun localDateTimeText(endedAt: Long): String = localDateTime(endedAt)
@@ -336,14 +465,31 @@ internal fun localDateTimeText(endedAt: Long): String = localDateTime(endedAt)
 @Composable
 internal fun LogCard(entry: BattleLogEntry, selected: Boolean, onClick: () -> Unit, checked: Boolean?) {
     val summary = battleSummaryText(entry)
-    LogCardFrame(entry.id, entry.configName, entry.accountName, localDateTime(entry.endedAt), summary, selected, onClick,
+    LogCardFrame(
+        entry.id,
+        entry.configName,
+        entry.accountName,
+        localDateTime(entry.endedAt),
+        summary,
+        selected,
+        onClick,
         checked = checked, collected = entry.gains != null)
 }
-private fun LazyListScope.battleLogDetailItems(entry: BattleLogEntry, names: GameNameMap, loadBattles: (suspend (String) -> List<BattleGains>?)? = null) {
+private fun LazyListScope.battleLogDetailItems(
+    entry: BattleLogEntry,
+    names: GameNameMap,
+    loadBattles: (suspend (String) -> List<BattleGains>?)? = null
+) {
     item {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(entry.configName, style = MaterialTheme.typography.titleMedium)
-            entry.accountName?.let { PlayerNameText(it, style = MaterialTheme.typography.bodyMedium, background = MaterialTheme.colorScheme.background) }
+            entry.accountName?.let {
+                PlayerNameText(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    background = MaterialTheme.colorScheme.background
+                )
+            }
             Text(localDateTime(entry.endedAt), style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -357,7 +503,12 @@ private fun LazyListScope.battleLogDetailItems(entry: BattleLogEntry, names: Gam
 }
 
 @Composable
-fun BattleLogDetail(entry: BattleLogEntry, onBack: () -> Unit, names: GameNameMap = GameNameMap(), loadBattles: (suspend (String) -> List<BattleGains>?)? = null) {
+fun BattleLogDetail(
+    entry: BattleLogEntry,
+    onBack: () -> Unit,
+    names: GameNameMap = GameNameMap(),
+    loadBattles: (suspend (String) -> List<BattleGains>?)? = null
+) {
     CappedWidth {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             Heading(
@@ -377,4 +528,8 @@ fun BattleLogDetail(entry: BattleLogEntry, onBack: () -> Unit, names: GameNameMa
 
 @Composable
 private fun localDateTime(endedAt: Long): String =
-    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]).format(Date(endedAt))
+    DateFormat.getDateTimeInstance(
+        DateFormat.SHORT,
+        DateFormat.SHORT,
+        androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    ).format(Date(endedAt))

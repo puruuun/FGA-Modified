@@ -100,7 +100,8 @@ private fun PartySelectionItem(
         ) {
             Text(
                 text,
-                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurface
             )
         }
     }

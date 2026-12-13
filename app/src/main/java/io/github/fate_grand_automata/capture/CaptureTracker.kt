@@ -200,7 +200,8 @@ object CaptureTracker {
 
     fun loadState(userId: String): AccountState? = snapshot(userId)?.second
 
-    fun loadRoster(userId: String): FriendRoster? = synchronized(lock) { if (userId in stored) stored else null }?.roster(userId)
+    fun loadRoster(userId: String): FriendRoster? =
+        synchronized(lock) { if (userId in stored) stored else null }?.roster(userId)
 
     private fun runState() = runSession.accountId?.let(stored::stateOf) ?: runSession.expectedServer?.let(stored::state)
 
@@ -248,7 +249,8 @@ object CaptureTracker {
             val rosterId = stored.friendTarget(target, body)
             val rosterChanged = rosterId != null && stored.applyFriends(rosterId, target, body, now)
             if (rosterChanged) _rosterRevision.value += 1
-            if (rosterId != null && (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)) {
+            if (rosterId != null &&
+                (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)) {
                 publish()
                 scheduleSave(rosterId)
             }
@@ -357,7 +359,8 @@ internal fun guardedCapture(path: String, encodedSize: Int, block: () -> Unit) {
         block()
     } catch (t: Throwable) {
         Timber.w("Capture: handling %s (%d bytes) failed: %s", path, encodedSize, t.javaClass.simpleName)
-        val reason = if (t is RustCaptureOutOfMemory) CaptureDropReason.OutOfMemory else CaptureDropReason.HandlerFailure
+        val reason =
+            if (t is RustCaptureOutOfMemory) CaptureDropReason.OutOfMemory else CaptureDropReason.HandlerFailure
         CaptureTracker.recordDroppedResponse(path, encodedSize.toLong(), reason)
     }
 }

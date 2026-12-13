@@ -165,9 +165,13 @@ class ScriptMessages @Inject constructor(
                 val score = item.bestOwnedScore?.let { "%.2f".format(it) } ?: "n/a"
                 val all = item.ownedScores.joinToString { (servant, s) -> "$servant=%.2f".format(s) }
                 if (item.usable) {
-                    Timber.tag(FACE_CARDS_TAG).i("Support face of ${item.support} differs from every owned servant (best $score; $all): used for cards without the SUPPORT tag")
+                    Timber.tag(FACE_CARDS_TAG).i(
+                        "Support face of ${item.support} differs from every owned servant (best $score; $all): used for cards without the SUPPORT tag"
+                    )
                 } else {
-                    Timber.tag(FACE_CARDS_TAG).i("Support face of ${item.support} matches owned ${item.sameFaceServant} ($score; $all): SUPPORT tag only")
+                    Timber.tag(FACE_CARDS_TAG).i(
+                        "Support face of ${item.support} matches owned ${item.sameFaceServant} ($score; $all): SUPPORT tag only"
+                    )
                 }
             }
 
@@ -198,7 +202,8 @@ class ScriptMessages @Inject constructor(
                 } else ""
                 // Warning level when nothing matched, so it also shows up in release builds, as upstream.
                 val needs = "%.2f".format(item.minSimilarity)
-                val line = "NP type ${item.servant} (${item.reason}): ${item.type ?: "none"} | $scores | needs $needs$turns"
+                val line =
+                    "NP type ${item.servant} (${item.reason}): ${item.type ?: "none"} | $scores | needs $needs$turns"
                 if (item.type == null) Timber.tag(FACE_CARDS_TAG).w(line) else Timber.tag(FACE_CARDS_TAG).i(line)
             }
 
@@ -206,7 +211,9 @@ class ScriptMessages @Inject constructor(
                 fun fmt(s: Double?) = s?.let { "%.2f".format(it) } ?: "<0.30"
                 val lines = item.readings.joinToString(" | ") { r ->
                     val tag = if (item.support != null) " tag=${fmt(r.tagScore)}" else ""
-                    val faces = r.faceScores.entries.joinToString(",") { (servant, s) -> "$servant=${fmt(s.takeIf { it > 0.0 })}" }
+                    val faces = r.faceScores.entries.joinToString(",") { (servant, s) ->
+                        "$servant=${fmt(s.takeIf { it > 0.0 })}"
+                    }
                     "${r.card}:$tag face[$faces] -> ${r.servant ?: "none"}"
                 }
                 Timber.tag(FACE_CARDS_TAG).i("support=${item.support ?: "none"} $lines")
@@ -267,7 +274,13 @@ class ScriptMessages @Inject constructor(
                 )
             }
             is ScriptNotify.CommandStartWaiting -> notification.status(
-                context.getString(R.string.command_start_waiting_colours, action.servant, action.count, requiredText(action.required), action.colours.toString())
+                context.getString(
+                    R.string.command_start_waiting_colours,
+                    action.servant,
+                    action.count,
+                    requiredText(action.required),
+                    action.colours.toString()
+                )
                     .also { Timber.i(it) }
             )
             is ScriptNotify.CommandStartWaitingBoth -> notification.status(
@@ -290,7 +303,13 @@ class ScriptMessages @Inject constructor(
                 ).also { Timber.i(it) }
             )
             is ScriptNotify.CommandStarted -> notification.status(
-                context.getString(R.string.command_started_profile_colours, action.profileIndex + 1, action.stage, action.turn, action.colours.toString())
+                context.getString(
+                    R.string.command_started_profile_colours,
+                    action.profileIndex + 1,
+                    action.stage,
+                    action.turn,
+                    action.colours.toString()
+                )
                     .also { Timber.i(it) }
             )
             is ScriptNotify.CommandStartSkipped -> {

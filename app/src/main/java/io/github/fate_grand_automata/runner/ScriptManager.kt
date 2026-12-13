@@ -100,16 +100,28 @@ class ScriptManager @Inject constructor(
 
     fun releaseEngines() = runEngines.release()
 
-    private fun StringBuilder.appendWeeklyResults(context: Context, results: List<io.github.fate_grand_automata.scripts.weekly.StopResult>) {
+    private fun StringBuilder.appendWeeklyResults(
+        context: Context,
+        results: List<io.github.fate_grand_automata.scripts.weekly.StopResult>
+    ) {
         results.forEach { result ->
             val status = when (result.status) {
-                io.github.fate_grand_automata.scripts.weekly.StopStatus.Done -> context.getString(R.string.weekly_route_status_done)
-                io.github.fate_grand_automata.scripts.weekly.StopStatus.NotFound -> context.getString(R.string.weekly_route_status_not_found, context.getString(R.string.weekly_route_check_log))
-                io.github.fate_grand_automata.scripts.weekly.StopStatus.Aborted -> context.getString(R.string.weekly_route_status_aborted, context.getString(R.string.weekly_route_check_log))
-                io.github.fate_grand_automata.scripts.weekly.StopStatus.NotRun -> context.getString(R.string.weekly_route_status_not_run)
+                io.github.fate_grand_automata.scripts.weekly.StopStatus.Done ->
+                    context.getString(R.string.weekly_route_status_done)
+                io.github.fate_grand_automata.scripts.weekly.StopStatus.NotFound -> context.getString(
+                    R.string.weekly_route_status_not_found,
+                    context.getString(R.string.weekly_route_check_log)
+                )
+                io.github.fate_grand_automata.scripts.weekly.StopStatus.Aborted -> context.getString(
+                    R.string.weekly_route_status_aborted,
+                    context.getString(R.string.weekly_route_check_log)
+                )
+                io.github.fate_grand_automata.scripts.weekly.StopStatus.NotRun ->
+                    context.getString(R.string.weekly_route_status_not_run)
             }
             append("\n")
-            append(context.getString(R.string.weekly_route_summary_line, result.item.quest.chapter, result.item.quest.name,
+            append(
+                context.getString(R.string.weekly_route_summary_line, result.item.quest.chapter, result.item.quest.name,
                 result.item.quest.ap, result.done, result.item.count, status))
         }
     }
@@ -121,29 +133,47 @@ class ScriptManager @Inject constructor(
         val path = "weeklyRoute/probe/probe-${reason.server}-$stamp.csv"
         val saved = runCatching {
             storageProvider.writeDiagnosticFile(path, "text/csv") { out ->
-                out.write(io.github.fate_grand_automata.scripts.weekly.WeeklyProbe.csv(results).toByteArray(Charsets.UTF_8))
+                out.write(
+                    io.github.fate_grand_automata.scripts.weekly.WeeklyProbe.csv(results).toByteArray(Charsets.UTF_8)
+                )
             }
         }.onFailure { Timber.tag(WEEKLY_ROUTE_TAG).w(it, "mode=probe csv write failed path=%s", path) }.isSuccess
         weeklyRoute.rememberProbeSucceeded(reason.server, results.filter {
             it.status == io.github.fate_grand_automata.scripts.weekly.ProbeStatus.Success
         }.map { it.quest.id })
-        Timber.tag(WEEKLY_ROUTE_TAG).i("mode=probe summary quests=${results.size} csv=${if (saved) "diagnostics/$path" else "failed"}")
+        Timber.tag(WEEKLY_ROUTE_TAG).i(
+            "mode=probe summary quests=${results.size} csv=${if (saved) "diagnostics/$path" else "failed"}"
+        )
         return buildString {
-            append(context.getString(if (reason.userStopped) R.string.weekly_probe_summary_user else R.string.weekly_probe_summary_finished))
+            append(
+                context.getString(
+                    if (reason.userStopped) R.string.weekly_probe_summary_user
+                        else R.string.weekly_probe_summary_finished
+                )
+            )
             for (status in io.github.fate_grand_automata.scripts.weekly.ProbeStatus.entries) {
                 val count = results.count { it.status == status }
-                if (count > 0) append("\n").append(context.getString(R.string.weekly_probe_count, context.getString(probeStatusName(status)), count))
+                if (count > 0) append("\n").append(
+                    context.getString(R.string.weekly_probe_count, context.getString(probeStatusName(status)), count)
+                )
             }
             val failures = results.filter {
                 it.status != io.github.fate_grand_automata.scripts.weekly.ProbeStatus.Success &&
                     it.status != io.github.fate_grand_automata.scripts.weekly.ProbeStatus.NotRun
             }
             failures.take(PROBE_SUMMARY_LINES).forEach {
-                append("\n").append(context.getString(R.string.weekly_probe_line, it.quest.chapter.replace('\n', ' '), it.quest.name,
+                append("\n").append(
+                    context.getString(R.string.weekly_probe_line, it.quest.chapter.replace('\n', ' '), it.quest.name,
                     context.getString(probeStatusName(it.status))))
             }
-            if (failures.size > PROBE_SUMMARY_LINES) append("\n").append(context.getString(R.string.weekly_probe_more, failures.size - PROBE_SUMMARY_LINES))
-            append("\n").append(if (saved) context.getString(R.string.weekly_probe_csv, "diagnostics/$path") else context.getString(R.string.weekly_probe_csv_failed))
+            if (failures.size > PROBE_SUMMARY_LINES) append("\n").append(
+                context.getString(R.string.weekly_probe_more, failures.size - PROBE_SUMMARY_LINES)
+            )
+            append("\n").append(
+                if (saved) context.getString(R.string.weekly_probe_csv, "diagnostics/$path") else context.getString(
+                    R.string.weekly_probe_csv_failed
+                )
+            )
         }
     }
 
@@ -298,7 +328,8 @@ class ScriptManager @Inject constructor(
                 val msg = when (val reason = e.reason) {
                     AutoFriendGacha.ExitReason.InventoryFull -> context.getString(R.string.inventory_full)
                     AutoFriendGacha.ExitReason.InventoryFullNothingToSell -> context.getString(R.string.fp_sell_nothing)
-                    AutoFriendGacha.ExitReason.InventoryFullNotServant -> context.getString(R.string.fp_sell_not_servant)
+                    AutoFriendGacha.ExitReason.InventoryFullNotServant ->
+                        context.getString(R.string.fp_sell_not_servant)
                     is AutoFriendGacha.ExitReason.BannerReturnStopped -> context.getString(when (reason) {
                         AutoFriendGacha.ExitReason.WorkshopNotReached -> R.string.fp_sell_return_workshop
                         AutoFriendGacha.ExitReason.WorkshopMenuFailed -> R.string.fp_sell_return_menu
@@ -313,10 +344,18 @@ class ScriptManager @Inject constructor(
                             is AutoFriendGacha.ExitReason.SelectionScreenLost -> R.string.fp_sell_stop_grid
                             is AutoFriendGacha.ExitReason.SellFlowFailed -> R.string.fp_sell_stop_flow
                         }
-                        val state = context.getString(if (reason.dryRun) R.string.fp_sell_state_on else R.string.fp_sell_state_off)
-                        context.getString(text) + "\n" + context.getString(R.string.fp_sell_stop_state, state, reason.selected, reason.unknownLock)
+                        val state = context.getString(
+                            if (reason.dryRun) R.string.fp_sell_state_on else R.string.fp_sell_state_off
+                        )
+                        context.getString(text) + "\n" + context.getString(
+                            R.string.fp_sell_stop_state,
+                            state,
+                            reason.selected,
+                            reason.unknownLock
+                        )
                     }
-                    is AutoFriendGacha.ExitReason.SellDryRunDone -> context.getString(R.string.fp_sell_dry_done) + "\n" +
+                    is AutoFriendGacha.ExitReason.SellDryRunDone ->
+                        context.getString(R.string.fp_sell_dry_done) + "\n" +
                         io.github.fate_grand_automata.util.fpSellSummary(context, reason.summary)
                     is AutoFriendGacha.ExitReason.Limit -> context.getString(R.string.times_rolled, reason.count)
                 }
@@ -370,23 +409,32 @@ class ScriptManager @Inject constructor(
                 val msg = when (val reason = e.reason) {
                     is SkillLevelScript.ExitReason.Done ->
                         context.getString(
-                            if (reason.results.any { it.stop == SlotStop.Stuck || it.stop == SlotStop.ConnectionError }) {
+                            if (reason.results.any {
+                                    it.stop == SlotStop.Stuck || it.stop == SlotStop.ConnectionError
+                                }
+                            ) {
                                 R.string.skill_level_stopped
                             } else {
                                 R.string.skill_level_done
                             }
                         ) + "\n" + skillLevelSummary(context, reason.results)
 
-                    SkillLevelScript.ExitReason.NoServantSelected -> context.getString(R.string.skill_level_select_servant)
+                    SkillLevelScript.ExitReason.NoServantSelected ->
+                        context.getString(R.string.skill_level_select_servant)
                     SkillLevelScript.ExitReason.WrongScreen -> context.getString(R.string.skill_level_wrong_screen)
-                    SkillLevelScript.ExitReason.UnsupportedServer -> context.getString(R.string.skill_level_unsupported_server)
-                    SkillLevelScript.ExitReason.NothingSelected -> context.getString(R.string.skill_level_nothing_selected)
+                    SkillLevelScript.ExitReason.UnsupportedServer ->
+                        context.getString(R.string.skill_level_unsupported_server)
+                    SkillLevelScript.ExitReason.NothingSelected ->
+                        context.getString(R.string.skill_level_nothing_selected)
                     is SkillLevelScript.ExitReason.EngineUnavailable ->
                         context.getString(R.string.skill_level_engine_unavailable, reason.reason) + "\n" +
                             skillLevelSummary(context, reason.results)
 
                     is SkillLevelScript.ExitReason.Abort ->
-                        context.getString(R.string.skill_level_aborted) + "\n" + skillLevelSummary(context, reason.results)
+                        context.getString(R.string.skill_level_aborted) + "\n" + skillLevelSummary(
+                            context,
+                            reason.results
+                        )
 
                     is SkillLevelScript.ExitReason.Unexpected ->
                         "${context.getString(R.string.unexpected_error)}: ${reason.exception.message}\n" +
@@ -414,11 +462,22 @@ class ScriptManager @Inject constructor(
                         append(context.getString(when {
                             reason.userStopped -> R.string.weekly_route_summary_user
                             reason.stop != null -> R.string.weekly_route_summary_battle
-                            reason.results.any { it.status in setOf(io.github.fate_grand_automata.scripts.weekly.StopStatus.Aborted,io.github.fate_grand_automata.scripts.weekly.StopStatus.NotRun) } -> R.string.weekly_route_summary_stopped
+                            reason.results.any {
+                                it.status in setOf(
+                                    io.github.fate_grand_automata.scripts.weekly.StopStatus.Aborted,
+                                    io.github.fate_grand_automata.scripts.weekly.StopStatus.NotRun
+                                )
+                            } ->
+                                R.string.weekly_route_summary_stopped
                             else -> R.string.weekly_route_summary_finished
                         }))
                         appendWeeklyResults(context, reason.results)
-                        if(reason.manual.isNotEmpty()) append("\n"+context.getString(R.string.weekly_route_summary_manual,reason.manual.joinToString("\n")))
+                        if(reason.manual.isNotEmpty()) append(
+                            "\n"+context.getString(
+                                R.string.weekly_route_summary_manual,
+                                reason.manual.joinToString("\n")
+                            )
+                        )
                     }
                 }
                 messages.notify(msg)
@@ -436,9 +495,11 @@ class ScriptManager @Inject constructor(
                 val msg = when (val reason = e.reason) {
                     AutoCEEnhance.ExitReason.MaxLevel -> context.getString(R.string.ce_enhance_max_level)
                     AutoCEEnhance.ExitReason.NoMatchingCE -> context.getString(R.string.ce_enhance_no_matching_ce)
-                    AutoCEEnhance.ExitReason.NoMaterialsOrQP -> context.getString(R.string.ce_enhance_no_materials_or_qp)
+                    AutoCEEnhance.ExitReason.NoMaterialsOrQP ->
+                        context.getString(R.string.ce_enhance_no_materials_or_qp)
                     AutoCEEnhance.ExitReason.Abort -> context.getString(R.string.ce_enhance_aborted)
-                    is AutoCEEnhance.ExitReason.Unexpected -> context.getString(R.string.unexpected_error) + ": " + reason.exception.message
+                    is AutoCEEnhance.ExitReason.Unexpected ->
+                        context.getString(R.string.unexpected_error) + ": " + reason.exception.message
                 }
 
                 messages.notify(msg)
@@ -617,7 +678,11 @@ class ScriptManager @Inject constructor(
 
                     messageBox.show(
                         context.getString(R.string.script_exited),
-                        skillLevelStepMessage(context, SkillLevelStep.Select, context.getString(R.string.skill_level_select_servant))
+                        skillLevelStepMessage(
+                            context,
+                            SkillLevelStep.Select,
+                            context.getString(R.string.skill_level_select_servant)
+                        )
                     )
 
                     return@launch

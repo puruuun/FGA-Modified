@@ -266,7 +266,9 @@ internal fun BattleConfigListContent(
                         )
                     } else {
                         Tabbed(
-                            items = listOf<BattleConfigCore.Server>(BattleConfigCore.Server.NotSet) + servers.map { BattleConfigCore.Server.Set(it) },
+                            items = listOf<BattleConfigCore.Server>(BattleConfigCore.Server.NotSet) + servers.map {
+                                BattleConfigCore.Server.Set(it)
+                            },
                             heading = {
                                 Text(
                                     when (it) {
@@ -604,8 +606,10 @@ private fun BattleConfigListItem(
         shape = RoundedCornerShape(25),
         modifier = modifier,
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+            containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
+                else MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
+                else MaterialTheme.colorScheme.onSurfaceVariant
         )
     ) {
         Row(

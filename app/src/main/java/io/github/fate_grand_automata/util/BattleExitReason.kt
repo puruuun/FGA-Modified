@@ -21,7 +21,8 @@ fun AutoBattle.ExitReason.displayText(context: Context): String = when (this) {
     AutoBattle.ExitReason.InventoryFull -> context.getString(R.string.inventory_full)
     is AutoBattle.ExitReason.LimitRuns -> context.getString(R.string.times_ran, count)
     AutoBattle.ExitReason.SupportSelectionManual -> context.getString(R.string.support_selection_manual)
-    AutoBattle.ExitReason.SupportSelectionPreferredNotSet -> context.getString(R.string.support_selection_preferred_not_set)
+    AutoBattle.ExitReason.SupportSelectionPreferredNotSet ->
+        context.getString(R.string.support_selection_preferred_not_set)
     AutoBattle.ExitReason.SupportSkillDisplayFailed -> context.getString(R.string.support_skill_display_failed)
     is AutoBattle.ExitReason.SupportEngineUnavailable -> context.getString(R.string.support_engine_unavailable, reason)
     AutoBattle.ExitReason.QuestItemSettingFailed -> context.getString(R.string.quest_item_setting_failed)
@@ -35,18 +36,22 @@ fun AutoBattle.ExitReason.displayText(context: Context): String = when (this) {
     AutoBattle.ExitReason.StopAfterThisRun -> context.getString(R.string.stop_after_this_run)
     AutoBattle.ExitReason.OutOfCommandSpells -> context.getString(R.string.p_stop_on_out_of_command_spell)
     AutoBattle.ExitReason.CommandStartRecognitionFailed -> context.getString(R.string.command_start_recognition_failed)
-    is AutoBattle.ExitReason.CommandStartTargetUnavailable -> context.getString(R.string.command_start_target_unavailable, servant)
+    is AutoBattle.ExitReason.CommandStartTargetUnavailable ->
+        context.getString(R.string.command_start_target_unavailable, servant)
     is AutoBattle.ExitReason.CommandStartWaitLimit -> context.getString(R.string.command_start_wait_limit, turns)
     AutoBattle.ExitReason.CommandStartDuplicateTargets -> context.getString(R.string.command_start_duplicate_targets)
-    AutoBattle.ExitReason.CommandStartTargetsUnavailable -> context.getString(R.string.command_start_targets_unavailable)
+    AutoBattle.ExitReason.CommandStartTargetsUnavailable ->
+        context.getString(R.string.command_start_targets_unavailable)
     AutoBattle.ExitReason.CommandStartReturnFailed -> context.getString(R.string.command_start_return_failed)
     AutoBattle.ExitReason.TurnLimitRetreatFailed -> context.getString(R.string.turn_limit_retreat_failed)
     is AutoBattle.ExitReason.TurnLimitRetreatStreak -> context.getString(R.string.turn_limit_retreat_streak_stop, count)
     AutoBattle.ExitReason.ShuffleUntilReturnFailed -> context.getString(R.string.hakuno_shuffle_return_failed)
     is AutoBattle.ExitReason.ShuffleUntilUnmet -> context.getString(R.string.hakuno_shuffle_unmet, presses,
         context.getString(when (reason) {
-            io.github.fate_grand_automata.scripts.modules.ShuffleEndReason.NPShortage -> R.string.hakuno_shuffle_np_shortage
-            io.github.fate_grand_automata.scripts.modules.ShuffleEndReason.MaxReached -> R.string.hakuno_shuffle_max_reached
+            io.github.fate_grand_automata.scripts.modules.ShuffleEndReason.NPShortage ->
+                R.string.hakuno_shuffle_np_shortage
+            io.github.fate_grand_automata.scripts.modules.ShuffleEndReason.MaxReached ->
+                R.string.hakuno_shuffle_max_reached
             else -> R.string.hakuno_shuffle_read_failed
         }))
 }

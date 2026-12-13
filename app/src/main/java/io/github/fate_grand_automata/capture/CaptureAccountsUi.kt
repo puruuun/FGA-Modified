@@ -89,7 +89,9 @@ internal fun CaptureAccountCard(
         title = { Text(stringResource(R.string.capture_account_delete)) },
         text = { Text(stringResource(R.string.capture_account_delete_message, PlayerName.plain(account.displayName))) },
         confirmButton = {
-            TextButton(onClick = { onDelete(account.id); delete = false }) { Text(stringResource(R.string.capture_account_delete)) }
+            TextButton(onClick = { onDelete(account.id); delete = false }) {
+                Text(stringResource(R.string.capture_account_delete))
+            }
         },
         dismissButton = { TextButton(onClick = { delete = false }) { Text(stringResource(android.R.string.cancel)) } },
     )
@@ -158,7 +160,11 @@ internal fun CaptureSummaryCard(
                     )
                 }
             }
-            if (current) Text(stringResource(R.string.capture_account_current), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            if (current) Text(
+                stringResource(R.string.capture_account_current),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
             Text(
                 stringResource(R.string.capture_snapshot_time, time(summary.snapshotTime)),
                 style = MaterialTheme.typography.bodySmall,

@@ -201,13 +201,20 @@ class RustSupportScoreEngine(
     private val isMainThread: () -> Boolean = { Looper.myLooper() == Looper.getMainLooper() },
     private val slotWait: Duration = 3.seconds,
     private val stopRequested: () -> Boolean = { false },
-    private val prepareKoreanModel: () -> File = { throw java.io.FileNotFoundException("no Korean model in this engine") },
+    private val prepareKoreanModel: () -> File =
+        { throw java.io.FileNotFoundException("no Korean model in this engine") },
     private val readLimit: Duration = READ_LIMIT,
     private val loadLimit: Duration = LOAD_LIMIT,
     private val abandonedCalls: AbandonedCalls = AbandonedCalls.process,
     private val workerKeepAlive: Duration = WORKER_KEEP_ALIVE,
     private val atDeadline: (java.util.concurrent.Future<*>) -> Unit = {},
-) : SupportScoreEngine, SupportNpLevelEngine, SkillLevelEngine, NpTurnsEngine, BondEngine, WeeklyEngine, GiftCountEngine {
+) : SupportScoreEngine,
+SupportNpLevelEngine,
+SkillLevelEngine,
+NpTurnsEngine,
+BondEngine,
+WeeklyEngine,
+GiftCountEngine {
     private sealed interface State {
         data object NotLoaded : State
         data object Loaded : State
@@ -315,10 +322,17 @@ class RustSupportScoreEngine(
                     return@withWork EngineScore.unknown(EngineUnknownReason.EngineError, describe(t), elapsed())
                 }
                 if (pixels == null) {
-                    EngineScore.unknown(EngineUnknownReason.EngineError, "the score field is not a grayscale image", elapsed())
+                    EngineScore.unknown(
+                        EngineUnknownReason.EngineError,
+                        "the score field is not a grayscale image",
+                        elapsed()
+                    )
                 } else {
                     val score = try {
-                        ScoreWire.decode(onWorker("readScore", readLimit) { native.readScore(pixels, field.width, field.height) }, elapsed())
+                        ScoreWire.decode(
+                            onWorker("readScore", readLimit) { native.readScore(pixels, field.width, field.height) },
+                            elapsed()
+                        )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineScore.unknown(EngineUnknownReason.EngineError, describe(t), elapsed())
@@ -347,10 +361,19 @@ class RustSupportScoreEngine(
                     return@withWork EngineNpLevel.unknown(EngineNpUnknownReason.EngineError, describe(t), elapsed())
                 }
                 if (pixels == null) {
-                    EngineNpLevel.unknown(EngineNpUnknownReason.EngineError, "the NP level suffix is not a grayscale image", elapsed())
+                    EngineNpLevel.unknown(
+                        EngineNpUnknownReason.EngineError,
+                        "the NP level suffix is not a grayscale image",
+                        elapsed()
+                    )
                 } else {
                     val read = try {
-                        NpLevelWire.decode(onWorker("readNpLevel", readLimit) { native.readNpLevel(pixels, suffix.width, suffix.height) }, elapsed())
+                        NpLevelWire.decode(
+                            onWorker("readNpLevel", readLimit) {
+                                native.readNpLevel(pixels, suffix.width, suffix.height)
+                            },
+                            elapsed()
+                        )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineNpLevel.unknown(EngineNpUnknownReason.EngineError, describe(t), elapsed())
@@ -365,7 +388,9 @@ class RustSupportScoreEngine(
     override fun readSkillLevel(crop: Pattern, kind: SkillLevelCrop): EngineSkillLevel {
         val started = System.nanoTime()
         fun elapsed() = (System.nanoTime() - started).nanoseconds
-        return withWork(closed = { EngineSkillLevel.unknown(EngineSkillUnknownReason.Unavailable, CLOSED, elapsed()) }) {
+        return withWork(
+            closed = { EngineSkillLevel.unknown(EngineSkillUnknownReason.Unavailable, CLOSED, elapsed()) }
+        ) {
             val why = ensureLoaded()
             if (why != null) {
                 EngineSkillLevel.unknown(EngineSkillUnknownReason.Unavailable, why, elapsed())
@@ -376,13 +401,27 @@ class RustSupportScoreEngine(
                     crop.grayPixels()
                 } catch (t: Throwable) {
                     rethrowIfFatal(t)
-                    return@withWork EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, describe(t), elapsed())
+                    return@withWork EngineSkillLevel.unknown(
+                        EngineSkillUnknownReason.EngineError,
+                        describe(t),
+                        elapsed()
+                    )
                 }
                 if (pixels == null) {
-                    EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, "the skill level crop is not a grayscale image", elapsed())
+                    EngineSkillLevel.unknown(
+                        EngineSkillUnknownReason.EngineError,
+                        "the skill level crop is not a grayscale image",
+                        elapsed()
+                    )
                 } else {
                     val read = try {
-                        SkillLevelWire.decode(onWorker("readSkillLevel", readLimit) { native.readSkillLevel(pixels, kind.code, crop.width, crop.height) }, kind, elapsed())
+                        SkillLevelWire.decode(
+                            onWorker("readSkillLevel", readLimit) {
+                                native.readSkillLevel(pixels, kind.code, crop.width, crop.height)
+                            },
+                            kind,
+                            elapsed()
+                        )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineSkillLevel.unknown(EngineSkillUnknownReason.EngineError, describe(t), elapsed())
@@ -411,10 +450,17 @@ class RustSupportScoreEngine(
                     return@withWork EngineNpTurns.unknown(EngineTurnsUnknownReason.EngineError, describe(t), elapsed())
                 }
                 if (pixels == null) {
-                    EngineNpTurns.unknown(EngineTurnsUnknownReason.EngineError, "the NP change turns crop is not a grayscale image", elapsed())
+                    EngineNpTurns.unknown(
+                        EngineTurnsUnknownReason.EngineError,
+                        "the NP change turns crop is not a grayscale image",
+                        elapsed()
+                    )
                 } else {
                     val read = try {
-                        NpTurnsWire.decode(onWorker("readNpTurns", readLimit) { native.readNpTurns(pixels, crop.width, crop.height) }, elapsed())
+                        NpTurnsWire.decode(
+                            onWorker("readNpTurns", readLimit) { native.readNpTurns(pixels, crop.width, crop.height) },
+                            elapsed()
+                        )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineNpTurns.unknown(EngineTurnsUnknownReason.EngineError, describe(t), elapsed())
@@ -443,10 +489,19 @@ class RustSupportScoreEngine(
                     return@withWork EngineGiftCount.unknown(EngineGiftUnknownReason.EngineError, describe(t), elapsed())
                 }
                 if (pixels == null) {
-                    EngineGiftCount.unknown(EngineGiftUnknownReason.EngineError, "the gift box count crop is not a grayscale image", elapsed())
+                    EngineGiftCount.unknown(
+                        EngineGiftUnknownReason.EngineError,
+                        "the gift box count crop is not a grayscale image",
+                        elapsed()
+                    )
                 } else {
                     val read = try {
-                        GiftCountWire.decode(onWorker("readGiftCount", readLimit) { native.readGiftCount(pixels, crop.width, crop.height) }, elapsed())
+                        GiftCountWire.decode(
+                            onWorker("readGiftCount", readLimit) {
+                                native.readGiftCount(pixels, crop.width, crop.height)
+                            },
+                            elapsed()
+                        )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineGiftCount.unknown(EngineGiftUnknownReason.EngineError, describe(t), elapsed())
@@ -475,10 +530,20 @@ class RustSupportScoreEngine(
                     return@withWork EngineBond.unknown(EngineBondUnknownReason.EngineError, describe(t), elapsed())
                 }
                 if (pixels == null) {
-                    EngineBond.unknown(EngineBondUnknownReason.EngineError, "the bond crop is not a grayscale image", elapsed())
+                    EngineBond.unknown(
+                        EngineBondUnknownReason.EngineError,
+                        "the bond crop is not a grayscale image",
+                        elapsed()
+                    )
                 } else {
                     val read = try {
-                        BondWire.decode(onWorker("readBond", readLimit) { native.readBond(pixels, kind.code, crop.width, crop.height) }, kind, elapsed())
+                        BondWire.decode(
+                            onWorker("readBond", readLimit) {
+                                native.readBond(pixels, kind.code, crop.width, crop.height)
+                            },
+                            kind,
+                            elapsed()
+                        )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineBond.unknown(EngineBondUnknownReason.EngineError, describe(t), elapsed())
@@ -507,10 +572,20 @@ class RustSupportScoreEngine(
                     return@withWork EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, describe(t), elapsed())
                 }
                 if (pixels == null) {
-                    EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, "the weekly crop is not a grayscale image", elapsed())
+                    EngineWeekly.unknown(
+                        EngineWeeklyUnknownReason.EngineError,
+                        "the weekly crop is not a grayscale image",
+                        elapsed()
+                    )
                 } else {
                     val read = try {
-                        WeeklyWire.decode(onWorker("readWeekly", readLimit) { native.readWeekly(pixels, kind.code, crop.width, crop.height) }, kind, elapsed())
+                        WeeklyWire.decode(
+                            onWorker("readWeekly", readLimit) {
+                                native.readWeekly(pixels, kind.code, crop.width, crop.height)
+                            },
+                            kind,
+                            elapsed()
+                        )
                     } catch (t: Throwable) {
                         rethrowIfFatal(t)
                         EngineWeekly.unknown(EngineWeeklyUnknownReason.EngineError, describe(t), elapsed())
@@ -653,7 +728,11 @@ class RustSupportScoreEngine(
         state = State.Failed(why)
         korean = KoreanState.Failed(why)
         worker?.shutdown()
-        Timber.w("Rust support-score engine: %s did not answer within %s; the engine makes no further call", call, limit)
+        Timber.w(
+            "Rust support-score engine: %s did not answer within %s; the engine makes no further call",
+            call,
+            limit
+        )
         return CallTimedOut(why)
     }
 
@@ -764,7 +843,9 @@ class RustSupportScoreEngine(
      * One native call on the worker. Its answer is dropped when the caller gave up on it (the cancel), and then the
      * late return is logged; nothing else happens on it (see the class KDoc, "A late return").
      */
-    private class NativeCall<T>(private val call: String, private val engine: Int, body: () -> T) : FutureTask<T>(Callable(body)) {
+    private class NativeCall<T>(private val call: String, private val engine: Int, body: () -> T) : FutureTask<T>(
+        Callable(body)
+    ) {
         private val started = System.nanoTime()
 
         override fun set(v: T) {
@@ -779,7 +860,8 @@ class RustSupportScoreEngine(
 
         private fun logIfLate() {
             if (isCancelled) {
-                Timber.w("Rust support-score engine %d: %s returned after %d ms, past its deadline; its answer is dropped",
+                Timber.w(
+                    "Rust support-score engine %d: %s returned after %d ms, past its deadline; its answer is dropped",
                     engine, call, (System.nanoTime() - started).nanoseconds.inWholeMilliseconds)
             }
         }
@@ -789,11 +871,13 @@ class RustSupportScoreEngine(
         const val ASSET_DIR = "ocr"
         const val PIN_ASSET = "$ASSET_DIR/ocr-model.properties"
         const val CLOSED = "the engine was closed at the end of the run"
-        const val SLOT_BUSY = "an earlier run's engine was still loaded when the wait for it ended; this run has no engine"
+        const val SLOT_BUSY =
+            "an earlier run's engine was still loaded when the wait for it ended; this run has no engine"
         const val RESTART = "FGA must be restarted before the engine can be used again"
 
         /** [SLOT_BUSY] when this process abandoned a native call at its deadline (issue #673): the slot stays filled until a restart. */
-        const val SLOT_BUSY_AFTER_TIMEOUT = "$SLOT_BUSY; an engine of this process did not answer within its time limit, so $RESTART"
+        const val SLOT_BUSY_AFTER_TIMEOUT =
+            "$SLOT_BUSY; an engine of this process did not answer within its time limit, so $RESTART"
 
         /** The deadline of each single read (owner, 2026-12-04): 25 times the slowest read measured on a device (398 ms). */
         val READ_LIMIT: Duration = 10.seconds
@@ -806,7 +890,8 @@ class RustSupportScoreEngine(
         private val ids = AtomicInteger()
 
         /** Why the engine ends when [call] passed its deadline [limit]; every later answer of the engine carries it. */
-        fun timedOut(call: String, limit: Duration) = "the engine did not answer $call within $limit and is not used again; $RESTART"
+        fun timedOut(call: String, limit: Duration) =
+            "the engine did not answer $call within $limit and is not used again; $RESTART"
         const val STOPPED = "the run was stopped before the engine loaded; nothing was loaded"
         const val SLOT_POLL_MS = 20L
         const val READ_FAILED = "the engine failed in a read and is not used again in this run: "
@@ -823,7 +908,8 @@ class RustSupportScoreEngine(
         private val GIFT_ENGINE_ERROR = EngineGiftField.Unknown(EngineGiftUnknownReason.EngineError)
         private val WEEKLY_ENGINE_ERROR = EngineWeeklyField.Unknown(EngineWeeklyUnknownReason.EngineError)
 
-        private fun describe(t: Throwable) = if (t is CallTimedOut) t.reason else "${t.javaClass.simpleName}: ${t.message}"
+        private fun describe(t: Throwable) =
+            if (t is CallTimedOut) t.reason else "${t.javaClass.simpleName}: ${t.message}"
 
         @Suppress("DEPRECATION")
         private fun rethrowIfFatal(t: Throwable) {
@@ -861,7 +947,9 @@ class RustSupportScoreEngine(
         /** The checked copy of the Korean model (native/ocr-model/korean-model.properties), as [installedModel]. */
         fun installedKoreanModel(context: Context): File {
             val pin = context.assets.open(KOREAN_PIN_ASSET).use { OcrModelPin.parse(it) }
-            return OcrModelInstaller.install(pin, koreanModelDir(context)) { context.assets.open("$ASSET_DIR/${pin.file}") }
+            return OcrModelInstaller.install(pin, koreanModelDir(context)) {
+                context.assets.open("$ASSET_DIR/${pin.file}")
+            }
         }
     }
 }

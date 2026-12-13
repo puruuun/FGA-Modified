@@ -66,27 +66,58 @@ fun ServantPortraitImportDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SupportCatalogKind.entries.forEach { kind ->
                         FilterChip(selected = state.kind == kind, onClick = { onKind(kind) }, enabled = !state.busy,
-                            label = { Text(stringResource(if (kind == SupportCatalogKind.CE) R.string.portrait_import_ce else R.string.portrait_import_servant)) })
+                            label = {
+                                Text(
+                                    stringResource(
+                                        if (kind == SupportCatalogKind.CE) R.string.portrait_import_ce
+                                            else R.string.portrait_import_servant
+                                    )
+                                )
+                            })
                     }
                 }
                 OutlinedTextField(value = state.query, onValueChange = onNumber,
-                    label = { Text(stringResource(R.string.portrait_import_number)) }, singleLine = true, enabled = !state.busy,
+                    label = { Text(stringResource(R.string.portrait_import_number)) },
+                    singleLine = true,
+                    enabled = !state.busy,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { if (state.canSearch) onSearch() }), modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = onSearch, enabled = state.canSearch) { Text(stringResource(R.string.portrait_import_search)) }
+                    keyboardActions = KeyboardActions(onSearch = { if (state.canSearch) onSearch() }),
+                    modifier = Modifier.fillMaxWidth())
+                OutlinedButton(onClick = onSearch, enabled = state.canSearch) {
+                    Text(stringResource(R.string.portrait_import_search))
+                }
                 if (state.searched) {
-                    Text(stringResource(if (state.candidates.isEmpty()) R.string.portrait_import_no_results else R.string.portrait_import_candidates, state.candidates.size))
+                    Text(
+                        stringResource(
+                            if (state.candidates.isEmpty()) R.string.portrait_import_no_results
+                                else R.string.portrait_import_candidates,
+                            state.candidates.size
+                        )
+                    )
                     if (state.candidates.isNotEmpty()) {
                         LazyColumn(Modifier.width(320.dp).height(240.dp)) {
                             items(state.candidates, key = { it.id }) { entry ->
                                 Row(Modifier.fillMaxWidth().selectable(state.selected?.id == entry.id,
-                                    enabled = !state.busy, role = Role.RadioButton, onClick = { onSelect(entry) }).padding(vertical = 8.dp),
+                                    enabled = !state.busy,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelect(entry) }).padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(selected = state.selected?.id == entry.id, onClick = null, enabled = !state.busy)
-                                    AsyncImage(model = entry.face, contentDescription = null, modifier = Modifier.size(44.dp).padding(end = 6.dp))
+                                    RadioButton(
+                                        selected = state.selected?.id == entry.id,
+                                        onClick = null,
+                                        enabled = !state.busy
+                                    )
+                                    AsyncImage(
+                                        model = entry.face,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(44.dp).padding(end = 6.dp)
+                                    )
                                     Column(Modifier.weight(1f)) {
                                         Text("No.${entry.number} ${entry.name}")
-                                        Text("${if (entry.kind == SupportCatalogKind.Servant) portraitClass(entry.className) + " · " else ""}★${entry.rarity}", style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            "${if (entry.kind == SupportCatalogKind.Servant) portraitClass(entry.className) + " · " else ""}★${entry.rarity}",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
                                     }
                                 }
                             }
@@ -94,19 +125,36 @@ fun ServantPortraitImportDialog(
                     }
                 }
                 if (destinationName == null) {
-                    OutlinedButton(onClick = onPickDirectory, enabled = !state.busy) { Text(stringResource(R.string.p_choose_folder_action)) }
+                    OutlinedButton(onClick = onPickDirectory, enabled = !state.busy) {
+                        Text(stringResource(R.string.p_choose_folder_action))
+                    }
                 } else Text(stringResource(R.string.portrait_import_destination, destinationName,
-                    if (state.kind == SupportCatalogKind.CE) "ce" else "servant"), style = MaterialTheme.typography.bodySmall)
+                    if (state.kind == SupportCatalogKind.CE) "ce" else "servant"),
+                    style = MaterialTheme.typography.bodySmall)
                 if (state.busy) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     val progress = state.progress
                     Text(if (progress == null) stringResource(R.string.portrait_import_loading)
-                    else stringResource(R.string.portrait_import_progress, progress.name, progress.completed, progress.total))
+                    else stringResource(
+                        R.string.portrait_import_progress,
+                        progress.name,
+                        progress.completed,
+                        progress.total
+                    ))
                 }
                 state.report?.let { report ->
                     Text(stringResource(R.string.portrait_import_result, report.name, report.saved, report.failed))
-                    if (report.saved > 0) Text(stringResource(if (report.kind == SupportCatalogKind.CE) R.string.portrait_import_use_ce else R.string.portrait_import_use, report.folder))
-                    if (report.failed > 0) Text(stringResource(R.string.portrait_import_partial), color = MaterialTheme.colorScheme.error)
+                    if (report.saved > 0) Text(
+                        stringResource(
+                            if (report.kind == SupportCatalogKind.CE) R.string.portrait_import_use_ce
+                                else R.string.portrait_import_use,
+                            report.folder
+                        )
+                    )
+                    if (report.failed > 0) Text(
+                        stringResource(R.string.portrait_import_partial),
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
                 state.error?.let { error ->
                     Text(stringResource(when (error) {
@@ -122,9 +170,17 @@ fun ServantPortraitImportDialog(
             }
         },
         confirmButton = { TextButton(enabled = state.canStart && destinationName != null, onClick = onStart) {
-            Text(stringResource(if (state.report == null) R.string.portrait_import_start else R.string.portrait_import_retry))
+            Text(
+                stringResource(
+                    if (state.report == null) R.string.portrait_import_start else R.string.portrait_import_retry
+                )
+            )
         } },
-        dismissButton = { TextButton(enabled = !state.busy, onClick = onDismiss) { Text(stringResource(R.string.portrait_import_close)) } }
+        dismissButton = {
+            TextButton(enabled = !state.busy, onClick = onDismiss) {
+                Text(stringResource(R.string.portrait_import_close))
+            }
+        }
     )
 }
 

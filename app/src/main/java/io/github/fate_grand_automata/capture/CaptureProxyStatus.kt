@@ -129,7 +129,8 @@ object CaptureProxyStatus {
         _state.update {
             it.copy(
                 lastGameHostConnectedAt = timestampMs,
-                gameConnectionsSinceApply = if (it.rootRulesActive) it.gameConnectionsSinceApply + 1 else it.gameConnectionsSinceApply,
+                gameConnectionsSinceApply =
+                    if (it.rootRulesActive) it.gameConnectionsSinceApply + 1 else it.gameConnectionsSinceApply,
             )
         }
     }

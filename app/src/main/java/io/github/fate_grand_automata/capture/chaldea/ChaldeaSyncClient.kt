@@ -43,7 +43,11 @@ object ShizukuProviderReset {
         val pm = context.packageManager
         val component = component(context)
         if (pm.getComponentEnabledSetting(component) != PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
-            pm.setComponentEnabledSetting(component, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
+            pm.setComponentEnabledSetting(
+                component,
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                PackageManager.DONT_KILL_APP
+            )
             true
         } else {
             false
@@ -76,7 +80,8 @@ object ShizukuStateReader {
                 appInstalled = installed,
                 binderAlive = true,
                 serverOutdated = Shizuku.isPreV11(),
-                permissionGranted = !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED,
+                permissionGranted =
+                    !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED,
                 permissionDenied = !Shizuku.isPreV11() && Shizuku.shouldShowRequestPermissionRationale(),
             ).state()
         } catch (t: Throwable) {
@@ -92,16 +97,22 @@ object ShizukuStateReader {
 class ChaldeaSyncClient(private val context: Context) {
     private val args by lazy { userServiceArgs(context.packageName, BuildConfig.DEBUG, BuildConfig.VERSION_CODE) }
 
-    class Session internal constructor(private val service: IChaldeaSyncService, private val release: () -> Unit) : ChaldeaSyncSession {
-        override suspend fun state(): ChaldeaStateResult = withContext(Dispatchers.IO) { ChaldeaStateResult.fromJson(service.state()) }
+    class Session internal constructor(
+        private val service: IChaldeaSyncService,
+        private val release: () -> Unit
+    ) : ChaldeaSyncSession {
+        override suspend fun state(): ChaldeaStateResult =
+            withContext(Dispatchers.IO) { ChaldeaStateResult.fromJson(service.state()) }
 
-        override suspend fun forceStop(): ChaldeaStateResult = withContext(Dispatchers.IO) { ChaldeaStateResult.fromJson(service.forceStop()) }
+        override suspend fun forceStop(): ChaldeaStateResult =
+            withContext(Dispatchers.IO) { ChaldeaStateResult.fromJson(service.forceStop()) }
 
         /**
          * Streams the base file into [sink]. The pipe is read on a dedicated thread that starts before the binder
          * call, so the service never blocks on a full pipe. [sink] is flushed but not closed.
          */
-        override suspend fun prepare(sink: OutputStream): ChaldeaSyncSession.PrepareOutcome = withContext(Dispatchers.IO) {
+        override suspend fun prepare(sink: OutputStream): ChaldeaSyncSession.PrepareOutcome =
+            withContext(Dispatchers.IO) {
             val pipe = ParcelFileDescriptor.createPipe()
             val readSide = pipe[0]
             val writeSide = pipe[1]
@@ -109,7 +120,9 @@ class ChaldeaSyncClient(private val context: Context) {
             val reader = Thread({
                 received.complete(
                     runCatching {
-                        ParcelFileDescriptor.AutoCloseInputStream(readSide).use { ChaldeaBackupReceiver.receive(it, sink) }
+                        ParcelFileDescriptor.AutoCloseInputStream(readSide).use {
+                            ChaldeaBackupReceiver.receive(it, sink)
+                        }
                     },
                 )
             }, "ChaldeaBackupReader")
@@ -133,7 +146,9 @@ class ChaldeaSyncClient(private val context: Context) {
             expectedBundleSha256: String,
         ): ChaldeaSyncResult =
             withContext(Dispatchers.IO) {
-                ChaldeaSyncResult.fromJson(service.commit(patch.toJson(), expectedSha256, allowCreate, expectedPackage, expectedBundleSha256))
+                ChaldeaSyncResult.fromJson(
+                    service.commit(patch.toJson(), expectedSha256, allowCreate, expectedPackage, expectedBundleSha256)
+                )
             }
 
         override suspend fun restore(bundle: File, sha256: String, packageName: String): ChaldeaSyncResult =
@@ -141,7 +156,9 @@ class ChaldeaSyncClient(private val context: Context) {
                 val pipe = ParcelFileDescriptor.createPipe()
                 val feeder = Thread({
                     runCatching {
-                        ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { out -> bundle.inputStream().use { it.copyTo(out) } }
+                        ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { out ->
+                            bundle.inputStream().use { it.copyTo(out) }
+                        }
                     }
                 }, "ChaldeaRestoreFeeder")
                 feeder.start()
@@ -216,7 +233,11 @@ class ChaldeaSyncClient(private val context: Context) {
         /** Shizuku refuses to add a user service without a process name suffix (IllegalArgumentException). */
         const val PROCESS_SUFFIX = "chaldea_sync"
 
-        internal fun userServiceArgs(packageName: String, debuggable: Boolean, versionCode: Int): Shizuku.UserServiceArgs =
+        internal fun userServiceArgs(
+            packageName: String,
+            debuggable: Boolean,
+            versionCode: Int
+        ): Shizuku.UserServiceArgs =
             Shizuku.UserServiceArgs(ComponentName(packageName, ChaldeaSyncService::class.java.name))
                 .processNameSuffix(PROCESS_SUFFIX)
                 .tag(TAG)

@@ -693,7 +693,8 @@ class ProxyServer(
             } else {
                 client
             }
-            val tls = sslContext.socketFactory.createSocket(handshakeSocket, null, handshakeSocket.port, true) as SSLSocket
+            val tls =
+                sslContext.socketFactory.createSocket(handshakeSocket, null, handshakeSocket.port, true) as SSLSocket
             try {
                 tls.useClientMode = false
                 tls.sslParameters = tls.sslParameters.apply { applicationProtocols = arrayOf("http/1.1") }
@@ -724,7 +725,8 @@ class ProxyServer(
                         }
                         s.soTimeout = 120_000
                         s.startHandshake()
-                        val verifier = upstreamHostnameVerifierForTesting ?: HttpsURLConnection.getDefaultHostnameVerifier()
+                        val verifier =
+                            upstreamHostnameVerifierForTesting ?: HttpsURLConnection.getDefaultHostnameVerifier()
                         if (!verifier.verify(tlsHost, s.session)) {
                             throw IOException("upstream hostname verification failed")
                         }
@@ -792,7 +794,13 @@ class ProxyServer(
                 relaySupportList(ur, cout, resp, req.method, criteria)
             } else {
                 cout.write(resp.raw)
-                ur.copyBody(resp, cout, isResponse = true, requestMethod = req.method, captureBody = !account && recordThis)
+                ur.copyBody(
+                    resp,
+                    cout,
+                    isResponse = true,
+                    requestMethod = req.method,
+                    captureBody = !account && recordThis
+                )
             }
             cout.flush()
             val total = resp.raw.size + body.rawBytes
@@ -804,8 +812,10 @@ class ProxyServer(
                 body.dropped?.let { dropReason ->
                     if (stillReading) {
                         val reason = when (dropReason) {
-                            io.github.fate_grand_automata.scripts.capture.DropReason.TooLarge -> CaptureDropReason.TooLarge
-                            io.github.fate_grand_automata.scripts.capture.DropReason.OutOfMemory -> CaptureDropReason.OutOfMemory
+                            io.github.fate_grand_automata.scripts.capture.DropReason.TooLarge ->
+                                CaptureDropReason.TooLarge
+                            io.github.fate_grand_automata.scripts.capture.DropReason.OutOfMemory ->
+                                CaptureDropReason.OutOfMemory
                         }
                         CaptureTracker.recordDroppedResponse(path, total, reason)
                     }
@@ -965,7 +975,11 @@ class ProxyServer(
 }
 
 /** Holds the head and body of a response until it is either replaced ([discard]) or sent as it came ([release]). */
-internal class HeldResponse(private val out: OutputStream, private val head: ByteArray, private val limit: Int) : OutputStream() {
+internal class HeldResponse(
+    private val out: OutputStream,
+    private val head: ByteArray,
+    private val limit: Int
+) : OutputStream() {
     private var buffer: ByteArrayOutputStream? = ByteArrayOutputStream()
     var released = false
         private set

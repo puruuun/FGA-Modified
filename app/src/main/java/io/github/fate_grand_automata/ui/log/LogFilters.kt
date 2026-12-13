@@ -8,7 +8,9 @@ import androidx.compose.runtime.saveable.listSaver
 import java.util.Calendar
 import java.util.TimeZone
 
-internal enum class LogSourceFilter { Script, GiftBox, Shop, Summon, Lottery, Enhancement, ApRecovery, ManualQuest, Missions, Login, Other }
+internal enum class LogSourceFilter {
+    Script, GiftBox, Shop, Summon, Lottery, Enhancement, ApRecovery, ManualQuest, Missions, Login, Other
+}
 
 internal fun ChangeSource.logSource(): LogSourceFilter =
     if (script) LogSourceFilter.Script else when (group) {
@@ -26,7 +28,9 @@ internal fun ChangeSource.logSource(): LogSourceFilter =
 
 /** Stable partition: matching sources lead, with all other details still visible. */
 internal fun orderedLogSources(sources: List<SourceDelta>, source: LogSourceFilter?): List<SourceDelta> =
-    if (source == null) sources else sources.filter { it.source.logSource() == source } + sources.filter { it.source.logSource() != source }
+    if (source == null) sources else sources.filter { it.source.logSource() == source } + sources.filter {
+        it.source.logSource() != source
+    }
 
 internal enum class LogTimeFilter { Today, Week, Month, All, Custom }
 
@@ -71,7 +75,12 @@ internal const val NO_LOG_PROFILE = "!none"
 
 internal fun hasLogWithoutProfile(entries: List<CaptureLogItem>): Boolean = entries.any { it.accountId == null }
 
-internal fun availableLogProfile(profile: String?, profiles: Map<String, String>, hasNoProfileLog: Boolean = false): String? =
+internal fun availableLogProfile(
+    profile: String?,
+    profiles: Map<String,
+    String>,
+    hasNoProfileLog: Boolean = false
+): String? =
     profile?.takeIf { if (it == NO_LOG_PROFILE) hasNoProfileLog else it in profiles }
 
 /** Material picker values are UTC dates, not instants in the user's zone. */
@@ -89,15 +98,22 @@ internal fun CaptureLogItem.resourceChanges(): List<Map<String, Long>> = battle?
         gains.items.forEach { put("${it.type}:${it.objectId}", (get("${it.type}:${it.objectId}") ?: 0L) + it.gained) }
         gains.qp?.let { put("2:1", (get("2:1") ?: 0L) + it) }
         gains.fruitUsed.forEach { (id, used) -> if (used != null && used != 0L) putIfAbsent("2:$id", -used) }
-        gains.itemsUsed.forEach { (id, used) -> if (used > 0L && id !in RunGains.FRUIT_IDS) putIfAbsent("2:$id", -used) }
+        gains.itemsUsed.forEach { (id, used) ->
+            if (used > 0L && id !in RunGains.FRUIT_IDS) putIfAbsent("2:$id", -used)
+        }
     })
 } ?: outside?.period?.let { period ->
-    (outsideResources(period.total, period.fruitUsed) + period.sources.flatMap { outsideResources(it.delta, it.fruitUsed) })
+    (
+        outsideResources(period.total, period.fruitUsed) + period.sources.flatMap {
+            outsideResources(it.delta, it.fruitUsed)
+        }
+    )
         .map { mapOf("${it.type}:${it.id}" to (it.count ?: 0L)) }
 }.orEmpty()
 
 internal fun logResources(entries: List<CaptureLogItem>): Set<String> =
-    entries.flatMap { entry -> entry.resourceChanges().flatMap { amounts -> amounts.filterValues { it != 0L }.keys } }.toSet()
+    entries.flatMap { entry -> entry.resourceChanges().flatMap { amounts -> amounts.filterValues { it != 0L }.keys } }
+        .toSet()
 
 /** Calendar days in the user's zone, including today; no clock or Android dependency in the predicate. */
 internal fun filterCaptureLogs(
@@ -106,7 +122,8 @@ internal fun filterCaptureLogs(
     customStart: Long? = null, customEnd: Long? = null,
     profile: String? = null, source: LogSourceFilter? = null,
 ): List<CaptureLogItem> {
-    val days = when (time) { LogTimeFilter.Today -> 1L; LogTimeFilter.Week -> 7L; LogTimeFilter.Month -> 30L; else -> null }
+    val days =
+        when (time) { LogTimeFilter.Today -> 1L; LogTimeFilter.Week -> 7L; LogTimeFilter.Month -> 30L; else -> null }
     val midnight = Calendar.getInstance(zone).apply {
         timeInMillis = now
         set(Calendar.HOUR_OF_DAY, 0)
@@ -115,9 +132,13 @@ internal fun filterCaptureLogs(
         set(Calendar.MILLISECOND, 0)
     }
     val start = if (time == LogTimeFilter.Custom) customStart?.let { pickerDateInZone(it, zone) }
-        else days?.let { (midnight.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -(it - 1).toInt()) }.timeInMillis }
+        else days?.let {
+            (midnight.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -(it - 1).toInt()) }.timeInMillis
+        }
     val end = if (time == LogTimeFilter.Custom) customEnd?.let { date ->
-        Calendar.getInstance(zone).apply { timeInMillis = pickerDateInZone(date, zone); add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
+        Calendar.getInstance(
+            zone
+        ).apply { timeInMillis = pickerDateInZone(date, zone); add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
     } else (midnight.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
     return entries.filter { entry ->
         (source == null || (if (entry.battle != null) source == LogSourceFilter.Script else
@@ -125,13 +146,16 @@ internal fun filterCaptureLogs(
         (profile == null || (if (profile == NO_LOG_PROFILE) entry.accountId == null else entry.accountId == profile)) &&
             (start == null || end == null || entry.endedAt in start until end) &&
             (resources.isEmpty() || entry.resourceChanges().any { amounts ->
-                resources.any { key -> val change = amounts[key] ?: 0L; if (entry.battle != null) change != 0L else change > 0L } })
+                resources.any { key ->
+                    val change = amounts[key] ?: 0L; if (entry.battle != null) change != 0L else change > 0L
+                } })
     }
 }
 
 internal data class LogDeleteSelection(val active: Boolean = false, val selected: Set<String> = emptySet()) {
     fun enter() = LogDeleteSelection(active = true)
-    fun toggle(id: String) = if (!active) this else copy(selected = if (id in selected) selected - id else selected + id)
+    fun toggle(id: String) =
+        if (!active) this else copy(selected = if (id in selected) selected - id else selected + id)
     fun cancel() = LogDeleteSelection()
     fun targets(entries: List<CaptureLogItem>, all: Boolean = false): List<String> =
         if (!active) emptyList() else entries.map { it.id }.filter { all || it in selected }

@@ -80,12 +80,24 @@ internal fun DashboardBlock(
     val target = LocalDashboardTarget.current
     Column(
         modifier.fillMaxWidth().testTag("dashboard-section:$blockId")
-            .then(if (target != null && target.blockId == blockId) Modifier.bringIntoViewRequester(target.requester) else Modifier),
+            .then(
+                if (target != null &&
+                    target.blockId == blockId) Modifier.bringIntoViewRequester(target.requester) else Modifier
+            ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (actions == null) Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        if (actions == null) Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary
+        )
         else Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(
+                title,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
             actions()
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -93,7 +105,8 @@ internal fun DashboardBlock(
     }
 }
 
-internal fun date(seconds: Long): String = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(seconds * 1000))
+internal fun date(seconds: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(seconds * 1000))
 
 @Composable internal fun CompactResourceTile(
     kind: String?,
@@ -138,7 +151,8 @@ internal fun date(seconds: Long): String = DateFormat.getDateTimeInstance(DateFo
 }
 
 /** Per-kind directories prevent mystic code IDs colliding with item IDs. */
-@Composable internal fun AtlasIcon(kind: String, id: Long, url: String?, size: Dp = 40.dp, reserveSpace: Boolean = true) {
+@Composable
+internal fun AtlasIcon(kind: String, id: Long, url: String?, size: Dp = 40.dp, reserveSpace: Boolean = true) {
     val context = LocalContext.current
     val store = remember(context, kind) { LogIconLoader.files(context, kind) }
     val loader = LocalLogIconLoader.current ?: LogIconLoader.get(context)

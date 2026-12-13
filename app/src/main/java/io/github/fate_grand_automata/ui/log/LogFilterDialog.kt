@@ -112,7 +112,17 @@ internal fun LogFilterDialog(
         draftTime = d.time; draftResources = d.resources; draftProfile = d.profile; draftSource = d.source
         draftStart = d.start; draftEnd = d.end; query = ""
     }
-    val apply = { onViewApply(draftDayView); onApply(draftTime, activeResources, draftStart, draftEnd, draftRetention, activeProfile, draftSource) }
+    val apply = {
+        onViewApply(draftDayView); onApply(
+            draftTime,
+            activeResources,
+            draftStart,
+            draftEnd,
+            draftRetention,
+            activeProfile,
+            draftSource
+        )
+    }
     val screen = LocalConfiguration.current
     AlertDialog(onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -124,19 +134,28 @@ internal fun LogFilterDialog(
                 Text(stringResource(R.string.capture_log_view), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilterChip(selected = !draftDayView, onClick = { draftDayView = false },
-                        modifier = Modifier.testTag("log-view-record"), label = { Text(stringResource(R.string.capture_log_view_record)) })
+                        modifier = Modifier.testTag("log-view-record"), label = {
+                            Text(stringResource(R.string.capture_log_view_record))
+                        })
                     FilterChip(selected = draftDayView, onClick = { draftDayView = true },
-                        modifier = Modifier.testTag("log-view-day"), label = { Text(stringResource(R.string.capture_log_view_day)) })
+                        modifier = Modifier.testTag("log-view-day"), label = {
+                            Text(stringResource(R.string.capture_log_view_day))
+                        })
                 }
                 Text(stringResource(R.string.capture_log_date), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     LogTimeFilter.entries.forEach { value ->
                         FilterChip(selected = draftTime == value, onClick = {
                             if (value == LogTimeFilter.Custom) picker = true else draftTime = value
-                        }, modifier = Modifier.testTag("log-filter-time:$value"), label = { Text(timeFilterLabel(value)) })
+                        }, modifier = Modifier.testTag("log-filter-time:$value"), label = {
+                            Text(timeFilterLabel(value))
+                        })
                     }
                 }
-                if (draftTime == LogTimeFilter.Custom) Text(customRangeLabel(draftStart, draftEnd), style = MaterialTheme.typography.bodySmall)
+                if (draftTime == LogTimeFilter.Custom) Text(
+                    customRangeLabel(draftStart, draftEnd),
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Text(stringResource(R.string.capture_log_profile), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilterChip(selected = activeProfile == null, onClick = { draftProfile = null },
@@ -146,9 +165,12 @@ internal fun LogFilterDialog(
                         FilterChip(selected = activeProfile == id, onClick = { draftProfile = id },
                             modifier = Modifier.testTag("log-filter-profile:$id"),
                             label = { PlayerNameText(name, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                background = if (activeProfile == id) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) })
+                                background = if (activeProfile == id) MaterialTheme.colorScheme.secondaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh) })
                     }
-                    if (hasNoProfile) FilterChip(selected = activeProfile == NO_LOG_PROFILE, onClick = { draftProfile = NO_LOG_PROFILE },
+                    if (hasNoProfile) FilterChip(
+                        selected = activeProfile == NO_LOG_PROFILE,
+                        onClick = { draftProfile = NO_LOG_PROFILE },
                         modifier = Modifier.testTag("log-filter-profile:none"),
                         label = { Text(stringResource(R.string.capture_log_no_profile)) })
                 }
@@ -165,20 +187,40 @@ internal fun LogFilterDialog(
                 }
                 Text(stringResource(R.string.capture_log_resource), style = MaterialTheme.typography.titleSmall)
                 val labels = availableResources.map { it to resourceLabel(it, names) }.sortedBy { it.second }
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("log-filter-search"), singleLine = true,
+                OutlinedTextField(
+                    query,
+                    { query = it },
+                    Modifier.fillMaxWidth().testTag("log-filter-search"),
+                    singleLine = true,
                     placeholder = { Text(stringResource(R.string.capture_log_resource_search)) })
-                val shown = labels.filter { (key, label) -> key in activeResources || label.contains(query.trim(), ignoreCase = true) }
-                Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()).testTag("log-filter-resources")) {
+                val shown = labels.filter { (key, label) ->
+                    key in activeResources || label.contains(query.trim(), ignoreCase = true)
+                }
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()).testTag(
+                        "log-filter-resources"
+                    )
+                ) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         FilterChip(selected = activeResources.isEmpty(), onClick = { draftResources = emptySet() },
                             modifier = Modifier.testTag("log-filter-resource:all"),
                             label = { Text(stringResource(R.string.capture_log_all_resources)) })
                         shown.forEach { (key, label) ->
                             FilterChip(selected = key in activeResources,
-                                onClick = { draftResources = if (key in activeResources) activeResources - key else activeResources + key }, modifier = Modifier.testTag("log-filter-resource:$key"),
+                                onClick = {
+                                    draftResources =
+                                        if (key in activeResources) activeResources - key else activeResources + key
+                                }, modifier = Modifier.testTag("log-filter-resource:$key"),
                                 label = {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        ResourceIcon(key.substringBefore(':').toInt(), key.substringAfter(':').toLong(), names)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        ResourceIcon(
+                                            key.substringBefore(':').toInt(),
+                                            key.substringAfter(':').toLong(),
+                                            names
+                                        )
                                         Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 })
@@ -188,16 +230,23 @@ internal fun LogFilterDialog(
                 Text(stringResource(R.string.capture_log_retention), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     LogRetentionPrefsCore.choices.forEach { limit ->
-                        FilterChip(selected = draftRetention == limit, onClick = { draftRetention = limit }, label = { Text("$limit") })
+                        FilterChip(
+                            selected = draftRetention == limit,
+                            onClick = { draftRetention = limit },
+                            label = { Text("$limit") }
+                        )
                     }
                 }
             }
         },
         confirmButton = { TextButton(onClick = {
-            if (draftRetention < retention && (battleCount > draftRetention || outsideCount > draftRetention)) confirm = true else apply()
+            if (draftRetention < retention && (battleCount > draftRetention || outsideCount > draftRetention)) confirm =
+                true else apply()
         }) { Text(stringResource(R.string.capture_log_apply)) } },
         dismissButton = { Row {
-            TextButton(onClick = reset, enabled = !atDefaults, modifier = Modifier.testTag("log-filter-reset")) { Text(stringResource(R.string.capture_log_reset_filters)) }
+            TextButton(onClick = reset, enabled = !atDefaults, modifier = Modifier.testTag("log-filter-reset")) {
+                Text(stringResource(R.string.capture_log_reset_filters))
+            }
             TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
         } })
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
@@ -206,10 +255,15 @@ internal fun LogFilterDialog(
         confirmButton = { TextButton(onClick = apply) { Text(stringResource(R.string.capture_log_apply)) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } })
     if (picker) {
-        val state = rememberDateRangePickerState(initialSelectedStartDateMillis = draftStart, initialSelectedEndDateMillis = draftEnd)
+        val state = rememberDateRangePickerState(
+            initialSelectedStartDateMillis = draftStart,
+            initialSelectedEndDateMillis = draftEnd
+        )
         BasicAlertDialog(onDismissRequest = { picker = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier.width(minOf(600, maxOf(360, screen.screenWidthDp - 32), screen.screenWidthDp).dp).testTag("log-date-range-dialog")) {
+            modifier = Modifier.width(
+                minOf(600, maxOf(360, screen.screenWidthDp - 32), screen.screenWidthDp).dp
+            ).testTag("log-date-range-dialog")) {
             Surface(shape = DatePickerDefaults.shape, tonalElevation = DatePickerDefaults.TonalElevation,
                 color = DatePickerDefaults.colors().containerColor) {
                 Column {
@@ -217,14 +271,22 @@ internal fun LogFilterDialog(
                         .heightIn(max = (screen.screenHeightDp * 0.7f).coerceAtMost(500f).dp)
                         .testTag("log-date-range-picker"),
                         headline = {
-                            Text(customRangeLabel(state.selectedStartDateMillis, state.selectedEndDateMillis, screen.locales[0])
+                            Text(
+                                customRangeLabel(
+                                    state.selectedStartDateMillis,
+                                    state.selectedEndDateMillis,
+                                    screen.locales[0]
+                                )
                                 .ifEmpty { stringResource(R.string.capture_log_custom_range) },
                                 Modifier.padding(horizontal = 16.dp).testTag("log-date-range-headline"),
-                                style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
                         }, showModeToggle = true)
                     Row(Modifier.align(Alignment.End).padding(end = 8.dp, bottom = 8.dp)) {
                         TextButton(onClick = { picker = false }) { Text(stringResource(android.R.string.cancel)) }
-                        TextButton(enabled = state.selectedStartDateMillis != null && state.selectedEndDateMillis != null,
+                        TextButton(
+                            enabled = state.selectedStartDateMillis != null && state.selectedEndDateMillis != null,
                             onClick = {
                                 draftStart = state.selectedStartDateMillis
                                 draftEnd = state.selectedEndDateMillis

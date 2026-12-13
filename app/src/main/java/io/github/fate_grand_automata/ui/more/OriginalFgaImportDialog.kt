@@ -71,7 +71,9 @@ fun OriginalFgaImportDialog(
                         )
                     }
                     if (report.issueCount > report.issues.size) {
-                        Text(stringResource(R.string.original_import_more_errors, report.issueCount - report.issues.size))
+                        Text(
+                            stringResource(R.string.original_import_more_errors, report.issueCount - report.issues.size)
+                        )
                     }
                 } else {
                     Text(stringResource(R.string.original_import_instructions))
@@ -96,15 +98,29 @@ fun OriginalFgaImportDialog(
                         }
                     }
                     if (state.selection.scripts) {
-                        ImportFolderButton(R.string.original_import_script_folder, state.scripts, !state.busy, onPickScripts)
+                        ImportFolderButton(
+                            R.string.original_import_script_folder,
+                            state.scripts,
+                            !state.busy,
+                            onPickScripts
+                        )
                     }
                     if (state.selection.images) {
-                        ImportFolderButton(R.string.original_import_image_folder, state.images, !state.busy, onPickImages)
-                        Text(stringResource(R.string.original_import_image_hint), style = MaterialTheme.typography.bodySmall)
+                        ImportFolderButton(
+                            R.string.original_import_image_folder,
+                            state.images,
+                            !state.busy,
+                            onPickImages
+                        )
+                        Text(
+                            stringResource(R.string.original_import_image_hint),
+                            style = MaterialTheme.typography.bodySmall
+                        )
                         Text(
                             if (destinationName == null) stringResource(R.string.original_import_need_destination)
                             else stringResource(R.string.original_import_destination, destinationName),
-                            color = if (destinationName == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (destinationName == null) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
                         )
                         Row(
@@ -129,7 +145,10 @@ fun OriginalFgaImportDialog(
                             stringResource(progress.part.label), progress.completed, progress.total
                         ))
                     }
-                    if (state.error) Text(stringResource(R.string.original_import_error_file), color = MaterialTheme.colorScheme.error)
+                    if (state.error) Text(
+                        stringResource(R.string.original_import_error_file),
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         },

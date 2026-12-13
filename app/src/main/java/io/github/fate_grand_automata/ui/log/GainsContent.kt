@@ -28,7 +28,12 @@ import java.text.DateFormat
 import java.util.Date
 
 /** [loadBattles] reads the per-battle rows of a stored entry; without it the rows already in [gains] are used. */
-internal fun LazyListScope.gainsContent(gains: RunGains, names: GameNameMap, loadBattles: (suspend () -> List<BattleGains>?)? = null, entryId: String? = null) {
+internal fun LazyListScope.gainsContent(
+    gains: RunGains,
+    names: GameNameMap,
+    loadBattles: (suspend () -> List<BattleGains>?)? = null,
+    entryId: String? = null
+) {
     item {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.capture_gains_title), style = MaterialTheme.typography.titleMedium)
@@ -40,7 +45,10 @@ internal fun LazyListScope.gainsContent(gains: RunGains, names: GameNameMap, loa
             ResourceGroups(battleResources(gains), names)
             GainLine(stringResource(R.string.capture_gains_exp), gains.masterExp)
             val bondRows = gains.displayBond()
-            if (bondRows.isNotEmpty()) Text(stringResource(R.string.capture_gains_bond), style = MaterialTheme.typography.titleSmall)
+            if (bondRows.isNotEmpty()) Text(
+                stringResource(R.string.capture_gains_bond),
+                style = MaterialTheme.typography.titleSmall
+            )
             bondRows.forEach { GainLine(names.servant(it.svtId), it.points, max = it.max) }
             BattleBreakdown(gains, names, loadBattles, entryId)
         }
@@ -57,7 +65,12 @@ private fun GainLine(name: String, count: Long?, prefix: String = "+", max: Bool
 }
 
 @Composable
-private fun BattleBreakdown(gains: RunGains, names: GameNameMap, loadBattles: (suspend () -> List<BattleGains>?)?, entryId: String?) {
+private fun BattleBreakdown(
+    gains: RunGains,
+    names: GameNameMap,
+    loadBattles: (suspend () -> List<BattleGains>?)?,
+    entryId: String?
+) {
     // Keyed by entry: the two-pane layout reuses this composable when another entry is selected.
     var expanded by rememberSaveable(entryId) { mutableStateOf(false) }
     TextButton(onClick = { expanded = !expanded }) {

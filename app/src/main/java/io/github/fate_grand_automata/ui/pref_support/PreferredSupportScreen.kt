@@ -185,7 +185,9 @@ internal fun PreferredSupport(
     val ceFaces = remember(ceIndex) { FaceThumbnails(ceIndex::thumbnail) }
 
     val servantDelete = remember(vm, servantIndex) {
-        supportImageDelete(vm.storageProvider, SupportImageKind.Servant, context.assets, servantIndex) { vm.refresh(context) }
+        supportImageDelete(vm.storageProvider, SupportImageKind.Servant, context.assets, servantIndex) {
+            vm.refresh(context)
+        }
     }
     val ceDelete = remember(vm, ceIndex) {
         supportImageDelete(vm.storageProvider, SupportImageKind.CE, context.assets, ceIndex) { vm.refresh(context) }
@@ -323,7 +325,11 @@ internal fun PreferredSupport(
                             AnimatedVisibility(appendEnabled) {
                                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                                     Row(modifier = Modifier.padding(top = 8.dp)) {
-                                        MaxSkills(config.appendSkillsMax, compact = true, tagPrefix = MAX_APPEND_SKILL_TAG_PREFIX)
+                                        MaxSkills(
+                                            config.appendSkillsMax,
+                                            compact = true,
+                                            tagPrefix = MAX_APPEND_SKILL_TAG_PREFIX
+                                        )
                                     }
                                 }
                             }
@@ -371,13 +377,16 @@ internal fun PreferredSupport(
                             AnimatedVisibility(grandServant) {
                                 Column {
                                     config.bondCEEffect.ListPreference(
-                                        title = stringResource(R.string.p_battle_config_support_bond_ce_effect_preference),
+                                        title =
+                                            stringResource(R.string.p_battle_config_support_bond_ce_effect_preference),
                                         entries = BondCEEffectEnum.entries
                                             .associateWith { stringResource(it.stringRes) }
                                     )
 
                                     config.requireBothNormalAndRewardMatch.SwitchPreference(
-                                        title = stringResource(R.string.p_battle_config_support_require_both_normal_and_reward_match)
+                                        title = stringResource(
+                                            R.string.p_battle_config_support_require_both_normal_and_reward_match
+                                        )
                                     )
                                     scope(applied = true)
                                 }

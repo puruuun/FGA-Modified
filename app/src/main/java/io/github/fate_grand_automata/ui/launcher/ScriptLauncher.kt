@@ -157,7 +157,9 @@ fun ScriptLauncher(
                         PanelButton(
                             selected = panel == LauncherPanel.SupportFilter,
                             onClick = { toggle(LauncherPanel.SupportFilter) },
-                            label = stringResource(if (filterOn) R.string.support_filter_chip_on else R.string.support_filter_chip_off),
+                            label = stringResource(
+                                if (filterOn) R.string.support_filter_chip_on else R.string.support_filter_chip_off
+                            ),
                             modifier = Modifier.testTag(SUPPORT_FILTER_CHIP_TAG),
                         )
                     }
@@ -206,7 +208,8 @@ private fun PanelButton(selected: Boolean, onClick: () -> Unit, label: String, m
 enum class LauncherPanel(val widen: Float) { None(1f), Weekly(1.7f), SupportFilter(1.4f) }
 
 /** The script modes whose launcher lists battle configs, and so has a selected one. */
-private val CONFIG_LIST_MODES = setOf(ScriptModeEnum.Battle, ScriptModeEnum.SupportImageMaker, ScriptModeEnum.WeeklyRoute)
+private val CONFIG_LIST_MODES =
+    setOf(ScriptModeEnum.Battle, ScriptModeEnum.SupportImageMaker, ScriptModeEnum.WeeklyRoute)
 
 /** Adds a sibling to the unchanged left launcher; both use its original shared OK/Cancel row. */
 @Composable
@@ -225,23 +228,43 @@ private fun expandedBattleLauncher(
     var left = ScriptLauncherResponseBuilder({ false }, { ScriptLauncherResponse.Cancel })
     Row(modifier) {
         left = battleLauncher(
-            prefs, Modifier.weight(1f), core, showLimits = !open, onSelectedConfig = onSelectedConfig, sidePanel = filterPanel
+            prefs, Modifier.weight(1f), core, showLimits =
+                !open, onSelectedConfig = onSelectedConfig, sidePanel = filterPanel
         )
         if (open) WeeklyLauncherPanel(if (prefs.gameServer is GameServer.Kr) "KR" else "JP",
             core, weekly, Modifier.weight(0.7f))
     }
     return ScriptLauncherResponseBuilder(
-        canBuild = { (left.canBuild() || WeeklyLauncherPolicy.action(open, weekly.chosen.map { it.count }) == WeeklyLauncherPolicy.Action.Empty) && (!open || !weekly.busy) && (!open || !weekly.probe || weekly.data?.let { weekly.probeItems(it, core.weeklyRoute.disabled.get()).isNotEmpty() } == true) },
+        canBuild = {
+            (left.canBuild() ||
+                WeeklyLauncherPolicy.action(
+                    open,
+                    weekly.chosen.map { it.count }
+                ) == WeeklyLauncherPolicy.Action.Empty) &&
+                (!open || !weekly.busy) &&
+                (!open ||
+                    !weekly.probe ||
+                    weekly.data?.let { weekly.probeItems(it, core.weeklyRoute.disabled.get()).isNotEmpty() } == true)
+        },
         build = {
-            if (WeeklyLauncherPolicy.action(open, weekly.chosen.map { it.count }, weekly.probe) == WeeklyLauncherPolicy.Action.Empty) {
+            if (WeeklyLauncherPolicy.action(
+                open,
+                weekly.chosen.map { it.count },
+                weekly.probe
+            ) == WeeklyLauncherPolicy.Action.Empty) {
                 Toast.makeText(context, R.string.weekly_route_no_quests, Toast.LENGTH_SHORT).show()
                 return@ScriptLauncherResponseBuilder ScriptLauncherResponse.Cancel
             }
             val data = weekly.data
-            if (data != null && open && weekly.probe && weekly.probeItems(data, core.weeklyRoute.disabled.get()).isNotEmpty()) {
+            if (data != null &&
+                open &&
+                weekly.probe &&
+                weekly.probeItems(data, core.weeklyRoute.disabled.get()).isNotEmpty()) {
                 prepareProbe(data, weekly.probeItems(data, core.weeklyRoute.disabled.get()), weekly.skipSucceeded)
                 ScriptLauncherResponse.WeeklyRoute
-            } else if (data != null && !weekly.probe && WeeklyLauncherPolicy.weekly(open, weekly.chosen.map { it.count })) {
+            } else if (data != null &&
+                !weekly.probe &&
+                WeeklyLauncherPolicy.weekly(open, weekly.chosen.map { it.count })) {
                 prepare(data, weekly.chosen, weekly.manual)
                 ScriptLauncherResponse.WeeklyRoute
             } else left.build()

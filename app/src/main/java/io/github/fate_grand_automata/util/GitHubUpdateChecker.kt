@@ -19,7 +19,8 @@ data class GitHubUpdate(val version: String, val releaseUrl: String)
 
 /** Only called by the foreground app. No worker, background polling or APK installation. */
 class GitHubUpdateChecker @Inject constructor() {
-    suspend fun findUpdate(installedVersion: String, beta: Boolean = false): GitHubUpdate? = withContext(Dispatchers.IO) {
+    suspend fun findUpdate(installedVersion: String, beta: Boolean = false): GitHubUpdate? =
+        withContext(Dispatchers.IO) {
         val connection = URL(if (beta) BETA_RELEASES_API else LATEST_RELEASE_API).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 5_000

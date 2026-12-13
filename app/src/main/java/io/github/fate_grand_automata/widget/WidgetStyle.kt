@@ -40,7 +40,9 @@ internal fun readWidgetSettings(prefs: SharedPreferences): WidgetSettings {
 }
 
 fun normalizeTransparency(percent: Int): Int =
-    (percent.coerceIn(0, 100) + WidgetSettings.TRANSPARENCY_STEP / 2) / WidgetSettings.TRANSPARENCY_STEP * WidgetSettings.TRANSPARENCY_STEP
+    (
+        percent.coerceIn(0, 100) + WidgetSettings.TRANSPARENCY_STEP / 2
+    ) / WidgetSettings.TRANSPARENCY_STEP * WidgetSettings.TRANSPARENCY_STEP
 
 fun cardAlpha(transparencyPercent: Int): Int =
     (255 * (100 - normalizeTransparency(transparencyPercent)) + 50) / 100
@@ -112,33 +114,69 @@ fun isSystemNight(context: Context): Boolean =
     context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
 private val darkCards = intArrayOf(
-    R.drawable.widget_card_dark_0, R.drawable.widget_card_dark_1, R.drawable.widget_card_dark_2, R.drawable.widget_card_dark_3,
-    R.drawable.widget_card_dark_4, R.drawable.widget_card_dark_5, R.drawable.widget_card_dark_6, R.drawable.widget_card_dark_7,
+    R.drawable.widget_card_dark_0,
+    R.drawable.widget_card_dark_1,
+    R.drawable.widget_card_dark_2,
+    R.drawable.widget_card_dark_3,
+    R.drawable.widget_card_dark_4,
+    R.drawable.widget_card_dark_5,
+    R.drawable.widget_card_dark_6,
+    R.drawable.widget_card_dark_7,
     R.drawable.widget_card_dark_8, R.drawable.widget_card_dark_9, R.drawable.widget_card_dark_10,
 )
 private val lightCards = intArrayOf(
-    R.drawable.widget_card_light_0, R.drawable.widget_card_light_1, R.drawable.widget_card_light_2, R.drawable.widget_card_light_3,
-    R.drawable.widget_card_light_4, R.drawable.widget_card_light_5, R.drawable.widget_card_light_6, R.drawable.widget_card_light_7,
+    R.drawable.widget_card_light_0,
+    R.drawable.widget_card_light_1,
+    R.drawable.widget_card_light_2,
+    R.drawable.widget_card_light_3,
+    R.drawable.widget_card_light_4,
+    R.drawable.widget_card_light_5,
+    R.drawable.widget_card_light_6,
+    R.drawable.widget_card_light_7,
     R.drawable.widget_card_light_8, R.drawable.widget_card_light_9, R.drawable.widget_card_light_10,
 )
 private val systemCards = intArrayOf(
-    R.drawable.widget_system_card_0, R.drawable.widget_system_card_1, R.drawable.widget_system_card_2, R.drawable.widget_system_card_3,
-    R.drawable.widget_system_card_4, R.drawable.widget_system_card_5, R.drawable.widget_system_card_6, R.drawable.widget_system_card_7,
+    R.drawable.widget_system_card_0,
+    R.drawable.widget_system_card_1,
+    R.drawable.widget_system_card_2,
+    R.drawable.widget_system_card_3,
+    R.drawable.widget_system_card_4,
+    R.drawable.widget_system_card_5,
+    R.drawable.widget_system_card_6,
+    R.drawable.widget_system_card_7,
     R.drawable.widget_system_card_8, R.drawable.widget_system_card_9, R.drawable.widget_system_card_10,
 )
 private val darkTileCards = intArrayOf(
-    R.drawable.widget_tile_card_dark_0, R.drawable.widget_tile_card_dark_1, R.drawable.widget_tile_card_dark_2, R.drawable.widget_tile_card_dark_3,
-    R.drawable.widget_tile_card_dark_4, R.drawable.widget_tile_card_dark_5, R.drawable.widget_tile_card_dark_6, R.drawable.widget_tile_card_dark_7,
+    R.drawable.widget_tile_card_dark_0,
+    R.drawable.widget_tile_card_dark_1,
+    R.drawable.widget_tile_card_dark_2,
+    R.drawable.widget_tile_card_dark_3,
+    R.drawable.widget_tile_card_dark_4,
+    R.drawable.widget_tile_card_dark_5,
+    R.drawable.widget_tile_card_dark_6,
+    R.drawable.widget_tile_card_dark_7,
     R.drawable.widget_tile_card_dark_8, R.drawable.widget_tile_card_dark_9, R.drawable.widget_tile_card_dark_10,
 )
 private val lightTileCards = intArrayOf(
-    R.drawable.widget_tile_card_light_0, R.drawable.widget_tile_card_light_1, R.drawable.widget_tile_card_light_2, R.drawable.widget_tile_card_light_3,
-    R.drawable.widget_tile_card_light_4, R.drawable.widget_tile_card_light_5, R.drawable.widget_tile_card_light_6, R.drawable.widget_tile_card_light_7,
+    R.drawable.widget_tile_card_light_0,
+    R.drawable.widget_tile_card_light_1,
+    R.drawable.widget_tile_card_light_2,
+    R.drawable.widget_tile_card_light_3,
+    R.drawable.widget_tile_card_light_4,
+    R.drawable.widget_tile_card_light_5,
+    R.drawable.widget_tile_card_light_6,
+    R.drawable.widget_tile_card_light_7,
     R.drawable.widget_tile_card_light_8, R.drawable.widget_tile_card_light_9, R.drawable.widget_tile_card_light_10,
 )
 private val systemTileCards = intArrayOf(
-    R.drawable.widget_system_tile_card_0, R.drawable.widget_system_tile_card_1, R.drawable.widget_system_tile_card_2, R.drawable.widget_system_tile_card_3,
-    R.drawable.widget_system_tile_card_4, R.drawable.widget_system_tile_card_5, R.drawable.widget_system_tile_card_6, R.drawable.widget_system_tile_card_7,
+    R.drawable.widget_system_tile_card_0,
+    R.drawable.widget_system_tile_card_1,
+    R.drawable.widget_system_tile_card_2,
+    R.drawable.widget_system_tile_card_3,
+    R.drawable.widget_system_tile_card_4,
+    R.drawable.widget_system_tile_card_5,
+    R.drawable.widget_system_tile_card_6,
+    R.drawable.widget_system_tile_card_7,
     R.drawable.widget_system_tile_card_8, R.drawable.widget_system_tile_card_9, R.drawable.widget_system_tile_card_10,
 )
 

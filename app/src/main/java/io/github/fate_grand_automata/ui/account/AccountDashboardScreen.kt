@@ -50,7 +50,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.setValue
 
 @Composable
-fun AccountDashboardScreen(userId: String, openSettings: () -> Unit, openLogs: () -> Unit, openFriends: (String) -> Unit = {},
+fun AccountDashboardScreen(
+    userId: String,
+    openSettings: () -> Unit,
+    openLogs: () -> Unit,
+    openFriends: (String) -> Unit = {},
     vm: AccountDashboardViewModel = hiltViewModel()) {
     val version by remember(vm, userId) { vm.account(userId) }.collectAsStateWithLifecycle()
     val names by vm.names.collectAsStateWithLifecycle()
@@ -58,7 +62,9 @@ fun AccountDashboardScreen(userId: String, openSettings: () -> Unit, openLogs: (
     val outside by OutsideLogRepository.entries.collectAsStateWithLifecycle()
     val open by CaptureTracker.openOutsideEntries.collectAsStateWithLifecycle()
     val battle = remember(battles, userId) { battles.filter { it.accountId == userId }.maxByOrNull { it.endedAt } }
-    val recentOutside = remember(outside, open, userId) { (outside + open).filter { it.accountId == userId }.maxByOrNull { it.endedAt } }
+    val recentOutside = remember(outside, open, userId) {
+        (outside + open).filter { it.accountId == userId }.maxByOrNull { it.endedAt }
+    }
     val export = rememberChaldeaAccountExport()
     val progress by remember(vm, userId) { vm.progress(userId) }.collectAsStateWithLifecycle(DashboardProgress())
     val questRecords = remember(vm, userId) { QuestRecordsSource({ vm.questRecords(userId) }, vm::retryQuestNames) }
@@ -85,20 +91,43 @@ internal fun AccountDashboardContent(data: DashboardData?, names: GameNameMap, d
                 val compact = maxWidth < 420.dp
                 val iconModifier = if (compact) Modifier.size(40.dp) else Modifier
                 val back = LocalNavigateBack.current
-                Row(Modifier.padding(vertical = 16.dp).padding(start = if (back != null) 4.dp else 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    back?.let { IconButton(onClick = it) { Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.navigate_back)) } }
+                Row(
+                    Modifier.padding(vertical = 16.dp).padding(start = if (back != null) 4.dp else 16.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    back?.let {
+                        IconButton(onClick = it) {
+                            Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.navigate_back))
+                        }
+                    }
                     val title = stringResource(R.string.dashboard_title)
                     if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                        Text(title.uppercase(), Modifier.weight(1f).testTag("dashboard-title"), style = MaterialTheme.typography.titleSmall)
-                    } else Text(title, Modifier.weight(1f).testTag("dashboard-title"), style = MaterialTheme.typography.headlineMedium,
-                        maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.headlineMedium.fontSize))
+                        Text(
+                            title.uppercase(),
+                            Modifier.weight(1f).testTag("dashboard-title"),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    } else Text(
+                        title,
+                        Modifier.weight(1f).testTag("dashboard-title"),
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 1, autoSize = TextAutoSize.StepBased(
+                            minFontSize = 14.sp,
+                            maxFontSize = MaterialTheme.typography.headlineMedium.fontSize
+                        ))
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        IconButton(onClick = { exportAccount(userId) }, modifier = iconModifier.testTag("dashboard-export")) {
+                        IconButton(
+                            onClick = { exportAccount(userId) },
+                            modifier = iconModifier.testTag("dashboard-export")
+                        ) {
                             Icon(Icons.Default.FileUpload, stringResource(R.string.capture_chaldea_create))
                         }
                     }
                     if (friendCount != null) {
-                        IconButton(onClick = { openFriends(userId) }, modifier = iconModifier.testTag("dashboard-friends")) {
+                        IconButton(
+                            onClick = { openFriends(userId) },
+                            modifier = iconModifier.testTag("dashboard-friends")
+                        ) {
                             Icon(Icons.Default.People, stringResource(R.string.friends_title))
                         }
                     }
