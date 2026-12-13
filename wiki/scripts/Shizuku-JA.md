@@ -90,7 +90,7 @@
 
    ![FGAのShizukuへのアクセスを許可するか確認する画面](../img/shizuku/allow-fga.png)
 
-4. Shizuku-Nextの下部の2番目のアイコン（アプリタブ）を開き、FGA(mod)がオンになっているか確認します。画像はオリジナル版FGAのもので、FGA(mod)は **FGA(mod)**、パッケージ `io.github.fate_grand_automata.cardcount` と表示されます。
+4. Shizuku-Nextの下部の2番目のアイコン（アプリタブ）を開き、FGA(mod)がオンになっているか確認します。画像はオリジナル版FGAのもので、FGA(mod)は **FGA(mod)**、パッケージは正式版が `io.github.fate_grand_automata.cardcount`、ベータ版が `io.github.fate_grand_automata.beta` と表示されます。
 
    ![Shizuku-Nextのアプリタブでオンになっている FGA](../img/shizuku/apps-tab.png)
 

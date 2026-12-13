@@ -90,7 +90,7 @@ Some phones restrict wireless debugging. Shizuku then doesn't start, or it start
 
    ![Allow FGA to access Shizuku?](../img/shizuku/allow-fga.png)
 
-4. Open Shizuku-Next's apps tab, the second icon at the bottom. Check that FGA(mod) is turned on. The picture shows the original FGA; FGA(mod) is listed as **FGA(mod)** with the package `io.github.fate_grand_automata.cardcount`.
+4. Open Shizuku-Next's apps tab, the second icon at the bottom. Check that FGA(mod) is turned on. The picture shows the original FGA; FGA(mod) is listed as **FGA(mod)** with the package `io.github.fate_grand_automata.cardcount` for the stable release and `io.github.fate_grand_automata.beta` for a beta.
 
    ![FGA turned on in Shizuku-Next's apps tab](../img/shizuku/apps-tab.png)
 
