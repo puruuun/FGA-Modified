@@ -10,7 +10,8 @@ object CaptureTimingBodies {
             """"actRecoverAt":1800000000}],""" +
             """"userItem":[{"userId":"7001","itemId":100,"num":10}],"userSvt":[""" +
             (1..servants).joinToString(",") {
-                """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},"lv":${it % 120},"exp":${it * 37},""" +
+                """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it % 400},""" +
+                    """"lv":${it % 120},"exp":${it * 37},""" +
                     """"limitCount":4,""" +
                     """"skillLv1":10,"skillLv2":9,"skillLv3":8,"treasureDeviceLv1":1,"hp":${1000 + it},"atk":${900 + it},"createdAt":1700000000}"""
             } +
@@ -19,7 +20,8 @@ object CaptureTimingBodies {
     private fun follower(user: Int) =
         """{"userId":"$user","userName":"Friend $user","userLv":150,"mainSupportDeckIds":[1],""" +
             """"userSvtLeaderHash":[""" + (1..8).joinToString(",") { deck ->
-                """{"supportDeckId":$deck,"classId":$deck,"svtId":${100100 + user % 300},"lv":90,"treasureDeviceLv":1,""" +
+                """{"supportDeckId":$deck,"classId":$deck,"svtId":${100100 + user % 300},""" +
+                    """"lv":90,"treasureDeviceLv":1,""" +
                     """"skillLv1":10,""" +
                     """"skillLv2":9,"skillLv3":8,"appendPassiveSkill":[{"skillId":3001000,"skillLv":10}],""" +
                     """"equipTarget1":{"svtId":9400340,"limitCount":4,"lv":100},"updatedAt":1799990000}"""

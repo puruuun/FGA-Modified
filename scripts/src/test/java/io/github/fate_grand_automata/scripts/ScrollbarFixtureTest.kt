@@ -33,7 +33,9 @@ class ScrollbarFixtureTest {
         return Array(im.height) { y ->
             DoubleArray(im.width) { x ->
                 val rgb = im.getRGB(x, y)
-                (0.299 * (rgb shr 16 and 255) + 0.587 * (rgb shr 8 and 255) + 0.114 * (rgb and 255)).roundToInt().toDouble()
+                (0.299 * (rgb shr 16 and 255) + 0.587 * (rgb shr 8 and 255) + 0.114 * (rgb and 255))
+                    .roundToInt()
+                    .toDouble()
             }
         }
     }

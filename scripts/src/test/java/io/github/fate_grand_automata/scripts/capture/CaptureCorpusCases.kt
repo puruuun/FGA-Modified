@@ -1135,7 +1135,8 @@ internal object CaptureCorpusCases {
         c.add(
             "view-follower-list-literals",
             "follower/list",
-            """{"a":abc,"b":01,"c":1.50,"d":-0,"cache":{"updated":{"userFollower":[{"userId":1E+05}]}}}""".toByteArray(),
+            """{"a":abc,"b":01,"c":1.50,"d":-0,"cache":{"updated":{"userFollower":[{"userId":1E+05}]}}}"""
+                .toByteArray(),
         )
         c.add(
             "view-follower-list-escapes",
