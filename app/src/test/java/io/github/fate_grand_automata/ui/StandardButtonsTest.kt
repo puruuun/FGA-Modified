@@ -34,10 +34,10 @@ import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.ui.battle_config_item.PARTY_ITEM_TAG_PREFIX
 import io.github.fate_grand_automata.ui.battle_config_item.PartySelectionDialogContent
-import io.github.fate_grand_automata.ui.battle_config_item.RaidDelay
 import io.github.fate_grand_automata.ui.battle_config_item.RAID_DELAY_TOGGLE_TAG_PREFIX
-import io.github.fate_grand_automata.ui.battle_config_item.SupportClassPicker
+import io.github.fate_grand_automata.ui.battle_config_item.RaidDelay
 import io.github.fate_grand_automata.ui.battle_config_item.SUPPORT_CLASS_TAG_PREFIX
+import io.github.fate_grand_automata.ui.battle_config_item.SupportClassPicker
 import io.github.fate_grand_automata.ui.battle_config_list.BattleConfigListAction
 import io.github.fate_grand_automata.ui.battle_config_list.BattleConfigListContent
 import io.github.fate_grand_automata.ui.battle_config_list.CONFIG_CHECKBOX_TAG_PREFIX
@@ -55,9 +55,9 @@ import io.github.fate_grand_automata.ui.pref_support.MAX_SKILL_TAG_PREFIX
 import io.github.fate_grand_automata.ui.pref_support.MaxSkills
 import io.github.fate_grand_automata.ui.prefs.MultiSelectChip
 import io.github.fate_grand_automata.ui.prefs.SingleSelectChip
+import io.github.fate_grand_automata.ui.spam.SPAM_SERVANT_TAB_TAG_PREFIX
 import io.github.fate_grand_automata.ui.spam.SpamScreen
 import io.github.fate_grand_automata.ui.spam.SpamScreenViewModel
-import io.github.fate_grand_automata.ui.spam.SPAM_SERVANT_TAB_TAG_PREFIX
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -341,7 +341,9 @@ class StandardButtonsTest {
             "${SUPPORT_CLASS_TAG_PREFIX}Saber",
         ).assertRole(Role.RadioButton).assertIsNotSelected().performClick()
         val tops = SupportClass.entries.drop(1)
-            .map { compose.onNodeWithTag("${SUPPORT_CLASS_TAG_PREFIX}${it.name}").fetchSemanticsNode().boundsInRoot.top }
+            .map {
+                compose.onNodeWithTag("${SUPPORT_CLASS_TAG_PREFIX}${it.name}").fetchSemanticsNode().boundsInRoot.top
+            }
         assertEquals(10, tops.size)
         assertEquals("all ten classes on one row", 1, tops.distinct().size)
         assertEquals(SupportClass.Saber, selected.value)

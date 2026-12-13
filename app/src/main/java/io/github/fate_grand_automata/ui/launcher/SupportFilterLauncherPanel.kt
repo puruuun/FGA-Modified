@@ -41,7 +41,6 @@ import io.github.fate_grand_automata.prefs.core.SupportFilterSource
 import io.github.fate_grand_automata.prefs.core.SupportPrefsCore
 import io.github.fate_grand_automata.scripts.capture.DisplayedAscension
 import io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum
-import io.github.fate_grand_automata.util.stringRes
 import io.github.fate_grand_automata.ui.more.SupportListLastResultLine
 import io.github.fate_grand_automata.ui.pref_support.ascensionLabel
 import io.github.fate_grand_automata.ui.pref_support.rememberCaptureAvailable
@@ -51,6 +50,7 @@ import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.SupportNameResources.getLocalizedCEName
 import io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServantName
 import io.github.fate_grand_automata.util.portraits.ServantPortraitFolder
+import io.github.fate_grand_automata.util.stringRes
 import kotlinx.coroutines.flow.map
 
 // #695, #728
@@ -82,7 +82,7 @@ internal fun SupportFilterLauncherPanel(
         modifier
             .testTag(SUPPORT_FILTER_PANEL_TAG)
             .fillMaxHeight()
-            .padding(start = 4.dp, end = 4.dp, top = 5.dp)
+            .padding(start = 4.dp, end = 4.dp, top = 5.dp),
     ) {
         // #708
         QuestItemCheckbox(
@@ -146,7 +146,14 @@ internal fun SupportFilterLauncherPanel(
                     .height(LauncherCompactButtonHeight)
                     .testTag(SUPPORT_FILTER_TAKE_CONFIG_TAG)
                     .semantics { contentDescription = takeConfigDescription },
-            ) { LauncherCompactButtonLabel(stringResource(R.string.support_filter_take_script), textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            ) {
+                LauncherCompactButtonLabel(
+                    stringResource(R.string.support_filter_take_script),
+                    textAlign = TextAlign.Start,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             LoadProfileButton(prefs, profileIds, loadProfileDescription)
         }
     }
@@ -172,7 +179,14 @@ private fun LoadProfileButton(prefs: PrefsCore, profileIds: Set<String>, descrip
                 .height(LauncherCompactButtonHeight)
                 .testTag(SUPPORT_FILTER_LOAD_PROFILE_TAG)
                 .semantics { contentDescription = description },
-        ) { LauncherCompactButtonLabel(stringResource(R.string.support_filter_take_profile), textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        ) {
+            LauncherCompactButtonLabel(
+                stringResource(R.string.support_filter_take_profile),
+                textAlign = TextAlign.Start,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (profile in profiles) {
                 val name = profile.name.get()
@@ -214,18 +228,27 @@ internal fun supportFilterLines(settings: SupportFilterSettings): List<String> {
         lines += stringResource(R.string.support_filter_line_servants, servants.joinToString(", "))
     }
     if (settings.ces.isNotEmpty()) {
-        val ces = settings.ces.sorted().joinToString(", ") { getLocalizedCEName(context, ServantPortraitFolder.displayName(it)) }
+        val ces = settings.ces.sorted().joinToString(", ") {
+            getLocalizedCEName(context, ServantPortraitFolder.displayName(it))
+        }
         lines += stringResource(R.string.support_filter_line_ces, ces) +
             if (settings.mlb) " · " + stringResource(R.string.support_list_filter_part_mlb) else ""
     }
     if (hasServants) {
         if (settings.maxAscended) lines += stringResource(R.string.support_list_filter_part_final)
-        if (settings.skills.any { it }) lines += stringResource(R.string.support_list_filter_part_skills, maxed(settings.skills))
+        if (settings.skills.any { it }) {
+            lines +=
+                stringResource(R.string.support_list_filter_part_skills, maxed(settings.skills))
+        }
         if (settings.appendCheck && settings.appends.any { it }) {
             lines += stringResource(R.string.support_list_filter_part_appends, maxed(settings.appends))
         }
     }
-    if (settings.npCheck && settings.minimumNp > 1) lines += stringResource(R.string.support_list_filter_part_np, settings.minimumNp)
+    if (settings.npCheck &&
+        settings.minimumNp > 1
+    ) {
+        lines += stringResource(R.string.support_list_filter_part_np, settings.minimumNp)
+    }
     if (settings.score62) lines += stringResource(R.string.support_list_filter_part_score)
     lines += grandParts(settings)
     if (settings.friendsOnly) lines += stringResource(R.string.support_list_filter_part_friends)
@@ -241,7 +264,11 @@ private fun grandParts(settings: SupportFilterSettings): List<String> {
     if (settings.grandScore16) parts += stringResource(R.string.support_list_filter_part_grand_score)
     if (settings.ces.isNotEmpty()) {
         if (settings.bondCeEffect != BondCEEffectEnum.Ignore) {
-            parts += stringResource(R.string.support_list_filter_part_bond_ce, stringResource(settings.bondCeEffect.stringRes))
+            parts +=
+                stringResource(
+                    R.string.support_list_filter_part_bond_ce,
+                    stringResource(settings.bondCeEffect.stringRes),
+                )
         }
         if (settings.bothCeSlots) parts += stringResource(R.string.support_list_filter_part_both_ces)
     }
@@ -263,12 +290,19 @@ internal fun supportFilterSummary(settings: SupportFilterSettings): String {
         if (settings.displayedAscensions.mapNotNull(DisplayedAscension::parse).any { it.second in settings.servants }) {
             parts += stringResource(R.string.support_list_filter_part_ascension)
         }
-        if (settings.skills.any { it }) parts += stringResource(R.string.support_list_filter_part_skills, maxed(settings.skills))
+        if (settings.skills.any { it }) {
+            parts +=
+                stringResource(R.string.support_list_filter_part_skills, maxed(settings.skills))
+        }
         if (settings.appendCheck && settings.appends.any { it }) {
             parts += stringResource(R.string.support_list_filter_part_appends, maxed(settings.appends))
         }
     }
-    if (settings.npCheck && settings.minimumNp > 1) parts += stringResource(R.string.support_list_filter_part_np, settings.minimumNp)
+    if (settings.npCheck &&
+        settings.minimumNp > 1
+    ) {
+        parts += stringResource(R.string.support_list_filter_part_np, settings.minimumNp)
+    }
     if (settings.score62) parts += stringResource(R.string.support_list_filter_part_score)
     parts += grandParts(settings)
     if (settings.friendsOnly) parts += stringResource(R.string.support_list_filter_part_friends)

@@ -45,8 +45,8 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.ui.battle_config_item.Materials
-import io.github.fate_grand_automata.ui.battle_config_item.SupportClassPicker
 import io.github.fate_grand_automata.ui.battle_config_item.SUPPORT_CLASS_TAG_PREFIX
+import io.github.fate_grand_automata.ui.battle_config_item.SupportClassPicker
 import io.github.fate_grand_automata.ui.dialog.FACE_PLACEHOLDER_TAG
 import io.github.fate_grand_automata.ui.dialog.FACE_THUMBNAIL_TAG
 import io.github.fate_grand_automata.ui.dialog.FaceThumbnails

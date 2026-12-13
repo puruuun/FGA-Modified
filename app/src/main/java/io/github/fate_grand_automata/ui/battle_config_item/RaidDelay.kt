@@ -30,10 +30,7 @@ import io.github.fate_grand_automata.ui.prefs.remember
 const val RAID_DELAY_TOGGLE_TAG_PREFIX = "raidDelay:"
 
 @Composable
-fun RaidDelay(
-    modifier: Modifier = Modifier,
-    config: BattleConfigCore
-) {
+fun RaidDelay(modifier: Modifier = Modifier, config: BattleConfigCore) {
     var addRaidTurnDelay by config.addRaidTurnDelay.remember()
 
     var raidTurnDelaySeconds by config.raidTurnDelaySeconds.remember()
@@ -41,7 +38,7 @@ fun RaidDelay(
     val dialog = FgaDialog()
 
     dialog.build(
-        color = MaterialTheme.colorScheme.background
+        color = MaterialTheme.colorScheme.background,
     ) {
         var currentAddRaidTurnDelay by remember(addRaidTurnDelay) { mutableStateOf(addRaidTurnDelay) }
         var currentRaidTurnDelaySeconds by remember(raidTurnDelaySeconds) { mutableStateOf(raidTurnDelaySeconds) }
@@ -50,7 +47,7 @@ fun RaidDelay(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .alignByBaseline()
+                    .alignByBaseline(),
             ) {
                 title(stringResource(R.string.p_battle_config_raid_delay))
             }
@@ -65,7 +62,7 @@ fun RaidDelay(
                     .alignByBaseline(),
             ) {
                 Text(
-                    stringResource(id = R.string.reset).uppercase()
+                    stringResource(id = R.string.reset).uppercase(),
                 )
             }
         }
@@ -76,20 +73,20 @@ fun RaidDelay(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
         ) {
             SingleChoiceSegmentedButtonRow(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 listOf(
                     true to stringResource(R.string.config_state_on),
-                    false to stringResource(R.string.config_state_off)
+                    false to stringResource(R.string.config_state_off),
                 ).forEachIndexed { index, (value, label) ->
                     SegmentedButton(
                         selected = currentAddRaidTurnDelay == value,
                         onClick = { currentAddRaidTurnDelay = value },
                         shape = SegmentedButtonDefaults.itemShape(index, 2),
-                        modifier = Modifier.testTag("$RAID_DELAY_TOGGLE_TAG_PREFIX$value")
+                        modifier = Modifier.testTag("$RAID_DELAY_TOGGLE_TAG_PREFIX$value"),
                     ) {
                         Text(label.uppercase())
                     }
@@ -105,7 +102,7 @@ fun RaidDelay(
                     valueRange = 1..10,
                     valueRepresentation = {
                         "${it}s"
-                    }
+                    },
                 )
             }
             buttons(
@@ -116,20 +113,18 @@ fun RaidDelay(
                 okLabel = stringResource(R.string.save),
             )
         }
-
-
     }
 
     ConfigSummaryCell(
         label = stringResource(R.string.p_battle_config_raid),
         onClick = { dialog.show() },
-        modifier = modifier
+        modifier = modifier,
     ) {
         ConfigSummaryValue(
             when (addRaidTurnDelay) {
                 true -> "${raidTurnDelaySeconds}s"
                 false -> stringResource(R.string.config_state_off)
-            }
+            },
         )
     }
 }

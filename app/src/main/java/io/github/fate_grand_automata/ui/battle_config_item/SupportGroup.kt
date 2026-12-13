@@ -6,17 +6,17 @@ import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
@@ -38,12 +38,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.util.portraits.ServantPortraitFolder
 import io.github.fate_grand_automata.prefs.core.SupportPrefsCore
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum
@@ -57,15 +56,12 @@ import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.SupportNameResources.getLocalizedCEName
 import io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServantName
+import io.github.fate_grand_automata.util.portraits.ServantPortraitFolder
 import io.github.fate_grand_automata.util.stringRes
 import java.io.File
 
 @Composable
-fun SupportGroup(
-    config: SupportPrefsCore,
-    maxSkillText: String,
-    goToPreferred: () -> Unit
-) {
+fun SupportGroup(config: SupportPrefsCore, maxSkillText: String, goToPreferred: () -> Unit) {
     val supportMode by config.selectionMode.remember()
 
     Card(
@@ -74,29 +70,29 @@ fun SupportGroup(
             .padding(bottom = 16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
     ) {
         Column(
             modifier = Modifier
-                .padding(bottom = 16.dp)
+                .padding(bottom = 16.dp),
         ) {
             PreferenceGroupHeader(
-                title = stringResource(R.string.p_battle_config_support)
+                title = stringResource(R.string.p_battle_config_support),
             )
 
             var supportClass by config.supportClass.remember()
 
             SupportClassPicker(
                 selected = supportClass,
-                onSelectedChange = { supportClass = it }
+                onSelectedChange = { supportClass = it },
             )
 
             val canAlsoCheckAll = supportClass.canAlsoCheckAll && supportMode != SupportSelectionModeEnum.Manual
 
             AnimatedVisibility(canAlsoCheckAll) {
                 config.alsoCheckAll.SwitchPreference(
-                    title = stringResource(R.string.p_battle_config_support_also_check_all)
+                    title = stringResource(R.string.p_battle_config_support_also_check_all),
                 )
             }
 
@@ -107,7 +103,7 @@ fun SupportGroup(
                     title = stringResource(R.string.p_battle_config_support_selection_mode),
                     entries = SupportSelectionModeEnum.entries
                         .associateWith { stringResource(it.stringRes) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
 
                 if (preferredMode) {
@@ -115,9 +111,9 @@ fun SupportGroup(
                         title = stringResource(R.string.p_battle_config_support_fallback_selection_mode),
                         entries = listOf(
                             SupportSelectionModeEnum.First,
-                            SupportSelectionModeEnum.Manual
+                            SupportSelectionModeEnum.Manual,
                         ).associateWith { stringResource(it.stringRes) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -150,15 +146,15 @@ fun SupportGroup(
                                 maxSkillText = maxSkillText,
                                 servants = servants,
                                 ces = cesFormatted,
-                                friendNames = friendNamesFormatted
+                                friendNames = friendNamesFormatted,
                             )
                         },
-                        onClick = goToPreferred
+                        onClick = goToPreferred,
                     )
 
                     AnimatedVisibility(servants.isEmpty() && ces.isEmpty()) {
                         PreferenceError(
-                            stringResource(R.string.support_selection_preferred_not_set)
+                            stringResource(R.string.support_selection_preferred_not_set),
                         )
                     }
                 }
@@ -172,18 +168,15 @@ const val SUPPORT_CLASS_TAG_PREFIX = "supportClass:"
 val SupportClassIconMax = 30.dp
 
 @Composable
-fun SupportClassPicker(
-    selected: SupportClass,
-    onSelectedChange: (SupportClass) -> Unit
-) {
+fun SupportClassPicker(selected: SupportClass, onSelectedChange: (SupportClass) -> Unit) {
     Card(
         modifier = Modifier
             .padding(16.dp, 5.dp)
             .fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
     ) {
         // Exception to the 48dp touch target rule, by owner decision: the ten classes stay on one row as before,
         // each taking an equal share of the width. The diamond is drawn at most SupportClassIconMax wide (#613),
@@ -191,7 +184,7 @@ fun SupportClassPicker(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(5.dp)
+                .padding(5.dp),
         ) {
             SupportClass.entries.drop(1).forEach {
                 val isSelected = selected == it
@@ -200,9 +193,11 @@ fun SupportClassPicker(
                     if (selected) 1f else 0.4f
                 }
                 val borderClass by transition.animateColor(label = "border color") { selected ->
-                    if (selected)
+                    if (selected) {
                         MaterialTheme.colorScheme.primary
-                    else Color.Transparent
+                    } else {
+                        Color.Transparent
+                    }
                 }
 
                 Box(
@@ -215,14 +210,16 @@ fun SupportClassPicker(
                             role = Role.RadioButton,
                             onClick = {
                                 onSelectedChange(
-                                    if (isSelected)
+                                    if (isSelected) {
                                         SupportClass.None
-                                    else it
+                                    } else {
+                                        it
+                                    },
                                 )
-                            }
+                            },
                         )
                         .padding(horizontal = 2.dp, vertical = 4.dp)
-                        .testTag("$SUPPORT_CLASS_TAG_PREFIX${it.name}")
+                        .testTag("$SUPPORT_CLASS_TAG_PREFIX${it.name}"),
                 ) {
                     AsyncImage(
                         it.drawable,
@@ -234,7 +231,7 @@ fun SupportClassPicker(
                             .fillMaxWidth()
                             .aspectRatio(1f)
                             .border(2.dp, borderClass, DiamondShape)
-                            .clip(DiamondShape)
+                            .clip(DiamondShape),
                     )
                 }
             }
@@ -265,7 +262,7 @@ fun PreferredSummary(
     maxSkillText: String,
     servants: Set<String>,
     ces: Set<String>,
-    friendNames: Set<String>
+    friendNames: Set<String>,
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -282,40 +279,43 @@ fun PreferredSummary(
 
     Column(
         modifier = Modifier
-            .padding(vertical = 5.dp)
+            .padding(vertical = 5.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .padding(vertical = 2.dp)
+                .padding(vertical = 2.dp),
         ) {
             DimmedIcon(
                 icon(R.drawable.ic_crown),
-                contentDescription = "crown"
+                contentDescription = "crown",
             )
 
-            val text = if (servants.isNotEmpty()) servantText
-            else stringResource(R.string.battle_config_support_any)
+            val text = if (servants.isNotEmpty()) {
+                servantText
+            } else {
+                stringResource(R.string.battle_config_support_any)
+            }
 
             Text(
                 text,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 16.dp),
             )
 
             if (servants.isNotEmpty()) {
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
                 ) {
                     Text(
                         maxSkillText,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier
-                            .padding(5.dp, 1.dp)
+                            .padding(5.dp, 1.dp),
                     )
                 }
             }
@@ -324,21 +324,24 @@ fun PreferredSummary(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .padding(vertical = 2.dp)
+                .padding(vertical = 2.dp),
         ) {
             DimmedIcon(
                 icon(R.drawable.ic_card),
-                contentDescription = "card"
+                contentDescription = "card",
             )
 
-            val text = if (ces.isNotEmpty()) ceText
-            else stringResource(R.string.battle_config_support_any)
+            val text = if (ces.isNotEmpty()) {
+                ceText
+            } else {
+                stringResource(R.string.battle_config_support_any)
+            }
 
             Text(
                 text,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 16.dp)
+                    .padding(start = 16.dp),
             )
 
             if (ces.isNotEmpty()) {
@@ -349,7 +352,7 @@ fun PreferredSummary(
                         Icons.Default.Star,
                         contentDescription = "MLB",
                         tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -361,22 +364,24 @@ fun PreferredSummary(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .padding(vertical = 2.dp)
+                    .padding(vertical = 2.dp),
             ) {
                 DimmedIcon(
                     icon(R.drawable.ic_friend),
-                    contentDescription = "friend"
+                    contentDescription = "friend",
                 )
 
-                val text = if (friendNames.isNotEmpty())
+                val text = if (friendNames.isNotEmpty()) {
                     friendNames.joinToString()
-                else stringResource(R.string.battle_config_support_any)
+                } else {
+                    stringResource(R.string.battle_config_support_any)
+                }
 
                 Text(
                     text,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 16.dp)
+                        .padding(start = 16.dp),
                 )
             }
         }

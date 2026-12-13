@@ -43,11 +43,7 @@ private val CompactTargetGroupHeight = RaidButtonHeight * 3 + 16.dp * 2
 internal const val ENEMY_LAYOUT_SWITCH_TAG = "enemy_layout_switch"
 
 @Composable
-internal fun SkillMakerEnemyTarget(
-    selected: String?,
-    onSelect: (String) -> Unit,
-    compact: Boolean = false
-) {
+internal fun SkillMakerEnemyTarget(selected: String?, onSelect: (String) -> Unit, compact: Boolean = false) {
     var layout by rememberSaveable { mutableStateOf(enemyLayoutOf(selected)) }
 
     @Composable
@@ -57,7 +53,7 @@ internal fun SkillMakerEnemyTarget(
             color = colorResource(R.color.colorEnemyTarget),
             text = "t${target.autoSkillCode}",
             width = width,
-            height = height
+            height = height,
         )
     }
 
@@ -66,7 +62,7 @@ internal fun SkillMakerEnemyTarget(
         Row(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             targets.forEach { Target(it, height = height) }
         }
@@ -76,10 +72,12 @@ internal fun SkillMakerEnemyTarget(
     fun Targets() {
         when (layout) {
             EnemyLayout.Normal -> TargetRow(EnemyTarget.list)
+
             EnemyLayout.Six -> {
                 TargetRow(EnemyTarget.sixList.take(3))
                 TargetRow(EnemyTarget.sixList.drop(3))
             }
+
             EnemyLayout.Raid -> {
                 Target(EnemyTarget.RaidBoss, width = 376.dp, height = RaidButtonHeight)
                 TargetRow(EnemyTarget.raidList.subList(1, 4), RaidButtonHeight)
@@ -93,7 +91,7 @@ internal fun SkillMakerEnemyTarget(
         val options = listOf(
             EnemyLayout.Normal to R.string.skill_maker_enemy_layout_normal,
             EnemyLayout.Six to R.string.skill_maker_enemy_layout_six,
-            EnemyLayout.Raid to R.string.skill_maker_enemy_layout_raid
+            EnemyLayout.Raid to R.string.skill_maker_enemy_layout_raid,
         )
 
         SingleChoiceSegmentedButtonRow(modifier = modifier.testTag(ENEMY_LAYOUT_SWITCH_TAG)) {
@@ -102,7 +100,7 @@ internal fun SkillMakerEnemyTarget(
                     selected = layout == value,
                     onClick = { layout = value },
                     shape = RectangleShape,
-                    icon = {}
+                    icon = {},
                 ) {
                     Text(stringResource(label))
                 }
@@ -116,7 +114,7 @@ internal fun SkillMakerEnemyTarget(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(16.dp),
         ) {
             FGATitle(stringResource(R.string.skill_maker_enemy_dialog_title))
 
@@ -125,7 +123,7 @@ internal fun SkillMakerEnemyTarget(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(CompactTargetGroupHeight)
+                    .height(CompactTargetGroupHeight),
             ) {
                 Targets()
             }
@@ -138,21 +136,21 @@ internal fun SkillMakerEnemyTarget(
     Column(
         modifier = Modifier
             .fillMaxHeight()
-            .padding(16.dp)
+            .padding(16.dp),
     ) {
         FGATitle(stringResource(R.string.skill_maker_enemy_dialog_title))
 
         Box(
             modifier = Modifier
                 .weight(2f)
-                .fillMaxWidth()
+                .fillMaxWidth(),
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .align(Alignment.Center)
+                    .align(Alignment.Center),
             ) {
                 Targets()
             }
@@ -161,12 +159,12 @@ internal fun SkillMakerEnemyTarget(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
+                .fillMaxWidth(),
         ) {
             LayoutSwitch(
                 Modifier
                     .padding(bottom = 4.dp)
-                    .align(Alignment.TopCenter)
+                    .align(Alignment.TopCenter),
             )
         }
     }

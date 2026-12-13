@@ -4,13 +4,11 @@ package io.github.fate_grand_automata.scripts.models
  * One list per wave or turn entry, each holding all nine [ServantCardKey]s in click order.
  * The last entry repeats past the end of the list.
  */
-class ServantCardPriorityPerWave private constructor(
-    private val perEntry: List<List<ServantCardKey>>
-) : List<List<ServantCardKey>> by perEntry {
+class ServantCardPriorityPerWave private constructor(private val perEntry: List<List<ServantCardKey>>) :
+    List<List<ServantCardKey>> by perEntry {
     fun atWave(wave: Int) = perEntry[wave.coerceIn(perEntry.indices)]
 
-    override fun toString() =
-        perEntry.joinToString(ENTRY_SEPARATOR) { it.joinToString(SEPARATOR) }
+    override fun toString() = perEntry.joinToString(ENTRY_SEPARATOR) { it.joinToString(SEPARATOR) }
 
     companion object {
         private const val ENTRY_SEPARATOR = "\n"
@@ -27,14 +25,16 @@ class ServantCardPriorityPerWave private constructor(
         }
 
         /** Blank text gives the default. Throws [IllegalArgumentException] on malformed text. */
-        fun of(text: String): ServantCardPriorityPerWave =
-            if (text.isBlank()) default
-            else from(
+        fun of(text: String): ServantCardPriorityPerWave = if (text.isBlank()) {
+            default
+        } else {
+            from(
                 text.split(ENTRY_SEPARATOR).map { line ->
                     line.split(SEPARATOR).map {
                         ServantCardKey.parse(it) ?: throw IllegalArgumentException("Invalid card '$it'")
                     }
-                }
+                },
             )
+        }
     }
 }

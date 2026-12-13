@@ -83,8 +83,13 @@ class ChaldeaSyncScheduler(
     /** [Wait]: Chaldea is running or its state is unknown, so nothing was recovered yet; poll again. */
     private enum class Recovery { Proceed, Stop, Wait }
     private class Target(
-        val id: String, val server: ChaldeaServer, val patch: ChaldeaPatch, val hash: String,
-        val jsonLength: Int, val allowCreate: Boolean, val gen: Long,
+        val id: String,
+        val server: ChaldeaServer,
+        val patch: ChaldeaPatch,
+        val hash: String,
+        val jsonLength: Int,
+        val allowCreate: Boolean,
+        val gen: Long,
     )
 
     private val _status = MutableStateFlow<ChaldeaSyncStatus>(ChaldeaSyncStatus.Idle)
@@ -136,7 +141,9 @@ class ChaldeaSyncScheduler(
     private var lastRecoveryCode: ChaldeaSyncCode? = null
 
     @Volatile private var active = false
+
     @Volatile private var scriptRunning = false
+
     @Volatile private var scriptStamp = 0L
 
     init {
@@ -239,6 +246,7 @@ class ChaldeaSyncScheduler(
                 }
                 if (idle) scheduleAttempt(timing.quietMs, Phase.Quiet)
             }
+
             is Event.Deleted -> {
                 synchronized(lock) {
                     if (e.id == null) {
@@ -250,12 +258,28 @@ class ChaldeaSyncScheduler(
                     }
                 }
                 if (e.id == null) savedIds.clear() else savedIds.remove(e.id)
-                runCatching { store.update { d -> if (e.id == null) d.copy(pending = emptySet(), syncedPatchHash = emptyMap()) else d.copy(pending = d.pending - e.id, syncedPatchHash = d.syncedPatchHash - e.id) } }
+                runCatching {
+                    store.update { d ->
+                        if (e.id ==
+                            null
+                        ) {
+                            d.copy(pending = emptySet(), syncedPatchHash = emptyMap())
+                        } else {
+                            d.copy(
+                                pending =
+                                d.pending - e.id,
+                                syncedPatchHash = d.syncedPatchHash - e.id,
+                            )
+                        }
+                    }
+                }
             }
+
             Event.ScriptStart -> {
                 cancelAttempt()
                 if (hasWork()) setTransient(ChaldeaSyncStatus.WaitingScript)
             }
+
             Event.ScriptEnd -> if (active) {
                 val now = clock()
                 val wasStopped = synchronized(lock) {
@@ -266,12 +290,14 @@ class ChaldeaSyncScheduler(
                 if (_status.value == ChaldeaSyncStatus.WaitingScript) _status.value = ChaldeaSyncStatus.Idle
                 if (hasWork()) scheduleAttempt(timing.graceMs, Phase.Grace)
             }
+
             Event.Foreground -> if (env.enabled()) {
                 if (!active) return handle(Event.Settings)
                 restore(includeStopped = false)
                 val isStopped = synchronized(lock) { stopped }
                 if (!isStopped && hasWork()) scheduleAttempt(0, Phase.Quiet)
             }
+
             Event.Settings -> {
                 val on = env.enabled()
                 if (!on) {
@@ -284,7 +310,9 @@ class ChaldeaSyncScheduler(
                         lastActive = null
                         stopped = false
                     }
-                    runCatching { store.update { it.copy(backgroundSince = null, lastObservation = null, stopped = false) } }
+                    runCatching {
+                        store.update { it.copy(backgroundSince = null, lastObservation = null, stopped = false) }
+                    }
                     resetStatuses()
                 } else if (!active) {
                     active = true
@@ -301,6 +329,7 @@ class ChaldeaSyncScheduler(
                     if (!isStopped && hasWork()) scheduleAttempt(0, Phase.Quiet)
                 }
             }
+
             Event.AccessChanged -> {
                 if (!active) return
                 if (env.access().ready && hasWork() && !scriptActive()) {
@@ -311,8 +340,8 @@ class ChaldeaSyncScheduler(
         }
     }
 
-    private fun hasWork(): Boolean =
-        synchronized(lock) { pending.isNotEmpty() } || (store.readInflight() != null && !synchronized(lock) { recoveryGaveUp })
+    private fun hasWork(): Boolean = synchronized(lock) { pending.isNotEmpty() } ||
+        (store.readInflight() != null && !synchronized(lock) { recoveryGaveUp })
 
     /** A switch toggle clears every status and the recovery retry count. */
     private fun resetStatuses() {
@@ -424,7 +453,13 @@ class ChaldeaSyncScheduler(
 
     // ---- the attempt ----
 
-    private fun interval(waitStart: Long, now: Long) = if (now - waitStart < timing.fastWindowMs) timing.pollFastMs else timing.pollSlowMs
+    private fun interval(waitStart: Long, now: Long) = if (now - waitStart <
+        timing.fastWindowMs
+    ) {
+        timing.pollFastMs
+    } else {
+        timing.pollSlowMs
+    }
 
     private suspend fun runAttempt(gen: Int) {
         val attemptStart = clock()
@@ -511,15 +546,26 @@ class ChaldeaSyncScheduler(
         val boundedInterval = minOf(interval, maxOf(stopMs - (now - last), 1L))
         when (state) {
             ChaldeaRunState.NotRunning -> return writePass(session, gen, boundedInterval)
+
             ChaldeaRunState.Visible, ChaldeaRunState.Unknown -> {
                 resetBackground()
-                setTransient(if (state == ChaldeaRunState.Visible) ChaldeaSyncStatus.WaitingVisible else ChaldeaSyncStatus.StateUnknown)
+                setTransient(
+                    if (state ==
+                        ChaldeaRunState.Visible
+                    ) {
+                        ChaldeaSyncStatus.WaitingVisible
+                    } else {
+                        ChaldeaSyncStatus.StateUnknown
+                    },
+                )
                 return Step(false, boundedInterval)
             }
+
             ChaldeaRunState.Background -> {
                 val since = synchronized(lock) {
                     val lastObs = lastObservation
-                    val restart = backgroundSince == null || lastObs == null || now - lastObs > lastInterval + timing.gapMs
+                    val restart =
+                        backgroundSince == null || lastObs == null || now - lastObs > lastInterval + timing.gapMs
                     if (restart) backgroundSince = now
                     backgroundSince!!
                 }
@@ -531,13 +577,18 @@ class ChaldeaSyncScheduler(
                     // Re-check right before closing: the user may have opened Chaldea again.
                     return when (session.state().state) {
                         ChaldeaRunState.NotRunning -> writePass(session, gen, boundedInterval)
+
                         ChaldeaRunState.Background -> {
-                            if (session.forceStop().state == ChaldeaRunState.NotRunning) writePass(session, gen, boundedInterval)
-                            else {
+                            if (session.forceStop().state ==
+                                ChaldeaRunState.NotRunning
+                            ) {
+                                writePass(session, gen, boundedInterval)
+                            } else {
                                 setResult(ChaldeaSyncStatus.StateUnknown)
                                 Step(false, boundedInterval)
                             }
                         }
+
                         else -> {
                             resetBackground()
                             setTransient(ChaldeaSyncStatus.WaitingVisible)
@@ -568,17 +619,21 @@ class ChaldeaSyncScheduler(
         }
         when (state) {
             ChaldeaRunState.NotRunning -> finalPass()
+
             ChaldeaRunState.Background -> if (env.closeMinutes() > 0) {
                 when (session.state().state) {
                     ChaldeaRunState.NotRunning -> finalPass()
+
                     ChaldeaRunState.Background -> {
                         if (session.forceStop().state == ChaldeaRunState.NotRunning) {
                             finalPass()
                         }
                     }
+
                     else -> Unit
                 }
             }
+
             ChaldeaRunState.Visible, ChaldeaRunState.Unknown -> Unit
         }
         if (scriptActive()) {
@@ -609,7 +664,9 @@ class ChaldeaSyncScheduler(
                 store.update { d ->
                     if (synchronized(lock) { stopped }) {
                         d.copy(backgroundSince = null, lastObservation = null, stopped = true)
-                    } else d
+                    } else {
+                        d
+                    }
                 }
             }
             if (synchronized(lock) { stopped }) {
@@ -623,8 +680,9 @@ class ChaldeaSyncScheduler(
     private suspend fun writePass(session: ChaldeaSyncSession, gen: Int, interval: Long): Step {
         currentCoroutineContext().ensureActive()
         val activeGen = synchronized(lock) {
-            if (gen != generation) false
-            else {
+            if (gen != generation) {
+                false
+            } else {
                 phase = Phase.Writing
                 true
             }
@@ -636,7 +694,9 @@ class ChaldeaSyncScheduler(
                 resetBackground()
                 when (recoverInflight(session)) {
                     Recovery.Proceed -> {}
+
                     Recovery.Stop -> return Step(true)
+
                     // The state poll said NotRunning, but Chaldea came back before prepare. The callers must keep
                     // polling (the attempt loop, the final pass of endSession) or the interrupted write would wait
                     // for the next trigger; manualSync starts such an attempt itself.
@@ -690,6 +750,7 @@ class ChaldeaSyncScheduler(
                 }
                 newData
             }
+
             is ChaldeaGameDataResult.Unchanged, is ChaldeaGameDataResult.Error -> cached
         }
     }
@@ -741,7 +802,10 @@ class ChaldeaSyncScheduler(
      * sync stays blocked (nothing is written over a file whose state is unknown) until the switch is toggled or "sync
      * now" is pressed. The backup it points at is kept.
      */
-    private fun recoveryFailed(code: ChaldeaSyncCode, status: ChaldeaSyncStatus = ChaldeaSyncStatus.RecoveryBlocked(code)) {
+    private fun recoveryFailed(
+        code: ChaldeaSyncCode,
+        status: ChaldeaSyncStatus = ChaldeaSyncStatus.RecoveryBlocked(code),
+    ) {
         synchronized(lock) {
             recoveryFailures++
             lastRecoveryCode = code
@@ -778,13 +842,24 @@ class ChaldeaSyncScheduler(
             }
             val r = outcome.result
             val damaged = r.code in setOf(
-                ChaldeaSyncCode.InvalidJson, ChaldeaSyncCode.NotObject, ChaldeaSyncCode.MissingUsers,
-                ChaldeaSyncCode.UnknownVersion, ChaldeaSyncCode.UnexpectedShape,
+                ChaldeaSyncCode.InvalidJson,
+                ChaldeaSyncCode.NotObject,
+                ChaldeaSyncCode.MissingUsers,
+                ChaldeaSyncCode.UnknownVersion,
+                ChaldeaSyncCode.UnexpectedShape,
             ) || (r.ok && r.base == ChaldeaBaseSource.Bak)
             if (!r.ok && !damaged) {
                 // Chaldea running or unknown: wait, this is not a failure. Anything else is counted and shown.
                 if (r.code == ChaldeaSyncCode.ChaldeaRunning || r.code == ChaldeaSyncCode.StateUnknown) {
-                    setTransient(if (r.code == ChaldeaSyncCode.ChaldeaRunning) ChaldeaSyncStatus.WaitingVisible else ChaldeaSyncStatus.StateUnknown)
+                    setTransient(
+                        if (r.code ==
+                            ChaldeaSyncCode.ChaldeaRunning
+                        ) {
+                            ChaldeaSyncStatus.WaitingVisible
+                        } else {
+                            ChaldeaSyncStatus.StateUnknown
+                        },
+                    )
                     return Recovery.Wait
                 }
                 recoveryFailed(r.code)
@@ -847,7 +922,9 @@ class ChaldeaSyncScheduler(
             val rec = backups.bundleOf(folder, scratch)
             if (folder.isDirectory && rec.sha256 == inflight.bundleSha256 && rec.size == inflight.bundleSize) {
                 withContext(NonCancellable) { session.restore(scratch, rec.sha256, inflight.packageName) }
-            } else null
+            } else {
+                null
+            }
         } catch (e: IOException) {
             null
         } finally {
@@ -859,7 +936,10 @@ class ChaldeaSyncScheduler(
             setResult(ChaldeaSyncStatus.FailedRestored)
             true
         } else {
-            recoveryFailed(restored?.code ?: ChaldeaSyncCode.Unreadable, ChaldeaSyncStatus.RestoreFailed(inflight.backupPath))
+            recoveryFailed(
+                restored?.code ?: ChaldeaSyncCode.Unreadable,
+                ChaldeaSyncStatus.RestoreFailed(inflight.backupPath),
+            )
             false
         }
     }
@@ -902,7 +982,9 @@ class ChaldeaSyncScheduler(
         }
         val writeId = UUID.randomUUID().toString()
         try {
-            store.writeInflight(ChaldeaSyncStore.Inflight(pkg, backupFolder.path, baseSha, bundleSize, bundleSha, wallClock(), writeId))
+            store.writeInflight(
+                ChaldeaSyncStore.Inflight(pkg, backupFolder.path, baseSha, bundleSize, bundleSha, wallClock(), writeId),
+            )
         } catch (e: IOException) {
             backups.release(pkg)
             setServerResult(t.server, ChaldeaSyncStatus.BackupFailed)
@@ -949,18 +1031,21 @@ class ChaldeaSyncScheduler(
                         Pass.Done
                     }
                 }
+
                 ChaldeaSyncCode.Restored -> {
                     finishWrite(pkg, writeId)
                     setServerResult(t.server, ChaldeaSyncStatus.FailedRestored)
                     settleIf(t.id, t.gen)
                     Pass.Done
                 }
+
                 ChaldeaSyncCode.RestoreFailed -> {
                     // The in-flight record stays: the next attempt tries the restore again.
                     setServerResult(t.server, ChaldeaSyncStatus.RestoreFailed(backupFolder.path))
                     settleIf(t.id, t.gen)
                     Pass.Abort
                 }
+
                 else -> {
                     finishWrite(pkg, writeId)
                     afterFailure(t, r.code)
@@ -979,20 +1064,35 @@ class ChaldeaSyncScheduler(
     private fun afterFailure(t: Target, code: ChaldeaSyncCode): Pass {
         when (code) {
             ChaldeaSyncCode.ChaldeaRunning -> return Pass.Retry
+
             ChaldeaSyncCode.StateUnknown -> {
                 setResult(ChaldeaSyncStatus.StateUnknown)
                 return Pass.Retry
             }
+
             ChaldeaSyncCode.FileChanged -> return Pass.Retry
+
             ChaldeaSyncCode.NoMatchingUser -> {}
+
             ChaldeaSyncCode.AccountNotIdentified -> setServerResult(t.server, ChaldeaSyncStatus.AccountNotIdentified)
+
             ChaldeaSyncCode.PatchTooLarge -> setServerResult(t.server, ChaldeaSyncStatus.PatchTooLarge)
+
             ChaldeaSyncCode.NotFound -> setServerResult(t.server, ChaldeaSyncStatus.FileNotFound)
+
             ChaldeaSyncCode.NoAccess -> setServerResult(t.server, ChaldeaSyncStatus.NoAccess)
+
             ChaldeaSyncCode.UnknownVersion -> setServerResult(t.server, ChaldeaSyncStatus.UnknownVersion)
+
             ChaldeaSyncCode.OwnerChanged -> setServerResult(t.server, ChaldeaSyncStatus.OwnerChanged)
+
             ChaldeaSyncCode.Unreadable, ChaldeaSyncCode.InvalidJson, ChaldeaSyncCode.NotObject,
-            ChaldeaSyncCode.MissingUsers, ChaldeaSyncCode.UnexpectedShape -> setServerResult(t.server, ChaldeaSyncStatus.FileUnreadable)
+            ChaldeaSyncCode.MissingUsers, ChaldeaSyncCode.UnexpectedShape,
+            -> setServerResult(
+                t.server,
+                ChaldeaSyncStatus.FileUnreadable,
+            )
+
             else -> setServerResult(t.server, ChaldeaSyncStatus.Failed(code))
         }
         settleIf(t.id, t.gen)
@@ -1087,7 +1187,9 @@ class ChaldeaSyncScheduler(
         val cachedGameData = store.readGameData()
         val initialTargets = resolveTargets(accounts.currentIds().values.toList(), true, cachedGameData)
         if (initialTargets.isEmpty() && store.readInflight() == null) return ChaldeaSyncNowOutcome.Done
-        val session = env.openSession() ?: return ChaldeaSyncNowOutcome.Unavailable(ChaldeaSyncStatus.CannotBind).also { setResult(it.status) }
+        val session =
+            env.openSession()
+                ?: return ChaldeaSyncNowOutcome.Unavailable(ChaldeaSyncStatus.CannotBind).also { setResult(it.status) }
         try {
             val state = session.state().state
             if (state == ChaldeaRunState.Unknown) {
@@ -1096,7 +1198,10 @@ class ChaldeaSyncScheduler(
             }
             if (state != ChaldeaRunState.NotRunning) {
                 val covered = when (state) {
-                    ChaldeaRunState.Background -> confirmed == ChaldeaRunState.Background || confirmed == ChaldeaRunState.Visible
+                    ChaldeaRunState.Background ->
+                        confirmed == ChaldeaRunState.Background ||
+                            confirmed == ChaldeaRunState.Visible
+
                     else -> confirmed == ChaldeaRunState.Visible
                 }
                 if (!covered) return ChaldeaSyncNowOutcome.NeedsConfirm(state)
@@ -1107,8 +1212,9 @@ class ChaldeaSyncScheduler(
             }
             currentCoroutineContext().ensureActive()
             val activeGen = synchronized(lock) {
-                if (gen != generation) false
-                else {
+                if (gen != generation) {
+                    false
+                } else {
                     phase = Phase.Writing
                     true
                 }
@@ -1119,7 +1225,9 @@ class ChaldeaSyncScheduler(
                     resetBackground()
                     when (recoverInflight(session)) {
                         Recovery.Proceed -> {}
+
                         Recovery.Stop -> return ChaldeaSyncNowOutcome.Done
+
                         Recovery.Wait -> {
                             // Done, with the status recoverInflight set (waiting for Chaldea to close): the manual
                             // sync did what it could. A background attempt is started once this one has ended.
@@ -1128,7 +1236,8 @@ class ChaldeaSyncScheduler(
                         }
                     }
                     val gameData = refreshGameData(session)
-                    val gameDataChanged = gameData != null && (cachedGameData == null || !gameData.sameContentAs(cachedGameData))
+                    val gameDataChanged =
+                        gameData != null && (cachedGameData == null || !gameData.sameContentAs(cachedGameData))
                     val targets = if (gameDataChanged) {
                         resolveTargets(accounts.currentIds().values.toList(), true, gameData)
                     } else {

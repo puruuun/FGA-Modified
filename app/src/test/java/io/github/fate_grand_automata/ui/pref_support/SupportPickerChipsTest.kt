@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
@@ -27,7 +28,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -36,8 +36,8 @@ import io.github.fate_grand_automata.SupportImageKind
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.ui.FGATheme
-import io.github.fate_grand_automata.ui.dialog.FaceChip
 import io.github.fate_grand_automata.ui.dialog.FACE_DELETE_MARK_TAG
+import io.github.fate_grand_automata.ui.dialog.FaceChip
 import io.github.fate_grand_automata.ui.dialog.FaceThumbnails
 import io.github.fate_grand_automata.ui.dialog.ImageDelete
 import io.github.fate_grand_automata.ui.prefs.DELETE_ACTION_TAG
@@ -80,7 +80,7 @@ class SupportPickerChipsTest {
         val builtIn: Set<String> = emptySet(),
         val failing: Set<String> = emptySet(),
         val gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
-        val afterWrite: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        val afterWrite: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
     ) {
         val files = names.toMutableSet()
         var list by mutableStateOf(names.associateWith { it })
@@ -98,7 +98,7 @@ class SupportPickerChipsTest {
                 if (gone.isNotEmpty()) prefs.forEach { it.set(it.get() - gone) }
                 afterWrite?.await()
                 gone
-            }
+            },
         )
     }
 
@@ -107,7 +107,9 @@ class SupportPickerChipsTest {
     private fun open(store: Store, pref: io.github.fate_grand_automata.prefs.core.Pref<Set<String>>) {
         store.prefs += pref
         compose.setContent {
-            FGATheme { pref.SupportSelectPreference("Servants", store.list, thumbnails = faces, imageDelete = store.asDelete()) }
+            FGATheme {
+                pref.SupportSelectPreference("Servants", store.list, thumbnails = faces, imageDelete = store.asDelete())
+            }
         }
         compose.onNodeWithText("Servants").performClick()
     }
@@ -159,8 +161,14 @@ class SupportPickerChipsTest {
         val pref = prefsCore("chips627_noface").forBattleConfig("t").support.preferredNoblePhantasms
         compose.setContent { FGATheme { pref.SupportSelectPreference("NPs", mapOf("One" to "One")) } }
         compose.onNodeWithText("NPs").performClick()
-        compose.onAllNodesWithTag(io.github.fate_grand_automata.ui.dialog.FACE_PLACEHOLDER_TAG, useUnmergedTree = true).assertCountEquals(0)
-        compose.onAllNodesWithTag(io.github.fate_grand_automata.ui.dialog.FACE_THUMBNAIL_TAG, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag(
+            io.github.fate_grand_automata.ui.dialog.FACE_PLACEHOLDER_TAG,
+            useUnmergedTree = true,
+        ).assertCountEquals(0)
+        compose.onAllNodesWithTag(
+            io.github.fate_grand_automata.ui.dialog.FACE_THUMBNAIL_TAG,
+            useUnmergedTree = true,
+        ).assertCountEquals(0)
         compose.onAllNodesWithTag(FACE_DELETE_MARK_TAG, useUnmergedTree = true).assertCountEquals(0)
         chip("One").assertIsOff()
     }
@@ -310,7 +318,10 @@ class SupportPickerChipsTest {
     fun `a long servant list composes and loads only the visible chips`() {
         val pref = prefsCore("chips627_lazy").forBattleConfig("t").support.preferredServants
         var loads = 0
-        val counting = FaceThumbnails { loads++; null }
+        val counting = FaceThumbnails {
+            loads++
+            null
+        }
         val names = (1..300).map { "Servant %03d".format(it) }
         compose.setContent {
             FGATheme { pref.SupportSelectPreference("Servants", names.associateWith { it }, thumbnails = counting) }

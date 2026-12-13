@@ -56,7 +56,7 @@ class ChainPriorityForkTest {
         servant = TeamSlot.list[position - 1],
         fieldSlot = FieldSlot.list[position - 1],
         type = type,
-        affinity = CardAffinityEnum.Normal
+        affinity = CardAffinityEnum.Normal,
     )
 
     private val artsFirst = "A, B, Q, WA, WB, WQ, RA, RB, RQ"
@@ -67,7 +67,7 @@ class ChainPriorityForkTest {
         brave: BraveChainEnum = BraveChainEnum.None,
         styles: List<CardPriorityStyle> = emptyList(),
         split: CardPrioritySplit = CardPrioritySplit.Wave,
-        rearrange: Boolean = false
+        rearrange: Boolean = false,
     ) = TestExecutionProfile(
         cardPriority = CardPriorityPerWave.of(List(3) { artsFirst }.joinToString("\n")),
         cardPrioritySplit = split,
@@ -75,13 +75,13 @@ class ChainPriorityForkTest {
         braveChains = listOf(brave),
         rearrangeCards = listOf(rearrange),
         useChainPriorities = chain,
-        chainPriority = ChainPriorityPerWave.of(order)
+        chainPriority = ChainPriorityPerWave.of(order),
     )
 
     private fun configOf(
         primary: TestExecutionProfile,
         secondary: TestExecutionProfile? = null,
-        spamSlot3: Boolean = false
+        spamSlot3: Boolean = false,
     ) = mockk<IBattleConfig>(relaxed = true).also { config ->
         every { config.skillCommand } returns primary.skillCommand
         every { config.cardPriority } returns primary.cardPriority
@@ -96,10 +96,15 @@ class ChainPriorityForkTest {
         every { config.rearrangeCards } returns primary.rearrangeCards
         every { config.useChainPriorities } returns primary.useChainPriorities
         every { config.chainPriority } returns primary.chainPriority
-        every { config.spam } returns if (spamSlot3) listOf(
-            ServantSpamConfig(), ServantSpamConfig(),
-            ServantSpamConfig(np = NpSpamConfig(spam = SpamEnum.Spam, waves = setOf(1, 2, 3)))
-        ) else emptyList()
+        every { config.spam } returns if (spamSlot3) {
+            listOf(
+                ServantSpamConfig(),
+                ServantSpamConfig(),
+                ServantSpamConfig(np = NpSpamConfig(spam = SpamEnum.Spam, waves = setOf(1, 2, 3))),
+            )
+        } else {
+            emptyList()
+        }
         if (secondary != null) {
             every { config.commandStartMode } returns CommandStartMode.CardCount
             every { config.secondaryStartEnabled } returns true
@@ -112,7 +117,7 @@ class ChainPriorityForkTest {
         npTypes: Map<TeamSlot, CardTypeEnum> = emptyMap(),
         detectedNps: Set<CommandCard.NP> = CommandCard.NP.list.toSet(),
         chainShown: Boolean = true,
-        profileIndex: Int? = null
+        profileIndex: Int? = null,
     ) {
         val taps = mutableListOf<CommandCard>()
         val logs = mutableListOf<ScriptLog>()
@@ -128,7 +133,9 @@ class ChainPriorityForkTest {
             every { caster.use(any<CommandCard.NP>()) } answers { taps += firstArg<CommandCard.NP>() }
             every { caster.canSpam(any()) } answers { firstArg<SpamEnum>() == SpamEnum.Spam }
             every { tracker.deployed } returns mapOf(
-                FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C
+                FieldSlot.A to TeamSlot.A,
+                FieldSlot.B to TeamSlot.B,
+                FieldSlot.C to TeamSlot.C,
             )
             every { tracker.getNpCardType(any()) } answers { npTypes[firstArg()] ?: CardTypeEnum.Unknown }
             every { tracker.npCardsDetectedUsingServantFaces() } returns detectedNps
@@ -143,7 +150,13 @@ class ChainPriorityForkTest {
             card = Card(api, tracker, state, caster, mockk<CardParser>(), ApplyBraveChains(), execution)
         }
 
-        fun click(hand: List<ParsedCard>, npUsage: NPUsage = NPUsage.none, stage: Int = 0, totalTurn: Int = 0, allowNpSpam: Boolean = true): List<CommandCard> {
+        fun click(
+            hand: List<ParsedCard>,
+            npUsage: NPUsage = NPUsage.none,
+            stage: Int = 0,
+            totalTurn: Int = 0,
+            allowNpSpam: Boolean = true,
+        ): List<CommandCard> {
             taps.clear()
             state.commandPosition = CommandPosition(stage, 0, totalTurn)
             card.clickCommandCards(hand, npUsage, allowNpSpam)
@@ -158,14 +171,18 @@ class ChainPriorityForkTest {
         card(faceB, 1, CardTypeEnum.Buster),
         card(faceC, 2, CardTypeEnum.Buster),
         card(faceD, 3, CardTypeEnum.Buster),
-        card(faceE, 3, CardTypeEnum.Quick)
+        card(faceE, 3, CardTypeEnum.Quick),
     )
 
     @Test
     fun `example 1 without NP`() {
-        assertThat(Harness(configOf(profile(chain = listOf(false)))).click(example1)).containsExactly(faceA, faceB, faceC)
+        assertThat(
+            Harness(configOf(profile(chain = listOf(false)))).click(example1),
+        ).containsExactly(faceA, faceB, faceC)
         assertThat(Harness(configOf(profile())).click(example1)).containsExactly(faceA, faceB, faceE)
-        assertThat(Harness(configOf(profile(order = "Buster,Mighty,Arts,Quick"))).click(example1)).containsExactly(faceB, faceC, faceD)
+        assertThat(
+            Harness(configOf(profile(order = "Buster,Mighty,Arts,Quick"))).click(example1),
+        ).containsExactly(faceB, faceC, faceD)
     }
 
     private val example2 = listOf(
@@ -173,7 +190,7 @@ class ChainPriorityForkTest {
         card(faceB, 1, CardTypeEnum.Arts),
         card(faceC, 2, CardTypeEnum.Buster),
         card(faceD, 2, CardTypeEnum.Quick),
-        card(faceE, 3, CardTypeEnum.Arts)
+        card(faceE, 3, CardTypeEnum.Arts),
     )
     private val np1 = NPUsage(setOf(CommandCard.NP.A), 0)
     private val busterNp = mapOf<TeamSlot, CardTypeEnum>(TeamSlot.A to CardTypeEnum.Buster)
@@ -242,7 +259,7 @@ class ChainPriorityForkTest {
             card(faceB, 2, CardTypeEnum.Buster),
             card(faceC, 3, CardTypeEnum.Quick),
             card(faceD, 3, CardTypeEnum.Arts),
-            card(faceE, 1, CardTypeEnum.Quick)
+            card(faceE, 1, CardTypeEnum.Quick),
         )
         for (code in listOf("b4a", "?b4a", "?qq5", "?aaa")) {
             val sequence = DirectCardSequence.parse(code)
@@ -277,7 +294,7 @@ class ChainPriorityForkTest {
             card(faceB, 2, CardTypeEnum.Quick),
             card(faceC, 1, CardTypeEnum.Arts),
             card(faceD, 2, CardTypeEnum.Buster),
-            card(faceE, 1, CardTypeEnum.Arts)
+            card(faceE, 1, CardTypeEnum.Arts),
         )
         val types = mapOf<TeamSlot, CardTypeEnum>(TeamSlot.C to CardTypeEnum.Quick)
         val config = configOf(profile(order = "Quick,Mighty"), spamSlot3 = true)
@@ -315,7 +332,7 @@ class ChainPriorityForkTest {
             card(faceB, 2, CardTypeEnum.Arts),
             card(faceC, 3, CardTypeEnum.Arts),
             card(faceD, 1, CardTypeEnum.Buster),
-            card(faceE, 2, CardTypeEnum.Quick)
+            card(faceE, 2, CardTypeEnum.Quick),
         )
 
         assertThat(Harness(configOf(profile(order = "Arts"))).click(hand)).containsExactly(faceA, faceB, faceC)
@@ -327,11 +344,13 @@ class ChainPriorityForkTest {
             profile(
                 chain = listOf(true, false, true),
                 order = "Mighty,!Buster,Arts,Quick,!Avoid\nBuster\nAvoid,Quick",
-                styles = listOf(CardPriorityStyle.Affinity, CardPriorityStyle.Affinity, CardPriorityStyle.Servant)
-            )
+                styles = listOf(CardPriorityStyle.Affinity, CardPriorityStyle.Affinity, CardPriorityStyle.Servant),
+            ),
         )
         val shown = BattleExecution(config, true).active
-        assertThat(shown.chainPriorityAt(0)).isEqualTo(listOf(ChainTypeEnum.Mighty, ChainTypeEnum.Arts, ChainTypeEnum.Quick))
+        assertThat(
+            shown.chainPriorityAt(0),
+        ).isEqualTo(listOf(ChainTypeEnum.Mighty, ChainTypeEnum.Arts, ChainTypeEnum.Quick))
         assertThat(shown.chainPriorityAt(1)).isNull()
         assertThat(shown.chainPriorityAt(2)).isNull()
 
@@ -353,9 +372,11 @@ class ChainPriorityForkTest {
     @Test
     fun `a saved Always turns the face card check on only while the feature is shown`() {
         val config = FaceCardCheckPolicyTest.config(
-            primary = FaceCardCheckPolicyTest.profile(braveChains = listOf(BraveChainEnum.Always))
+            primary = FaceCardCheckPolicyTest.profile(braveChains = listOf(BraveChainEnum.Always)),
         )
-        assertThat(FaceCardCheckPolicy.decide(FaceCardCheckPolicy.Input.of(config, chainShown = false)).enabled).isFalse()
+        assertThat(
+            FaceCardCheckPolicy.decide(FaceCardCheckPolicy.Input.of(config, chainShown = false)).enabled,
+        ).isFalse()
         assertThat(FaceCardCheckPolicy.decide(FaceCardCheckPolicy.Input.of(config, chainShown = true)).reason?.kind)
             .isEqualTo(FaceCardReasonKind.BraveChains)
     }
@@ -363,7 +384,7 @@ class ChainPriorityForkTest {
     @Test
     fun `chain priority turns the face card check on, not on a servant style entry`() {
         fun input(styles: List<CardPriorityStyle>, chain: List<Boolean>) = FaceCardCheckPolicyTest.input(
-            primary = FaceCardCheckPolicyTest.profile(styles = styles, chainPriorities = chain)
+            primary = FaceCardCheckPolicyTest.profile(styles = styles, chainPriorities = chain),
         )
 
         val on = input(emptyList(), listOf(false, true))
@@ -383,9 +404,11 @@ class ChainPriorityForkTest {
     @Test
     fun `the battle config is read without chain settings while the feature is hidden`() {
         val config = FaceCardCheckPolicyTest.config(
-            primary = FaceCardCheckPolicyTest.profile(chainPriorities = listOf(true))
+            primary = FaceCardCheckPolicyTest.profile(chainPriorities = listOf(true)),
         )
-        assertThat(FaceCardCheckPolicy.decide(FaceCardCheckPolicy.Input.of(config, chainShown = false)).enabled).isFalse()
+        assertThat(
+            FaceCardCheckPolicy.decide(FaceCardCheckPolicy.Input.of(config, chainShown = false)).enabled,
+        ).isFalse()
         assertThat(FaceCardCheckPolicy.decide(FaceCardCheckPolicy.Input.of(config, chainShown = true)).reason?.kind)
             .isEqualTo(FaceCardReasonKind.ChainPriority)
     }

@@ -41,7 +41,7 @@ internal fun cardTileColors(
     type: CardTypeEnum,
     affinity: CardAffinityEnum,
     panel: Color,
-    dark: Boolean
+    dark: Boolean,
 ): CardTileColors? {
     val hue = cardTileHue(type, dark) ?: return null
 
@@ -59,5 +59,5 @@ internal fun cardTileColors(
 private fun mixOver(hue: Color, panel: Color, share: Float) = Color(
     red = hue.red * share + panel.red * (1 - share),
     green = hue.green * share + panel.green * (1 - share),
-    blue = hue.blue * share + panel.blue * (1 - share)
+    blue = hue.blue * share + panel.blue * (1 - share),
 )

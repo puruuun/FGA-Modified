@@ -4,10 +4,10 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +54,7 @@ fun <T> multiSelectListDialog(
     title: String,
     dialogAction: (@Composable ((T) -> Unit) -> Unit)? = null,
     thumbnails: FaceThumbnails? = null,
-    imageDelete: ImageDelete<T>? = null
+    imageDelete: ImageDelete<T>? = null,
 ): FgaDialog {
     val dialog = FgaDialog()
     val context = LocalContext.current
@@ -84,14 +84,14 @@ fun <T> multiSelectListDialog(
             ResetTitle(
                 title = title,
                 canReset = current.isNotEmpty(),
-                onReset = { current = emptySet() }
+                onReset = { current = emptySet() },
             )
         } else {
             DeleteModeTitle(
                 count = markedNow.size,
                 deleting = deleting,
                 onClose = { if (!deleting) marked = null },
-                onDelete = { confirm.show() }
+                onDelete = { confirm.show() },
             )
         }
 
@@ -101,7 +101,7 @@ fun <T> multiSelectListDialog(
             onClick = { if (marked == null) current = current.toggle(it) else mark(it) },
             onLongClick = imageDelete?.let { { item -> mark(item) } },
             isMarked = markedNow?.let { set -> { it in set } },
-            fillWidth = thumbnails != null // owner 2026-11-22, #627
+            fillWidth = thumbnails != null, // owner 2026-11-22, #627
         ) { item, isMarked ->
             if (thumbnails != null) FaceThumbnail(thumbnails, item.toString(), marked = isMarked)
             Text(entries[item] ?: "--")
@@ -110,7 +110,7 @@ fun <T> multiSelectListDialog(
         if (markedNow == null) {
             buttons(
                 onSubmit = { onSelectedChange(current) },
-                leadingAction = dialogAction?.let { action -> { action { current = current + it } } }
+                leadingAction = dialogAction?.let { action -> { action { current = current + it } } },
             )
         }
 
@@ -133,7 +133,11 @@ fun <T> multiSelectListDialog(
                                 }
                                 if (removed.isNotEmpty()) current -= removed
                                 if (removed != requested) {
-                                    Toast.makeText(context, R.string.support_picker_delete_failed, Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        R.string.support_picker_delete_failed,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
                                 }
                                 marked = null
                             } finally {
@@ -141,7 +145,7 @@ fun <T> multiSelectListDialog(
                             }
                         }
                     }
-                }
+                },
             )
         }
     }
@@ -153,12 +157,12 @@ fun <T> multiSelectListDialog(
 private fun ResetTitle(title: String, canReset: Boolean, onReset: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
     ) {
         Text(
             title,
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f).padding(vertical = 8.dp)
+            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
         )
         TextButton(onClick = onReset, enabled = canReset, modifier = Modifier.testTag(RESET_TICKS_TAG)) {
             Text(stringResource(R.string.reset))
@@ -170,7 +174,7 @@ private fun ResetTitle(title: String, canReset: Boolean, onReset: () -> Unit) {
 private fun DeleteModeTitle(count: Int, deleting: Boolean, onClose: () -> Unit, onDelete: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 8.dp, end = 24.dp, top = 8.dp, bottom = 8.dp)
+        modifier = Modifier.padding(start = 8.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
     ) {
         IconButton(onClick = onClose, modifier = Modifier.testTag(DELETE_CLOSE_TAG)) {
             Icon(Icons.Default.Close, contentDescription = stringResource(android.R.string.cancel))
@@ -178,7 +182,7 @@ private fun DeleteModeTitle(count: Int, deleting: Boolean, onClose: () -> Unit, 
         Text(
             stringResource(R.string.support_picker_delete_count, count),
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
         if (deleting) {
             CircularProgressIndicator(modifier = Modifier.size(24.dp).testTag(DELETE_PROGRESS_TAG), strokeWidth = 2.dp)
@@ -188,7 +192,7 @@ private fun DeleteModeTitle(count: Int, deleting: Boolean, onClose: () -> Unit, 
                 onClick = onDelete,
                 isDanger = true,
                 icon = icon(Icons.Default.Delete),
-                modifier = Modifier.testTag(DELETE_ACTION_TAG)
+                modifier = Modifier.testTag(DELETE_ACTION_TAG),
             )
         }
     }
@@ -205,7 +209,7 @@ fun <T> Pref<Set<T>>.MultiSelectListPreference(
     dialogAction: (@Composable ((T) -> Unit) -> Unit)? = null,
     thumbnails: FaceThumbnails? = null,
     imageDelete: ImageDelete<T>? = null,
-    trailing: @Composable (() -> Unit)? = null
+    trailing: @Composable (() -> Unit)? = null,
 ) {
     var selected by remember()
 
@@ -219,7 +223,7 @@ fun <T> Pref<Set<T>>.MultiSelectListPreference(
         title = title,
         dialogAction = dialogAction,
         thumbnails = thumbnails,
-        imageDelete = imageDelete
+        imageDelete = imageDelete,
     )
 
     Preference(
@@ -229,6 +233,6 @@ fun <T> Pref<Set<T>>.MultiSelectListPreference(
         icon = icon,
         enabled = enabled,
         onClick = { dialog.show() },
-        trailing = trailing
+        trailing = trailing,
     )
 }

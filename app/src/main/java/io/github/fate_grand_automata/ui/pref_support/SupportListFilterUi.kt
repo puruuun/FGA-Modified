@@ -79,8 +79,11 @@ internal fun SupportListFilterHeader(config: SupportPrefsCore, ui: SupportListFi
             summary = stringResource(ui.summary),
             modifier = Modifier.testTag(SUPPORT_LIST_FILTER_HEADER_TAG),
         )
-        val notice = if (!captureAvailable) stringResource(R.string.support_list_filter_capture_off)
-        else supportFilterStopReason(build)
+        val notice = if (!captureAvailable) {
+            stringResource(R.string.support_list_filter_capture_off)
+        } else {
+            supportFilterStopReason(build)
+        }
         if (notice != null) {
             Text(
                 notice,
@@ -97,9 +100,18 @@ internal fun SupportListFilterHeader(config: SupportPrefsCore, ui: SupportListFi
 
 @Composable
 internal fun supportFilterStopReason(build: SupportFilterBuild?): String? = when (build) {
-    is SupportFilterBuild.Unmapped -> stringResource(R.string.support_list_filter_unmapped, (build.servants + build.ces).joinToString())
+    is SupportFilterBuild.Unmapped -> stringResource(
+        R.string.support_list_filter_unmapped,
+        (build.servants + build.ces).joinToString(),
+    )
+
     is SupportFilterBuild.NoClassList -> stringResource(R.string.support_list_filter_no_class_list)
-    is SupportFilterBuild.UnknownClass -> stringResource(R.string.support_list_filter_unknown_class, build.servants.joinToString())
+
+    is SupportFilterBuild.UnknownClass -> stringResource(
+        R.string.support_list_filter_unknown_class,
+        build.servants.joinToString(),
+    )
+
     else -> null
 }
 
@@ -131,14 +143,24 @@ internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current.applicationContext
     val lookup by produceState<SupportIdLookup?>(null, open) {
-        value = if (open) withContext(Dispatchers.IO) { runCatching { SupportIdLookup.load(context) }.getOrNull() } else null
+        value =
+            if (open) {
+                withContext(Dispatchers.IO) {
+                    runCatching { SupportIdLookup.load(context) }.getOrNull()
+                }
+            } else {
+                null
+            }
     }
     val set = stored.mapNotNull(DisplayedAscension::parse).filter { it.second in servants }
     val count = set.map { it.second }.distinct().size
     Preference(
         title = stringResource(R.string.support_list_filter_ascension),
-        summary = if (count == 0) stringResource(R.string.support_list_filter_ascension_any)
-        else stringResource(R.string.support_list_filter_ascension_set, count),
+        summary = if (count == 0) {
+            stringResource(R.string.support_list_filter_ascension_any)
+        } else {
+            stringResource(R.string.support_list_filter_ascension_set, count)
+        },
         onClick = { open = true },
         modifier = Modifier.testTag(DISPLAYED_ASCENSION_TAG),
     )
@@ -154,7 +176,10 @@ internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.support_list_filter_ascension_hint), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(R.string.support_list_filter_ascension_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 for (servant in servants.sorted()) {
                     Text(servantNames[servant] ?: servant, style = MaterialTheme.typography.titleSmall)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -173,7 +198,15 @@ internal fun DisplayedAscensionPreference(config: SupportPrefsCore, servantNames
                             FilterChip(
                                 selected = selected,
                                 onClick = {
-                                    stored = if (!selected) stored + entry else if (folded) stored - entry - legacy else stored - entry
+                                    stored =
+                                        if (!selected) {
+                                            stored + entry
+                                        } else if (folded) {
+                                            stored - entry - legacy
+                                        } else {
+                                            stored -
+                                                entry
+                                        }
                                 },
                                 label = { Text(ascensionLabel(token)) },
                                 modifier = Modifier.testTag("$DISPLAYED_ASCENSION_CHIP_TAG$token:$servant"),

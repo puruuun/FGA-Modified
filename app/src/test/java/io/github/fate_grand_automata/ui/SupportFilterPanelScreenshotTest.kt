@@ -10,9 +10,9 @@ import io.github.fate_grand_automata.capture.CaptureLauncherFixture
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
-import io.github.fate_grand_automata.ui.launcher.LauncherPanel
 import io.github.fate_grand_automata.ui.launcher.LAUNCHER_RESET_ALL_TAG
 import io.github.fate_grand_automata.ui.launcher.LAUNCHER_SETTINGS_LIST_TAG
+import io.github.fate_grand_automata.ui.launcher.LauncherPanel
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncher
 import org.junit.Rule
 import org.junit.Test

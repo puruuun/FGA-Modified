@@ -21,9 +21,13 @@ internal fun ComposeContentTestRule.shoot(
     locale: String? = null,
     density: String = "hdpi",
     beforeCapture: () -> Unit = {},
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
-    RuntimeEnvironment.setQualifiers("${locale?.let { "$it-" } ?: ""}w${widthDp}dp-h${heightDp}dp-${if (dark) "night" else "notnight"}-$density")
+    RuntimeEnvironment.setQualifiers(
+        "${locale?.let {
+            "$it-"
+        } ?: ""}w${widthDp}dp-h${heightDp}dp-${if (dark) "night" else "notnight"}-$density",
+    )
 
     setContent {
         FGATheme(darkTheme = dark) {
@@ -35,14 +39,18 @@ internal fun ComposeContentTestRule.shoot(
     mainClock.advanceTimeBy(500)
     waitForIdle()
 
-    onRoot().captureRoboImage("$SCREENSHOT_DIR/$folder/${name}_${widthDp}x${heightDp}dp${locale?.let { "_$it" } ?: ""}${if (dark) "_dark" else ""}.png")
+    onRoot().captureRoboImage(
+        "$SCREENSHOT_DIR/$folder/${name}_${widthDp}x${heightDp}dp${locale?.let {
+            "_$it"
+        } ?: ""}${if (dark) "_dark" else ""}.png",
+    )
 }
 
 internal class ComposeHostActivityRule : org.junit.rules.TestWatcher() {
     override fun starting(description: org.junit.runner.Description) {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
         org.robolectric.Shadows.shadowOf(app.packageManager).addActivityIfNotPresent(
-            android.content.ComponentName(app.packageName, androidx.activity.ComponentActivity::class.java.name)
+            android.content.ComponentName(app.packageName, androidx.activity.ComponentActivity::class.java.name),
         )
     }
 }

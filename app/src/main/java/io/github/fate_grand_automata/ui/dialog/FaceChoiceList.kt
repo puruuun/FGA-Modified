@@ -62,10 +62,7 @@ fun interface FaceThumbnails {
  * Deletes the support image entries a picker lists. [isProtected] entries can never be marked.
  * [delete] returns the entries that are really gone; an entry it leaves out is still there.
  */
-class ImageDelete<T>(
-    val isProtected: (T) -> Boolean,
-    val delete: suspend (Set<T>) -> Set<T>
-)
+class ImageDelete<T>(val isProtected: (T) -> Boolean, val delete: suspend (Set<T>) -> Set<T>)
 
 /**
  * One choice of the materials dialog: [content] (an icon of 32dp, then its name),
@@ -88,13 +85,13 @@ fun FaceChoiceRow(
             .clip(RoundedCornerShape(8.dp))
             .background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .toggleable(value = isSelected, role = Role.Checkbox, onValueChange = { onClick() })
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f),
-            content = content
+            content = content,
         )
 
         if (isSelected) {
@@ -102,14 +99,14 @@ fun FaceChoiceRow(
                 Icons.Default.CheckCircle,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(24.dp),
             )
         } else {
             Box(
                 Modifier
                     .size(24.dp)
                     .padding(2.dp)
-                    .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape),
             )
         }
     }
@@ -140,7 +137,7 @@ fun FaceChip(
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .heightIn(min = 48.dp)
             .combinedClickable(role = Role.Checkbox, onClick = onClick, onLongClick = onLongClick)
-            .semantics { toggleableState = ToggleableState(checked) }
+            .semantics { toggleableState = ToggleableState(checked) },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -154,10 +151,10 @@ fun FaceChip(
                         isMarked == true -> Modifier.border(2.dp, colors.error, shape)
                         isSelected -> Modifier
                         else -> Modifier.border(1.dp, colors.outlineVariant, shape)
-                    }
+                    },
                 )
                 .padding(horizontal = 12.dp, vertical = 4.dp),
-            content = content
+            content = content,
         )
     }
 }
@@ -169,7 +166,7 @@ fun ChipFlow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier.fillMaxWidth(),
-        content = { content() }
+        content = { content() },
     )
 }
 
@@ -185,14 +182,14 @@ fun <T> FgaDialog.chipChoiceList(
     onLongClick: ((T) -> Unit)? = null,
     isMarked: ((T) -> Boolean)? = null,
     fillWidth: Boolean = false,
-    template: @Composable RowScope.(T, Boolean) -> Unit
+    template: @Composable RowScope.(T, Boolean) -> Unit,
 ) {
     constrained { modifier ->
         if (fillWidth) {
             // One chip per line, so the list can be lazy: only the visible chips compose and load a thumbnail.
             LazyColumn(
                 contentPadding = PaddingValues(horizontal = 16.dp),
-                modifier = modifier.fillMaxWidth()
+                modifier = modifier.fillMaxWidth(),
             ) {
                 items(items) { item ->
                     val marked = isMarked?.invoke(item)
@@ -201,7 +198,7 @@ fun <T> FgaDialog.chipChoiceList(
                         onClick = { onClick(item) },
                         onLongClick = onLongClick?.let { { it(item) } },
                         isMarked = marked,
-                        fillWidth = true
+                        fillWidth = true,
                     ) {
                         template(item, marked == true)
                     }
@@ -213,7 +210,7 @@ fun <T> FgaDialog.chipChoiceList(
             modifier = modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
         ) {
             ChipFlow {
                 items.forEach { item ->
@@ -224,7 +221,7 @@ fun <T> FgaDialog.chipChoiceList(
                             onClick = { onClick(item) },
                             onLongClick = onLongClick?.let { { it(item) } },
                             isMarked = marked,
-                            fillWidth = fillWidth
+                            fillWidth = fillWidth,
                         ) {
                             template(item, marked == true)
                         }
@@ -255,13 +252,13 @@ fun FaceThumbnail(thumbnails: FaceThumbnails, name: String, marked: Boolean = fa
                     .size(24.dp)
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .testTag(FACE_PLACEHOLDER_TAG)
+                    .testTag(FACE_PLACEHOLDER_TAG),
             ) {
                 Icon(
                     Icons.Default.Image,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(16.dp),
                 )
             }
         } else {
@@ -274,7 +271,7 @@ fun FaceThumbnail(thumbnails: FaceThumbnails, name: String, marked: Boolean = fa
                 modifier = Modifier
                     .size(24.dp)
                     .clip(shape)
-                    .testTag(FACE_THUMBNAIL_TAG)
+                    .testTag(FACE_THUMBNAIL_TAG),
             )
         }
         if (marked) {
@@ -283,13 +280,13 @@ fun FaceThumbnail(thumbnails: FaceThumbnails, name: String, marked: Boolean = fa
                 modifier = Modifier
                     .size(14.dp)
                     .background(MaterialTheme.colorScheme.error, CircleShape)
-                    .testTag(FACE_DELETE_MARK_TAG)
+                    .testTag(FACE_DELETE_MARK_TAG),
             ) {
                 Icon(
                     Icons.Default.Delete,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onError,
-                    modifier = Modifier.size(10.dp)
+                    modifier = Modifier.size(10.dp),
                 )
             }
         }

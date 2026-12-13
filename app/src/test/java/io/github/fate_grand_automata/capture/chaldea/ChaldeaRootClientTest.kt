@@ -255,6 +255,5 @@ class ChaldeaRootClientTest {
         )
     }
 
-    private fun fakeSessionPlaceholder(): ChaldeaSyncClient.Session =
-        ChaldeaSyncClient.Session(ChaldeaSyncService()) {}
+    private fun fakeSessionPlaceholder(): ChaldeaSyncClient.Session = ChaldeaSyncClient.Session(ChaldeaSyncService()) {}
 }

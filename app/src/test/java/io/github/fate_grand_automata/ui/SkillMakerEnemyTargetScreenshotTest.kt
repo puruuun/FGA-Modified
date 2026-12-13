@@ -24,7 +24,7 @@ class SkillMakerEnemyTargetScreenshotTest(
     private val widthDp: Int,
     private val heightDp: Int,
     private val dark: Boolean,
-    private val locale: String?
+    private val locale: String?,
 ) {
     private val composeRule = createComposeRule()
 
@@ -37,7 +37,7 @@ class SkillMakerEnemyTargetScreenshotTest(
         widthDp = widthDp,
         heightDp = heightDp,
         dark = dark,
-        locale = locale
+        locale = locale,
     ) {
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
             SkillMakerEnemyTarget(selected = selected, onSelect = {})
@@ -60,7 +60,7 @@ class SkillMakerEnemyTargetScreenshotTest(
         widthDp = widthDp,
         heightDp = TOP_ROW_HEIGHT_DP,
         dark = dark,
-        locale = locale
+        locale = locale,
     ) {
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.padding(vertical = 16.dp)) {
@@ -70,7 +70,7 @@ class SkillMakerEnemyTargetScreenshotTest(
                     turn = 4,
                     onEnemyTarget = {},
                     onCommandSpell = {},
-                    onMasterSkills = {}
+                    onMasterSkills = {},
                 )
             }
         }
@@ -85,9 +85,11 @@ class SkillMakerEnemyTargetScreenshotTest(
         fun sizes(): List<Array<Any?>> = listOf(
             640 to 360,
             840 to 360,
-            1280 to 800
+            1280 to 800,
         ).flatMap { (w, h) ->
-            listOf(false, true).flatMap { dark -> listOf(null, "ko").map { locale -> arrayOf<Any?>(w, h, dark, locale) } }
+            listOf(false, true).flatMap { dark ->
+                listOf(null, "ko").map { locale -> arrayOf<Any?>(w, h, dark, locale) }
+            }
         }
     }
 }

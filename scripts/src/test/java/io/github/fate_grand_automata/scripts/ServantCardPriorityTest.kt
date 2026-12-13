@@ -45,7 +45,7 @@ class ServantCardPriorityTest {
         slot: FieldSlot?,
         type: CardTypeEnum,
         affinity: CardAffinityEnum = CardAffinityEnum.Normal,
-        stunned: Boolean = false
+        stunned: Boolean = false,
     ) = ParsedCard(
         card = face,
         servant = when (slot) {
@@ -57,7 +57,7 @@ class ServantCardPriorityTest {
         fieldSlot = slot,
         type = type,
         affinity = affinity,
-        isStunned = stunned
+        isStunned = stunned,
     )
 
     private val hand = listOf(
@@ -65,7 +65,7 @@ class ServantCardPriorityTest {
         card(faceB, FieldSlot.B, CardTypeEnum.Arts),
         card(faceC, FieldSlot.A, CardTypeEnum.Arts),
         card(faceD, FieldSlot.C, CardTypeEnum.Quick),
-        card(faceE, FieldSlot.B, CardTypeEnum.Buster)
+        card(faceE, FieldSlot.B, CardTypeEnum.Buster),
     )
 
     private fun servantPriority(text: String, vararg more: String) =
@@ -75,7 +75,7 @@ class ServantCardPriorityTest {
         CardPriorityPerWave.default,
         ServantPriorityPerWave.default,
         CardPriorityStyle.Servant,
-        list
+        list,
     )
 
     private val interleaved = "1B,2B,1A,3Q,2A,1Q,3B,3A,2Q"
@@ -91,7 +91,11 @@ class ServantCardPriorityTest {
     fun `affinity and the servant priority toggle do not matter`() {
         val weakHand = hand.map { it.copy(affinity = CardAffinityEnum.Weak) }
 
-        assertThat(sorter(servantPriority(interleaved)).sort(weakHand, 0).map { it.card }).containsExactly(faceA, faceE, faceC, faceD, faceB)
+        assertThat(
+            sorter(servantPriority(interleaved)).sort(weakHand, 0).map {
+                it.card
+            },
+        ).containsExactly(faceA, faceE, faceC, faceD, faceB)
     }
 
     @Test
@@ -100,7 +104,7 @@ class ServantCardPriorityTest {
             card(faceE, FieldSlot.B, CardTypeEnum.Buster),
             card(faceC, FieldSlot.A, CardTypeEnum.Buster),
             card(faceA, FieldSlot.B, CardTypeEnum.Buster),
-            card(faceD, FieldSlot.A, CardTypeEnum.Buster, CardAffinityEnum.Weak)
+            card(faceD, FieldSlot.A, CardTypeEnum.Buster, CardAffinityEnum.Weak),
         )
 
         val sorted = sorter(servantPriority("2B,1B,1A,1Q,2A,2Q,3B,3A,3Q")).sort(twins, 0).map { it.card }
@@ -115,7 +119,7 @@ class ServantCardPriorityTest {
             card(faceB, null, CardTypeEnum.Arts),
             card(faceC, FieldSlot.C, CardTypeEnum.Quick),
             card(faceD, FieldSlot.A, CardTypeEnum.Arts, stunned = true),
-            card(faceE, FieldSlot.B, CardTypeEnum.Buster)
+            card(faceE, FieldSlot.B, CardTypeEnum.Buster),
         )
 
         val sorted = sorter(servantPriority("3Q,2B,1A,1B,1Q,2A,2Q,3B,3A")).sort(mixed, 0).map { it.card }
@@ -139,13 +143,21 @@ class ServantCardPriorityTest {
             CardPriorityPerWave.default,
             null,
             CardPriorityStyle.Affinity,
-            servantPriority(interleaved)
+            servantPriority(interleaved),
         )
         val plain = FaceCardPriority(CardPriorityPerWave.default, null)
 
-        assertThat(affinity.sort(FaceCardPriorityTest.lineup1, 0)).isEqualTo(plain.sort(FaceCardPriorityTest.lineup1, 0))
+        assertThat(
+            affinity.sort(FaceCardPriorityTest.lineup1, 0),
+        ).isEqualTo(plain.sort(FaceCardPriorityTest.lineup1, 0))
         assertThat(affinity.sort(FaceCardPriorityTest.lineup1, 0).map { it.card })
-            .containsExactly(CommandCard.Face.A, CommandCard.Face.E, CommandCard.Face.B, CommandCard.Face.C, CommandCard.Face.D)
+            .containsExactly(
+                CommandCard.Face.A,
+                CommandCard.Face.E,
+                CommandCard.Face.B,
+                CommandCard.Face.C,
+                CommandCard.Face.D,
+            )
     }
 
     @Test
@@ -183,7 +195,7 @@ class ServantCardPriorityTest {
             "WB, WA, WQ, B, A, Q, RB, RA, RQ",
             "1B,1A,1Q,2B,2A,2Q,3B,3A",
             "1B,1B,1Q,2B,2A,2Q,3B,3A,3Q",
-            "4B,1A,1Q,2B,2A,2Q,3B,3A,3Q"
+            "4B,1A,1Q,2B,2A,2Q,3B,3A,3Q",
         )) {
             assertFailsWith<IllegalArgumentException> { ServantCardPriorityPerWave.of(text) }
         }
@@ -204,7 +216,7 @@ class ServantCardPriorityTest {
         useServantPriority = true,
         servantPriority = ServantPriorityPerWave.of("3,2,1"),
         braveChains = listOf(BraveChainEnum.WithNP, BraveChainEnum.Avoid),
-        rearrangeCards = listOf(true, true)
+        rearrangeCards = listOf(true, true),
     )
 
     private fun configOf(profile: TestExecutionProfile) = mockk<IBattleConfig>(relaxed = true).also { config ->
@@ -237,7 +249,7 @@ class ServantCardPriorityTest {
                 useServantPriority = true,
                 servantPriority = it.servantPriority,
                 braveChains = it.braveChains,
-                rearrangeCards = it.rearrangeCards
+                rearrangeCards = it.rearrangeCards,
             )
         }
         val active = BattleExecution(configOf(affinity)).active
@@ -253,10 +265,18 @@ class ServantCardPriorityTest {
         every { caster.use(any<CommandCard.Face>()) } answers { taps += firstArg<CommandCard.Face>() }
         val tracker = mockk<ServantTracker>()
         every { tracker.deployed } returns mapOf(FieldSlot.A to TeamSlot.A)
-        val state = BattleState().also { it.nextStage(); it.commandPosition = CommandPosition(0, 0, 0) }
+        val state = BattleState().also {
+            it.nextStage()
+            it.commandPosition = CommandPosition(0, 0, 0)
+        }
         val card = Card(
-            mockk(relaxed = true), tracker, state, caster, mockk<CardParser>(),
-            ApplyBraveChains(), BattleExecution(configOf(profile))
+            mockk(relaxed = true),
+            tracker,
+            state,
+            caster,
+            mockk<CardParser>(),
+            ApplyBraveChains(),
+            BattleExecution(configOf(profile)),
         )
 
         card.clickCommandCards(hand, npUsage, allowNpSpam = false)
@@ -270,7 +290,7 @@ class ServantCardPriorityTest {
                 cardPriorityStyle = CardPriorityStyle.Servant,
                 servantCardPriority = servantPriority(interleaved),
                 braveChains = listOf(chain),
-                rearrangeCards = listOf(true)
+                rearrangeCards = listOf(true),
             )
 
             assertThat(clicked(p)).containsExactly(faceA, faceE, faceC)

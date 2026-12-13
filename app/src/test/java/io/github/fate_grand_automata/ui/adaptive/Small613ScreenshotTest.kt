@@ -208,7 +208,9 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
     @Test
     fun launcherLimits() {
         val fixture = CaptureLauncherFixture(context, GameServer.Jp.Original)
-        shoot("LauncherLimits", beforeCapture = { composeRule.onNodeWithTag(LAUNCHER_RESET_ALL_TAG).performScrollTo() }) {
+        shoot("LauncherLimits", beforeCapture = {
+            composeRule.onNodeWithTag(LAUNCHER_RESET_ALL_TAG).performScrollTo()
+        }) {
             battleLauncher(fixture.prefs, prefsCore = fixture.core)
         }
     }
