@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.IBinder
 import android.view.Display
 import android.view.Surface
-import android.view.SurfaceControl
 import timber.log.Timber
 import java.lang.reflect.Method
 
@@ -121,6 +120,6 @@ class MirrorDisplay private constructor(private val onRelease: () -> Unit) {
         }
 
         private fun surfaceControlMethod(name: String, vararg parameterTypes: Class<*>?): Method =
-            SurfaceControl::class.java.getMethod(name, *parameterTypes)
+            Class.forName("android.view.SurfaceControl").getMethod(name, *parameterTypes)
     }
 }
