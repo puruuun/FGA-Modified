@@ -10,8 +10,14 @@ import io.github.fate_grand_automata.scripts.modules.BondTracker
 import io.github.fate_grand_automata.scripts.modules.ScreenshotDrops
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.Location
-import io.mockk.*
-import kotlin.test.*
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class BondScreenshotTest {
     private class Fixture(
