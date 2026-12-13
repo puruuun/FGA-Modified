@@ -23,7 +23,6 @@ class BondTracker @Inject constructor(
 ) : IFgoAutomataApi by api {
     private val ledger = BondLedger()
     private var battleRun: Int? = null
-    /** With log collection on, the captured data supplies the numbers; the screen is read only for the MAX stops. */
     private val capturing get() = capture?.enabled == true
     val enabled get() = prefs.bondTrackingFeatureEnabled &&
         (config.stopOnBondMax || (config.trackBond && !capturing)) &&
@@ -40,18 +39,8 @@ class BondTracker @Inject constructor(
         if (enabled && battleRun == state.runs) ledger.ensure(state.runs)
     }
 
-    /**
-     * One frame settles a column that reads as a gain, as MAX that cannot stop the run, or as empty; only the other
-     * columns are read again (0.35 s apart, four frames in all), and only those columns are cut. A MAX that would
-     * stop the run (a watched column) and a column the engine found blank still need a second frame: MAX in two
-     * consecutive reads of that column, blank in two. The count animation has finished by the first frame (1.2 s).
-     * Without gain reading (log capture) no column is ever settled early and MAX always needs two frames. The frames
-     * stop early when every column left is unknown because the engine cannot read.
-     */
     fun process(onLevelUp: () -> Unit = {}): BondFrame {
         if (!enabled) return BondFrame.Other
-        // Wait for the result animation before capturing a fresh frame. Keep the user's
-        // requested 1.2 second delay independent of the general wait multiplier.
         addedTuning.bond.delay(1200.milliseconds).wait(applyMultiplier = false)
         val readGains = config.trackBond && !capturing
         fun read(number: Int, only: Set<Int>? = null, settled: Map<Int, BondValue> = emptyMap()): BondFrame =
@@ -114,7 +103,6 @@ class BondTracker @Inject constructor(
                     value != BondValue.Unknown -> "agreed(reads=${checkNotNull(agreedReads[index]).joinToString(",")})"
                     !readGains -> "gain reading disabled"
                     lastReason[index] == BondReader.BLANK_REASON -> "blank in one read only"
-                    // The last read's unknown, with the engine's reason: never a value from an earlier read.
                     lastValue[index] == BondValue.Unknown -> "unknown: ${lastReason[index] ?: "not read"}"
                     else -> "no agreement between reads"
                 }
@@ -129,11 +117,8 @@ class BondTracker @Inject constructor(
             while (number <= 3) {
                 val pending = (0..4).filter { !done[it] }
                 if (pending.isEmpty()) break
-                // An engine that cannot read gives nothing in another frame, so an engine-off run does not wait for
-                // three more (#811). A MAX still to be seen twice has no such reason and keeps the frames going.
-                if (pending.all { EngineUnknownReason.isUnavailable(lastReason[it]) }) break
+                if (pending.all { EngineUnknownReason.isUnavailable(lastReason[it]) }) break // #811
                 addedTuning.bond.delay(350.milliseconds).wait()
-                // With nothing settled the frame is the whole screen, exactly as the first.
                 val gains = (0..4).filter { done[it] && stable[it] is BondValue.Gain }.associateWith { stable[it] }
                 frame = read(number, pending.takeIf { it.size < 5 }?.toSet(), gains)
                 val current = frame as? BondFrame.Normal
@@ -159,7 +144,6 @@ class BondTracker @Inject constructor(
                 ledger.levelUp(state.runs, null, null)
                 return confirmed
             }
-            // The stop requires agreement on 10+, never on the obscured result column or exact level.
             frame = BondFrame.LevelUp(frame.reachedLevel.takeIf { it == confirmed.reachedLevel },
                 frame.resultIndex.takeIf { it == confirmed.resultIndex }, frame.atLeastTen)
         }
@@ -178,7 +162,7 @@ class BondTracker @Inject constructor(
         if (!config.stopOnBondMax) return
         val watchedMax = ledger.maxPositions(state.runs) - config.bondMaxIgnoredCharacters
         if (ledger.hasMaxLevelUp(state.runs) || watchedMax.isNotEmpty()) {
-            state.nextRun() // This quest has cleared even though we stop before the reward clicks.
+            state.nextRun()
             throw AutoBattle.BattleExitException(AutoBattle.ExitReason.BondMax(watchedMax.sorted()))
         }
     }
