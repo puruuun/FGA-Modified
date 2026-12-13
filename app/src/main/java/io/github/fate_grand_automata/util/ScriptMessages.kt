@@ -229,9 +229,8 @@ class ScriptMessages @Inject constructor(
             } ?: ""
             Timber.tag(FACE_CARDS_TAG).i(
                 "wave ${item.stage + 1} turn ${item.turn} (command ${item.commandStage + 1}/${item.commandTurn}) " +
-                    "profile ${item.profile + 1} entry ${item.entry + 1} $mode | cards $read | sorted ${item.sorted.joinToString(
-                        ",",
-                    )} | picked ${item.picked.joinToString(",")}$direct$chain",
+                    "profile ${item.profile + 1} entry ${item.entry + 1} $mode | cards $read | " +
+                    "sorted ${item.sorted.joinToString(",")} | picked ${item.picked.joinToString(",")}$direct$chain",
             )
         }
 

@@ -172,8 +172,8 @@ internal fun AccountDashboardContent(
                 BoxWithConstraints(Modifier.weight(1f)) {
                     DashboardNavigation(
                         data, names, displayName, battle, outside, initialSection, friendCount, server, now,
-                        wide = maxWidth >= 840.dp, openLogs = openLogs, progress = progress, questRecords = questRecords,
-                        shopRecords = shopRecords, eventMissions = eventMissions,
+                        wide = maxWidth >= 840.dp, openLogs = openLogs, progress = progress,
+                        questRecords = questRecords, shopRecords = shopRecords, eventMissions = eventMissions,
                     )
                 }
             }
