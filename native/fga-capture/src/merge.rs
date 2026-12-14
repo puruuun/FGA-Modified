@@ -2,7 +2,7 @@ use crate::canon::{self, Kind, Malformed};
 use crate::response::{ParsedResponse, Text};
 use crate::state::{AccountState, ReadOptions, STATE_CAP};
 use crate::view::OTHER_PLAYER_TABLES;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -326,9 +326,18 @@ fn merge_updated_rows<'a>(
         .try_reserve(current.len().saturating_add(incoming.len()))
         .map_err(|_| MergeFailure::OutOfMemory)?;
     let mut buffer = Vec::new();
-    for (i, row) in current.iter().enumerate() {
+    let mut wanted: HashSet<Vec<u8>> = HashSet::new();
+    for row in &incoming {
         if row_key(table, row, &mut buffer)? {
-            first.entry(buffer.clone()).or_insert(i);
+            wanted.insert(buffer.clone());
+        }
+    }
+    for (i, row) in current.iter().enumerate() {
+        if row_key(table, row, &mut buffer)?
+            && wanted.contains(buffer.as_slice())
+            && !first.contains_key(buffer.as_slice())
+        {
+            first.insert(buffer.clone(), i);
         }
     }
     let mut changed = false;
@@ -458,5 +467,189 @@ mod tests {
         assert_eq!(kind_of("nmaccount/x"), ApiKind::Account);
         assert_eq!(kind_of("NetmarbleServiceX"), ApiKind::Account);
         assert_eq!(kind_of("home/top"), ApiKind::Game);
+    }
+
+    fn whole_table_key_map<'a>(
+        table: &[u8],
+        current: &mut Vec<&'a [u8]>,
+        rows: &'a Text,
+    ) -> Result<bool, MergeFailure> {
+        let mut incoming: Vec<&'a [u8]> = Vec::new();
+        for row in canon::items(rows)? {
+            incoming.push(row?);
+        }
+        if incoming.is_empty() {
+            return Ok(false);
+        }
+        let mut first: HashMap<Vec<u8>, usize> = HashMap::new();
+        first
+            .try_reserve(current.len().saturating_add(incoming.len()))
+            .map_err(|_| MergeFailure::OutOfMemory)?;
+        let mut buffer = Vec::new();
+        for (i, row) in current.iter().enumerate() {
+            if row_key(table, row, &mut buffer)? {
+                first.entry(buffer.clone()).or_insert(i);
+            }
+        }
+        let mut changed = false;
+        for row in incoming {
+            if !row_key(table, row, &mut buffer)? {
+                continue;
+            }
+            match first.get(&buffer).copied() {
+                None => {
+                    first.insert(buffer.clone(), current.len());
+                    current.push(row);
+                    changed = true;
+                }
+                Some(index) => {
+                    let slot = current.get_mut(index).ok_or(Malformed)?;
+                    if !canon::equal(slot, row)? {
+                        *slot = row;
+                        changed = true;
+                    }
+                }
+            }
+        }
+        Ok(changed)
+    }
+
+    type Outcome = Result<(bool, Vec<Vec<u8>>), MergeFailure>;
+
+    fn both(table: &str, current: &[&str], incoming: &str) -> (Outcome, Outcome) {
+        let rows: Text = Arc::new(incoming.as_bytes().to_vec());
+        let mut fast_rows: Vec<&[u8]> = current.iter().map(|r| r.as_bytes()).collect();
+        let mut whole_rows = fast_rows.clone();
+        let fast = merge_updated_rows(table.as_bytes(), &mut fast_rows, &rows);
+        let whole = whole_table_key_map(table.as_bytes(), &mut whole_rows, &rows);
+        let owned = |rows: Vec<&[u8]>| rows.iter().map(|r| r.to_vec()).collect();
+        (
+            fast.map(|changed| (changed, owned(fast_rows))),
+            whole.map(|changed| (changed, owned(whole_rows))),
+        )
+    }
+
+    #[test]
+    fn the_first_current_row_with_a_key_takes_the_update_and_later_twins_stay() {
+        let (fast, whole) = both(
+            "userSvt",
+            &[
+                r#"{"id":1,"lv":1}"#,
+                r#"{"id":2,"lv":1}"#,
+                r#"{"id":1,"lv":2}"#,
+            ],
+            r#"[{"id":1,"lv":9},{"id":3,"lv":1},{"id":3,"lv":4}]"#,
+        );
+        assert_eq!(fast, whole);
+        let (changed, rows) = fast.unwrap();
+        assert!(changed);
+        let text: Vec<String> = rows
+            .into_iter()
+            .map(|r| String::from_utf8(r).unwrap())
+            .collect();
+        assert_eq!(
+            text,
+            [
+                r#"{"id":1,"lv":9}"#,
+                r#"{"id":2,"lv":1}"#,
+                r#"{"id":1,"lv":2}"#,
+                r#"{"id":3,"lv":4}"#
+            ]
+        );
+    }
+
+    #[test]
+    fn a_malformed_current_row_fails_the_merge_even_when_no_update_names_it() {
+        for incoming in [r#"[{"id":7}]"#, r#"[{"lv":7}]"#, "[1]"] {
+            let (fast, whole) = both("userSvt", &[r#"{"id":1}"#, r#"{"a"}"#], incoming);
+            assert_eq!(fast, Err(MergeFailure::Malformed), "{incoming}");
+            assert_eq!(fast, whole, "{incoming}");
+        }
+    }
+
+    #[test]
+    fn an_empty_update_leaves_even_a_malformed_table_alone() {
+        let (fast, whole) = both("userSvt", &[r#"{"a"}"#], "[]");
+        assert_eq!(fast, Ok((false, vec![br#"{"a"}"#.to_vec()])));
+        assert_eq!(fast, whole);
+    }
+
+    struct Rng(u64);
+
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+
+        fn below(&mut self, n: u64) -> u64 {
+            self.next() % n
+        }
+    }
+
+    fn random_row(rng: &mut Rng, table: &str) -> String {
+        let key = rng.below(6);
+        let value = rng.below(3);
+        let quoted = rng.below(4) == 0;
+        let id = if quoted {
+            format!("\"{key}\"")
+        } else {
+            key.to_string()
+        };
+        match rng.below(14) {
+            0 => r#"{"lv":1}"#.to_owned(),
+            1 => r#"{"a"}"#.to_owned(),
+            2 => "[1]".to_owned(),
+            3 => "7".to_owned(),
+            4 => format!(r#"{{"id":null,"lv":{value}}}"#),
+            5 => format!(r#"{{"id":[{key}],"lv":{value}}}"#),
+            6 => format!(r#"{{"userId":1,"bId":{value},"aId":{id}}}"#),
+            7 => format!(r#"{{"aId":{id},"bId":{value},"lv":1}}"#),
+            8 => format!(r#"{{"lv":{value},"{}":{id}}}"#, fixed_or_id(table)),
+            _ => format!(
+                r#"{{"userId":1,"{}":{id},"lv":{value}}}"#,
+                fixed_or_id(table)
+            ),
+        }
+    }
+
+    fn fixed_or_id(table: &str) -> &'static str {
+        match fixed_field(table.as_bytes()) {
+            Some(b"itemId") => "itemId",
+            Some(b"userId") => "userId",
+            Some(b"questId") => "questId",
+            _ => "id",
+        }
+    }
+
+    #[test]
+    fn the_updated_rows_merge_matches_the_whole_table_key_map_on_random_tables() {
+        let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
+        let tables = ["userSvt", "userItem", "userGame", "userQuest", "other"];
+        let (mut changed, mut failed, mut same) = (0, 0, 0);
+        for _ in 0..20_000 {
+            let table = tables.get(rng.below(tables.len() as u64) as usize).unwrap();
+            let current: Vec<String> = (0..rng.below(9))
+                .map(|_| random_row(&mut rng, table))
+                .collect();
+            let incoming: Vec<String> = (0..rng.below(5))
+                .map(|_| random_row(&mut rng, table))
+                .collect();
+            let incoming = format!("[{}]", incoming.join(","));
+            let current: Vec<&str> = current.iter().map(String::as_str).collect();
+            let (fast, whole) = both(table, &current, &incoming);
+            assert_eq!(fast, whole, "{table} {current:?} {incoming}");
+            match fast {
+                Ok((true, _)) => changed += 1,
+                Ok((false, _)) => same += 1,
+                Err(_) => failed += 1,
+            }
+        }
+        assert!(
+            changed > 2_000 && same > 2_000 && failed > 2_000,
+            "{changed} {same} {failed}"
+        );
     }
 }
