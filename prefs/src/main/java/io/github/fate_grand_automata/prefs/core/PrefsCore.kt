@@ -159,6 +159,7 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
 
     val widgetBackgroundTransparency = maker.int("widget_background_transparency", 0)
     val logRetention = LogRetentionPrefsCore(maker)
+    val recentChange = RecentChangePrefsCore(maker)
     val addedFeatureTuning = AddedFeatureTuningPrefsCore(maker)
 
     val shouldLimitFP = maker.bool("should_fp_limit")

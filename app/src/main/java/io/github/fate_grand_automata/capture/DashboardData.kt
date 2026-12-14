@@ -273,27 +273,10 @@ internal fun dashboardData(
         }
         listOf("createdAt", "friendPoint").forEach { field -> tbl?.text(field)?.let { put(field, it) } }
     }
-    val items = rows("userItem")?.mapNotNull { row ->
-        val id = row.number("itemId") ?: return@mapNotNull null
-        row.number("num")?.let { id to it }
-    }?.toMap()
-    val resources = buildMap {
-        mapOf(1L to "qp", 2L to "stone", 3L to "mana", 18L to "rarePri").forEach { (id, key) ->
-            game?.number(key)?.let { put(id, it) }
-        }
-        listOf(16L, 100L, 101L, 104L, 102L, 103L).forEach { id -> items?.get(id)?.let { put(id, it) } }
-        if (items != null) listOf(SUMMON_TICKET_ID, STORM_POD_ID).forEach { id -> put(id, items[id] ?: 0L) }
-    }
-    val teapotHeld =
-        items?.filter { (id, count) -> count > 0 && names.itemData[id]?.type == "friendshipUpItem" }.orEmpty()
-    val teapots = teapotHeld.entries.maxWithOrNull(compareBy<Map.Entry<Long, Long>>({ it.value }, { it.key }))
-        ?.let { DashboardTeapots(teapotHeld.values.sum(), it.key) }
-        ?: items?.takeIf { names.itemData.isNotEmpty() }?.let {
-            DashboardTeapots(
-                0,
-                names.itemData.values.filter { row -> row.type == "friendshipUpItem" }.minOfOrNull { row -> row.id },
-            )
-        }
+    val items = dashboardItems(tables)
+    val resources = dashboardResources(game, items)
+    val teapotHeld = heldTeapots(items, names)
+    val teapots = dashboardTeapots(teapotHeld, items, names)
     val teapotIds = teapotHeld.keys
     val classified = names.servantData.isNotEmpty() && names.equipData.isNotEmpty()
     val svts = rows("userSvt")
@@ -314,48 +297,7 @@ internal fun dashboardData(
         ),
     )
         .takeIf { svts != null || it.commandCodes != null || it.secondStorage != null }
-    val owned = svts.orEmpty().groupBy { it.number("svtId") }.mapValues { (_, copies) ->
-        copies.maxWith(
-            compareBy<JsonObject>(
-                { it.number("lv") ?: -1 },
-                { it.number("treasureDeviceLv1") ?: -1 },
-                { it.number("id") ?: -1 },
-            ),
-        )
-    }
-    val appendRows = rows("userSvtAppendPassiveSkillLv").orEmpty().groupBy { it.number("userSvtId") }
-    val collectionRows = rows("userSvtCollection")
-    val codeSlots = projectServantCodes(rows("userSvtCommandCode"))
-    val cardBoosts = projectCardBoosts(rows("userSvtCommandCard"))
-    val servants = collectionRows?.takeIf { names.servantData.isNotEmpty() }?.filter {
-        it.number(
-            "status",
-        ) == 2L
-    }?.mapNotNull { row ->
-        val id = row.number("svtId") ?: return@mapNotNull null
-        if (names.servantData[id]?.type !in PLAYABLE_SERVANT_TYPES) return@mapNotNull null
-        val copy = owned[id]
-        val stats = copy ?: row
-        val appends = MutableList<Long?>(5) { null }
-        copy?.number("id")?.let { instance ->
-            appendRows[instance].orEmpty().forEach { append ->
-                val nums = (append["appendPassiveSkillNums"] as? JsonArray).orEmpty()
-                val levels = (append["appendPassiveSkillLvs"] as? JsonArray).orEmpty()
-                nums.forEachIndexed { index, num ->
-                    val slot = (num as? JsonPrimitive)?.intOrNull?.minus(100)
-                    if (slot != null && slot in 0..4) {
-                        appends[slot] =
-                            (levels.getOrNull(index) as? JsonPrimitive)?.longOrNull
-                    }
-                }
-            }
-        }
-        DashboardServant(
-            id, names.servantData[id], row.number("friendshipRank"), row.number("friendship"),
-            stats.number("treasureDeviceLv1"), (1..3).map { stats.number("skillLv$it") }, row.number("maxLv"),
-            copy?.number("lv"), appends, codeSlots[id], cardBoosts[id],
-        )
-    }
+    val servants = dashboardServants(tables, names)
     val aliases = mapOf(5L to 1L, 6L to 2L, 7L to 2L, 11L to 16L)
     val userItems = items?.filter { (id, count) ->
         count > 0 && id !in resources && aliases[id] !in resources && id !in teapotIds
@@ -408,6 +350,89 @@ internal fun dashboardData(
         hasShopRecords = "userShop" in state.rawTables,
         hasEventMissions = "userEventMission" in state.rawTables,
     )
+}
+
+internal fun dashboardItems(tables: DashboardStateTables): Map<Long, Long>? =
+    tables.rows("userItem")?.mapNotNull { row ->
+        val id = row.number("itemId") ?: return@mapNotNull null
+        row.number("num")?.let { id to it }
+    }?.toMap()
+
+internal fun dashboardResources(game: JsonObject?, items: Map<Long, Long>?): Map<Long, Long> = buildMap {
+    mapOf(1L to "qp", 2L to "stone", 3L to "mana", 18L to "rarePri").forEach { (id, key) ->
+        game?.number(key)?.let { put(id, it) }
+    }
+    listOf(16L, 100L, 101L, 104L, 102L, 103L).forEach { id -> items?.get(id)?.let { put(id, it) } }
+    if (items != null) listOf(SUMMON_TICKET_ID, STORM_POD_ID).forEach { id -> put(id, items[id] ?: 0L) }
+}
+
+internal fun heldTeapots(items: Map<Long, Long>?, names: GameNameMap): Map<Long, Long> =
+    items?.filter { (id, count) -> count > 0 && names.itemData[id]?.type == "friendshipUpItem" }.orEmpty()
+
+internal fun dashboardTeapots(held: Map<Long, Long>, items: Map<Long, Long>?, names: GameNameMap): DashboardTeapots? =
+    held.entries.maxWithOrNull(compareBy<Map.Entry<Long, Long>>({ it.value }, { it.key }))
+        ?.let { DashboardTeapots(held.values.sum(), it.key) }
+        ?: items?.takeIf { names.itemData.isNotEmpty() }?.let {
+            DashboardTeapots(
+                0,
+                names.itemData.values.filter { row -> row.type == "friendshipUpItem" }.minOfOrNull { row -> row.id },
+            )
+        }
+
+internal fun dashboardServants(
+    tables: DashboardStateTables,
+    names: GameNameMap,
+    details: Boolean = true,
+): List<DashboardServant>? {
+    fun rows(table: String) = tables.rows(table)
+    if (names.servantData.isEmpty()) return null
+    val collectionRows = rows("userSvtCollection") ?: return null
+    val svts = rows("userSvt")
+    val owned = svts.orEmpty().groupBy { it.number("svtId") }.mapValues { (_, copies) ->
+        copies.maxWith(
+            compareBy<JsonObject>(
+                { it.number("lv") ?: -1 },
+                { it.number("treasureDeviceLv1") ?: -1 },
+                { it.number("id") ?: -1 },
+            ),
+        )
+    }
+    val appendRows = if (details) {
+        rows("userSvtAppendPassiveSkillLv").orEmpty().groupBy { it.number("userSvtId") }
+    } else {
+        emptyMap()
+    }
+    val codeSlots = if (details) projectServantCodes(rows("userSvtCommandCode")) else emptyMap()
+    val cardBoosts = if (details) projectCardBoosts(rows("userSvtCommandCard")) else emptyMap()
+    return collectionRows.filter {
+        it.number(
+            "status",
+        ) == 2L
+    }.mapNotNull { row ->
+        val id = row.number("svtId") ?: return@mapNotNull null
+        if (names.servantData[id]?.type !in PLAYABLE_SERVANT_TYPES) return@mapNotNull null
+        val copy = owned[id]
+        val stats = copy ?: row
+        val appends = MutableList<Long?>(5) { null }
+        copy?.number("id")?.let { instance ->
+            appendRows[instance].orEmpty().forEach { append ->
+                val nums = (append["appendPassiveSkillNums"] as? JsonArray).orEmpty()
+                val levels = (append["appendPassiveSkillLvs"] as? JsonArray).orEmpty()
+                nums.forEachIndexed { index, num ->
+                    val slot = (num as? JsonPrimitive)?.intOrNull?.minus(100)
+                    if (slot != null && slot in 0..4) {
+                        appends[slot] =
+                            (levels.getOrNull(index) as? JsonPrimitive)?.longOrNull
+                    }
+                }
+            }
+        }
+        DashboardServant(
+            id, names.servantData[id], row.number("friendshipRank"), row.number("friendship"),
+            stats.number("treasureDeviceLv1"), (1..3).map { stats.number("skillLv$it") }, row.number("maxLv"),
+            copy?.number("lv"), appends, codeSlots[id], cardBoosts[id],
+        )
+    }
 }
 
 private fun JsonObject.bool(key: String) =
