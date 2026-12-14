@@ -208,6 +208,10 @@ private fun combined(modes: JSONArray): JSONObject {
                 ),
             )
         }
+        val bare = JSONObject()
+        for (key in listOf("outsideScriptStartMs", "startRunMs", "finishRunMs")) {
+            bare.put(key, pooled(passes.map { it.getJSONObject("scriptWarmBare") }, key))
+        }
         val save = JSONObject().put("saveMs", pooled(passes.map { it.getJSONObject("save") }, "saveMs"))
         if (name == "engine") {
             for (key in listOf("outsideScriptStart", "startRun", "finishRun")) {
@@ -232,7 +236,7 @@ private fun combined(modes: JSONArray): JSONObject {
                         it.getInt("pass")
                     },
                 ),
-            ).put("responses", responses).put("script", script)
+            ).put("responses", responses).put("script", script).put("scriptWarmBare", bare)
                 .put("save", pooled(passes.map { it.getJSONObject("save") }, "saveMs")).put("saveStages", save),
         )
     }
@@ -879,6 +883,35 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
 
     mode.put("memory", JSONObject().put("atStart", memoryAtStart).put("afterRun", memory()))
     mode.put("scriptWarm", scriptPass(true).put("warmMs", WARM_MS))
+
+    fun barePass(): JSONObject {
+        val engine = CaptureTracker.captureEngine
+        val totals = listOf("outsideScriptStart", "startRun", "finishRun").associateWith { ArrayList<Double>() }
+        fun step(name: String, keep: Boolean, block: () -> Unit) {
+            check(engine.timer == null) { "the engine timer is set in the bare pass" }
+            warmCpus()
+            val started = nowNanos()
+            block()
+            val millis = (nowNanos() - started) / 1_000_000.0
+            if (keep) totals.getValue(name) += rounded(millis)
+        }
+        for (round in 0..ROUNDS) {
+            val body = nextOutside()
+            CaptureTracker.onGameResponse(body.target, body.payload, body.encoding)
+            processed("script item/use")
+            settle(root)
+            val keep = round > 0
+            step("outsideScriptStart", keep) { CaptureTracker.outsideScriptStart(true, "KR") }
+            step("startRun", keep) { CaptureTracker.startRun("KR") }
+            CaptureTracker.onGameResponse(battle.target, battle.payload, battle.encoding)
+            processed("script battle/result")
+            step("finishRun", keep) { CaptureTracker.finishRun() }
+        }
+        val out = JSONObject().put("warmMs", WARM_MS)
+        totals.forEach { (name, list) -> stat(list, name, out) }
+        return out
+    }
+    mode.put("scriptWarmBare", barePass())
     mode.put(
         "save",
         if (parser ==

@@ -637,6 +637,10 @@ internal class CaptureEngine(
     }
 
     private fun fastFinish(reply: ByteArray, part: FinishPart): EngineFinished? {
+        FinishBytes(reply, part).read()?.let {
+            timer?.read("finishBytes")
+            return it
+        }
         val spans = ReplySpans.of(reply) ?: return null
         return try {
             fun element(key: String): JsonElement? = spans[key]?.let {

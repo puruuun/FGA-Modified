@@ -104,7 +104,7 @@ class CaptureEngineTimerTest {
         engine.exact = true
         engine.runFinish(view, 0, FinishPart.Finished)
         engine.outsideScriptStart(true, "KR", emptyMap(), 1)
-        assertEquals(listOf("gainsBytes", "outcomeBytes", "finishFull", "outcomeTree"), seen.reads)
+        assertEquals(listOf("finishBytes", "outcomeBytes", "finishFull", "outcomeTree"), seen.reads)
     }
 
     @Test fun productionHasNoWriteTimer() {

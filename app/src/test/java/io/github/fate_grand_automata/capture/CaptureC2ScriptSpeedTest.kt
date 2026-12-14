@@ -91,8 +91,26 @@ class CaptureC2ScriptSpeedTest {
 
     private class Round(val total: Double, val stages: Map<String, Long>, val details: Map<String, Long>)
 
-    private fun onePass(engineCore: Boolean, exact: Boolean, root: File): Map<String, List<Round>> {
-        val engine = CaptureEngine(true, HostEngine.native, DiskRunner.Direct)
+    private class Pass(
+        val results: Map<String, List<Round>>,
+        val bare: Map<String, List<Double>>,
+        val reply: ByteArray?,
+    )
+
+    private fun onePass(engineCore: Boolean, exact: Boolean, root: File): Pass {
+        var lastFinish: ByteArray? = null
+        val recording = object : CaptureEngineNative by HostEngine.native {
+            override fun runFinishPart(
+                ids: Array<String>,
+                current: Array<String>,
+                serverCurrent: Array<String>,
+                hasTimes: Boolean,
+                timesRan: Int,
+                part: Int,
+            ): ByteArray? = HostEngine.native.runFinishPart(ids, current, serverCurrent, hasTimes, timesRan, part)
+                .also { lastFinish = it }
+        }
+        val engine = CaptureEngine(true, recording, DiskRunner.Direct)
         engine.exact = exact
         if (engineCore) {
             engine.outsideClear()
@@ -131,7 +149,15 @@ class CaptureC2ScriptSpeedTest {
         val stages = Stages()
         captureWriteTimer = CaptureWriteTimer { name, nanos -> stages.details.merge("write $name", nanos, Long::plus) }
         val results = calls.associateWith { ArrayList<Round>() }
+        val bare = calls.associateWith { ArrayList<Double>() }
+        var timed = true
         fun step(name: String, keep: Boolean, block: () -> Unit) {
+            if (!timed) {
+                val start = System.nanoTime()
+                block()
+                if (keep) bare.getValue(name) += (System.nanoTime() - start) / 1e6
+                return
+            }
             if (engineCore) engine.timer = stages
             stages.take()
             stages.takeDetails()
@@ -146,8 +172,9 @@ class CaptureC2ScriptSpeedTest {
             if (keep) results.getValue(name) += round
         }
         var counter = 0L
-        for (round in 1..warmUp + rounds) {
-            val keep = round > warmUp
+        for (round in 1..2 * (warmUp + rounds)) {
+            timed = round <= warmUp + rounds
+            val keep = (round - 1) % (warmUp + rounds) >= warmUp
             val logged = OutsideLogRepository.entries.value.size
             now += 1
             respond("item/use", item(++counter))
@@ -166,7 +193,59 @@ class CaptureC2ScriptSpeedTest {
         }
         assertEquals(0, CaptureTracker.droppedCount.value)
         if (engineCore) assertEquals(null, engine.unavailable.value)
-        return results
+        return Pass(results, bare, lastFinish)
+    }
+
+    private fun perCall(batches: Int = 40, size: Int = 500, block: () -> Any?): Double {
+        var sink = 0
+        repeat(5 * size) { sink += block().hashCode() }
+        val each = (1..batches).map {
+            val start = System.nanoTime()
+            repeat(size) { sink += block().hashCode() }
+            (System.nanoTime() - start) / 1e6 / size
+        }
+        assertTrue(sink != Int.MIN_VALUE || each.isNotEmpty())
+        return median(each)
+    }
+
+    private fun printSplit(pass: String, reply: ByteArray) {
+        val json = kotlinx.serialization.json.Json { maxNestingDepth = 401 }
+        val spans = ReplySpans.of(reply) ?: error("no spans")
+        val scalars = listOf("schema", "failure", "accountId", "hadRun", "unreadable").mapNotNull { spans[it] }
+        val gains = spans["gains"] ?: spans["finished"] ?: error("no gains span")
+        val part = if ("gains" in spans) FinishPart.Gains else FinishPart.Finished
+        val replyAt = object : CaptureEngineNative by HostEngine.native {
+            override fun loadLibrary(): String? = null
+            override fun runFinishPart(
+                ids: Array<String>,
+                current: Array<String>,
+                serverCurrent: Array<String>,
+                hasTimes: Boolean,
+                timesRan: Int,
+                part: Int,
+            ): ByteArray = reply
+        }
+        val engine = CaptureEngine(true, replyAt, DiskRunner.Direct)
+        val view = EngineIndexView(listOf("7001"), listOf("7001"), listOf("KR" to "7001"))
+        val rows = linkedMapOf<String, () -> Any?>(
+            "replySpans" to { ReplySpans.of(reply) },
+            "fiveScalars" to {
+                scalars.map { json.parseToJsonElement(String(reply, it.first, it.last - it.first + 1, Charsets.UTF_8)) }
+            },
+            "gainsBytes" to { GainsBytes(reply, gains.first, gains.last + 1).read() },
+            "finishBytes" to { FinishBytes(reply, part).read() },
+            "engineDecode" to { engine.runFinish(view, 0, part) },
+        )
+        for ((name, block) in rows) {
+            println(
+                "C2-5s-4 PC SPLIT %-12s %-14s bytes=%d per call %.5f ms".format(
+                    pass,
+                    name,
+                    reply.size,
+                    perCall(block = block),
+                ),
+            )
+        }
     }
 
     private fun print(pass: String, results: Map<String, List<Round>>) {
@@ -230,7 +309,12 @@ class CaptureC2ScriptSpeedTest {
             for ((index, mode) in order.withIndex()) {
                 val name = "$mode#${index + 1}"
                 val folder = File(directory, name.replace('#', '-'))
-                print(name, onePass(mode != "kotlin", mode == "exact", folder))
+                val measured = onePass(mode != "kotlin", mode == "exact", folder)
+                print(name, measured.results)
+                for ((call, list) in measured.bare) {
+                    println("C2-5s-4 PC SCRIPT %-12s %-20s bare median %.4f ms".format(name, call, median(list)))
+                }
+                if (mode == "fast") printSplit(name, measured.reply ?: error("no runFinishPart reply"))
                 folder.deleteRecursively()
             }
             println("C2-5s-1 PC SCRIPT warm-up=$warmUp rounds=$rounds servants=$servants dropRows=$dropRows")

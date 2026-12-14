@@ -40,6 +40,7 @@
 - 재는 스레드의 CPU(C2-5s-0, 모드 전부, `login-top-5mb`와 `friend-top-13mb`의 `cpuSamples`): 재는 라운드마다 호출 직전과 직후에 `/proc/thread-self/stat` 39번째 필드(`processor`; 없으면 `/proc/self/task/<tid>/stat`)와 그 CPU의 `scaling_cur_freq`(kHz)를 `cpuBefore`, `cpuAfter`, `freqKHzBefore`, `freqKHzAfter`에 적습니다. 못 읽으면 `null`입니다. 읽기만 하고 고정하거나 바꾸지 않으며, 읽는 일은 재는 구간 밖입니다.
 - 메모리(`modes[].memory.atStart`, `afterRun`): 모드마다 시작 때와 주회·스크립트까지 끝난 뒤(저장 프로브 앞)에, `gc()` 요청 후 300 ms 쉬고 세 번 읽습니다. `javaHeapBytes`(`totalMemory - freeMemory`), `pssKb`(`Debug.getPss()`), `nativeHeapBytes`(`Debug.getNativeHeapAllocatedSize()`, Rust 힙을 포함). 중앙값과 세 번의 폭(`...Spread`)을 함께 적습니다. 자바 힙은 `gc()`가 요청일 뿐이라 흔들리고(폭을 보세요), 앞 모드의 찌꺼기가 뒤 모드에 남을 수 있어 `atStart`와의 차이로 읽습니다. 별도 의존성은 없습니다.
 - 호출 이름별 엔진 단계, 답을 읽은 길, 회차별 기록(스레드, CPU, 실행 대기, GC, 쓰기, `disk.run`), `saveOnDiskThread`, 같은 CPU 데우기 뒤의 `scriptWarm`과 `saveOnDiskThreadWarm`(C2-5s-3, 모드 전부): 아래 "C2-5s 라운드 3"의 2.
+- 엔진 타이머 없이 같은 데우기 뒤에 잰 `scriptWarmBare`(C2-5s-4, 모드 전부, 단계마다 전체 시간만)와 `combined.<모드>.scriptWarmBare`: 아래 "C2-5s 라운드 4"의 2.
 
 ## 기준값 (C2-0, 2026-12-09)
 
@@ -711,7 +712,7 @@
 | 2 | `20261214-131810` | `12ed36f9a` | Asleep | `NotificationShade` | 24.5 / - | 돌지 않음: `instrumentation report exceeds 256KB`(아래 2, 보고 크기) |
 | 3 | `20261214-134254` | `920ff4a38`과 같은 작업 트리(커밋 전) | Asleep | `NotificationShade` | 25.1 / 25.5 °C | 통과 3/3 |
 | 4 | `20261214-140124` | `920ff4a38` | Asleep | `NotificationShade` | 26.3 / 25.9~26.3 °C | 통과 3/3 |
-| planner 확인 실행 | | | | | | |
+| planner 확인 실행 | `20261214-155536` | `50d562044` | Asleep | `NotificationShade` | 24.3 / 24.7~25.3 °C | 통과 3/3 |
 
 모든 차례에서 `interactive=false`였습니다. 프로브 실행은 여덟 번 중 네 번을 썼습니다.
 

@@ -268,7 +268,7 @@ internal class OutcomeBytes(reply: ByteArray, private val period: (String) -> Ou
     }
 }
 
-internal class GainsBytes(reply: ByteArray, from: Int, to: Int) : CanonicalBytes(reply, from, to) {
+internal abstract class GainsReader(reply: ByteArray, from: Int, to: Int) : CanonicalBytes(reply, from, to) {
     private fun item(): GainedItem = obj {
         take(TYPE)
         val type = int()
@@ -300,7 +300,7 @@ internal class GainsBytes(reply: ByteArray, from: Int, to: Int) : CanonicalBytes
         )
     }
 
-    private fun gains(): RunGains = obj {
+    protected fun gains(): RunGains = obj {
         RunGains(
             battles = if (has(BATTLES)) list(::battle) else emptyList(),
             items = if (has(ITEMS)) list(::item) else emptyList(),
@@ -317,13 +317,7 @@ internal class GainsBytes(reply: ByteArray, from: Int, to: Int) : CanonicalBytes
         )
     }
 
-    fun read(): RunGains? = try {
-        gains().also { done() }
-    } catch (_: Exception) {
-        null
-    }
-
-    private companion object {
+    protected companion object {
         val TYPE = name("type")
         val OBJECT_ID = ",\"objectId\":".toByteArray()
         val GAINED = ",\"gained\":".toByteArray()
@@ -342,5 +336,45 @@ internal class GainsBytes(reply: ByteArray, from: Int, to: Int) : CanonicalBytes
         val STORED_BATTLE_COUNT = name("storedBattleCount")
         val LAST_QUEST_ID = name("lastQuestId")
         val START_HOLDINGS = name("startHoldings")
+    }
+}
+
+internal class GainsBytes(reply: ByteArray, from: Int, to: Int) : GainsReader(reply, from, to) {
+    fun read(): RunGains? = try {
+        gains().also { done() }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+internal class FinishBytes(reply: ByteArray, private val part: FinishPart) : GainsReader(reply, 0, reply.size) {
+    fun read(): EngineFinished? = try {
+        take(HEAD)
+        val failure = textOrNull()
+        take(ACCOUNT)
+        val accountId = textOrNull()
+        take(HAD_RUN)
+        val hadRun = bool()
+        take(if (part == FinishPart.Finished) FINISHED else GAINS)
+        val gains = if (skipIf(NULL)) null else gains()
+        take(UNREADABLE)
+        val unreadable = long().toInt()
+        take(CLOSE)
+        done()
+        when (part) {
+            FinishPart.Finished -> EngineFinished(failure, accountId, hadRun, gains, null, unreadable)
+            FinishPart.Gains -> EngineFinished(failure, accountId, hadRun, null, gains, unreadable)
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private companion object {
+        val HEAD = "{\"schema\":1,\"failure\":".toByteArray()
+        val ACCOUNT = ",\"accountId\":".toByteArray()
+        val HAD_RUN = ",\"hadRun\":".toByteArray()
+        val FINISHED = ",\"finished\":".toByteArray()
+        val GAINS = ",\"gains\":".toByteArray()
+        val UNREADABLE = ",\"unreadable\":".toByteArray()
     }
 }
