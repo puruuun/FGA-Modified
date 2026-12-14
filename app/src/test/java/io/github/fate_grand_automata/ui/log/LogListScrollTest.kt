@@ -34,7 +34,7 @@ class LogListScrollTest {
         endedAt =
         base + minutes * 60_000,
     )
-    private val olderOutside = (1..12).map { outside(it, it.toLong()) }
+    private val olderOutside = (1..24).map { outside(it, it.toLong()) }
 
     private class Sources {
         val battles = mutableStateOf<List<BattleLogEntry>>(emptyList())

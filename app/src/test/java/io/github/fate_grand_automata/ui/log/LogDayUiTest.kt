@@ -324,7 +324,7 @@ class LogDayUiTest {
         rule.onNodeWithTag("log-view-day").performClick()
         rule.onNodeWithText("취소").performClick()
         rule.onNodeWithTag("log-card:today").assertExists()
-        rule.onNodeWithTag("log-filter-summary").assertDoesNotExist()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertDoesNotExist()
         chooseView("day")
         rule.onNodeWithTag("log-filter-button").performClick()
         rule.onNodeWithTag("log-view-day").assertIsSelected()
@@ -344,25 +344,25 @@ class LogDayUiTest {
         rule.onNodeWithTag("log-filter-reset").assertIsNotEnabled()
     }
 
-    @Test fun theSummaryShowsByDayOnlyWhileTheDayViewIsOn() {
+    @Test fun theDayViewAloneDoesNotLightTheFilterDot() {
         rule.setContent { Screen() }
-        rule.onNodeWithTag("log-filter-summary").assertDoesNotExist()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertDoesNotExist()
         chooseView("day")
-        rule.onNode(hasText("날짜별") and hasAnyAncestor(hasTestTag("log-filter-summary"))).assertExists()
-        rule.onNodeWithTag("log-filter-active").assertDoesNotExist()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertDoesNotExist()
         chooseView("record")
-        rule.onNodeWithTag("log-filter-summary").assertDoesNotExist()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertDoesNotExist()
     }
 
-    @Test fun theDayViewHasNoDeleteModeAndTheFilterButtonIsHiddenWhileDeleting() {
+    @Test fun longPressStartsDeleteModeAndHidesTheFilterButtonButNotInTheDayView() {
         rule.setContent { Screen() }
-        rule.onNodeWithContentDescription("삭제").performClick()
+        rule.longPressCard("log-card:today")
         rule.onNodeWithText("선택 삭제").assertExists()
         rule.onNodeWithTag("log-filter-button").assertDoesNotExist()
-        rule.onNodeWithText("취소").performClick()
+        rule.onNodeWithTag("log-delete-cancel").performClick()
         chooseView("day")
+        rule.longPressCard("log-day:2026-11-11/a:A")
         rule.onNodeWithText("선택 삭제").assertDoesNotExist()
-        rule.onNodeWithContentDescription("삭제").assertDoesNotExist()
+        rule.onNodeWithTag("log-delete-bar").assertDoesNotExist()
     }
 
     private val second = dayBattleToday.copy(

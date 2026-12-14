@@ -222,6 +222,7 @@ internal fun filterCaptureLogs(
 
 internal data class LogDeleteSelection(val active: Boolean = false, val selected: Set<String> = emptySet()) {
     fun enter() = LogDeleteSelection(active = true)
+    fun enter(withId: String) = LogDeleteSelection(active = true, selected = setOf(withId))
     fun toggle(id: String) =
         if (!active) this else copy(selected = if (id in selected) selected - id else selected + id)
     fun cancel() = LogDeleteSelection()

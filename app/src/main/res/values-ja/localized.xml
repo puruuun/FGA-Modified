@@ -1476,6 +1476,9 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_log_day_no_changes">記録された変動はありません</string>
     <string name="capture_log_day_no_scripts">この日に記録されたスクリプト実行はありません</string>
     <string name="capture_log_day_zone_note">韓国・日本時間 04:00 基準</string>
+    <string name="capture_log_filter_on">ログの絞り込み（絞り込み中）</string>
+    <string name="capture_log_selected_count">%1$d件選択</string>
+    <string name="capture_log_select_to_delete">削除する記録を選択</string>
     <!-- ダッシュボード: 進行中ブロック、ログイン日数、パーティ、サーヴァントのコマンドコード (#615) -->
     <string name="dashboard_overview_progress">進行中</string>
     <string name="dashboard_progress_weekly">週間ミッション · %1$s ~ %2$s · %3$d / %4$d 達成</string>
