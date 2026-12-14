@@ -1659,5 +1659,12 @@ Shizukuアプリでサービスを開始してください。
     </plurals>
     <plurals name="home_block_loops">
         <item quantity="other">%1$d周</item>
+    <string name="home_settings_title">ホーム画面設定</string>
+    <string name="home_recent_change_period">最近の変化の期間</string>
+    <plurals name="home_recent_change_days">
+        <item quantity="other">%1$d日</item>
+    </plurals>
+    <plurals name="home_recent_change_period_summary">
+        <item quantity="other">最近の変化の期間 %1$d日</item>
     </plurals>
 </resources>
