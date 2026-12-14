@@ -2397,9 +2397,10 @@ mod tests {
 
     fn follower_list_body() -> ParsedResponse {
         let body = format!(
-            r#"{{"response":[{{"nid":"follower","resCode":"00"}}],"cache":{{"updated":{{"userFollower":[{{"userId":"70001","followerInfo":[{},{}]}}]}}}}}}"#,
+            r#"{{"response":[{{"nid":"follower","resCode":"00"}}],"cache":{{"updated":{{"userFollower":[{{"userId":"70001","followerInfo":[{},{},{}]}}]}}}}}}"#,
             friend_row(90001, 151, 1_799_999_000),
-            friend_row(90003, 140, 1_799_999_000)
+            friend_row(90003, 140, 1_799_999_000),
+            friend_row(90004, 141, 1_799_999_000)
         );
         crate::parse_response("follower/list", body.as_bytes(), None).unwrap()
     }
@@ -2432,7 +2433,7 @@ mod tests {
             refused_one_by_one(|| update(Some(&base.roster), &top, 1, true, 0)),
             refused_one_by_one(|| update(Some(&base.roster), &followers, 1, true, 0)),
         ];
-        assert_eq!(counts, [1, 2, 39]);
+        assert_eq!(counts, [1, 2, 53]);
     }
 
     #[test]

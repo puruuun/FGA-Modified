@@ -3073,14 +3073,19 @@ fn a_late_attach_does_not_hang_an_old_row_index_on_a_newer_state() {
 
 #[test]
 fn a_state_the_index_did_not_take_is_never_the_previous_state_of_that_account() {
-    let (engine, _root) = open_engine("not-indexed", Limits::default());
+    let (engine, root) = open_engine("not-indexed", Limits::default());
     let t = 1_800_000_010;
     let first = parse(&engine, "login/top", &login("70001", ""));
     let merged = json(engine.merge(first, "70001", false, false, false, t));
     assert_eq!(merged.at("result"), "changed");
     json(engine.release(first));
+    let refused = String::from_utf8(login("70001", ""))
+        .unwrap()
+        .replace(r#""resCode":"00""#, r#""resCode":"99""#)
+        .into_bytes();
     for (path, body, load, expected) in [
         ("login/top", login("70001", ""), false, "changed"),
+        ("login/top", refused.clone(), false, "noState"),
         ("item/use", item_use("70001", 10), true, "noState"),
     ] {
         let handle = parse(&engine, path, &body);
@@ -3092,4 +3097,9 @@ fn a_state_the_index_did_not_take_is_never_the_previous_state_of_that_account() 
     let reply = json(engine.merge(indexed, "70001", true, true, false, t + 2));
     assert_eq!(reply.at("result"), "unchanged");
     json(engine.release(indexed));
+    let kept = parse(&engine, "login/top", &refused);
+    let reply = json(engine.merge(kept, "70001", false, true, false, t + 3));
+    assert_eq!(reply.at("result"), "unchanged");
+    json(engine.release(kept));
+    let _ = std::fs::remove_dir_all(root);
 }

@@ -563,16 +563,15 @@ class CaptureEngineAdapterTest {
         assertTrue(trackerWarnings.contains("outside log storage failed: stopped"))
     }
 
-    @Test fun aUsedPeriodIdIsNotOfferedAgainWhenThePublishAfterAFailedEffectFails() {
+    @Test fun aUsedPeriodIdIsNotOfferedAgainWhenAskingWhereAFailedEffectStoppedFails() {
         tracker()
-        val usedAndStopped = r("stoppedAt.notOk").toString(Charsets.UTF_8)
-            .replace("\"periodIdUsed\":false", "\"periodIdUsed\":true").toByteArray()
         native.queue("outside", r("outside.open"), r("outside.quiet"))
         native.queue("effect", code(104))
-        native.queue("stoppedAt", usedAndStopped)
-        native.queue("outsidePublish", code(11))
+        native.queue("stoppedAt", code(11))
         CaptureTracker.onGameResponse(kr("item/use"), byteArrayOf(1), null)
         CaptureTracker.onGameResponse(kr("item/use"), byteArrayOf(1), null)
+        assertEquals(1, native.calls.count { it.method == "stoppedAt" })
+        assertEquals(0, native.calls.count { it.method == "outsidePublish" })
         val offered = native.calls.filter { it.method == "outside" }.map { it.args[3] }
         assertEquals(2, offered.size)
         assertTrue(offered[0] != offered[1], offered.toString())
