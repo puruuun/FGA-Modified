@@ -294,6 +294,20 @@ class BattleConfigListScreenTest {
     }
 
     @Test
+    fun `rows of an open folder sit inside its box and unfiled rows do not`() {
+        render(
+            listOf(makeConfig("f1", "InFolder", folder = "Farm"), makeConfig("u1", "Loose")),
+            Harness().apply { expanded = setOf("farm") },
+        )
+
+        val box = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}farm").getBoundsInRoot()
+        val inside = composeRule.onNodeWithTag("${CONFIG_ROW_TAG_PREFIX}f1").getBoundsInRoot()
+        val loose = composeRule.onNodeWithTag("${CONFIG_ROW_TAG_PREFIX}u1").getBoundsInRoot()
+        assertThat(inside.top >= box.top && inside.bottom <= box.bottom).isEqualTo(true)
+        assertThat(loose.top >= box.bottom).isEqualTo(true)
+    }
+
+    @Test
     fun `a config row is at least forty eight dp tall`() {
         render(listOf(makeConfig("a", "Alpha")))
 

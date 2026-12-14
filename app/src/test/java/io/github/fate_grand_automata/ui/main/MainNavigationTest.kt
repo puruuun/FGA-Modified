@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
@@ -110,6 +111,16 @@ class MainNavigationTest {
         }
         assertEquals(lefts.sorted(), lefts)
         compose.onNodeWithTag(mainTabTag(TopLevelDestination.Home)).assertIsSelected()
+    }
+
+    @Test fun theBottomBarStaysShortAndTheContentShowsAboveIt() {
+        layout(TopLevelDestination.Home)
+        val bar = compose.onNodeWithTag(MAIN_NAVIGATION_BAR_TAG).fetchSemanticsNode().boundsInRoot
+        val content = compose.onNodeWithText("content").fetchSemanticsNode().boundsInRoot
+        val density = compose.density.density
+        assertTrue("bar=$bar", bar.height / density <= 100f)
+        assertTrue("content=$content bar=$bar", content.height > 0f && content.bottom <= bar.top)
+        compose.onNodeWithText("content").assertIsDisplayed()
     }
 
     @Test fun aNarrowScreenGetsTheBottomBar() {
