@@ -193,16 +193,16 @@ private fun SelectionBar(destination: TopLevelDestination, visible: Boolean, sha
 @Composable
 private fun RailItem(destination: TopLevelDestination, selected: Boolean, onClick: () -> Unit) {
     val tint = navTint(selected)
-    Box(
-        modifier = Modifier
-            .width(80.dp)
-            .heightIn(min = 48.dp)
-            .clip(ItemShape)
-            .selectable(selected = selected, onClick = onClick, role = Role.Tab)
-            .testTag(mainTabTag(destination)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.fillMaxWidth()) {
+    Box(Modifier.width(80.dp).heightIn(min = 48.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(ItemShape)
+                .selectable(selected = selected, onClick = onClick, role = Role.Tab)
+                .testTag(mainTabTag(destination)),
+            contentAlignment = Alignment.Center,
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -211,9 +211,9 @@ private fun RailItem(destination: TopLevelDestination, selected: Boolean, onClic
                 NavIcon(destination, selected, tint, 56.dp)
                 NavLabel(stringResource(destination.label), selected, tint)
             }
-            Box(Modifier.matchParentSize()) {
-                SelectionBar(destination, selected, RailBarShape, Modifier.width(4.dp).fillMaxHeight())
-            }
+        }
+        Box(Modifier.matchParentSize()) {
+            SelectionBar(destination, selected, RailBarShape, Modifier.width(4.dp).fillMaxHeight())
         }
     }
 }
@@ -231,7 +231,7 @@ internal fun BarItem(
     val lineHeight = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() }
     Box(
         modifier = modifier
-            .fillMaxHeight()
+            .heightIn(min = 72.dp)
             .clip(ItemShape)
             .selectable(selected = selected, onClick = onClick, role = Role.Tab)
             .testTag(mainTabTag(destination)),

@@ -21,16 +21,19 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
@@ -278,21 +281,55 @@ class BattleConfigListScreenTest {
     }
 
     @Test
-    fun `a folder header reads name and count and the unfiled header appears only with folders`() {
+    fun `a folder header reads name and count and the unfiled configs follow the folders with no header`() {
         render(listOf(makeConfig("f1", "InFolder", folder = "Farm"), makeConfig("u1", "Loose")))
 
         composeRule.onNodeWithText("Farm · 1").assertIsDisplayed()
-        composeRule.onNodeWithTag(UNFILED_HEADER_TAG).assertIsDisplayed()
-        composeRule.onNodeWithText(
-            context.getString(R.string.battle_config_folder_unfiled) + " · 1",
-        ).assertIsDisplayed()
+        composeRule.onNodeWithText("Loose").assertIsDisplayed()
+        composeRule.onAllNodesWithText("No folder", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("폴더 없음", substring = true).assertCountEquals(0)
+        assertThat(rowTop("u1")).isGreaterThan(
+            composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}farm").getBoundsInRoot().bottom,
+        )
     }
 
     @Test
-    fun `no unfiled header without folders`() {
-        render(listOf(makeConfig("u1", "Loose"), makeConfig("u2", "Other")))
+    fun `rows of an open folder sit inside its box and unfiled rows do not`() {
+        render(
+            listOf(makeConfig("f1", "InFolder", folder = "Farm"), makeConfig("u1", "Loose")),
+            Harness().apply { expanded = setOf("farm") },
+        )
 
-        composeRule.onAllNodesWithTag(UNFILED_HEADER_TAG).assertCountEquals(0)
+        val box = composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}farm").getBoundsInRoot()
+        val inside = composeRule.onNodeWithTag("${CONFIG_ROW_TAG_PREFIX}f1").getBoundsInRoot()
+        val loose = composeRule.onNodeWithTag("${CONFIG_ROW_TAG_PREFIX}u1").getBoundsInRoot()
+        assertThat(inside.top >= box.top && inside.bottom <= box.bottom).isEqualTo(true)
+        assertThat(loose.top >= box.bottom).isEqualTo(true)
+    }
+
+    @Test
+    fun `a config row is at least forty eight dp tall`() {
+        render(listOf(makeConfig("a", "Alpha")))
+
+        val height = composeRule.onNodeWithTag("${CONFIG_ROW_TAG_PREFIX}a").getBoundsInRoot().height
+        assertThat(height >= 48.dp).isEqualTo(true)
+    }
+
+    @Test
+    fun `a config row keeps its height and text position when selection mode starts`() {
+        val harness = render(listOf(makeConfig("a", "Alpha"), makeConfig("b", "Beta")))
+        val row = composeRule.onNodeWithTag("${CONFIG_ROW_TAG_PREFIX}a")
+        val before = row.getBoundsInRoot()
+        val textBefore = composeRule.onNodeWithText("Alpha").getBoundsInRoot()
+
+        harness.selectionMode = true
+        harness.selected = setOf("a")
+        composeRule.waitForIdle()
+
+        val after = row.getBoundsInRoot()
+        val textAfter = composeRule.onNodeWithText("Alpha").getBoundsInRoot()
+        assertThat(after.height).isEqualTo(before.height)
+        assertThat(textAfter.top - after.top).isEqualTo(textBefore.top - before.top)
     }
 
     @Test

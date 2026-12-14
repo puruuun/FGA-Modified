@@ -30,12 +30,17 @@ internal object PastEventsFixture {
     const val LIST =
         """[{"id":5,"name":"five","type":"eventQuest","startedAt":1000,"endedAt":2000,"warIds":[11,12]}]"""
 
+    const val WAR_EXPORT = """[{"id":11,"spots":[{"id":1,"quests":[{"id":101}]}]},{"id":12,"spots":[]}]"""
+
     const val LIST_PATH = "export/JP/basic_event.json"
+    const val WAR_EXPORT_PATH = "export/JP/nice_war.json"
+    val LIST_PATHS = listOf(LIST_PATH, WAR_EXPORT_PATH)
     val DETAIL_PATHS = listOf("nice/JP/event/5", "nice/JP/war/11", "nice/JP/war/12")
 
     fun source() = FakeEventSource(
         mutableMapOf(
             LIST_PATH to LIST,
+            WAR_EXPORT_PATH to WAR_EXPORT,
             "nice/JP/event/5" to EVENT,
             "nice/JP/war/11" to WAR_11,
             "nice/JP/war/12" to WAR_12,

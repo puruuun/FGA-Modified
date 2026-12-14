@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.bottom
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -34,6 +35,7 @@ import io.github.fate_grand_automata.ui.main.MainScreenContent
 import io.github.fate_grand_automata.ui.main.MainScreenDestinations
 import io.github.fate_grand_automata.ui.main.Route
 import io.github.fate_grand_automata.ui.more.TOOLS_LIST_TAG
+import io.github.fate_grand_automata.ui.more.TOOLS_WALKTHROUGH_TAG
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -259,6 +261,12 @@ class DashboardRound4UiTest {
         content { fixture.Tools() }
         compose.onNodeWithText(fixture.context.getString(R.string.tools_event_walkthrough)).assertExists()
         compose.onNodeWithText(fixture.context.getString(R.string.capture_title)).assertDoesNotExist()
+    }
+
+    @Test fun theToolsWalkthroughRowShowsOnlyItsTitle() {
+        content { fixture.Tools() }
+        val row = compose.onNodeWithTag(TOOLS_WALKTHROUGH_TAG)
+        row.assertTextEquals("Walkthrough")
     }
 
     @Test fun optionsHasNoAdditionalFeaturesGroupAndGameAreaIsInAdvanced() {

@@ -12,6 +12,7 @@ import io.github.fate_grand_automata.scripts.event.PastEventDetail
 import io.github.fate_grand_automata.scripts.event.PastEventRow
 import io.github.fate_grand_automata.scripts.event.PastEvents
 import io.github.fate_grand_automata.scripts.event.RunningEvents
+import io.github.fate_grand_automata.scripts.event.WarQuestIndex
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -48,6 +49,9 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
     private fun eventPath(server: String, id: Int) = "nice/$server/event/$id"
     private fun warPath(server: String, id: Int) = "nice/$server/war/$id"
 
+    private fun warExportPath(server: String) = "export/$server/nice_war.json"
+    private fun warIndexPath(server: String) = "index/$server/war_quests"
+
     private fun validDetail(text: String) = EventDetailParser.parseOrNull(text) != null
     private fun validWar(text: String) = runCatching { EventQuestParser.parseWar(text) }.isSuccess
     private fun validList(text: String) = EventListing.parse(text) != null
@@ -55,6 +59,22 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
     private fun obtainList(server: String): EventMissionObtained {
         val nowMs = store.nowMs()
         return store.obtain(listPath(server), EventMissionStore.EVENT_LIST_LIMIT, ::validList) { _, modified ->
+            modified > nowMs || nowMs - modified > EventMissionLoader.LIST_MAX_AGE_MS
+        }
+    }
+
+    private fun validIndex(text: String) = WarQuestIndex.decode(text) != null
+
+    private fun obtainIndex(server: String, events: List<BasicEvent>): EventMissionObtained {
+        val nowMs = store.nowMs()
+        val wanted = WarQuestIndex.wantedWars(events)
+        return store.obtainDerived(
+            warExportPath(server),
+            warIndexPath(server),
+            EventMissionStore.WAR_EXPORT_LIMIT,
+            ::validIndex,
+            { input -> WarQuestIndex.parse(input, wanted)?.encode() },
+        ) { _, modified ->
             modified > nowMs || nowMs - modified > EventMissionLoader.LIST_MAX_AGE_MS
         }
     }
@@ -120,12 +140,14 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
                 if (events == null) {
                     PastEventListResult(server, null, degraded(list))
                 } else {
-                    val account = eventAccountData(raw, null)
-                    val joined = account.events.map { it.eventId }.toSet()
+                    val records = pastEventRecords(raw)
+                    val joined = records.events.map { it.eventId }.toSet()
+                    val indexFile = obtainIndex(server, events)
+                    val index = indexFile.text?.let { WarQuestIndex.decode(it) }
                     PastEventListResult(
                         server,
-                        PastEvents.list(events, account, nowSeconds) { cachedKinds(server, it) },
-                        degraded(list),
+                        PastEvents.list(events, records, index, nowSeconds) { cachedKinds(server, it) },
+                        degraded(list) || degraded(indexFile),
                         EventListing.running(events, nowSeconds).running.filter { it.id in joined },
                     )
                 }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -246,13 +247,13 @@ internal const val LIST_PANE_TAG = "list_pane"
 internal const val EDITOR_PANE_TAG = "editor_pane"
 internal const val NEW_CONFIG_TAG = "new_config"
 internal const val SORT_BUTTON_TAG = "sort_button"
-internal const val UNFILED_HEADER_TAG = "unfiled_header"
 internal const val ACTION_MOVE_TAG = "action_move"
 internal const val ACTION_DELETE_TAG = "action_delete"
 const val CONFIG_CHECKBOX_TAG_PREFIX = "configCheckbox:"
 
 private val ListPaneWidth = 320.dp
-private val RowShape = RoundedCornerShape(8.dp)
+private val RowShape = RoundedCornerShape(10.dp)
+private val FolderBoxShape = RoundedCornerShape(14.dp)
 
 @Composable
 internal fun BattleConfigListContent(
@@ -446,7 +447,7 @@ private fun DefaultPane(
 internal fun usageText(usage: ConfigUsage?): String {
     val last = usage?.lastRun ?: return stringResource(R.string.battle_config_pane_no_record)
     val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last.endedAt))
-    return stringResource(R.string.battle_config_pane_usage, time, last.reasonText, usage.windowSessions)
+    return stringResource(R.string.battle_config_pane_usage, time, usage.windowSessions)
 }
 
 @Composable
@@ -524,7 +525,7 @@ private fun ListPane(
                 .fillMaxWidth()
                 .testTag(CONFIG_GRID_TAG),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (configs.isEmpty()) {
                 item {
@@ -534,11 +535,6 @@ private fun ListPane(
                     )
                 }
             }
-
-            val hasFolders = grouped.any { it is ConfigEntry.Folder }
-            val unfiled = grouped.filterIsInstance<ConfigEntry.Unfiled>()
-            val firstUnfiled = unfiled.firstOrNull()
-            val unfiledCount = unfiled.size
 
             grouped.forEach { entry ->
                 when (entry) {
@@ -552,8 +548,12 @@ private fun ListPane(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("$FOLDER_BOX_TAG_PREFIX${entry.key}"),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                .padding(vertical = 2.dp)
+                                .testTag("$FOLDER_BOX_TAG_PREFIX${entry.key}")
+                                .clip(FolderBoxShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             FolderHeader(
                                 name = entry.displayName,
@@ -564,30 +564,23 @@ private fun ListPane(
                             )
                             if (expanded) {
                                 entry.items.mapNotNull { byId[it.id] }.forEach { core ->
-                                    ConfigRow(core, wide, selectionMode, selectedConfigs, selectedId, action)
+                                    ConfigRow(
+                                        core,
+                                        wide,
+                                        selectionMode,
+                                        selectedConfigs,
+                                        selectedId,
+                                        action,
+                                        inFolder = true,
+                                    )
                                 }
                             }
                         }
                     }
 
                     is ConfigEntry.Unfiled -> item(key = entry.item.id) {
-                        if (hasFolders && entry === firstUnfiled) {
-                            Column(modifier = Modifier.testTag(UNFILED_HEADER_TAG)) {
-                                FolderHeader(
-                                    name = stringResource(R.string.battle_config_folder_unfiled),
-                                    count = unfiledCount,
-                                    expanded = null,
-                                    selectedCount = 0,
-                                    onClick = null,
-                                )
-                                byId[entry.item.id]?.let {
-                                    ConfigRow(it, wide, selectionMode, selectedConfigs, selectedId, action)
-                                }
-                            }
-                        } else {
-                            byId[entry.item.id]?.let {
-                                ConfigRow(it, wide, selectionMode, selectedConfigs, selectedId, action)
-                            }
+                        byId[entry.item.id]?.let {
+                            ConfigRow(it, wide, selectionMode, selectedConfigs, selectedId, action)
                         }
                     }
                 }
@@ -617,6 +610,7 @@ private fun ConfigRow(
     selectedConfigs: Set<String>,
     selectedId: String?,
     action: (BattleConfigListAction) -> Unit,
+    inFolder: Boolean = false,
 ) {
     val name by core.name.remember()
     val server = core.server.get().asGameServer()
@@ -642,10 +636,18 @@ private fun ConfigRow(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("$CONFIG_ROW_TAG_PREFIX${core.id}")
+            .heightIn(min = 48.dp)
             .clip(RowShape)
+            .background(
+                when {
+                    highlighted -> MaterialTheme.colorScheme.primaryContainer
+                    inFolder -> MaterialTheme.colorScheme.surfaceContainerLowest
+                    else -> MaterialTheme.colorScheme.surfaceContainer
+                },
+            )
             .then(
                 if (highlighted) {
-                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
+                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RowShape)
                 } else {
                     Modifier
                 },
@@ -654,7 +656,7 @@ private fun ConfigRow(
                 onClick = { onClick() },
                 onLongClick = { longClickState.value.invoke() },
             )
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp),
     ) {
         if (selectionMode) {
             Checkbox(
@@ -674,7 +676,7 @@ private fun ConfigRow(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             color = if (highlighted) {
-                MaterialTheme.colorScheme.onSecondaryContainer
+                MaterialTheme.colorScheme.onPrimaryContainer
             } else {
                 MaterialTheme.colorScheme.onSurface
             },

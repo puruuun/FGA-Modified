@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.ui.home
 
 import io.github.fate_grand_automata.capture.DailyChange
 import io.github.fate_grand_automata.capture.DailyChanges
+import io.github.fate_grand_automata.capture.STORM_POD_ID
+import io.github.fate_grand_automata.ui.account.TEAPOT_ROW
 
 internal enum class ChangeMarker { Up, Down, Same, Unknown }
 
@@ -16,7 +18,16 @@ internal data class ChangesAccount(val id: String, val name: String, val updated
 
 internal data class RecentChangesView(val titleDays: Int, val collecting: Boolean, val changes: DailyChanges)
 
-internal fun recentChangesView(period: Int, changes: DailyChanges): RecentChangesView {
+internal val HOME_HIDDEN_RESOURCE_KEYS: Set<String> = setOf(
+    TEAPOT_ROW,
+    STORM_POD_ID.toString(),
+    "3",
+    "18",
+    "103",
+)
+
+internal fun recentChangesView(period: Int, all: DailyChanges): RecentChangesView {
+    val changes = all.copy(resources = all.resources.filter { it.key !in HOME_HIDDEN_RESOURCE_KEYS })
     val collecting = changes.baseDate == null || changes.days <= 0
     return RecentChangesView(
         titleDays = if (collecting) period else changes.days,

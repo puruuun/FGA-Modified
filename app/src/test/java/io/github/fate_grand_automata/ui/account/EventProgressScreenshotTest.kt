@@ -129,6 +129,11 @@ class EventProgressScreenshotTest(private val width: Int, private val dark: Bool
     }
 
     @Test
+    fun noRunningEvent() {
+        shot("NoRunningEvent", "event-missions-empty-image") { screen(0, EventInfoState.Loading)() }
+    }
+
+    @Test
     fun pastEventList() {
         val loader = PastEventsFixture.loader(tmp.newFolder(), PastEventsFixture.source())
         val source = PastEventsFixture.sourceOf(loader)

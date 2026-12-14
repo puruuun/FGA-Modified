@@ -178,8 +178,36 @@ class ScriptManagementScreenTest {
         composeRule.onNodeWithTag("${PICKER_CHIP_TAG_PREFIX}${GameServer.Kr.serialize()}").assertIsDisplayed()
         composeRule.onNodeWithTag("${PICKER_CHIP_TAG_PREFIX}${GameServer.Jp.Original.serialize()}").assertIsDisplayed()
         composeRule.onNodeWithTag("${PICKER_FOLDER_TAG_PREFIX}events").assertIsDisplayed()
-        composeRule.onNodeWithTag("${PICKER_FOLDER_TAG_PREFIX}unfiled").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("${PICKER_FOLDER_TAG_PREFIX}unfiled").assertCountEquals(0)
         composeRule.onNodeWithTag("${PICKER_ROW_TAG_PREFIX}kr-1").assertIsDisplayed()
+    }
+
+    @Test
+    fun `picker rows of a folder sit inside its box and unfiled rows do not`() {
+        showPicker()
+
+        val box = composeRule.onNodeWithTag("${PICKER_FOLDER_TAG_PREFIX}events").getBoundsInRoot()
+        listOf("jp-1", "jp-2").forEach {
+            val row = composeRule.onNodeWithTag("${PICKER_ROW_TAG_PREFIX}$it").getBoundsInRoot()
+            org.junit.Assert.assertTrue(
+                "$it $row in $box",
+                row.left >= box.left && row.right <= box.right && row.top >= box.top && row.bottom <= box.bottom,
+            )
+        }
+        listOf("kr-1", "jp-3").forEach {
+            val row = composeRule.onNodeWithTag("${PICKER_ROW_TAG_PREFIX}$it").getBoundsInRoot()
+            org.junit.Assert.assertTrue("$it $row outside $box", row.top >= box.bottom || row.bottom <= box.top)
+        }
+    }
+
+    @Test
+    fun `every picker row is exactly forty eight dp tall`() {
+        showPicker()
+
+        listOf("kr-1", "jp-1").forEach {
+            val bounds = composeRule.onNodeWithTag("${PICKER_ROW_TAG_PREFIX}$it").getBoundsInRoot()
+            org.junit.Assert.assertEquals(it, 48f, (bounds.bottom - bounds.top).value, 0.5f)
+        }
     }
 
     @Test

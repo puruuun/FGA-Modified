@@ -57,6 +57,13 @@ class RecentChangesLogicTest {
     }
 
     @Test
+    fun theHomeViewDropsTheFiveHiddenResourcesAndKeepsTheOthersInOrder() {
+        val all = listOf("2", "16", "4001", "teapots", "49", "3", "18", "103", "1").map { DailyChange(it, 1, 1) }
+        val view = recentChangesView(7, changes(7, "2026-12-07").copy(resources = all))
+        assertEquals(listOf("2", "16", "4001", "1"), view.changes.resources.map { it.key })
+    }
+
+    @Test
     fun withoutAnyRowThereAreNoValuesAndTheNoticeShows() {
         val view = recentChangesView(7, DailyChanges(7, null, emptyList(), emptyList(), emptyList()))
         assertTrue(view.collecting)

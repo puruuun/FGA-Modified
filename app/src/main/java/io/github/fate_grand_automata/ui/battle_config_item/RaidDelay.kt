@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -115,8 +117,10 @@ fun RaidDelay(modifier: Modifier = Modifier, config: BattleConfigCore) {
         }
     }
 
-    ConfigSummaryCell(
+    SettingsTile(
         label = stringResource(R.string.p_battle_config_raid),
+        icon = Icons.Default.Timer,
+        isSet = addRaidTurnDelay,
         onClick = { dialog.show() },
         modifier = modifier,
     ) {

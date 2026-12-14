@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
@@ -110,6 +111,16 @@ class MainNavigationTest {
         }
         assertEquals(lefts.sorted(), lefts)
         compose.onNodeWithTag(mainTabTag(TopLevelDestination.Home)).assertIsSelected()
+    }
+
+    @Test fun theBottomBarStaysShortAndTheContentShowsAboveIt() {
+        layout(TopLevelDestination.Home)
+        val bar = compose.onNodeWithTag(MAIN_NAVIGATION_BAR_TAG).fetchSemanticsNode().boundsInRoot
+        val content = compose.onNodeWithText("content").fetchSemanticsNode().boundsInRoot
+        val density = compose.density.density
+        assertTrue("bar=$bar", bar.height / density <= 100f)
+        assertTrue("content=$content bar=$bar", content.height > 0f && content.bottom <= bar.top)
+        compose.onNodeWithText("content").assertIsDisplayed()
     }
 
     @Test fun aNarrowScreenGetsTheBottomBar() {
@@ -299,6 +310,32 @@ class MainNavigationTest {
         val label = railLabel(TopLevelDestination.Logs)
         assertEquals(icon.top, bar.top, 1f)
         assertEquals(label.bottom, bar.bottom, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
+    fun theRailBarIsAStraightStripAtTheItemLeftEdgeNotClippedByTheItemCorners() {
+        var primary = Color.Unspecified
+        compose.setContent {
+            FGATheme {
+                primary = MaterialTheme.colorScheme.primary
+                MainNavigationRail(TopLevelDestination.Logs) {}
+            }
+        }
+        compose.waitForIdle()
+        val item = compose.onNodeWithTag(mainTabTag(TopLevelDestination.Logs)).fetchSemanticsNode().boundsInRoot
+        val bar = compose.onNodeWithTag(mainTabBarTag(TopLevelDestination.Logs), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals(item.left, bar.left, 0.5f)
+        assertEquals(item.top, bar.top, 0.5f)
+        assertEquals(item.bottom, bar.bottom, 0.5f)
+        val pixels = compose.onNodeWithTag(mainTabBarTag(TopLevelDestination.Logs), useUnmergedTree = true)
+            .captureToImage().toPixelMap()
+        val expected = primary.toArgb()
+        for (y in 0 until pixels.height) {
+            assertEquals("row $y", expected, pixels[0, y].toArgb())
+            assertEquals("row $y", expected, pixels[1, y].toArgb())
+        }
     }
 
     @Test

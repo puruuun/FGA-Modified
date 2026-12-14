@@ -3,6 +3,10 @@ package io.github.fate_grand_automata.capture
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.event.EventAccountData
 import io.github.fate_grand_automata.scripts.event.EventDetail
+import io.github.fate_grand_automata.scripts.event.MissionRecord
+import io.github.fate_grand_automata.scripts.event.PastEventRecords
+import io.github.fate_grand_automata.scripts.event.PointRecord
+import io.github.fate_grand_automata.scripts.event.QuestRecord
 import io.github.fate_grand_automata.scripts.event.UserEventEntry
 import io.github.fate_grand_automata.scripts.event.UserMissionEntry
 import io.github.fate_grand_automata.scripts.event.UserPointEntry
@@ -155,6 +159,38 @@ internal fun eventAccountData(
         }
     }
     return EventAccountData(events, points, raids, missions, clears, items)
+}
+
+@Serializable
+internal data class UserEventPointTimeRow(val eventId: Long = 0, val createdAt: Long = 0, val updatedAt: Long = 0)
+
+@Serializable
+internal data class UserEventMissionTimeRow(val missionId: Long = 0, val createdAt: Long = 0, val updatedAt: Long = 0)
+
+@Serializable
+internal data class UserQuestTimeRow(
+    val questId: Long = 0,
+    val clearNum: Long = 0,
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+internal fun pastEventRecords(raw: EventInfoRawTables): PastEventRecords {
+    fun Long.int() = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+    val events = eventAccountData(raw, null).events
+    val points = raw.points?.byteInputStream()?.use { s ->
+        readTable(s, UserEventPointTimeRow.serializer()) { it.eventId > 0 }.rows
+            .map { PointRecord(it.eventId.int(), it.createdAt, it.updatedAt) }
+    }.orEmpty()
+    val missions = raw.missions?.byteInputStream()?.use { s ->
+        readTable(s, UserEventMissionTimeRow.serializer()) { it.missionId > 0 }.rows
+            .map { MissionRecord(it.missionId.int(), it.createdAt, it.updatedAt) }
+    }.orEmpty()
+    val quests = raw.quests?.byteInputStream()?.use { s ->
+        readTable(s, UserQuestTimeRow.serializer()) { it.questId > 0 }.rows
+            .map { QuestRecord(it.questId.int(), it.clearNum.int(), it.createdAt, it.updatedAt) }
+    }.orEmpty()
+    return PastEventRecords(events, points, missions, quests)
 }
 
 internal fun runningEventAccountData(raw: EventInfoRawTables, detail: EventDetail): EventAccountData =

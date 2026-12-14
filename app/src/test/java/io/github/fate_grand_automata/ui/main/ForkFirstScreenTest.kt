@@ -94,7 +94,7 @@ class ForkFirstScreenTest {
     fun theBuildLabelFollowsTheAppNameAndTheAccessibilityStatusStaysOnTheRight() {
         home()
         compose.onNodeWithTag(HOME_TITLE_TAG).assertIsDisplayed()
-            .assertTextEquals(context.getString(R.string.app_name).uppercase())
+            .assertTextEquals(context.getString(R.string.app_name))
         val title = bounds(HOME_TITLE_TAG)
         val badge = bounds("buildBadge")
         val status = bounds("accessibilityStatus")
@@ -139,12 +139,34 @@ class ForkFirstScreenTest {
         assertEquals(title.fontWeight, build.fontWeight)
         assertEquals(title.color, build.color)
         assertEquals(title.fontFamily, build.fontFamily)
+        assertEquals(title.lineHeight, build.lineHeight)
+        assertEquals(title.letterSpacing, build.letterSpacing)
         val label = bounds("buildBadge")
         assertEquals(
             compose.onNodeWithTag("buildBadge").fetchSemanticsNode().children.first().boundsInRoot.width,
             label.width,
             1f,
         )
+    }
+
+    @Test fun theAppNameAndTheBuildLabelUseTheSameStyleAsTheAccessibilityChipText() {
+        home()
+        val chip = textStyle("accessibilityStatus")
+        listOf(textStyle(HOME_TITLE_TAG), textStyle("buildBadge")).forEach {
+            assertEquals(chip.fontSize, it.fontSize)
+            assertEquals(chip.fontWeight, it.fontWeight)
+            assertEquals(chip.lineHeight, it.lineHeight)
+            assertEquals(chip.letterSpacing, it.letterSpacing)
+            assertEquals(chip.fontFamily, it.fontFamily)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w840dp-h800dp-hdpi")
+    fun theTitleTheBuildLabelAndTheChipShareOneCentreLine() {
+        home()
+        val centres = listOf(HOME_TITLE_TAG, "buildBadge", "accessibilityStatus").map { bounds(it).center.y }
+        centres.forEach { assertEquals(centres.toString(), centres[0], it, 1.5f) }
     }
 
     @Test fun theHomeHasNoMenuCardChecklistOrScriptGuide() {
@@ -319,6 +341,16 @@ class ForkFirstScreenTest {
         )
     }
 
+    private fun homeWithTallChanges() {
+        home(
+            CaptureMainState(profiles = mainProfiles(1)),
+            events = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("events")) },
+            recentRuns = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("recent-runs")) },
+            topScripts = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("top-scripts")) },
+            recentChanges = { Box(Modifier.fillMaxWidth().height(400.dp).testTag("recent-changes")) },
+        )
+    }
+
     private fun density() = context.resources.displayMetrics.density
 
     @Test
@@ -332,52 +364,71 @@ class ForkFirstScreenTest {
 
     @Test
     @Config(qualifiers = "en-w840dp-h800dp-hdpi")
-    fun atEightHundredFortyDpTheBlocksGoToTwoColumns() {
+    fun atEightHundredFortyDpTheBlocksGoToTwoIndependentColumns() {
         homeWithBlocks()
         val found = slots().joinToString { "$it=${bounds(it)}" }
         assertTrue(found, bounds("events").right <= bounds("recent-changes").left)
-        assertTrue(found, bounds("recent-runs").right <= bounds("top-scripts").left)
-        assertEquals(found, bounds("events").top, bounds("recent-changes").top, 1f)
-        assertEquals(found, bounds("recent-runs").top, bounds("top-scripts").top, 1f)
-        assertEquals(found, bounds("events").left, bounds("recent-runs").left, 1f)
-        assertEquals(found, bounds("recent-changes").left, bounds("top-scripts").left, 1f)
-        assertTrue(found, bounds("events").bottom <= bounds("recent-runs").top)
+        assertTrue(found, bounds("recent-runs").right <= bounds("recent-changes").left)
+        assertTrue(found, bounds("top-scripts").right <= bounds("recent-changes").left)
     }
 
     @Test
     @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
-    fun aLandscapeTabletRowOrderIsEventsAndChangesThenRunsAndTopScripts() {
+    fun theLeftBlocksStackInOrderInTheLeftColumn() {
+        homeWithBlocks()
+        val found = slots().joinToString { "$it=${bounds(it)}" }
+        assertEquals(found, bounds("events").left, bounds("recent-runs").left, 1f)
+        assertEquals(found, bounds("events").left, bounds("top-scripts").left, 1f)
+        assertEquals(found, bounds("events").bottom, bounds("recent-runs").top, 1f)
+        assertEquals(found, bounds("recent-runs").bottom, bounds("top-scripts").top, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun recentChangesIsInTheRightColumnAtTheSameTopAsEvents() {
         homeWithBlocks()
         val found = slots().joinToString { "$it=${bounds(it)}" }
         val account = compose.onNodeWithText("마스터 1").fetchSemanticsNode().boundsInRoot
         assertTrue(found, account.bottom <= bounds("events").top)
-        assertTrue(found, bounds("events").bottom <= bounds("recent-runs").top)
+        assertEquals(found, bounds("events").top, bounds("recent-changes").top, 1f)
         assertTrue(found, bounds("events").right <= bounds("recent-changes").left)
+        assertEquals(found, bounds(HOME_LIST_TAG).right - 16 * density(), bounds("recent-changes").right, 1f)
     }
 
     @Test
     @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
-    fun withoutRecentChangesTheRunningEventsSpanTheFullWidth() {
+    fun aTallRightBlockLeavesNoGapUnderTheEvents() {
+        homeWithTallChanges()
+        val found = slots().joinToString { "$it=${bounds(it)}" }
+        assertTrue(found, bounds("recent-changes").height > 2 * bounds("events").height)
+        assertEquals(found, bounds("events").bottom, bounds("recent-runs").top, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun withoutRecentChangesTheLeftBlocksSpanTheFullWidth() {
         homeWithBlocks(slots().toSet() - "recent-changes")
         val found = slots().filter { it != "recent-changes" }.joinToString { "$it=${bounds(it)}" }
         val list = bounds(HOME_LIST_TAG)
-        assertEquals(found, list.left + 16 * density(), bounds("events").left, 1f)
-        assertEquals(found, list.right - 16 * density(), bounds("events").right, 1f)
+        listOf("events", "recent-runs", "top-scripts").forEach {
+            assertEquals(found, list.left + 16 * density(), bounds(it).left, 1f)
+            assertEquals(found, list.right - 16 * density(), bounds(it).right, 1f)
+        }
     }
 
     @Test
     @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
-    fun withoutTopScriptsTheRecentRunsSpanTheFullWidth() {
+    fun withoutTopScriptsTheRecentRunsStayInTheLeftColumn() {
         homeWithBlocks(slots().toSet() - "top-scripts")
-        val list = bounds(HOME_LIST_TAG)
-        assertEquals(list.right - 16 * density(), bounds("recent-runs").right, 1f)
-        assertEquals(list.left + 16 * density(), bounds("recent-runs").left, 1f)
+        val found = (slots() - "top-scripts").joinToString { "$it=${bounds(it)}" }
+        assertTrue(found, bounds("recent-runs").right <= bounds("recent-changes").left)
+        assertEquals(found, bounds("events").left, bounds("recent-runs").left, 1f)
     }
 
     @Test
     @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
-    fun aLoneRightBlockStartsAtTheLeftEdge() {
-        homeWithBlocks(slots().toSet() - "events")
+    fun withoutAnyLeftBlockRecentChangesSpansTheFullWidth() {
+        homeWithBlocks(setOf("recent-changes"))
         val list = bounds(HOME_LIST_TAG)
         assertEquals(list.left + 16 * density(), bounds("recent-changes").left, 1f)
         assertEquals(list.right - 16 * density(), bounds("recent-changes").right, 1f)

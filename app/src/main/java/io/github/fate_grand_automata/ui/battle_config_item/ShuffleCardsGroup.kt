@@ -16,7 +16,6 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
 import io.github.fate_grand_automata.scripts.enums.ShuffleCardsEnum
 import io.github.fate_grand_automata.ui.prefs.DropdownPreference
-import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
 import io.github.fate_grand_automata.ui.prefs.StepperPreference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.stringRes
@@ -29,15 +28,16 @@ fun ShuffleCardsGroup(
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
         Column(
             modifier = Modifier
+                .editorCardTag()
                 .padding(bottom = 16.dp),
         ) {
-            PreferenceGroupHeader(
+            EditorGroupHeader(
                 title = stringResource(R.string.p_shuffle_cards),
             )
 

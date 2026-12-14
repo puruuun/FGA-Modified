@@ -451,16 +451,18 @@ internal fun ColumnScope.LogList(
 private val FLOATING_MARGIN = 16.dp
 
 @Composable
-private fun LogFilterButton(active: Boolean, onClick: () -> Unit) {
+internal fun LogFilterButton(active: Boolean, onClick: () -> Unit) {
     val description = stringResource(if (active) R.string.capture_log_filter_on else R.string.capture_log_filter)
     SmallFloatingActionButton(
         onClick = onClick,
         modifier = Modifier.testTag("log-filter-button").semantics { contentDescription = description },
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
     ) {
         BadgedBox(
             badge = {
                 if (active) {
-                    Badge(Modifier.testTag("log-filter-active"), containerColor = MaterialTheme.colorScheme.primary)
+                    Badge(Modifier.testTag("log-filter-active"), containerColor = MaterialTheme.colorScheme.error)
                 }
             },
         ) {

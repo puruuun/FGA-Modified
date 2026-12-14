@@ -51,7 +51,6 @@ import io.github.fate_grand_automata.ui.DimmedIcon
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.DropdownPreference
 import io.github.fate_grand_automata.ui.prefs.Preference
-import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
 import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.SupportNameResources.getLocalizedCEName
@@ -59,6 +58,8 @@ import io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServa
 import io.github.fate_grand_automata.util.portraits.ServantPortraitFolder
 import io.github.fate_grand_automata.util.stringRes
 import java.io.File
+
+internal const val SUPPORT_CARD_TAG = "support-card"
 
 @Composable
 fun SupportGroup(
@@ -70,17 +71,18 @@ fun SupportGroup(
     val supportMode by config.selectionMode.remember()
 
     Card(
-        modifier = modifier,
+        modifier = modifier.testTag(SUPPORT_CARD_TAG),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
         Column(
             modifier = Modifier
+                .editorCardTag()
                 .padding(bottom = 16.dp),
         ) {
-            PreferenceGroupHeader(
+            EditorGroupHeader(
                 title = stringResource(R.string.p_battle_config_support),
             )
 
@@ -177,7 +179,7 @@ fun SupportClassPicker(selected: SupportClass, onSelectedChange: (SupportClass) 
             .padding(16.dp, 5.dp)
             .fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
@@ -185,6 +187,7 @@ fun SupportClassPicker(selected: SupportClass, onSelectedChange: (SupportClass) 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .editorCardTag()
                 .padding(5.dp),
         ) {
             SupportClass.entries.drop(1).forEach {

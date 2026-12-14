@@ -4,17 +4,22 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -45,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -355,7 +361,8 @@ internal fun ScriptPickerContent(
             }
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (visible.isEmpty()) {
                     item {
@@ -365,45 +372,31 @@ internal fun ScriptPickerContent(
                         )
                     }
                 }
-                val hasFolders = grouped.any { it is ConfigEntry.Folder }
-                val unfiled = grouped.filterIsInstance<ConfigEntry.Unfiled>()
                 grouped.forEach { entry ->
                     when (entry) {
                         is ConfigEntry.Folder -> {
                             item(key = "folder:${entry.key}") {
-                                Box(
-                                    modifier = Modifier.padding(
-                                        horizontal = 16.dp,
-                                    ).testTag("$PICKER_FOLDER_TAG_PREFIX${entry.key}"),
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 2.dp)
+                                        .testTag("$PICKER_FOLDER_TAG_PREFIX${entry.key}")
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        .padding(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     FolderHeader(entry.displayName, entry.items.size, true, 0, null)
-                                }
-                            }
-                            entry.items.forEach { item ->
-                                item(key = item.id) {
-                                    byId[item.id]?.let { PickerRow(it, it.id in checked, onToggle) }
+                                    entry.items.forEach { item ->
+                                        byId[item.id]?.let {
+                                            PickerRow(it, it.id in checked, onToggle, inFolder = true)
+                                        }
+                                    }
                                 }
                             }
                         }
 
                         is ConfigEntry.Unfiled -> {
-                            if (hasFolders && entry === unfiled.first()) {
-                                item(key = "unfiled-header") {
-                                    Box(
-                                        modifier = Modifier.padding(
-                                            horizontal = 16.dp,
-                                        ).testTag("${PICKER_FOLDER_TAG_PREFIX}unfiled"),
-                                    ) {
-                                        FolderHeader(
-                                            stringResource(R.string.battle_config_folder_unfiled),
-                                            unfiled.size,
-                                            null,
-                                            0,
-                                            null,
-                                        )
-                                    }
-                                }
-                            }
                             item(key = entry.item.id) {
                                 byId[entry.item.id]?.let { PickerRow(it, it.id in checked, onToggle) }
                             }
@@ -426,16 +419,32 @@ internal fun ScriptPickerContent(
 }
 
 @Composable
-private fun PickerRow(core: BattleConfigCore, isChecked: Boolean, onToggle: (String) -> Unit) {
+private fun PickerRow(
+    core: BattleConfigCore,
+    isChecked: Boolean,
+    onToggle: (String) -> Unit,
+    inFolder: Boolean = false,
+) {
+    val shape = RoundedCornerShape(10.dp)
     val name = core.name.get()
     val server = core.server.get().asGameServer()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .testTag("$PICKER_ROW_TAG_PREFIX${core.id}")
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(
+                when {
+                    isChecked -> MaterialTheme.colorScheme.primaryContainer
+                    inFolder -> MaterialTheme.colorScheme.surfaceContainerLowest
+                    else -> MaterialTheme.colorScheme.surfaceContainer
+                },
+            )
+            .then(if (isChecked) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
             .toggleable(value = isChecked, role = Role.Checkbox, onValueChange = { onToggle(core.id) })
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .testTag("$PICKER_ROW_TAG_PREFIX${core.id}"),
+            .padding(horizontal = 12.dp),
     ) {
         Checkbox(checked = isChecked, onCheckedChange = null)
         Text(

@@ -225,6 +225,10 @@ internal fun EventProgressContent(
 
 @Composable
 private fun EventPicker(running: RunningListState, now: Long, onPick: (Int) -> Unit, onRetry: () -> Unit) {
+    if (running is RunningListState.Ready && running.events.isEmpty()) {
+        NoRunningEventState(Modifier.fillMaxSize().padding(16.dp))
+        return
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -238,16 +242,12 @@ private fun EventPicker(running: RunningListState, now: Long, onPick: (Int) -> U
 
             RunningListState.Failed -> FailedBlock(onRetry)
 
-            is RunningListState.Ready -> if (running.events.isEmpty()) {
-                Text(stringResource(R.string.event_missions_none), Modifier.testTag("event-progress-none"))
-            } else {
-                running.events.forEach { event ->
-                    Card(
-                        Modifier.fillMaxWidth().testTag(eventProgressEventTag(event.id)).clickable { onPick(event.id) },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    ) {
-                        EventHeaderText(event.name, event, now, Modifier.padding(12.dp))
-                    }
+            is RunningListState.Ready -> running.events.forEach { event ->
+                Card(
+                    Modifier.fillMaxWidth().testTag(eventProgressEventTag(event.id)).clickable { onPick(event.id) },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    EventHeaderText(event.name, event, now, Modifier.padding(12.dp))
                 }
             }
         }

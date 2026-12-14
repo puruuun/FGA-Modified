@@ -40,6 +40,11 @@ class RecentChangesUiTest {
             DailyChange("16", 50, -5),
             DailyChange("4001", 3, 0),
             DailyChange("teapots", 120, null),
+            DailyChange("49", 80, 1),
+            DailyChange("3", 900, 2),
+            DailyChange("18", 40, 3),
+            DailyChange("103", 15, 4),
+            DailyChange("1", 5000, null),
         ),
         fruits = listOf(DailyChange("100", 12, 2), DailyChange("101", 5, 0), DailyChange("104", 7, -1)),
         servants = listOf(DailyChange("owned", 300, 1), DailyChange("star5Np", 200, 4), DailyChange("allNp", 900, 0)),
@@ -150,7 +155,7 @@ class RecentChangesUiTest {
         assertEquals("Up 30", description(changesMarkTag("2")))
         assertEquals("Down 5", description(changesMarkTag("16")))
         assertEquals("No change", description(changesMarkTag("4001")))
-        assertEquals("Change unknown", description(changesMarkTag("teapots")))
+        assertEquals("Change unknown", description(changesMarkTag("1")))
         assertEquals("Down 1", description(changesMarkTag("104")))
         assertEquals("Up 4", description(changesMarkTag("star5Np")))
         composeRule.onNodeWithTag(changesMarkTag("2")).assertTextContains("▲ 30")
@@ -159,9 +164,21 @@ class RecentChangesUiTest {
     }
 
     @Test
+    fun theFiveHiddenResourcesAreNotShownAndTheRestKeepTheirOrder() {
+        show(accounts.take(1)) { changes(1000) }
+        listOf("teapots", "49", "3", "18", "103").forEach {
+            composeRule.onNodeWithTag(changesResourceTag(it)).assertDoesNotExist()
+        }
+        val tops = listOf("2", "16", "4001", "1").map {
+            composeRule.onNodeWithTag(changesResourceTag(it)).fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals(tops.sorted(), tops)
+    }
+
+    @Test
     fun resourcesFruitsAndServantsAreAllShown() {
         show(accounts.take(1)) { changes(1000) }
-        listOf("2", "16", "4001", "teapots").forEach {
+        listOf("2", "16", "4001", "1").forEach {
             composeRule.onNodeWithTag(changesResourceTag(it)).assertExists()
         }
         listOf("100", "101", "104").forEach { composeRule.onNodeWithTag(changesFruitTag(it)).assertExists() }

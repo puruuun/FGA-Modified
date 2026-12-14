@@ -5,18 +5,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun PreferenceGroupHeader(title: String) {
+fun PreferenceGroupHeader(
+    title: String,
+    color: Color = MaterialTheme.colorScheme.secondary,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = title,
         fontSize = 14.sp,
-        color = MaterialTheme.colorScheme.secondary,
+        color = color,
         fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(
+        modifier = modifier.padding(
             start = 16.dp,
             top = 24.dp,
             bottom = 8.dp,
