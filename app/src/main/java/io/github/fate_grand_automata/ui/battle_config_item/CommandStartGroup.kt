@@ -42,7 +42,6 @@ import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.ui.FGASwitchColors
 import io.github.fate_grand_automata.ui.prefs.DropdownPreference
 import io.github.fate_grand_automata.ui.prefs.Preference
-import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
 import io.github.fate_grand_automata.ui.prefs.StepperPreference
 import io.github.fate_grand_automata.ui.prefs.remember
 
@@ -205,12 +204,12 @@ fun CommandStartGroup(config: BattleConfigCore) {
     Card(
         modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
-        Column {
-            PreferenceGroupHeader(title = stringResource(R.string.p_command_start))
+        Column(modifier = Modifier.editorCardTag()) {
+            EditorGroupHeader(stringResource(R.string.p_command_start))
             var mode by config.commandStartMode.remember()
             val enabled = mode == CommandStartMode.CardCount
             fun setEnabled(value: Boolean) {

@@ -33,6 +33,7 @@ import io.github.fate_grand_automata.scripts.models.battle.ChainPriorityItem
 import io.github.fate_grand_automata.scripts.modules.ChainPriorityAvailability
 import io.github.fate_grand_automata.ui.FGAListItemColors
 import io.github.fate_grand_automata.ui.FGASwitchColors
+import io.github.fate_grand_automata.ui.battle_config_item.editorCardTag
 import io.github.fate_grand_automata.ui.drag_sort.DragSort
 import io.github.fate_grand_automata.ui.drag_sort.DragSortItemStyle
 import io.github.fate_grand_automata.ui.prefs.listDialog
@@ -48,7 +49,6 @@ fun CardPriorityListItem.Render(
     var useServantPriority by useServantPriority
     var useChainPriority by useChainPriority
     val servantStyle = style == CardPriorityStyle.Servant
-    // A Servant style entry ignores it like brave chains; false everywhere while ChainPriorityAvailability hides it.
     val chainPriorityOn = chainShown && useChainPriority && !servantStyle
 
     Column(
@@ -75,9 +75,10 @@ fun CardPriorityListItem.Render(
 
         Card(
             modifier = Modifier
-                .padding(16.dp),
+                .padding(16.dp)
+                .editorCardTag(),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ),
         ) {
@@ -95,7 +96,6 @@ fun CardPriorityListItem.Render(
                 colors = FGAListItemColors(),
             )
 
-            // Servant style ignores the rest of this card for this entry only.
             Column(
                 modifier = Modifier.alpha(if (servantStyle) 0.38f else 1f),
             ) {
@@ -135,8 +135,6 @@ fun CardPriorityListItem.Render(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     var braveChains by braveChains
-                    // A saved Always is shown as what it acts as here (None while hidden, With NP when Chain Priority
-                    // is off for the entry). The saved value is kept.
                     val shownBraveChains =
                         ChainPriorityAvailability.effectiveBraveChain(braveChains, chainShown, chainPriorityOn)
 
@@ -193,9 +191,10 @@ fun CardPriorityListItem.Render(
 
         Card(
             modifier = Modifier
-                .padding(16.dp),
+                .padding(16.dp)
+                .editorCardTag(),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ),
         ) {
@@ -284,7 +283,6 @@ private fun ChainPriority(priorities: SnapshotStateList<ChainPriorityItem>) {
                         text = stringResource(it.type.stringRes),
                     )
                 } else {
-                    // A chain that is off keeps its place but is never tried.
                     DragSortItemStyle(
                         backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),

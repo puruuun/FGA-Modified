@@ -20,12 +20,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import io.github.fate_grand_automata.ui.prefs.LocalPreferenceContainerColor
 
-/*
- * Palette "F": neutral grey surfaces and text, navy only on interactive elements, gold only for
- * "maxed / complete" highlights, red only for warnings and errors. Every role is set, including
- * the surface container levels, because Material fills an unset role from its purple baseline.
- */
 val md_theme_light_primary = Color(0xFF3755A3)
 val md_theme_light_onPrimary = Color(0xFFFFFFFF)
 val md_theme_light_primaryContainer = Color(0xFFDAE2FF)
@@ -189,25 +185,15 @@ internal val DarkColors = darkColorScheme(
 
 @Composable
 fun FGAListItemColors() = ListItemDefaults.colors(
-    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+    containerColor = LocalPreferenceContainerColor.current.takeIf { it != Color.Unspecified }
+        ?: MaterialTheme.colorScheme.surfaceVariant,
 )
 
-/**
- * Sliders default their inactive track to `secondaryContainer`, the pale navy of selected chips, which
- * is almost the same lightness as the `surfaceVariant` cards they sit on, so the empty half of the
- * track would vanish. The thumb and
- * active track already default to `primary`.
- */
 @Composable
 fun FGASliderColors() = SliderDefaults.colors(
     inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
 )
 
-/**
- * Switches sit in list items on `surfaceVariant` cards, where the default off track
- * (`surfaceContainerHighest`) cannot be told from the card. The off state is drawn as a light (or
- * near-black) track with an `outline` border and thumb; the on state keeps the default `primary`.
- */
 @Composable
 fun FGASwitchColors() = SwitchDefaults.colors(
     uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerLowest,

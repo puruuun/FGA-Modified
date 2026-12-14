@@ -12,11 +12,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
@@ -26,12 +28,26 @@ import io.github.fate_grand_automata.scripts.modules.ChainPriorityAvailability
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.prefs.DropdownPreference
+import io.github.fate_grand_automata.ui.prefs.LocalPreferenceContainerColor
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.stringRes
 import kotlinx.coroutines.launch
 
 @Composable
 fun CardPriorityView(
+    items: SnapshotStateList<CardPriorityListItem>,
+    cardPrioritySplit: Pref<CardPrioritySplit>,
+    cardSwapDetection: Pref<Boolean>,
+    profileIndex: Int = 0,
+    chainShown: Boolean = ChainPriorityAvailability.SHOWN,
+) {
+    CompositionLocalProvider(LocalPreferenceContainerColor provides Color.Transparent) {
+        CardPriorityContent(items, cardPrioritySplit, cardSwapDetection, profileIndex, chainShown)
+    }
+}
+
+@Composable
+private fun CardPriorityContent(
     items: SnapshotStateList<CardPriorityListItem>,
     cardPrioritySplit: Pref<CardPrioritySplit>,
     cardSwapDetection: Pref<Boolean>,
