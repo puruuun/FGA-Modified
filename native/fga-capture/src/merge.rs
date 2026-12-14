@@ -327,6 +327,9 @@ fn merge_updated_rows<'a>(
         .map_err(|_| MergeFailure::OutOfMemory)?;
     let mut buffer = Vec::new();
     let mut wanted: HashSet<Vec<u8>> = HashSet::new();
+    wanted
+        .try_reserve(incoming.len())
+        .map_err(|_| MergeFailure::OutOfMemory)?;
     for row in &incoming {
         if row_key(table, row, &mut buffer)? {
             wanted.insert(buffer.clone());
