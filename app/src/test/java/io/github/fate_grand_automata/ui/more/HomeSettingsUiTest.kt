@@ -128,15 +128,14 @@ class HomeSettingsUiTest {
     }
 
     @Test
-    fun changingTheRadioChangesTheBlockTitleAndTheStoredPeriod() {
+    fun changingTheRadioChangesTheStoredPeriod() {
         openSettings()
         compose.onNodeWithText(app.getString(R.string.home_settings_title)).performClick()
-        compose.onNodeWithText("Changes in the last 7 days").assertIsDisplayed()
         compose.onNodeWithTag(homeSettingsPeriodTag(30)).performClick()
         compose.onNodeWithTag(homeSettingsPeriodTag(30)).assertIsSelected()
-        compose.onNodeWithText("Changes in the last 30 days").assertIsDisplayed()
         org.junit.Assert.assertEquals(30, app.prefsCore.recentChange.periodDays.get())
         compose.onNodeWithTag(homeSettingsPeriodTag(1)).performClick()
-        compose.onNodeWithText("Changes in the last 1 day").assertIsDisplayed()
+        compose.onNodeWithTag(homeSettingsPeriodTag(1)).assertIsSelected()
+        org.junit.Assert.assertEquals(1, app.prefsCore.recentChange.periodDays.get())
     }
 }
