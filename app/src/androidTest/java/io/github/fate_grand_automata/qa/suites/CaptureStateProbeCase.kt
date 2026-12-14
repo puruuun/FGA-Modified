@@ -523,8 +523,6 @@ private class StageRecorder(private val timer: ProbeTimer) {
     val rounds = ArrayList<Map<String, ProbeTimer.Stage>>()
     val labelRounds = ArrayList<Map<String, ProbeTimer.Stage>>()
     val readRounds = ArrayList<Map<String, Int>>()
-    var last: Double = 0.0
-        private set
     var lastRest: Double = 0.0
         private set
 
@@ -544,7 +542,6 @@ private class StageRecorder(private val timer: ProbeTimer) {
         val stages = timer.take()
         val labels = timer.takeLabels()
         val reads = timer.takeReads()
-        last = millis
         lastRest = millis - stages.values.sumOf { (it.jni + it.decode + it.wait) / 1_000_000.0 }
         if (keep) {
             totals += millis
@@ -894,18 +891,20 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
     )
     for (warm in listOf(false, true)) {
         val diskFolder = File(saveFolder.path + if (warm) "-disk-warm" else "-disk")
-        try {
-            mode.put(
-                if (warm) "saveOnDiskThreadWarm" else "saveOnDiskThread",
-                if (parser == null) {
-                    saveProbeEngine(diskFolder, File(root, "capture"), TrackerDisk, warm)
-                } else {
-                    saveProbe(parser, diskFolder, TrackerDisk, warm)
-                },
-            )
-        } finally {
-            if (diskFolder.exists()) check(deleteOwned(diskFolder)) { "cannot clear $diskFolder" }
+        val measured = runCatching {
+            if (parser == null) {
+                saveProbeEngine(diskFolder, File(root, "capture"), TrackerDisk, warm)
+            } else {
+                saveProbe(parser, diskFolder, TrackerDisk, warm)
+            }
         }
+        val cleared = !diskFolder.exists() || deleteOwned(diskFolder)
+        measured.exceptionOrNull()?.let { failure ->
+            if (!cleared) failure.addSuppressed(IllegalStateException("cannot clear $diskFolder"))
+            throw failure
+        }
+        check(cleared) { "cannot clear $diskFolder" }
+        mode.put(if (warm) "saveOnDiskThreadWarm" else "saveOnDiskThread", measured.getOrThrow())
     }
     mode.put("fileSizes", sizeReports)
     settle(root)

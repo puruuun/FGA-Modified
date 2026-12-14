@@ -711,6 +711,7 @@
 | 2 | `20261214-131810` | `12ed36f9a` | Asleep | `NotificationShade` | 24.5 / - | 돌지 않음: `instrumentation report exceeds 256KB`(아래 2, 보고 크기) |
 | 3 | `20261214-134254` | `920ff4a38`과 같은 작업 트리(커밋 전) | Asleep | `NotificationShade` | 25.1 / 25.5 °C | 통과 3/3 |
 | 4 | `20261214-140124` | `920ff4a38` | Asleep | `NotificationShade` | 26.3 / 25.9~26.3 °C | 통과 3/3 |
+| planner 확인 실행 | | | | | | |
 
 모든 차례에서 `interactive=false`였습니다. 프로브 실행은 여덟 번 중 네 번을 썼습니다.
 
@@ -725,17 +726,22 @@
   - 재는 스레드의 `cpu`, `freqKHz`(전, 뒤), `/proc/thread-self/schedstat`의 `runMs`, `runqueueMs`(CPU를 기다린 시간), `slices`;
   - `gcCount`, `gcMs`, `blockingGcCount`, `blockingGcMs`(`Debug.getRuntimeStat("art.gc.*")`의 전후 차이);
   - `/proc/meminfo`의 `dirtyKb`, `writebackKb`(전, 뒤);
-  - `events`: 그 단계 동안의 사건. `diskRun`(`disk.run` 하나: `totalMs`, 넘기고 시작까지 `queueMs`, 디스크 스레드 안 `blockMs`, 끝나고 돌아오기까지 `returnMs`, 부른 스레드), `diskBlock`(디스크 스레드 쪽), `write`(`outside-log.json` 쓰기와 `fsync`, Kotlin의 `outside-period.json` 쓰기, `outside-period.json delete`), `call`, `diskWait`, `read`. 사건마다 `atMs`(회차 시작부터), 스레드 이름, `tid`, `lastCpu`, `lastFreqKHz`.
+  - `events`: 그 단계 동안의 사건. `diskRun`(`disk.run` 하나: `totalMs`, 넘기고 시작까지 `queueMs`, 디스크 스레드 안 `blockMs`, 끝나고 돌아오기까지 `returnMs`, 부른 스레드), `diskBlock`(디스크 스레드 쪽), `write`(`outside-log.json` 쓰기와 `fsync`, Kotlin의 `outside-period.json` 쓰기, `outside-period.json delete`), `call`, `diskWait`, `read`.
+  - 사건의 모양: 실행 1(`36e533bee`)은 객체로 `atMs`(회차 시작부터), 스레드 이름, `tid`, `lastCpu`, `lastFreqKHz`를 남깁니다. `920ff4a38`부터는 아래 "보고 크기"의 짧은 행으로, `tid`가 없고 주파수는 MHz(`lastFreqMHz`)입니다.
+  - `lastCpu`와 주파수는 단계가 끝난 뒤 그 스레드가 마지막으로 돈 CPU와 그때 그 CPU의 주파수입니다. 호출 중의 주파수가 아닙니다.
   - 단계 밖의 사건도 남깁니다: `prelude`(회차 앞의 `item/use` 응답과 `settle`, 예약 저장 포함), `battle`(주회 중 `battle/result`), `between`.
 - **이음매.** `disk.run`은 기존 `CaptureTracker.diskRunner`를 프로브가 감쌉니다. Kotlin 쪽 쓰기는 새 `captureWriteTimer`(운영에서 `null`)가 `writeCaptureFile`, `writeCaptureStream`, `CaptureOutsideSession.delete`에서 잽니다. 두 핵심이 같은 함수를 지나므로 같은 방법입니다.
-- **측정 구간 안에 더한 것**은 사건마다 `nanoTime` 몇 번과 동기화된 목록 추가뿐이고, 세 모드가 같습니다. `/proc` 읽기(CPU, 주파수, `schedstat`, `meminfo`, 스레드별 `lastCpu`)는 모두 재는 구간 밖입니다. `lastCpu`는 단계가 끝난 뒤 그 스레드가 마지막으로 돈 CPU입니다.
+- **측정 구간 안에 더한 것.** `/proc` 읽기(CPU, 주파수, `schedstat`, `meminfo`, 스레드별 `lastCpu`)는 모두 재는 구간 밖입니다. 구간 안의 사건 기록 하나는 `SystemClock.elapsedRealtimeNanos()`, `Process.myTid()`, 스레드 이름, 사건 객체 하나의 할당, 동기화된 목록 추가입니다.
+  - **세 모드에 같은 것**: `disk.run` 감싸기(`diskRun`, `diskBlock`)와 `captureWriteTimer`(`write`). 같은 함수를 지나므로 같은 쓰기에 같은 비용입니다. 다만 기간 파일 지우기는 Kotlin 핵심에서 `write` 사건이고, 엔진에서는 Rust 효과라 `write` 사건이 없습니다.
+  - **엔진만 내는 것**: `ProbeTimer.callOf`, `diskWaitOf`, `read`. 호출마다 동기화된 맵 갱신 한두 번과 사건 기록 하나입니다. 단계마다 약 3개입니다(`outsideScriptStart`: `call` 3과 `read` 1, Kotlin 핵심보다 `write` 1이 적음. `startRun`과 `finishRun`: `call` 2와 `read` 1, Kotlin 핵심은 0). `read`는 `fastOutcome`과 `fastFinish` 안에서 불려 풀기 시간에 들어갑니다. `callOf`의 기록은 JNI와 풀기 시간 밖이지만 단계 전체 시간 안입니다.
+  - **엔진만 내는 비용의 크기**: 따로 재지 않았습니다. 상한은 `finishRun`의 `kotlinRestMs`(단계 전체 − JNI − 풀기 − 디스크 대기)입니다. 여기에 `callOf` 기록 2개와 Kotlin 쪽 나머지가 들어 있고, 데운 측정 0.011~0.025 ms, 데우지 않은 측정 0.020~0.054 ms입니다(실행 1, 3, 4). 사건 하나는 이보다 작으므로, 단계마다 3개면 데운 측정에서 대략 0.04 ms 이하입니다.
 - **화면 상태**: 모드마다 `interactive`(`PowerManager.isInteractive`). 실행 전 `dumpsys power`의 `mWakefulness`도 보고에 적습니다.
 - **저장 프로브의 측정 차이(측정 보정).** 기존 `save`는 두 핵심을 같은 스레드에서 재지 않습니다.
   - Kotlin 핵심: 프로브의 `CaptureAccounts()`가 `DiskRunner.Direct`라 5 MB 상태 쓰기가 재는 스레드(보통 우선순위)에서 돕니다.
   - 엔진 핵심: `saveState`가 엔진의 `disk`(트래커의 `capture-disk`, `THREAD_PRIORITY_BACKGROUND`)에서 돕니다. 계정 파일은 재는 스레드입니다.
   - 운영은 두 핵심 모두 트래커의 `disk`(`capture-disk`)를 씁니다.
   - 기존 `save`는 이전 라운드와 견주려고 그대로 두고, `saveOnDiskThread`를 더했습니다: 같은 순서로, 저장소가 트래커의 `disk`를 써서 두 핵심의 파일 일이 운영처럼 모두 `capture-disk`에서 돕니다. 속도 이득이 아니라 측정 보정입니다.
-- **같은 CPU 데우기 뒤의 두 번째 측정(측정 보정).** 아래 4의 원인 때문에 모든 모드를 같은 CPU 상태에서 한 번 더 잽니다. 재기 바로 전에 코어 수만큼의 스레드(부르는 스레드 포함)가 200 ms 동안 계산만 하고 끝납니다(`warmCpus`, `WARM_MS = 200`). 데우기는 재는 구간 밖이고, 세 모드가 같습니다.
+- **같은 CPU 데우기 뒤의 두 번째 측정(측정 보정).** 아래 5의 1에서 본 원인 때문에 모든 모드를 같은 CPU 상태에서 한 번 더 잽니다. 재기 바로 전에 코어 수만큼의 스레드(부르는 스레드 포함)가 200 ms 동안 계산만 하고 끝납니다(`warmCpus`, `WARM_MS = 200`). 데우기는 재는 구간 밖이고, 세 모드가 같습니다.
   - `scriptWarm`: `script`와 같은 순서와 회차로, `outsideScriptStart`, `startRun`, `finishRun` 앞마다 데웁니다. 회차 앞의 `prelude` 사건은 `script`에 이미 있으므로 남기지 않습니다.
   - `saveOnDiskThreadWarm`: `saveOnDiskThread`와 같고, 저장 앞마다 데웁니다(폴더 `saveFolder-disk-warm`, 끝나면 지움).
   - 기존 `script`, `save`, `saveOnDiskThread`는 그대로 남겨 이전 라운드와 견줍니다.
@@ -786,16 +792,28 @@
 | `finishRun` | 0.21 / 0.22 | 0.18 / 0.18 | 0.28 / 0.28 | 0.22 / 0.22 | 0.17 / 0.17 | 0.17 / 0.18 |
 | `saveOnDiskThreadWarm` | 8.75 / 8.53 | 9.07 / 8.48 | **3.18 / 3.02** | **3.20 / 2.84** | 9.08 / 9.12 | 8.46 / 8.39 |
 
-엔진 호출별(데운 측정, 실행 3과 4의 회차 범위, ms):
+호출별 회차 범위(ms). 데운 측정은 실행 3과 4(엔진 차례 회차 20개, Kotlin 핵심은 `kotlin`과 `rust` 차례 회차 40개)이고, 데우지 않은 측정은 실행 1, 3, 4(엔진 회차 30개, Kotlin 핵심 회차 60개)입니다. "Kotlin 핵심"은 `kotlin`과 `rust` 차례를 합친 값입니다.
 
-| 호출 | JNI | 풀기 | 비교 |
-|---|---|---|---|
-| `outsideScriptStart` 답 | 0.04~0.08 | 0.10~0.16 (`outcomeBytes` 20/20) | Kotlin 길에는 없음 |
-| `effectDelete` | 0.51~0.89 | 0 | Kotlin `outside-period.json delete` 0.46~0.72 |
-| `outside-log.json` 쓰기(`fsync`, 두 길 같음) | - | - | Kotlin 1.97~2.53, 엔진 1.81~3.98 |
-| `runStart` | 0.03~0.04 | 0.02~0.06 | |
-| `runFinishPart` | 0.06~0.07 | 0.12~0.21 (`gainsBytes` 20/20) | |
-| `saveState`(`capture-disk`) | 2.01~2.97 | 0.01~0.03 | Kotlin과 Rust 파서의 저장 전체 5.3~9.8 |
+| 호출 | 데운 측정 | 데우지 않은 측정 |
+|---|---|---|
+| 엔진 `outsideScriptStart` 답 JNI | 0.044~0.079 | 0.194~0.395 |
+| 엔진 `outsideScriptStart` 답 풀기 | 0.098~0.160 (`outcomeBytes` 20/20) | 0.532~0.949 (`outcomeBytes` 30/30) |
+| 엔진 `effectDelete` JNI | 0.506~0.887 | 0.966~3.316 |
+| Kotlin 핵심 `outside-period.json delete` | 0.458~0.732 | 0.745~1.716 |
+| `outside-log.json` 쓰기와 `fsync`, Kotlin 핵심 | 1.852~2.526 | 2.417~5.458 |
+| `outside-log.json` 쓰기와 `fsync`, 엔진 | 1.806~3.985 | 2.921~4.264 |
+| 엔진 `runStart` JNI | 0.026~0.038 | 0.053~0.289 |
+| 엔진 `runStart` 풀기 | 0.021~0.060 | 0.030~0.138 |
+| 엔진 `runFinishPart` JNI | 0.051~0.088 | 0.091~0.201 |
+| 엔진 `runFinishPart` 풀기 | 0.123~0.215 (`gainsBytes` 20/20) | 0.258~0.703 (`gainsBytes` 30/30) |
+
+저장(`saveOnDiskThreadWarm`, 실행 3과 4, ms). 주파수는 `capture-disk` 스레드가 저장 뒤 마지막으로 돈 CPU의 주파수입니다.
+
+| 핵심 | `capture-disk`가 cpu0~5(3532 MHz) | `capture-disk`가 cpu6~7(4320 MHz) |
+|---|---|---|
+| 엔진 `saveState` JNI | 2.006~2.969 (20회, 풀기 0.009~0.038) | 없음 |
+| 엔진 저장 전체 | 2.372~3.512 (20회) | 없음 |
+| Kotlin 핵심 저장 전체 | 6.021~9.791 (32회) | 5.342~6.394 (8회, 모두 차례의 마지막 회차) |
 
 ### 5. 네 질문에 대한 답
 
@@ -805,13 +823,28 @@
    - 같은 엔진 차례에서도 `outsideScriptStart` 중에 묶음이 2400 MHz로 올라간 회차(앞 748.8, 뒤 2400)는 `outsideScriptStart` 6.5~7.3 ms, 이어지는 `startRun` 0.17~0.26 ms로 Kotlin과 같습니다(실행 3 차례 3 회차 1, 차례 4 회차 2~3, 실행 4 차례 3 회차 1, 4, 5, 차례 4 회차 3).
    - 실행 대기(`runqueueMs` 0~0.18)와 GC(0회)는 없었습니다.
    - 까닭: 회차 사이의 예약 저장이 Kotlin 핵심은 약 22~33 ms(2400 MHz), 엔진은 약 8~10 ms(748 MHz)입니다(실행 1의 `prelude`). 엔진 차례는 CPU 일이 적어 주파수 관리자가 묶음을 내린 채로 두고, 그다음 가벼운 호출이 낮은 주파수에서 돕니다.
-   - 같은 데우기 뒤에는 두 갈래가 사라집니다(위 표). 운영에서는 게임과 화면 읽기가 CPU를 계속 쓰므로, 잠든 태블릿의 가벼운 차례에서 생기는 이 상태는 측정 조건입니다.
-2. **기간 파일 지우기.** 데운 측정에서 Kotlin 0.46~0.72 ms, 엔진 `effectDelete` 0.51~0.89 ms로 같습니다. 데우지 않은 측정의 엔진 값 1.0~3.3 ms는 위 1의 낮은 주파수 회차입니다(Kotlin 0.74~1.72 ms, 2400 MHz). PC는 Kotlin 0.58~0.62, Rust 0.42~0.43입니다.
-3. **`finishRun`의 풀기.** `runFinishPart`가 갖습니다(`outsideScriptEnd`의 풀기는 약 0). `GainsBytes`가 모든 답을 받았습니다(`gainsBytes`, 네 실행의 엔진 차례 모두 5/5). 데운 측정에서 0.12~0.21 ms, 데우지 않은 측정에서 0.26~0.70 ms(주파수를 따름)입니다.
+   - 같은 데우기 뒤에는 두 갈래가 사라집니다(위 표).
+   - 낮은 주파수는 엔진의 더 가벼운 일이 만든 상태입니다. Kotlin 핵심은 748.8 MHz에서 한 번도 재지 못했으므로, 같은 주파수에서 두 길을 견준 값은 데운 측정뿐입니다.
+   - **가정(재지 않음)**: 운영에서는 게임과 화면 읽기가 CPU를 계속 써서 묶음이 이렇게 내려가지 않을 것으로 봅니다. 운영 중에 엔진 호출이 이 상태를 만나는지는 재지 않았습니다.
+2. **기간 파일 지우기.** 데운 측정(실행 3, 4)에서 Kotlin 핵심 0.458~0.732 ms, 엔진 `effectDelete` 0.506~0.887 ms로 같습니다. 데우지 않은 측정(실행 1, 3, 4)의 엔진 값 0.966~3.316 ms는 위 1의 낮은 주파수 회차입니다(Kotlin 핵심 0.745~1.716 ms, 2400 MHz). PC는 Kotlin 0.58~0.62, Rust 0.42~0.43입니다.
+3. **`finishRun`의 풀기.** `runFinishPart`가 갖습니다(`outsideScriptEnd`의 풀기는 약 0). `GainsBytes`가 모든 답을 받았습니다(`gainsBytes`, 엔진 차례가 있는 보고 셋, 실행 1, 3, 4의 엔진 차례 모두 5/5). 풀기는 데운 측정(실행 3, 4)에서 0.123~0.215 ms, 데우지 않은 측정(실행 1, 3, 4)에서 0.258~0.703 ms(주파수를 따름)입니다.
 4. **엔진 save가 1라운드와 2라운드 사이에 바뀐 까닭.**
-   - 엔진의 `saveState`는 `capture-disk`(cpu0~5 묶음)에서 돕니다. 그 시간은 묶음 주파수를 따릅니다: 748~1152 MHz에서 5.2~8.6 ms, 1363 MHz에서 5.2~7.3 ms, 3532 MHz에서 2.0~3.0 ms. 두 라운드의 차이는 저장 때 묶음 주파수의 차이입니다(2라운드는 첫 회차들이 낮은 주파수였음).
-   - 기존 `save`는 두 핵심을 같은 스레드에서 재지 않습니다(위 2). Kotlin 핵심의 상태 쓰기는 `DiskRunner.Direct`라 재는 스레드, 곧 프라임 코어(4320 MHz)에서 4.5~5.6 ms입니다. 엔진은 운영처럼 `capture-disk`에서 돕니다.
-   - 운영처럼 두 핵심 모두 `capture-disk`(3532 MHz)에서 재면 Kotlin 핵심 5.3~9.8 ms, 엔진 2.4~3.5 ms입니다(`saveOnDiskThreadWarm` 중앙값 8.39~9.12 대 2.84~3.20). 중앙값으로 엔진 저장이 약 2.8배 빠릅니다.
+   - 엔진의 `saveState`는 `capture-disk`(cpu0~5 묶음)에서 돕니다. 그 JNI 시간은 묶음 주파수를 따릅니다(`save`, `saveOnDiskThread`, `saveOnDiskThreadWarm`의 엔진 회차, 주파수는 저장 뒤 그 스레드의 마지막 CPU의 값, ms):
+
+     | 주파수 | 실행 1 | 실행 3 | 실행 4 |
+     |---|---|---|---|
+     | 748.8 MHz | 8.46~8.63 (3회) | | |
+     | 960 MHz | 6.45~6.64 (2회) | | |
+     | 1152 MHz | 5.26~5.75 (3회) | 5.14~5.63 (8회) | 5.20~5.47 (5회) |
+     | 1363 MHz | 4.85~7.26 (5회) | 4.59~5.45 (9회) | 4.50~5.38 (5회) |
+     | 1785~2227 MHz | 3.24~4.67 (1997 MHz, 2회) | | 3.18~3.52 (1785 MHz, 3회), 3.37 (2227 MHz, 1회) |
+     | 2400 MHz | 3.03~7.55 (5회) | | |
+     | 3532 MHz | | 2.01~3.63 (13회) | 1.95~4.02 (16회) |
+
+   - 낮은 주파수일수록 대체로 느리지만 같은 주파수에서도 흩어집니다(실행 1의 2400 MHz 3.03~7.55). 주파수는 저장 뒤에 읽은 값이라 저장 중의 주파수와 다를 수 있습니다.
+   - 1라운드와 2라운드의 차이가 이 주파수 차이라는 것은 **추정**입니다. 두 라운드에는 주파수 기록이 없습니다.
+   - 기존 `save`는 두 핵심을 같은 스레드에서 재지 않습니다(위 2). Kotlin 핵심의 상태 쓰기는 `DiskRunner.Direct`라 재는 스레드, 곧 프라임 코어(4320 MHz)에서 4.53~5.62 ms(실행 1, 3, 4)입니다. 엔진은 운영처럼 `capture-disk`에서 돕니다.
+   - 운영처럼 두 핵심 모두 `capture-disk`에서 재면(`saveOnDiskThreadWarm`, 위 4의 저장 표), `capture-disk`가 cpu0~5(3532 MHz)일 때 Kotlin 핵심 6.02~9.79 ms, 엔진 2.37~3.51 ms입니다. Kotlin 핵심의 5.34~6.39 ms는 `capture-disk`가 프라임 코어(4320 MHz)로 간 회차(차례마다 마지막 회차)입니다. 중앙값은 Kotlin 핵심 8.39~9.12, 엔진 2.84~3.20으로, 엔진 저장이 약 2.8배 빠릅니다.
 
 ### 6. 고친 것
 
@@ -819,9 +852,9 @@
   - `saveOnDiskThread`(두 핵심의 파일 일을 운영처럼 `capture-disk`에서)와 `scriptWarm`, `saveOnDiskThreadWarm`(모든 모드를 같은 CPU 데우기 뒤에)을 더했습니다. 기존 필드는 이전 라운드와 견주려고 그대로입니다.
   - 운영 코드와 Rust는 측정 이음매 외에 바꾸지 않았습니다. 엔진을 빠르게 보이려고 조정한 것은 없습니다.
 - **같은 조건에서 엔진이 아직 느린 곳(다음 라운드 후보).** 같은 데우기 뒤의 중앙값 기준입니다.
-  - `finishRun`: 엔진 0.22~0.28 대 Kotlin 0.17~0.22. 차이 약 0.05 ms는 `runFinishPart`의 풀기(0.12~0.21 ms)입니다. `fastFinish`는 `GainsBytes` 외에 `schema`, `failure`, `accountId`, `hadRun`, `unreadable` 다섯 값을 따로 `parseToJsonElement`로 읽습니다. 이 중 어디에 시간이 드는지는 아직 나누지 않았습니다.
-  - `outsideScriptStart`: 엔진 3.49~4.19 대 Kotlin 3.52~3.92, Rust 3.41~3.83. 엔진만의 몫은 답 JNI와 풀기 0.14~0.24 ms이고, 나머지(`outside-log.json` 쓰기와 `fsync`, 기간 파일 지우기, 현재 계정 파일)는 두 길이 같습니다. 차이는 회차 흔들림과 같은 크기입니다.
-  - `startRun`(엔진 0.11~0.13 대 0.14~0.16)과 저장(위 5의 4)은 엔진이 빠릅니다.
+  - `finishRun`: 엔진 0.22~0.28 대 Kotlin 0.17~0.22. 차이 약 0.05 ms는 위 2의 엔진만 내는 측정 비용 상한(단계마다 대략 0.04 ms)과 같은 크기이므로, 엔진이 느리다고 보이지 못했습니다. 엔진 쪽 시간의 대부분은 `runFinishPart`의 풀기(0.123~0.215 ms)입니다. `fastFinish`는 `GainsBytes` 외에 `schema`, `failure`, `accountId`, `hadRun`, `unreadable` 다섯 값을 따로 `parseToJsonElement`로 읽습니다. 이 중 어디에 시간이 드는지는 아직 나누지 않았습니다.
+  - `outsideScriptStart`: 엔진 3.49~4.19 대 Kotlin 3.52~3.92, Rust 3.41~3.83. 엔진만의 몫은 답 JNI와 풀기 0.14~0.24 ms(측정 비용 포함)이고, 나머지(`outside-log.json` 쓰기와 `fsync`, 기간 파일 지우기, 현재 계정 파일)는 두 길이 같습니다. 차이는 회차 흔들림과 같은 크기입니다.
+  - `startRun`(엔진 0.11~0.13 대 0.14~0.16, 엔진만 내는 측정 비용을 안고도)과 저장(위 5의 4)은 엔진이 빠릅니다.
 
 ### 7. 쓰기와 스레드 (바꾸기 전과 뒤가 같음)
 
