@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -17,7 +18,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,9 +29,11 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.captureFeaturesAvailable
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.ui.CappedWidth
-import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.icon
+import io.github.fate_grand_automata.ui.prefs.InlineSubStepperRow
 import io.github.fate_grand_automata.ui.prefs.Preference
+import io.github.fate_grand_automata.ui.prefs.SwitchPreference
+import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.ui.settings.SettingsViewModel
 
 internal const val TOOLS_LIST_TAG = "tools-list"
@@ -68,8 +73,6 @@ internal fun ToolsContent(
         Column(
             modifier = Modifier.fillMaxSize(),
         ) {
-            Heading(stringResource(R.string.nav_tools))
-
             Card(
                 modifier = Modifier
                     .padding(16.dp),
@@ -113,6 +116,30 @@ internal fun ToolsContent(
                                 )
                             }
                         }
+                    }
+                    item {
+                        prefs.missionPopupClear.SwitchPreference(
+                            title = stringResource(R.string.p_mission_popup_clear),
+                            summary = stringResource(R.string.p_mission_popup_clear_summary),
+                            icon = icon(Icons.Default.TouchApp),
+                        )
+                    }
+                    item {
+                        val enabled by prefs.missionPopupClear.remember()
+                        var seconds by prefs.missionPopupClearSeconds.remember()
+                        val resources = LocalResources.current
+                        InlineSubStepperRow(
+                            title = stringResource(R.string.p_mission_popup_clear_seconds),
+                            value = seconds,
+                            onValueChange = { seconds = it },
+                            valueRange = 1..60,
+                            enabled = enabled,
+                            valueRepresentation = {
+                                resources.getString(R.string.p_mission_popup_clear_seconds_value, it)
+                            },
+                            modifier = Modifier.testTag("mission-popup-clear-seconds"),
+                            titleTestTag = "mission-popup-clear-seconds-title",
+                        )
                     }
                 }
             }

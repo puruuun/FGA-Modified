@@ -231,7 +231,7 @@ class DashboardAccountCardsUiTest {
             )
         }
 
-        val navOrder = DashboardSection.entries
+        val navOrder = DashboardSection.entries.filter { it != DashboardSection.PastEvents }
         val lefts = navOrder.map {
             compose.onNodeWithTag("dashboard-nav:${it.name}").fetchSemanticsNode().positionInRoot.x
         }

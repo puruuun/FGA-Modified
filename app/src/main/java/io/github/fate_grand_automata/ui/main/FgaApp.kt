@@ -34,6 +34,7 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.ui.FgaScreen
 import io.github.fate_grand_automata.ui.LocalNavigateBack
+import io.github.fate_grand_automata.ui.account.EventProgressScreen
 import io.github.fate_grand_automata.ui.account.EventWalkthroughScreen
 import io.github.fate_grand_automata.ui.battle_config_item.BattleConfigDestination
 import io.github.fate_grand_automata.ui.battle_config_item.BattleConfigScreen
@@ -261,7 +262,7 @@ private fun FgaNavDisplay(
             entry<Route.Tools>(metadata = tabTransitions) {
                 ToolsScreen(
                     vm = hiltViewModel(),
-                    openWalkthrough = { backStack.add(Route.EventWalkthrough) },
+                    openWalkthrough = { backStack.add(Route.EventProgress()) },
                     navigateToGainsTracker = { backStack.add(Route.GainsTracker) },
                     navigateToFriendManager = { backStack.add(Route.FriendManager()) },
                     navigateToSupportListFilter = { backStack.add(Route.SupportListFilter) },
@@ -279,6 +280,9 @@ private fun FgaNavDisplay(
             }
             entry<Route.EventWalkthrough> {
                 EventWalkthroughScreen(vm = hiltViewModel())
+            }
+            entry<Route.EventProgress> { key ->
+                EventProgressScreen(eventId = key.eventId, userId = key.userId)
             }
             entry<Route.SupportListFilter> {
                 io.github.fate_grand_automata.ui.more.SupportListFilterScreen(
@@ -319,6 +323,7 @@ private fun FgaNavDisplay(
                     openSettings = { backStack.add(Route.GainsTracker) },
                     openLogs = openLogs,
                     openFriends = { backStack.add(Route.FriendManager(key.userId)) },
+                    openEventProgress = { userId, eventId -> backStack.add(Route.EventProgress(eventId, userId)) },
                 )
             }
             entry<Route.FineTune> {

@@ -4,7 +4,9 @@ import io.github.fate_grand_automata.capture.DashboardTeapots
 import io.github.fate_grand_automata.capture.STORM_POD_ID
 import io.github.fate_grand_automata.capture.SUMMON_TICKET_ID
 
-internal enum class DashboardSection { Overview, Servants, Items, Formations, Collection, PresentBox }
+internal enum class DashboardSection { Overview, Servants, Items, Formations, Collection, PresentBox, PastEvents }
+
+internal val PAST_EVENT_SERVERS = setOf("KR", "JP")
 
 internal fun dashboardSections(data: DashboardData, server: String): List<DashboardSection> = buildList {
     add(DashboardSection.Overview)
@@ -19,6 +21,7 @@ internal fun dashboardSections(data: DashboardData, server: String): List<Dashbo
         add(DashboardSection.Collection)
     }
     if (data.presentBox != null || data.hasShopRecords) add(DashboardSection.PresentBox)
+    if (data.hasEventRecords && server in PAST_EVENT_SERVERS) add(DashboardSection.PastEvents)
 }
 
 internal fun resolveSection(selected: DashboardSection, available: List<DashboardSection>): DashboardSection =
