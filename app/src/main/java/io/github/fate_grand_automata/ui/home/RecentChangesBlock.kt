@@ -182,7 +182,14 @@ private fun ResourceChangeRow(row: DailyChange, names: GameNameMap) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.size(32.dp)) { id?.let { ResourceIcon(2, it, names) } }
+        val local = homeResourceIcon(row.key)
+        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+            if (local != null) {
+                HomeResourceIcon(local, row.key, name)
+            } else {
+                id?.let { ResourceIcon(2, it, names) }
+            }
+        }
         Text(
             name,
             Modifier.weight(1f),
@@ -208,9 +215,14 @@ private fun FruitChangeCell(row: DailyChange, names: GameNameMap, modifier: Modi
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        var iconShown by remember(id) { mutableStateOf(false) }
-        Box(Modifier.semantics { contentDescription = name }) {
-            id?.let { ResourceIcon(2, it, names) { shown -> iconShown = shown } }
+        val local = homeResourceIcon(row.key)
+        var iconShown by remember(id) { mutableStateOf(local != null) }
+        if (local != null) {
+            HomeResourceIcon(local, row.key, name)
+        } else {
+            Box(Modifier.semantics { contentDescription = name }) {
+                id?.let { ResourceIcon(2, it, names) { shown -> iconShown = shown } }
+            }
         }
         if (!iconShown) {
             Text(

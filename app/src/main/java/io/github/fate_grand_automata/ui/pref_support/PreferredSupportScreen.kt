@@ -458,38 +458,7 @@ internal fun PreferredSupport(
                     }
                 }
             }
-
-            item {
-                Card(
-                    modifier = Modifier
-                        .padding(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                ) {
-                    PreferredSupportHelp()
-                }
-            }
         }
-    }
-}
-
-@Composable
-private fun PreferredSupportHelp() {
-    Column(
-        modifier = Modifier
-            .padding(16.dp),
-    ) {
-        Text(
-            """
-                1. You can add more images using 'Support Image Maker' script by clicking the PLAY button on support or friend list screens.
-
-                2. For event CEs, it is better to use the in-game filters in FGO for CEs and MLB setting.
-            """.trimIndent(),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Light,
-        )
     }
 }
 
