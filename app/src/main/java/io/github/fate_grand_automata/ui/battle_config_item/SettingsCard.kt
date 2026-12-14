@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
@@ -25,6 +26,7 @@ import io.github.fate_grand_automata.prefs.core.BattleConfigCore
 import io.github.fate_grand_automata.scripts.enums.SpamEnum
 import io.github.fate_grand_automata.ui.prefs.remember
 
+internal const val SETTINGS_CARD_TAG = "settings-card"
 internal val SETTINGS_ONE_ROW_MIN_WIDTH = 600.dp
 private val EditorHorizontalPadding = 16.dp
 
@@ -33,7 +35,8 @@ internal fun SettingsCard(config: BattleConfigCore, navigate: (BattleConfigDesti
     Card(
         modifier = Modifier
             .padding(horizontal = EditorHorizontalPadding)
-            .padding(bottom = 16.dp),
+            .padding(bottom = 16.dp)
+            .testTag(SETTINGS_CARD_TAG),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,

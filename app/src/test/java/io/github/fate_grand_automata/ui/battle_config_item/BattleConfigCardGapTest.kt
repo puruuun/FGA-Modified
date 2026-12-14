@@ -34,14 +34,16 @@ class BattleConfigCardGapTest {
         compose.waitForIdle()
         val density = compose.density.density
         val commands = bounds(COMMANDS_CARD_TAG)
+        val settings = bounds(SETTINGS_CARD_TAG)
         val summary = bounds(SUMMARY_CARD_TAG)
         val support = bounds(SUPPORT_CARD_TAG)
-        val found = "commands=$commands summary=$summary support=$support"
-        assertEquals(found, 16f, (summary.top - commands.bottom) / density, 0.5f)
+        val found = "commands=$commands settings=$settings summary=$summary support=$support"
+        assertEquals(found, 16f, (settings.top - commands.bottom) / density, 0.5f)
+        assertEquals(found, 16f, (summary.top - settings.bottom) / density, 0.5f)
         assertEquals(found, 16f, (support.top - summary.bottom) / density, 0.5f)
     }
 
-    @Test fun theSummaryCardIsSixteenDpFromTheCardsAroundIt() = assertSixteenDpGaps(paneMode = false)
+    @Test fun theEditorCardsAreSixteenDpApart() = assertSixteenDpGaps(paneMode = false)
 
-    @Test fun theSummaryCardIsSixteenDpFromTheCardsAroundItInThePane() = assertSixteenDpGaps(paneMode = true)
+    @Test fun theEditorCardsAreSixteenDpApartInThePane() = assertSixteenDpGaps(paneMode = true)
 }
