@@ -98,7 +98,7 @@ Some phones restrict wireless debugging. Shizuku then doesn't start, or it start
 
 If the switch doesn't turn on, the message under it says why:
 
-- **Shizuku is not running. Start it in the Shizuku app first.** Start Shizuku as in step 2.
+- **Shizuku service is not running. Start it in the Shizuku app first.** Start Shizuku as in step 2.
 - **Shizuku permission was denied** Allow FGA(mod) in the Shizuku app, then turn the switch on again.
 
 ## After restarting your phone
