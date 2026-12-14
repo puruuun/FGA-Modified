@@ -297,6 +297,7 @@ sealed class MainScreenDestinations {
 internal const val HOME_LIST_TAG = "home-list"
 internal const val HOME_BUTTONS_TAG = "home-buttons"
 internal const val HOME_TITLE_TAG = "home-title"
+internal const val HOME_ACCOUNTS_TAG = "home-accounts"
 
 @Composable
 internal fun MainScreenContent(
@@ -334,8 +335,10 @@ internal fun MainScreenContent(
 
                 if (capture.profiles.isNotEmpty()) {
                     item {
-                        CaptureProfileRow(capture.profiles, capture.now) {
-                            navigate(MainScreenDestinations.AccountDashboard(it))
+                        Box(Modifier.testTag(HOME_ACCOUNTS_TAG)) {
+                            CaptureProfileRow(capture.profiles, capture.now) {
+                                navigate(MainScreenDestinations.AccountDashboard(it))
+                            }
                         }
                     }
                 }

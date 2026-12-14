@@ -18,7 +18,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefMaker
@@ -151,7 +150,7 @@ class MainNavigationTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             FGATheme {
-                val backStack = rememberNavBackStack(Route.Home)
+                val backStack = rememberMainBackStack(Route.Home)
                 MainTabLayout(
                     TopLevelDestination.of(backStack.lastOrNull() as? Route),
                     false,

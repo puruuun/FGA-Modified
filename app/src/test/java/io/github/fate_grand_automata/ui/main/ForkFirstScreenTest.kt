@@ -123,12 +123,13 @@ class ForkFirstScreenTest {
 
     @Test fun theAccountRowIsHiddenWithoutAnAccount() {
         home()
+        compose.onNodeWithTag(HOME_ACCOUNTS_TAG).assertDoesNotExist()
         compose.onNodeWithText("마스터 1").assertDoesNotExist()
-        compose.onNodeWithText("KR").assertDoesNotExist()
     }
 
     @Test fun theAccountRowFollowsTheHeaderAndOpensTheDashboard() {
         home(CaptureMainState(profiles = mainProfiles(2)))
+        compose.onNodeWithTag(HOME_ACCOUNTS_TAG).assertIsDisplayed()
         compose.onNodeWithText("마스터 1").assertIsDisplayed().performClick()
         assertEquals(MainScreenDestinations.AccountDashboard("sample-1"), destination)
         assertTrue(
@@ -228,7 +229,9 @@ class ForkFirstScreenTest {
             recentChanges = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("recent-changes")) },
         )
         val account = compose.onNodeWithText("마스터 1").fetchSemanticsNode().boundsInRoot
-        val order = "account=$account events=${bounds("events")} runs=${bounds("recent-runs")} changes=${bounds("recent-changes")}"
+        val order = "account=$account events=${bounds(
+            "events",
+        )} runs=${bounds("recent-runs")} changes=${bounds("recent-changes")}"
         assertTrue(order, account.bottom <= bounds("events").top)
         assertTrue(order, bounds("events").bottom <= bounds("recent-runs").top)
         assertTrue(order, bounds("recent-runs").bottom <= bounds("recent-changes").top)

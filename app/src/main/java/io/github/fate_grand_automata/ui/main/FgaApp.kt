@@ -63,7 +63,7 @@ import io.github.fate_grand_automata.widget.WidgetStartNavigationEffect
 @Composable
 fun FgaApp(vm: MainScreenViewModel, supportVm: SupportViewModel) {
     val context = LocalContext.current
-    val backStack = rememberNavBackStack(
+    val backStack = rememberMainBackStack(
         if (vm.prefs.isOnboardingRequired()) {
             Route.Onboarding
         } else {
@@ -119,6 +119,9 @@ fun FgaApp(vm: MainScreenViewModel, supportVm: SupportViewModel) {
         }
     }
 }
+
+@Composable
+internal fun rememberMainBackStack(start: Route) = rememberNavBackStack(start)
 
 internal fun selectTab(backStack: MutableList<NavKey>, tab: TopLevelDestination) {
     backStack.subList(1, backStack.size).clear()
@@ -372,7 +375,6 @@ private fun FgaNavDisplay(
     )
 }
 
-/** Widget requests must navigate even when MainScreen is not composed. */
 @Composable
 internal fun WidgetNavigationEffects(
     requests: WidgetLaunchRequests,
@@ -389,7 +391,6 @@ internal fun WidgetNavigationEffects(
     WidgetStartNavigationEffect(requests, onboardingRequired, serviceStarted, showMain)
     WidgetCaptureNavigationEffect(requests, onboardingRequired, showMain)
 
-    // Account widget tap: open that account's dashboard once, on top of the home screen.
     val widgetAccount = requests.accountPending
     LaunchedEffect(widgetAccount) {
         val id = requests.takeAccount() ?: return@LaunchedEffect
@@ -406,8 +407,6 @@ private val tabTransitions =
     NavDisplay.transitionSpec { fadeIn() togetherWith fadeOut() } +
         NavDisplay.popTransitionSpec { fadeIn() togetherWith fadeOut() } +
         NavDisplay.predictivePopTransitionSpec { fadeIn() togetherWith fadeOut() }
-
-/** Material emphasized-decelerate: short X movement with matching opacity in both directions. */
 
 private fun sharedAxisX(distance: Int): androidx.compose.animation.ContentTransform {
     val easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
