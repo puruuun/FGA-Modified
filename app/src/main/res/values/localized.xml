@@ -1865,6 +1865,12 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="walkthrough_check_condition">Check the unlock condition</string>
     <string name="walkthrough_scripted_battle">Endurance or condition-ended battle: you need fewer runs by the number of enemies you defeat</string>
     <string name="walkthrough_now">Now</string>
+    <string name="walkthrough_title">Walkthrough</string>
+    <string name="walkthrough_missions_title">Missions</string>
+    <string name="walkthrough_missions_count">%1$d / %2$d done</string>
+    <string name="walkthrough_tab_missions">Missions %1$d/%2$d</string>
+    <string name="walkthrough_badge_progress">Progress %1$d/%2$d</string>
+    <string name="walkthrough_badge_manual">Check manually</string>
     <string name="walkthrough_step_passed">Done</string>
     <string name="event_progress_pick">Choose an event</string>
     <string name="event_progress_failed">Event information could not be loaded.</string>

@@ -1649,6 +1649,12 @@ Shizukuアプリでサービスを開始してください。
     <string name="walkthrough_check_condition">解放条件を確認</string>
     <string name="walkthrough_scripted_battle">耐久戦・条件終了戦闘: 倒した数だけ周回を減らせます</string>
     <string name="walkthrough_now">いま</string>
+    <string name="walkthrough_title">ウォークスルー</string>
+    <string name="walkthrough_missions_title">ミッション</string>
+    <string name="walkthrough_missions_count">%1$d / %2$d 達成</string>
+    <string name="walkthrough_tab_missions">ミッション %1$d/%2$d</string>
+    <string name="walkthrough_badge_progress">進行 %1$d/%2$d</string>
+    <string name="walkthrough_badge_manual">要確認</string>
     <string name="walkthrough_step_passed">済み</string>
     <string name="event_progress_pick">イベントを選択</string>
     <string name="event_progress_failed">イベント情報を取得できませんでした。</string>

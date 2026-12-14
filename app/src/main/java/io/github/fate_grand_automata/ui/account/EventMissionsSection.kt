@@ -11,6 +11,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material3.Icon
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -379,11 +390,19 @@ private fun EventBlock(
         wt?.issue?.let { Notice(issueText(it), "event-mission-walkthrough-issue:${event.eventId}") }
         val missionColumn = @Composable { m: Modifier ->
             Column(m.testTag("walkthrough-missions-column"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                MissionColumn(event.eventId, plan, names)
+                MissionCard(event.eventId, plan, names)
             }
         }
-        val mainColumn = @Composable { m: Modifier ->
+        val mainColumn = @Composable { m: Modifier, header: Boolean ->
             Column(m.testTag("walkthrough-main-column"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (header) {
+                    SectionHeader(
+                        Icons.Filled.Route,
+                        stringResource(R.string.walkthrough_title),
+                        null,
+                        "walkthrough-main-title",
+                    )
+                }
                 MainColumn(event.eventId, plan, wt, view)
             }
         }
@@ -394,11 +413,101 @@ private fun EventBlock(
             ) {
                 val scroll = if (separate) Modifier.fillMaxHeight().verticalScroll(rememberScrollState()) else Modifier
                 missionColumn(Modifier.weight(0.4f).then(scroll))
-                mainColumn(Modifier.weight(0.6f).then(scroll))
+                mainColumn(Modifier.weight(0.6f).then(scroll), true)
             }
         } else {
-            mainColumn(Modifier.fillMaxWidth())
-            missionColumn(Modifier.fillMaxWidth())
+            var tab by rememberSaveable("walkthrough-tab:${event.eventId}") { mutableStateOf(0) }
+            PrimaryTabRow(selectedTabIndex = tab, Modifier.testTag("walkthrough-tabs")) {
+                Tab(
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
+                    modifier = Modifier.testTag("walkthrough-tab:walkthrough"),
+                    text = { Text(stringResource(R.string.walkthrough_title), maxLines = 1) },
+                )
+                Tab(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
+                    modifier = Modifier.testTag("walkthrough-tab:missions"),
+                    text = {
+                        Text(
+                            stringResource(R.string.walkthrough_tab_missions, plan.doneCount, plan.totalCount),
+                            maxLines = 1,
+                        )
+                    },
+                )
+            }
+            if (tab == 0) mainColumn(Modifier.fillMaxWidth(), false) else missionColumn(Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(icon: ImageVector, title: String, count: String?, tag: String) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(
+            title,
+            Modifier.testTag(tag),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        if (count != null) {
+            Text(
+                count,
+                Modifier.testTag("$tag-count"),
+                style = MaterialTheme.typography.bodySmall.tnum(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MissionBadge(text: String, container: Color, content: Color, tag: String) {
+    Text(
+        text,
+        Modifier.testTag(tag).background(container, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.labelSmall.tnum(),
+        color = content,
+        maxLines = 1,
+    )
+}
+
+@Composable
+private fun ManualBadge(id: Int) {
+    MissionBadge(
+        stringResource(R.string.walkthrough_badge_manual),
+        MaterialTheme.colorScheme.tertiaryContainer,
+        MaterialTheme.colorScheme.onTertiaryContainer,
+        "walkthrough-mission-manual-badge:$id",
+    )
+}
+
+@Composable
+private fun MissionItem(tag: String, name: String, subtitle: String?, badge: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().testTag(tag)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            badge()
+        }
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall.tnum(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -436,135 +545,118 @@ private fun partyWho(note: PartyNote, names: GameNameMap): String = note.ids.sor
 }.joinToString(" / ")
 
 @Composable
-private fun MissionColumn(eventId: Int, plan: EventRoutePlan, names: GameNameMap) {
+private fun MissionCard(eventId: Int, plan: EventRoutePlan, names: GameNameMap) {
     val inProgress = plan.routed.filter { it.partyNote == null }
     val party = plan.routed.filter { it.partyNote != null }
-    Text(
-        stringResource(R.string.event_missions_in_progress),
-        Modifier.testTag("walkthrough-missions-title"),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-    )
-    if (inProgress.isEmpty()) {
-        Text(
-            stringResource(R.string.walkthrough_missions_none),
-            Modifier.testTag("walkthrough-missions-empty:$eventId"),
-            style = MaterialTheme.typography.bodyMedium,
+    Column(
+        Modifier.fillMaxWidth().testTag("walkthrough-mission-card")
+            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SectionHeader(
+            Icons.Filled.Checklist,
+            stringResource(R.string.walkthrough_missions_title),
+            stringResource(R.string.walkthrough_missions_count, plan.doneCount, plan.totalCount),
+            "walkthrough-missions-title",
         )
-    }
-    inProgress.forEach { m ->
-        val left = plan.remaining[m.id] ?: m.route.target
-        Row(
-            Modifier.fillMaxWidth().testTag("walkthrough-mission:${m.id}"),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        if (inProgress.isEmpty()) {
             Text(
-                "${(m.route.target - left).coerceAtLeast(0)} / ${m.route.target}",
-                Modifier.testTag("walkthrough-mission-progress:${m.id}"),
-                style = MaterialTheme.typography.bodyMedium.tnum(),
+                stringResource(R.string.walkthrough_missions_none),
+                Modifier.testTag("walkthrough-missions-empty:$eventId"),
+                style = MaterialTheme.typography.bodyMedium,
             )
         }
-    }
-    plan.solverError?.let {
-        Notice(stringResource(R.string.event_missions_solver_error, it), "event-mission-solver-error:$eventId")
-    }
-    if (party.isNotEmpty() || plan.manual.isNotEmpty()) {
-        Text(
-            stringResource(R.string.event_missions_manual),
-            Modifier.testTag("event-mission-check-title:$eventId"),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        party.forEach { m ->
+        inProgress.forEach { m ->
             val left = plan.remaining[m.id] ?: m.route.target
-            Column(
-                Modifier.fillMaxWidth().testTag("event-mission-party:${m.id}").semantics(mergeDescendants = true) {
-                },
-            ) {
-                Text(m.name, style = MaterialTheme.typography.bodyMedium)
-                Text(
+            MissionItem("walkthrough-mission:${m.id}", m.name, null) {
+                MissionBadge(
                     stringResource(
-                        R.string.event_missions_party_line,
-                        partyWho(m.partyNote!!, names),
-                        (
-                            m.route.target -
-                                left
-                            ).coerceAtLeast(0),
+                        R.string.walkthrough_badge_progress,
+                        (m.route.target - left).coerceAtLeast(0),
                         m.route.target,
                     ),
-                    style = MaterialTheme.typography.bodySmall.tnum(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    MaterialTheme.colorScheme.secondaryContainer,
+                    MaterialTheme.colorScheme.onSecondaryContainer,
+                    "walkthrough-mission-progress:${m.id}",
                 )
             }
+        }
+        plan.solverError?.let {
+            Notice(stringResource(R.string.event_missions_solver_error, it), "event-mission-solver-error:$eventId")
+        }
+        party.forEach { m ->
+            val left = plan.remaining[m.id] ?: m.route.target
+            MissionItem(
+                "event-mission-party:${m.id}",
+                m.name,
+                stringResource(
+                    R.string.event_missions_party_line,
+                    partyWho(m.partyNote!!, names),
+                    (m.route.target - left).coerceAtLeast(0),
+                    m.route.target,
+                ),
+            ) { ManualBadge(m.id) }
         }
         plan.manual.forEach {
             val left = plan.remaining[it.mission.id] ?: it.mission.route.target
-            Column(
-                Modifier.fillMaxWidth().testTag(
-                    "event-mission-manual:${it.mission.id}",
-                ).semantics(mergeDescendants = true) {
-                },
+            MissionItem(
+                "event-mission-manual:${it.mission.id}",
+                it.mission.name,
+                "${stringResource(
+                    R.string.event_missions_remaining,
+                    left,
+                    it.mission.route.target,
+                )} · ${manualReasonText(it.reason)}",
+            ) { ManualBadge(it.mission.id) }
+        }
+        if (plan.done.isNotEmpty()) {
+            Collapsible(
+                "event-mission-cleared-list:$eventId",
+                stringResource(R.string.event_missions_cleared),
+                plan.done.size,
             ) {
-                Text(it.mission.name, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    "${stringResource(
-                        R.string.event_missions_remaining,
-                        left,
-                        it.mission.route.target,
-                    )} · ${manualReasonText(it.reason)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-    if (plan.done.isNotEmpty()) {
-        Collapsible(
-            "event-mission-cleared-list:$eventId",
-            stringResource(R.string.event_missions_cleared),
-            plan.done.size,
-        ) {
-            plan.done.forEach { m ->
-                Text(
-                    m.name,
-                    Modifier.fillMaxWidth().testTag("event-mission-cleared:${m.id}"),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
-    }
-    if (plan.waiting.isNotEmpty()) {
-        Collapsible(
-            "event-mission-waiting-list:$eventId",
-            stringResource(R.string.event_missions_waiting),
-            plan.waiting.size,
-        ) {
-            plan.waiting.forEach { w ->
-                val reasons = w.reasons.map { waitReasonText(it) }.joinToString(" · ")
-                Column(
-                    Modifier.fillMaxWidth().testTag(
-                        "event-mission-waiting:${w.mission.id}",
-                    ).semantics(mergeDescendants = true) {
-                    },
-                ) {
-                    Text(w.mission.name, style = MaterialTheme.typography.bodyMedium)
+                plan.done.forEach { m ->
                     Text(
-                        reasons,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        m.name,
+                        Modifier.fillMaxWidth().testTag("event-mission-cleared:${m.id}"),
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
         }
-    }
-    if (plan.randomCount > 0) {
-        Text(
-            stringResource(R.string.event_missions_random, plan.randomCount),
-            Modifier.testTag("event-mission-random:$eventId"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (plan.waiting.isNotEmpty()) {
+            Collapsible(
+                "event-mission-waiting-list:$eventId",
+                stringResource(R.string.event_missions_waiting),
+                plan.waiting.size,
+            ) {
+                plan.waiting.forEach { w ->
+                    val reasons = w.reasons.map { waitReasonText(it) }.joinToString(" · ")
+                    Column(
+                        Modifier.fillMaxWidth().testTag(
+                            "event-mission-waiting:${w.mission.id}",
+                        ).semantics(mergeDescendants = true) {
+                        },
+                    ) {
+                        Text(w.mission.name, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            reasons,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+        if (plan.randomCount > 0) {
+            Text(
+                stringResource(R.string.event_missions_random, plan.randomCount),
+                Modifier.testTag("event-mission-random:$eventId"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -585,7 +677,6 @@ private fun MainColumn(eventId: Int, plan: EventRoutePlan, wt: EventWalkthrough?
         }
         Column(
             Modifier.fillMaxWidth().testTag("walkthrough-chart:$eventId"),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             chart.forEachIndexed { i, step ->
                 val st = status.getOrNull(i)
@@ -605,6 +696,7 @@ private fun MainColumn(eventId: Int, plan: EventRoutePlan, wt: EventWalkthrough?
                             Modifier
                         },
                     ).testTag("walkthrough-step:$i"),
+                    last = i == chart.lastIndex,
                 )
             }
         }
@@ -733,42 +825,77 @@ private fun StepRow(
     unverified: Set<Int>,
     names: Map<Int, String>,
     modifier: Modifier,
+    last: Boolean = true,
 ) {
     val passedText = stringResource(R.string.walkthrough_step_passed)
     val dim = status == StepStatus.Passed
-    Row(
-        modifier.fillMaxWidth().alpha(if (dim) 0.5f else 1f)
-            .then(
-                if (status ==
-                    StepStatus.Now
-                ) {
-                    Modifier.background(
-                        MaterialTheme.colorScheme.secondaryContainer,
-                        MaterialTheme.shapes.small,
-                    ).padding(6.dp)
-                } else {
-                    Modifier
-                },
+    val now = status == StepStatus.Now
+    val scheme = MaterialTheme.colorScheme
+    val body = @Composable {
+        if (now) {
+            Text(
+                stringResource(R.string.walkthrough_now),
+                Modifier.testTag("walkthrough-now:$key"),
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.primary,
             )
+        }
+        StepBody(key, step, unverified, names)
+    }
+    if (number == null) {
+        Row(
+            modifier.fillMaxWidth().alpha(if (dim) 0.5f else 1f)
+                .then(
+                    if (now) {
+                        Modifier.background(scheme.primaryContainer, RoundedCornerShape(10.dp)).padding(6.dp)
+                    } else {
+                        Modifier
+                    },
+                )
+                .semantics { if (dim) stateDescription = passedText },
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { body() }
+        }
+        return
+    }
+    Row(
+        modifier.fillMaxWidth().height(IntrinsicSize.Min).alpha(if (dim) 0.5f else 1f)
             .semantics { if (dim) stateDescription = passedText },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (number != null) {
+        Column(Modifier.width(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.size(28.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+                Modifier.size(20.dp).testTag("walkthrough-dot:$key")
+                    .background(
+                        if (now) scheme.primary else scheme.surfaceContainerHigh,
+                        CircleShape,
+                    ),
                 contentAlignment = Alignment.Center,
-            ) { Text(number.toString(), style = MaterialTheme.typography.labelMedium.tnum()) }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (status == StepStatus.Now) {
+            ) {
                 Text(
-                    stringResource(R.string.walkthrough_now),
-                    Modifier.testTag("walkthrough-now:$key"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    if (dim) "\u2713" else number.toString(),
+                    style = MaterialTheme.typography.labelSmall.tnum(),
+                    color = if (now) scheme.onPrimary else scheme.onSurface,
                 )
             }
-            StepBody(key, step, unverified, names)
+            if (!last) {
+                Box(Modifier.width(2.dp).weight(1f).background(scheme.outlineVariant))
+            }
+        }
+        Column(
+            Modifier.weight(1f).padding(bottom = if (last) 0.dp else 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().then(
+                    if (now) {
+                        Modifier.background(scheme.primaryContainer, RoundedCornerShape(10.dp)).padding(8.dp)
+                    } else {
+                        Modifier
+                    },
+                ),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) { body() }
         }
     }
 }
