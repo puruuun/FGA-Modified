@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -24,7 +23,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 
@@ -109,107 +107,6 @@ internal class EngineIndexed(val summary: AccountSummary, val gameName: String?)
 internal enum class FinishPart(val code: Int) { Finished(0), Gains(1) }
 
 private val ABSENT: JsonElement = JsonPrimitive("absent")
-
-internal object ReplySpans {
-    private const val QUOTE = '"'.code.toByte()
-    private const val BACKSLASH = '\\'.code.toByte()
-    private const val OPEN = '{'.code.toByte()
-    private const val CLOSE = '}'.code.toByte()
-    private const val OPEN_ARRAY = '['.code.toByte()
-    private const val CLOSE_ARRAY = ']'.code.toByte()
-    private const val COMMA = ','.code.toByte()
-    private const val COLON = ':'.code.toByte()
-
-    private fun space(b: Byte) =
-        b == ' '.code.toByte() || b == '\t'.code.toByte() || b == '\n'.code.toByte() || b == '\r'.code.toByte()
-
-    private fun skipSpace(reply: ByteArray, from: Int): Int {
-        var at = from
-        while (at < reply.size && space(reply[at])) at++
-        return at
-    }
-
-    private fun stringEnd(reply: ByteArray, from: Int): Int {
-        var at = from + 1
-        while (at < reply.size) {
-            when (reply[at]) {
-                BACKSLASH -> at += 2
-                QUOTE -> return at + 1
-                else -> at++
-            }
-        }
-        return -1
-    }
-
-    private fun valueEnd(reply: ByteArray, from: Int): Int {
-        if (from >= reply.size) return -1
-        return when (reply[from]) {
-            QUOTE -> stringEnd(reply, from)
-
-            OPEN, OPEN_ARRAY -> {
-                var depth = 0
-                var at = from
-                while (at < reply.size) {
-                    when (reply[at]) {
-                        QUOTE -> {
-                            at = stringEnd(reply, at)
-                            if (at < 0) return -1
-                            continue
-                        }
-
-                        OPEN, OPEN_ARRAY -> depth++
-
-                        CLOSE, CLOSE_ARRAY -> {
-                            depth--
-                            if (depth == 0) return at + 1
-                        }
-                    }
-                    at++
-                }
-                -1
-            }
-
-            COMMA, COLON, CLOSE, CLOSE_ARRAY -> -1
-
-            else -> {
-                var at = from
-                while (at < reply.size && !space(reply[at]) && reply[at] != COMMA && reply[at] != CLOSE &&
-                    reply[at] != CLOSE_ARRAY
-                ) {
-                    at++
-                }
-                at
-            }
-        }
-    }
-
-    fun of(reply: ByteArray): Map<String, IntRange>? {
-        if (reply.isEmpty() || reply[0] != OPEN) return null
-        val spans = HashMap<String, IntRange>()
-        var at = skipSpace(reply, 1)
-        if (at < reply.size && reply[at] == CLOSE) return if (skipSpace(reply, at + 1) == reply.size) spans else null
-        while (true) {
-            if (at >= reply.size || reply[at] != QUOTE) return null
-            val keyEnd = stringEnd(reply, at)
-            if (keyEnd < 0) return null
-            if ((at + 1 until keyEnd - 1).any { reply[it] == BACKSLASH || reply[it] < 0x20 }) return null
-            val key = String(reply, at + 1, keyEnd - at - 2, Charsets.UTF_8)
-            at = skipSpace(reply, keyEnd)
-            if (at >= reply.size || reply[at] != COLON) return null
-            val start = skipSpace(reply, at + 1)
-            val end = valueEnd(reply, start)
-            if (end < 0) return null
-            spans[key] = start until end
-            at = skipSpace(reply, end)
-            if (at >= reply.size) return null
-            when (reply[at]) {
-                COMMA -> at = skipSpace(reply, at + 1)
-                CLOSE -> return if (skipSpace(reply, at + 1) == reply.size) spans else null
-                else -> return null
-            }
-        }
-    }
-}
 
 @Serializable
 private class EntryWire(
@@ -622,7 +519,10 @@ internal class CaptureEngine(
     }
 
     private fun finishOf(reply: ByteArray, part: FinishPart): EngineFinished {
-        fastFinish(reply, part)?.let { return it }
+        FinishBytes(reply, part).read()?.let {
+            timer?.read("finishBytes")
+            return it
+        }
         val root = decode(reply)
         if (root.containsKey("needsDisk")) return ASKED
         timer?.read("finishTree")
@@ -634,46 +534,6 @@ internal class CaptureEngine(
             gains(root["gains"]),
             long(root, "unreadable").toInt(),
         )
-    }
-
-    private fun fastFinish(reply: ByteArray, part: FinishPart): EngineFinished? {
-        FinishBytes(reply, part).read()?.let {
-            timer?.read("finishBytes")
-            return it
-        }
-        val spans = ReplySpans.of(reply) ?: return null
-        return try {
-            fun element(key: String): JsonElement? = spans[key]?.let {
-                json.parseToJsonElement(
-                    String(
-                        reply,
-                        it.first,
-                        it.last - it.first + 1,
-                        Charsets.UTF_8,
-                    ),
-                )
-            }
-            if (!schemaOf(element("schema") ?: return null)) return null
-            if ("needsDisk" in spans) return ASKED
-            val failure = text(element("failure"), "failure")
-            val accountId = text(element("accountId"), "accountId")
-            val hadRun = bool(element("hadRun"), "hadRun")
-            val name = if (part == FinishPart.Finished) "finished" else "gains"
-            val gains = spans[name]?.let { span ->
-                GainsBytes(reply, span.first, span.last + 1).read()?.also { timer?.read("gainsBytes") }
-                    ?: ByteArrayInputStream(reply, span.first, span.last - span.first + 1).use {
-                        @OptIn(ExperimentalSerializationApi::class)
-                        json.decodeFromStream(RunGains.serializer().nullable, it)
-                    }.also { timer?.read("gainsStream") }
-            }
-            val unreadable = long(element("unreadable"), "unreadable").toInt()
-            when (part) {
-                FinishPart.Finished -> EngineFinished(failure, accountId, hadRun, gains, null, unreadable)
-                FinishPart.Gains -> EngineFinished(failure, accountId, hadRun, null, gains, unreadable)
-            }
-        } catch (_: Exception) {
-            null
-        }
     }
 
     private fun fastOutcome(reply: ByteArray): EngineOutcome? {

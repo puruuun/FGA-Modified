@@ -79,6 +79,26 @@ class CaptureEngineFastReplyTest {
         }
     }
 
+    @Test fun aReplyOffTheEngineLayoutReadsOnTheFastPathAsTheFullDecoderReadsIt() {
+        val head = "{\"schema\":1,\"failure\":null,\"accountId\":\"1\",\"hadRun\":true,"
+        val replies = listOf(
+            "{\"schema\":1,\"needsDisk\":[}",
+            "{\"schema\":1,\"needsDisk\":\"state\",\"id\":BROKEN}",
+            "$head\"gains\":{},\"unreadable\":0,\"extra\":[}",
+            "{\"schema\":1,\"failure\":[},\"failure\":null,\"accountId\":\"1\",\"hadRun\":true,\"gains\":{},\"unreadable\":0}",
+            "$head\"finished\":{},\"gains\":\"BROKEN\",\"unreadable\":0}",
+            "$head\"gains\":{},\"finished\":\"BROKEN\",\"unreadable\":0}",
+            "$head\"finished\":{},\"gains\":{\"qp\":[}},\"unreadable\":0}",
+        )
+        for (text in replies) {
+            val reply = text.toByteArray()
+            for (part in FinishPart.entries) {
+                val exact = finishOn(true, part, reply)
+                assertEquals(exact, finishOn(false, part, reply), "$text $part")
+            }
+        }
+    }
+
     @Test fun theFastPathLeavesThePartTheCallerDoesNotUseEmpty() {
         val (_, engine) = engine(false)
         assertNull(engine.runFinish(view, 3, FinishPart.Finished).gains)

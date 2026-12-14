@@ -339,14 +339,6 @@ internal abstract class GainsReader(reply: ByteArray, from: Int, to: Int) : Cano
     }
 }
 
-internal class GainsBytes(reply: ByteArray, from: Int, to: Int) : GainsReader(reply, from, to) {
-    fun read(): RunGains? = try {
-        gains().also { done() }
-    } catch (_: Exception) {
-        null
-    }
-}
-
 internal class FinishBytes(reply: ByteArray, private val part: FinishPart) : GainsReader(reply, 0, reply.size) {
     fun read(): EngineFinished? = try {
         take(HEAD)
