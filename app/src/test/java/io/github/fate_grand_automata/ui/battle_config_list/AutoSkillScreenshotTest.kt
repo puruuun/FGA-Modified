@@ -73,7 +73,7 @@ class AutoSkillScreenshotTest {
                         onDelete = {},
                         navigate = {},
                         paneMode = true,
-                        paneSubtitle = "Last run 12/14/26, 9:00 AM · 8 runs completed · 2 of the last 100",
+                        paneSubtitle = "Last run 12/14/26, 9:00 AM · 2 of the last 100",
                     )
                 },
             )
@@ -90,4 +90,23 @@ class AutoSkillScreenshotTest {
 
     @Test
     fun tablet1020Dark() = shot(1020, 700, dark = true)
+
+    private fun editorShot(dark: Boolean) = composeRule.shoot("auto_skill_screen", "editor", 360, 1500, dark = dark) {
+        BattleConfigContent(
+            config = configs.first(),
+            maxSkillText = "",
+            onExport = {},
+            onCopy = {},
+            onDelete = {},
+            navigate = {},
+            paneMode = true,
+            paneSubtitle = "Last run 12/14/26, 9:00 AM · 2 of the last 100",
+        )
+    }
+
+    @Test
+    fun editorPhone() = editorShot(dark = false)
+
+    @Test
+    fun editorPhoneDark() = editorShot(dark = true)
 }
