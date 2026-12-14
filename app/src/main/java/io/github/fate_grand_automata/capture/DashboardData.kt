@@ -237,6 +237,7 @@ data class DashboardData(
     val progressInput: DashboardProgressInput? = null,
     val hasQuestRecords: Boolean = false,
     val hasShopRecords: Boolean = false,
+    val hasEventRecords: Boolean = false,
     val hasEventMissions: Boolean = false,
 ) {
     val servantClasses = servants.orEmpty().mapNotNull { it.atlas?.className }.distinct().sorted()
@@ -348,6 +349,7 @@ internal fun dashboardData(
         progressInput = projectProgressInput(state.snapshotTime, rows("userEventMission"), rows("userEventPoint")),
         hasQuestRecords = "userQuest" in state.rawTables,
         hasShopRecords = "userShop" in state.rawTables,
+        hasEventRecords = "userEvent" in state.rawTables,
         hasEventMissions = "userEventMission" in state.rawTables,
     )
 }

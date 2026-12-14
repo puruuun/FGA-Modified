@@ -12,6 +12,7 @@ import io.github.fate_grand_automata.capture.DashboardProgress
 import io.github.fate_grand_automata.capture.DashboardProgressLoader
 import io.github.fate_grand_automata.capture.DashboardProjectionCache
 import io.github.fate_grand_automata.capture.DashboardStateTables
+import io.github.fate_grand_automata.capture.EventInfoLoaders
 import io.github.fate_grand_automata.capture.EventInfoStore
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.GameNames
@@ -22,6 +23,7 @@ import io.github.fate_grand_automata.capture.RecordsLoader
 import io.github.fate_grand_automata.capture.ShopRecords
 import io.github.fate_grand_automata.capture.ShopRecordsState
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
+import io.github.fate_grand_automata.capture.eventInfoRawTables
 import io.github.fate_grand_automata.capture.readUserQuest
 import io.github.fate_grand_automata.capture.readUserShop
 import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
@@ -195,5 +197,17 @@ class AccountDashboardViewModel @Inject constructor(
 
     internal fun retryShopNames() {
         shopRetries.value++
+    }
+
+    private val pastSources = mutableMapOf<String, PastEventsSource>()
+
+    internal fun pastEvents(userId: String): PastEventsSource = pastSources.getOrPut(userId) {
+        pastEventsSource(
+            loader = EventInfoLoaders.shared(appContext.cacheDir),
+            keys = recordKeys(userId),
+            readRaw = {
+                withContext(Dispatchers.IO) { CaptureTracker.loadState(userId)?.let(::eventInfoRawTables) }
+            },
+        )
     }
 }

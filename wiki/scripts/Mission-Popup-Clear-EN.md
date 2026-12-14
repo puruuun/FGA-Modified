@@ -4,7 +4,7 @@ When too many mission-completion popups stack up at the top center of the screen
 
 ## How to configure
 
-Configure this under **Options → Battle**. It is a global setting and applies to all battle configs.
+Configure this at the bottom of the **Tools** tab (it used to be under Options → Battle). It is a global setting and applies to all battle configs.
 
 | Item | Description |
 |---|---|

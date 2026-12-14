@@ -199,7 +199,7 @@ On KR and JP, FGA closes the **reward screen** that shows a command code card fu
 
 ### Clear Mission Popups Before Repeat
 
-Enabling **Options → Battle → Clear mission popups before Repeat** rapidly taps the top center of the Repeat dialog for a set duration (1–60 s, default 10 s) before pressing Repeat to dismiss stacked mission popups. [Details](Mission-Popup-Clear-EN.md)
+Enabling **Tools → Clear mission popups before Repeat** rapidly taps the top center of the Repeat dialog for a set duration (1–60 s, default 10 s) before pressing Repeat to dismiss stacked mission popups. [Details](Mission-Popup-Clear-EN.md)
 
 ### Re-Acquiring Screen Capture After Screen Off
 
@@ -217,7 +217,7 @@ The app has five tabs: **Home · Battle Configs · Log · Tools · Options**. Be
 
 Below the account cards the blocks are **Running events**, **Recent runs**, **Most run scripts** and **Changes in the last N days**, in that order. Every block title uses the same style and the blocks have the same spacing. When the Home content is 840 dp wide or more (for example a tablet in landscape) the blocks go into two columns: Running events (one box per server, stacked) and Recent runs on the left, Changes in the last N days and Most run scripts on the right; a block without a partner spans the full width. Below 840 dp (phones, tablets in portrait) there is one column. **Changes in the last N days** shows only when there is a log-collection account. With two or more accounts you pick one with the account chips, and their values are never merged. It shows the current value and the change for the resources (in the dashboard overview order), the apples and the servants (owned, ★5 NP total, all NP total): a green ▲ for a rise, a red ▼ for a fall and "–" for no change. When fewer than N days are recorded the title shows the number of days actually recorded, and when recording has only just started and there is no earlier day to compare with, the block says that records are building up and changes appear from the next game day. Choose the period (1 day, 7 days by default, or 30 days) in **Options → Advanced → Home screen settings**.
 
-The **Tools** tab lists **Event walkthrough → Search and save support images → Import original FGA data → Export Chaldea file → Log collection → Friend manager → Support list filter**, each shown under the same conditions as before. The **Options** tab is the former **More options**. The **Additional features** group is gone, and **Game area (experimental)** has moved to the top of the **Advanced** tab.
+The **Tools** tab lists **Event progress → Search and save support images → Import original FGA data → Export Chaldea file → Log collection → Friend manager → Support list filter → Clear mission popups before Repeat**, each shown under the same conditions as before. The **Options** tab is the former **More options**. The **Additional features** group is gone, and **Game area (experimental)** has moved to the top of the **Advanced** tab.
 
 At the top of the **Advanced** tab is **Game area (experimental)**, followed by **Check for updates** and beta-only **Save support score diagnostics**, with **Home screen settings** just above License. At the bottom of the **Battle** tab are **Use weekly mission automation**, **Enable bond tracking**, **Enable Teapot/Storm Pod control**, and, last, **Weekly quest tracking settings**.
 
