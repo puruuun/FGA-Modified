@@ -2442,9 +2442,10 @@ mod tests {
         let mut other = roster_of(Kind::Real(2), 30);
         let (key, mut friend) = friend_of(Kind::Real(2), 7);
         friend.lv = 1;
-        other.friends[7] = Arc::new(RosterEntry::new(key, friend));
+        *other.friends.get_mut(7).unwrap() = Arc::new(RosterEntry::new(key, friend));
         let mut twins = roster_of(Kind::Real(2), 30);
-        twins.friends[3] = twins.friends[4].clone();
+        let fifth = twins.friends.get(4).unwrap().clone();
+        *twins.friends.get_mut(3).unwrap() = fifth;
         let pairs = [
             (&a, &same),
             (&a, &other),

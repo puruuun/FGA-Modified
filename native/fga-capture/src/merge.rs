@@ -133,9 +133,13 @@ impl RowIndex {
         Some(RowIndex { text, starts, tags })
     }
 
-    fn rows<'t>(&self, text: &'t [u8], out: &mut Vec<&'t [u8]>) -> Result<(), MergeFailure> {
-        out.try_reserve_exact(self.starts.len())
-            .map_err(|_| MergeFailure::OutOfMemory)?;
+    fn rows<'t>(
+        &self,
+        text: &'t [u8],
+        out: &mut Vec<&'t [u8]>,
+        extra: usize,
+    ) -> Result<(), MergeFailure> {
+        fallible::reserve_exact(out, self.starts.len().saturating_add(extra))?;
         let close = text.len().saturating_sub(1);
         for (i, &start) in self.starts.iter().enumerate() {
             let end = match self.starts.get(i + 1) {
@@ -403,7 +407,10 @@ fn reduce(
             .and_then(|text| index.and_then(|i| i.get(name, text)));
         let mut current: Vec<&[u8]> = Vec::new();
         match (existing.as_deref(), known) {
-            (Some(text), Some(known)) => known.rows(text, &mut current)?,
+            (Some(text), Some(known)) => {
+                let incoming = canon::items(rows)?.count();
+                known.rows(text, &mut current, incoming)?
+            }
             (Some(text), None) => {
                 for row in canon::items(text)? {
                     fallible::push(&mut current, row?)?;
@@ -421,6 +428,8 @@ fn reduce(
             None => Tags::Skip,
         };
         let (changed, tags) = merge_updated_rows(name, &mut current, rows, tags)?;
+        #[cfg(test)]
+        tests::ROOM.with(|r| r.borrow_mut().push((current.len(), current.capacity())));
         let changed = changed || existing.is_none();
         if changed {
             let text: Text = Arc::new(join(&current)?);
@@ -620,9 +629,7 @@ fn merge_updated_rows<'a>(
             }
         }
     }
-    current
-        .try_reserve(incoming.len())
-        .map_err(|_| MergeFailure::OutOfMemory)?;
+    fallible::reserve_exact(current, incoming.len())?;
     let mut changed = false;
     for row in incoming {
         if !row_key(table, row, &mut buffer)? {
@@ -736,6 +743,7 @@ mod tests {
 
     thread_local! {
         pub(super) static COLLIDE: Cell<bool> = const { Cell::new(false) };
+        pub(super) static ROOM: std::cell::RefCell<Vec<(usize, usize)>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 
     fn key(table: &str, row: &str) -> Option<Vec<u8>> {
@@ -1190,7 +1198,7 @@ mod tests {
                             split.push(row.unwrap());
                         }
                         let mut from_index = Vec::new();
-                        entry.rows(text, &mut from_index).unwrap();
+                        entry.rows(text, &mut from_index, 0).unwrap();
                         assert_eq!(split, from_index);
                         assert_eq!(Some(entry.tags.clone()), tags_of(name, &split));
                         assert!(entry.held_bytes() <= text.len() / INDEX_SHARE);
@@ -1434,6 +1442,83 @@ mod tests {
                 .0
             }),
         ];
-        assert_eq!(counts, [35, 26]);
+        assert_eq!(counts, [36, 28]);
+    }
+
+    #[test]
+    fn an_indexed_merge_holds_its_rows_in_one_exact_block_and_never_doubles_it() {
+        let rows: Vec<String> = (0..2_000)
+            .map(|k| format!(r#"{{"userId":1,"id":{k},"lv":1,"pad":"{}"}}"#, pad(k)))
+            .collect();
+        let Merge::Changed(start) =
+            merge(None, &login_with(&rows_of(&rows)), "login/top", 1, 0).result
+        else {
+            panic!("the login made no state");
+        };
+        let same = crate::parse_response(
+            "home/top",
+            format!(
+                r#"{{"cache":{{"updated":{{"userSvt":[{{"userId":1,"id":5,"lv":1,"pad":"{}"}}]}}}}}}"#,
+                pad(5)
+            )
+            .as_bytes(),
+            None,
+        )
+        .unwrap();
+        let (kept, index) = merge_indexed(
+            Some(&start),
+            Indexing::On(None),
+            &same,
+            "home/top",
+            2,
+            0,
+            STATE_CAP,
+        );
+        assert_eq!(kept.result, Merge::Unchanged);
+        let index = index.unwrap();
+        for (incoming, appended) in [
+            (r#"{"userId":1,"id":5,"lv":2,"exp":1}"#, 0),
+            (
+                r#"{"userId":1,"id":6,"lv":2,"exp":1},{"userId":1,"id":90000,"lv":1,"exp":1},{"userId":1,"id":7,"lv":3,"exp":1}"#,
+                1,
+            ),
+        ] {
+            let body = format!(r#"{{"cache":{{"updated":{{"userSvt":[{incoming}]}}}}}}"#);
+            let parsed = crate::parse_response("home/top", body.as_bytes(), None).unwrap();
+            ROOM.with(|r| r.borrow_mut().clear());
+            let (merged, _) = merge_indexed(
+                Some(&start),
+                Indexing::On(Some(&index)),
+                &parsed,
+                "home/top",
+                3,
+                0,
+                STATE_CAP,
+            );
+            assert!(matches!(merged.result, Merge::Changed(_)));
+            let incoming_rows = canon::items(
+                parsed
+                    .sections
+                    .as_ref()
+                    .unwrap()
+                    .updated
+                    .first()
+                    .unwrap()
+                    .1
+                    .as_slice(),
+            )
+            .unwrap()
+            .count();
+            let room = ROOM.with(|r| r.borrow().clone());
+            let [(len, capacity)] = room.as_slice() else {
+                panic!("{} merges of userSvt", room.len());
+            };
+            let (len, capacity) = (*len, *capacity);
+            assert_eq!(len, rows.len() + appended);
+            assert!(
+                capacity <= rows.len() + incoming_rows,
+                "{capacity} for {len} rows and {incoming_rows} incoming"
+            );
+        }
     }
 }
