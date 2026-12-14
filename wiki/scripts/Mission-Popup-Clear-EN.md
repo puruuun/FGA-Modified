@@ -18,7 +18,7 @@ Configure this under **More options → Battle**. It is a global setting and app
 - Because it does not check whether popups are actually visible, **every run takes longer by the configured tapping time even when there are no popups.**
 - It taps in batches of 10 and checks the elapsed time after each batch. If click delays in **Fine-tune** are set high, the actual duration may run up to about `1–2` seconds longer than configured.
 - Once tapping finishes, FGA searches the refreshed screen for the Repeat button again:
-  - If the Repeat button is present, it taps Repeat as usual (including Boost Item handling).
+  - If the Repeat button is present, it taps Repeat as usual.
   - If the Repeat button is not visible afterward, it returns to the main loop without tapping any button. Even if it finds the button again on the same Repeat dialog, it will not rapid-tap for another `N` seconds—it proceeds straight to Repeat.
 - If a stop request arrives while rapid-tapping, it stops immediately.
 

@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.scripts
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
-import io.github.fate_grand_automata.scripts.models.BoostItem
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.Battle
 import io.github.fate_grand_automata.scripts.modules.MissionPopupClear
@@ -63,19 +62,15 @@ class AutoBattleFlowTest {
         val popup = Location(1280, 100)
         val continueRegion = Region(1400, 1000, 800, 300)
         val normalRepeatRegion = Region(1500, 1100, 100, 50)
-        val boostRepeatRegion = Region(1700, 1100, 100, 50)
-        val continueBoost = Location(1260, 1120)
-        val boostItem1 = Location(2560, 418)
-        val boostSkip = Location(2932, 1304)
+        val rightRepeatRegion = Region(1700, 1100, 100, 50)
         val clock = TestTimeSource()
         val patterns = mutableMapOf<Images, Pattern>()
         var screen = "dialog"
         var podsEmpty = false
         var missionPopupClear = false
         var missionPopupClearDuration = 2.seconds
-        var boostMode = -1
         var repeatVisible = false
-        var repeatBoostShifted = false
+        var repeatShiftedRight = false
         var disappearAfterPopupTap = false
         var onLoopWait: (() -> Unit)? = null
         val battle: Battle
@@ -90,16 +85,12 @@ class AutoBattleFlowTest {
             every { supportPrefs.grandScore16Check } returns false
             every { supportPrefs.npLevelCheck } returns false
             every { api.prefs.gameServer } returns server
-            every { api.prefs.boostItemSelectionMode } answers { boostMode }
             every { api.prefs.missionPopupClear } answers { missionPopupClear }
             every { api.prefs.missionPopupClearDuration } answers { missionPopupClearDuration }
             every { api.prefs.selectedServerConfigPref.shouldLimitRuns } returns false
             every { api.locations.scriptArea } returns Region(0, 0, 2560, 1440)
             every { api.locations.continueRegion } returns continueRegion
-            every { api.locations.continueBoostClick } returns continueBoost
             every { api.locations.missionPopupClearClick } returns popup
-            every { api.locations.locate(BoostItem.Enabled.BoostItem1) } returns boostItem1
-            every { api.locations.locate(BoostItem.Enabled.Skip) } returns boostSkip
             every { api.locations.ordealCallOutOfPodsClick } returns close
             every { api.locations.menuSelectQuestClick } returns quest
             every { api.locations.menuStartQuestClick } returns start
@@ -120,7 +111,7 @@ class AutoBattleFlowTest {
                     if (!repeatVisible) {
                         null
                     } else {
-                        Match(if (repeatBoostShifted) boostRepeatRegion else normalRepeatRegion, 1.0)
+                        Match(if (repeatShiftedRight) rightRepeatRegion else normalRepeatRegion, 1.0)
                     }
                 } else {
                     null
@@ -157,20 +148,8 @@ class AutoBattleFlowTest {
                         trace += "click:repeat"
                     }
 
-                    boostRepeatRegion.center -> {
-                        trace += "click:repeatBoost"
-                    }
-
-                    continueBoost -> {
-                        trace += "click:continueBoost"
-                    }
-
-                    boostItem1 -> {
-                        trace += "click:boost1"
-                    }
-
-                    boostSkip -> {
-                        trace += "click:boostSkip"
+                    rightRepeatRegion.center -> {
+                        trace += "click:repeatRight"
                     }
 
                     else -> error("Unexpected click")
@@ -179,7 +158,7 @@ class AutoBattleFlowTest {
             every { with(api) { any<Region>().click(any()) } } answers {
                 when (firstArg<Region>()) {
                     normalRepeatRegion -> trace += "click:repeat"
-                    boostRepeatRegion -> trace += "click:repeatBoost"
+                    rightRepeatRegion -> trace += "click:repeatRight"
                     else -> error("Unexpected region click")
                 }
             }
@@ -345,12 +324,11 @@ class AutoBattleFlowTest {
         )
     }
 
-    @Test fun `repeatQuest runs boost path after clearing mission popups when repeat button is boost-shifted`() {
+    @Test fun `repeatQuest clicks a Repeat button right of centre where it was found, with no Boost Item taps`() {
         val f = Fixture().apply {
             screen = "repeat"
             repeatVisible = true
-            repeatBoostShifted = true
-            boostMode = 1
+            repeatShiftedRight = true
             missionPopupClear = true
             missionPopupClearDuration = 2.seconds
         }
@@ -362,9 +340,7 @@ class AutoBattleFlowTest {
                 "popup:10",
                 "popup:10",
                 "find:repeat",
-                "click:continueBoost",
-                "click:boost1",
-                "click:boostSkip",
+                "click:repeatRight",
                 "wait:2.5s",
             ),
             f.trace,

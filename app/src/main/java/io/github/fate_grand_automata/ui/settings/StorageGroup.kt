@@ -1,4 +1,4 @@
-package io.github.fate_grand_automata.ui.more
+package io.github.fate_grand_automata.ui.settings
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download

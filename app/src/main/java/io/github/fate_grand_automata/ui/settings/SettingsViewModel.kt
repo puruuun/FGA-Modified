@@ -1,4 +1,4 @@
-package io.github.fate_grand_automata.ui.more
+package io.github.fate_grand_automata.ui.settings
 
 import android.net.Uri
 import androidx.compose.runtime.MutableState
@@ -7,6 +7,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.ui.more.GameAreaPreviewManager
+import io.github.fate_grand_automata.ui.more.PortraitImportController
+import io.github.fate_grand_automata.ui.more.SupportImageExtraction
 import io.github.fate_grand_automata.util.StorageProvider
 import io.github.fate_grand_automata.util.migration.ImportSelection
 import io.github.fate_grand_automata.util.migration.OriginalFgaImportService
@@ -25,7 +28,7 @@ import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
-class MoreOptionsViewModel @Inject constructor(
+class SettingsViewModel @Inject constructor(
     val storageProvider: StorageProvider,
     val prefsCore: PrefsCore,
     val gameAreaPreview: GameAreaPreviewManager,
@@ -93,7 +96,6 @@ class MoreOptionsViewModel @Inject constructor(
         storageSummary.value = storageProvider.rootDirName
     }
 
-    /** Only extracts the default support images; the icon download is a separate action. */
     fun performSupportImageExtraction() = supportExtraction.startExtraction()
 
     fun downloadLogIcons() = supportExtraction.startIconDownload()

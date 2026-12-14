@@ -85,7 +85,7 @@ Some phones restrict wireless debugging. Shizuku then doesn't start, or it start
 ## Step 3: Turn it on in FGA
 
 1. Stop the FGA service if it's running.
-2. Go to **More options → Advanced** and turn on **Use Shizuku instead of Accessibility and screen capture**.
+2. Go to **More options → Advanced** and turn on **Use Shizuku**.
 3. Shizuku asks whether FGA may use it. Tap **Always allow** (**Allow all the time** in the original Shizuku app).
 
    ![Allow FGA to access Shizuku?](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/allow-fga.png)
@@ -98,7 +98,7 @@ Some phones restrict wireless debugging. Shizuku then doesn't start, or it start
 
 If the switch doesn't turn on, the message under it says why:
 
-- **Shizuku is not running. Start it in the Shizuku app first.** Start Shizuku as in step 2.
+- **Shizuku service is not running. Start it in the Shizuku app first.** Start Shizuku as in step 2.
 - **Shizuku permission was denied** Allow FGA(mod) in the Shizuku app, then turn the switch on again.
 
 ## After restarting your phone
@@ -123,7 +123,12 @@ Without root, Shizuku stops when the phone restarts. Start it again before using
 
 ## Troubleshooting
 
-**"Shizuku is not available"** when starting the service or a script: Shizuku isn't running, or FGA(mod) doesn't have its permission. Open the Shizuku app, start it, and check that FGA(mod) is in its list of authorized apps. This also happens when Shizuku stops during a run.
+**"Shizuku is not available"** when starting the service: Shizuku isn't running, or FGA(mod) doesn't have its permission. Open the Shizuku app, start it, and check that FGA(mod) is in its list of authorized apps.
+
+When a script can't use Shizuku as it starts or while it runs, one of two messages appears:
+
+- **"The Shizuku Service isn't running"**: Shizuku stopped. Start the Service in the Shizuku app.
+- **"FGA lost its connection to the Shizuku Service"**: Shizuku is running, but its connection to FGA(mod) broke or FGA(mod) doesn't have its permission. Restart the Service in the Shizuku app, check that FGA(mod) is in its list of authorized apps, then try again.
 
 **Shizuku stops on its own:**
 

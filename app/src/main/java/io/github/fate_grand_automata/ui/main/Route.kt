@@ -33,6 +33,12 @@ sealed interface Route : NavKey {
     data object MoreOptions : Route
 
     @Serializable
+    data object Settings : Route
+
+    @Serializable
+    data object Help : Route
+
+    @Serializable
     data object Logs : Route
 
     @Serializable

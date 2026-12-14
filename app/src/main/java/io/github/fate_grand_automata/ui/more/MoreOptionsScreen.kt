@@ -32,11 +32,15 @@ import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.Tabbed
 import io.github.fate_grand_automata.ui.icon
+import io.github.fate_grand_automata.ui.settings.SettingsViewModel
+import io.github.fate_grand_automata.ui.settings.StorageGroup
+import io.github.fate_grand_automata.ui.settings.advancedGroup
+import io.github.fate_grand_automata.ui.settings.battleGroup
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 
 @Composable
 fun MoreOptionsScreen(
-    vm: MoreOptionsViewModel = viewModel(),
+    vm: SettingsViewModel = viewModel(),
     navigateToFineTune: () -> Unit,
     navigateToAddedFeatureTuning: () -> Unit,
     navigateToLicense: () -> Unit,
@@ -144,7 +148,6 @@ internal fun MoreOptionsContent(
 
                                 MoreSettingsGroup.AdditionalFeatures -> {
                                     item { additionalTools() }
-                                    // The VPN proxy hand-off needs Android 10 (API 29).
                                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                                         item {
                                             io.github.fate_grand_automata.ui.prefs.Preference(

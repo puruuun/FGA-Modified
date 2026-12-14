@@ -15,7 +15,6 @@ interface IPreferences {
     val storySkip: Boolean
     val stopOnCEGet: Boolean
     val stopOnFirstClearRewards: Boolean
-    val boostItemSelectionMode: Int
 
     val useRootForScreenshots: Boolean
     val useShizuku: Boolean
