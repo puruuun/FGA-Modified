@@ -2,6 +2,7 @@ use crate::budget::Budget;
 use crate::element::{
     array, content, field, is_blank, is_primitive, live, long, object, objects_in,
 };
+use crate::fallible::{self, NoRoom};
 use crate::meter::{Meter, Metered, Over, arc_heap, inserted, pushed, set_heap, vec_heap};
 use crate::response::ParsedResponse;
 use crate::state::{
@@ -335,25 +336,51 @@ pub struct FriendRoster {
 
 impl PartialEq for FriendRoster {
     fn eq(&self, other: &FriendRoster) -> bool {
-        if self.updated_at != other.updated_at || self.friends.len() != other.friends.len() {
-            return false;
+        match self.same(other) {
+            Ok(same) => same,
+            Err(_) => self.same_in_place(other),
         }
-        let mine: HashMap<&[u8], &Friend> = self
-            .friends
-            .iter()
-            .map(|e| (e.key.as_slice(), &e.friend))
-            .collect();
-        mine.len() == other.friends.len()
-            && other
-                .friends
-                .iter()
-                .all(|e| mine.get(e.key.as_slice()) == Some(&&e.friend))
     }
 }
 
 impl Eq for FriendRoster {}
 
 impl FriendRoster {
+    pub fn same(&self, other: &FriendRoster) -> Result<bool, RosterFailure> {
+        if self.updated_at != other.updated_at || self.friends.len() != other.friends.len() {
+            return Ok(false);
+        }
+        let mut mine: HashMap<&[u8], &Friend> = HashMap::new();
+        fallible::map_room(&mut mine, self.friends.len())?;
+        for e in &self.friends {
+            mine.insert(e.key.as_slice(), &e.friend);
+        }
+        Ok(mine.len() == other.friends.len()
+            && other
+                .friends
+                .iter()
+                .all(|e| mine.get(e.key.as_slice()) == Some(&&e.friend)))
+    }
+
+    fn same_in_place(&self, other: &FriendRoster) -> bool {
+        if self.updated_at != other.updated_at || self.friends.len() != other.friends.len() {
+            return false;
+        }
+        let distinct = self.friends.iter().enumerate().all(|(i, e)| {
+            self.friends
+                .iter()
+                .skip(i + 1)
+                .all(|later| later.key != e.key)
+        });
+        distinct
+            && other.friends.iter().all(|e| {
+                self.friends
+                    .iter()
+                    .find(|mine| mine.key == e.key)
+                    .is_some_and(|mine| mine.friend == e.friend)
+            })
+    }
+
     pub fn friend_count(&self) -> usize {
         self.friends.len()
     }
@@ -777,12 +804,55 @@ fn string(tape: &[u8], at: Option<usize>) -> Option<&[u8]> {
     content(tape, at)
 }
 
-fn distinct_slots(slots: Vec<FriendSlot>) -> Vec<FriendSlot> {
+fn distinct_slots(mut slots: Vec<FriendSlot>) -> Result<Vec<FriendSlot>, NoRoom> {
     let mut seen: HashSet<(i64, i32)> = HashSet::new();
-    slots
-        .into_iter()
-        .filter(|s| seen.insert((s.deck_id, s.class_id)))
-        .collect()
+    fallible::set_room(&mut seen, slots.len())?;
+    slots.retain(|s| seen.insert((s.deck_id, s.class_id)));
+    Ok(slots)
+}
+
+fn slot_copy(s: &FriendSlot) -> Result<FriendSlot, NoRoom> {
+    Ok(FriendSlot {
+        skills: fallible::copied(&s.skills)?,
+        appends: fallible::copied(&s.appends)?,
+        ..*s
+    })
+}
+
+fn grand_copy(g: &FriendGrandSlot) -> Result<FriendGrandSlot, NoRoom> {
+    Ok(FriendGrandSlot {
+        skills: fallible::copied(&g.skills)?,
+        appends: fallible::copied(&g.appends)?,
+        ..*g
+    })
+}
+
+fn grands_copy(list: &[FriendGrandSlot]) -> Result<Vec<FriendGrandSlot>, NoRoom> {
+    let mut out = Vec::new();
+    fallible::reserve_exact(&mut out, list.len())?;
+    for g in list {
+        out.push(grand_copy(g)?);
+    }
+    Ok(out)
+}
+
+fn friend_copy(f: &Friend) -> Result<Friend, NoRoom> {
+    let mut slots = Vec::new();
+    fallible::reserve_exact(&mut slots, f.slots.len())?;
+    for s in &f.slots {
+        slots.push(slot_copy(s)?);
+    }
+    Ok(Friend {
+        user_id: fallible::copied(&f.user_id)?,
+        name: fallible::copied(&f.name)?,
+        lv: f.lv,
+        friend_code: f.friend_code.as_deref().map(fallible::copied).transpose()?,
+        main_deck_ids: fallible::copied(&f.main_deck_ids)?,
+        event_deck_ids: fallible::copied(&f.event_deck_ids)?,
+        last_login: f.last_login,
+        slots,
+        grand_slots: grands_copy(&f.grand_slots)?,
+    })
 }
 
 fn grand_slots(m: &mut Meter, tape: &[u8], at: Option<usize>) -> Metered<Vec<FriendGrandSlot>> {
@@ -1031,6 +1101,12 @@ pub enum RosterFailure {
     OutOfMemory,
 }
 
+impl From<NoRoom> for RosterFailure {
+    fn from(_: NoRoom) -> RosterFailure {
+        RosterFailure::OutOfMemory
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RosterUpdate {
     NoChange,
@@ -1059,12 +1135,18 @@ pub fn update(
             let Some(friends) = &top.friends else {
                 return RosterUpdate::NoChange;
             };
+            let friends = match fallible::copied(friends) {
+                Ok(friends) => friends,
+                Err(NoRoom) => return RosterUpdate::Failure(RosterFailure::OutOfMemory),
+            };
             let next = FriendRoster {
                 updated_at: top.server_time.unwrap_or(now),
-                friends: friends.clone(),
+                friends,
             };
-            if previous == Some(&next) {
-                return RosterUpdate::NoChange;
+            match previous.map(|p| p.same(&next)) {
+                Some(Ok(true)) => return RosterUpdate::NoChange,
+                Some(Err(failure)) => return RosterUpdate::Failure(failure),
+                Some(Ok(false)) | None => {}
             }
             next
         }
@@ -1079,8 +1161,9 @@ pub fn update(
                 return RosterUpdate::NoChange;
             };
             match merge_followers(previous, infos, allow_new) {
-                Some(next) => next,
-                None => return RosterUpdate::NoChange,
+                Ok(Some(next)) => next,
+                Ok(None) => return RosterUpdate::NoChange,
+                Err(failure) => return RosterUpdate::Failure(failure),
             }
         }
     };
@@ -1102,17 +1185,16 @@ fn merge_followers(
     previous: &FriendRoster,
     infos: &[FollowerInfo],
     allow_new: bool,
-) -> Option<FriendRoster> {
+) -> Result<Option<FriendRoster>, RosterFailure> {
     if infos.is_empty() {
-        return None;
+        return Ok(None);
     }
-    let mut list = previous.friends.clone();
-    let mut index: HashMap<&[u8], usize> = previous
-        .friends
-        .iter()
-        .enumerate()
-        .map(|(i, e)| (e.key.as_slice(), i))
-        .collect();
+    let mut list = fallible::copied(&previous.friends)?;
+    let mut index: HashMap<&[u8], usize> = HashMap::new();
+    fallible::map_room(&mut index, previous.friends.len())?;
+    for (i, e) in previous.friends.iter().enumerate() {
+        index.insert(e.key.as_slice(), i);
+    }
     let mut touched: Vec<usize> = Vec::new();
     let mut added = false;
     for info in infos {
@@ -1124,45 +1206,50 @@ fn merge_followers(
             continue;
         }
         let mut friend = match at.and_then(|i| list.get(i)) {
-            Some(entry) => entry.friend.clone(),
-            None => Friend::new(id.to_vec()),
+            Some(entry) => friend_copy(&entry.friend)?,
+            None => Friend::new(fallible::copied(id)?),
         };
         if let Some(name) = &info.name {
-            friend.name = name.clone();
+            friend.name = fallible::copied(name)?;
         }
         if let Some(lv) = info.lv {
             friend.lv = lv as i32;
         }
         if let Some(code) = &info.friend_code {
-            friend.friend_code = Some(code.clone());
+            friend.friend_code = Some(fallible::copied(code)?);
         }
         if let Some(grand) = &info.grand {
-            friend.grand_slots = grand.clone();
+            friend.grand_slots = grands_copy(grand)?;
         }
         if !info.main_ids.is_empty() {
-            friend.main_deck_ids = info.main_ids.clone();
+            friend.main_deck_ids = fallible::copied(&info.main_ids)?;
         }
         if !info.event_ids.is_empty() {
-            friend.event_deck_ids = info.event_ids.clone();
+            friend.event_deck_ids = fallible::copied(&info.event_ids)?;
         }
         let mut slots = std::mem::take(&mut friend.slots);
         for group in info.groups.iter().flatten() {
             slots.retain(|s| !group.replaced.contains(&s.deck_id));
-            slots.extend(group.fresh.iter().cloned());
+            fallible::reserve(&mut slots, group.fresh.len())?;
+            for s in &group.fresh {
+                slots.push(slot_copy(s)?);
+            }
         }
-        friend.slots = distinct_slots(slots);
+        friend.slots = distinct_slots(slots)?;
         friend.last_login = friend.last_login.max(info.last_login);
         match at {
             Some(i) => {
                 if let Some(slot) = list.get_mut(i) {
-                    let key = slot.key.clone();
+                    let key = fallible::copied(&slot.key)?;
                     *slot = Arc::new(RosterEntry::new(key, friend));
                 }
-                touched.push(i);
+                fallible::push(&mut touched, i)?;
             }
             None => {
+                let key = fallible::copied(id)?;
+                fallible::map_room(&mut index, 1)?;
                 index.insert(id, list.len());
-                list.push(Arc::new(RosterEntry::new(id.to_vec(), friend)));
+                fallible::push(&mut list, Arc::new(RosterEntry::new(key, friend)))?;
                 added = true;
             }
         }
@@ -1174,10 +1261,10 @@ fn merge_followers(
                 (Some(a), Some(b)) => a.friend != b.friend,
                 _ => true,
             });
-    changed.then_some(FriendRoster {
+    Ok(changed.then_some(FriendRoster {
         updated_at: previous.updated_at,
         friends: list,
-    })
+    }))
 }
 
 fn quoted<S: Sink>(bytes: &[u8], sink: &mut S) {
@@ -2291,5 +2378,90 @@ mod tests {
             assert!(loaded);
             assert!(back.charge >= used && back.need >= peak);
         }
+    }
+
+    fn friend_row(id: u32, lv: u32, updated_at: i64) -> String {
+        format!(
+            r#"{{"type":1,"userId":"{id}","userName":"Friend {id}","userLv":{lv},"friendCode":"123","mainSupportDeckIds":[1],"eventSupportDeckIds":[2],"userSvtLeaderHash":[{{"supportDeckId":1,"classId":1,"svtId":100200,"lv":90,"treasureDeviceLv":1,"skillLv1":10,"skillLv2":9,"skillLv3":8,"appendPassiveSkill":[{{"skillId":3001000,"skillLv":10}}],"equipTarget1":{{"svtId":9400340,"limitCount":4,"lv":100}},"updatedAt":{updated_at}}}],"userSvtGrandHash":[{{"supportDeckId":1,"classId":1,"svtId":100300,"lv":120,"treasureDeviceLv":1,"skillLv1":10,"skillLv2":10,"skillLv3":10,"grandGraphId":1,"appendPassiveSkill":[{{"skillId":3001000,"skillLv":10}}],"equipTarget1":{{"svtId":9400340,"limitCount":4,"lv":100}}}}]}}"#
+        )
+    }
+
+    fn friend_top_body(second_lv: u32) -> ParsedResponse {
+        let body = format!(
+            r#"{{"response":[{{"nid":"friend","resCode":"00"}}],"cache":{{"replaced":{{"tblFriend":[{{"userId":"70001","friendId":"90001","status":3}},{{"userId":"70001","friendId":"90002","status":3}}]}},"updated":{{"otherUserGame":[{},{}]}},"serverTime":1800000000}}}}"#,
+            friend_row(90001, 150, 1_799_990_000),
+            friend_row(90002, second_lv, 1_799_990_000)
+        );
+        crate::parse_response("friend/top", body.as_bytes(), None).unwrap()
+    }
+
+    fn follower_list_body() -> ParsedResponse {
+        let body = format!(
+            r#"{{"response":[{{"nid":"follower","resCode":"00"}}],"cache":{{"updated":{{"userFollower":[{{"userId":"70001","followerInfo":[{},{}]}}]}}}}}}"#,
+            friend_row(90001, 151, 1_799_999_000),
+            friend_row(90003, 140, 1_799_999_000)
+        );
+        crate::parse_response("follower/list", body.as_bytes(), None).unwrap()
+    }
+
+    fn refused_one_by_one(work: impl Fn() -> RosterUpdate) -> usize {
+        let (update, count) = fallible::inject::counted(None, &work);
+        assert!(matches!(update, RosterUpdate::Changed(_)), "{update:?}");
+        for k in 0..count {
+            let (refused, _) = fallible::inject::counted(Some(k), &work);
+            assert_eq!(
+                refused,
+                RosterUpdate::Failure(RosterFailure::OutOfMemory),
+                "allocation {k}"
+            );
+        }
+        count
+    }
+
+    #[test]
+    fn every_input_sized_allocation_of_a_roster_update_is_counted_and_a_refused_one_is_out_of_memory()
+     {
+        let RosterUpdate::Changed(base) = update(None, &friend_top_body(150), 1, true, 0) else {
+            panic!("the friend list made no roster");
+        };
+        assert_eq!(base.friend_count, 2);
+        let top = friend_top_body(151);
+        let followers = follower_list_body();
+        let counts = [
+            refused_one_by_one(|| update(None, &top, 1, true, 0)),
+            refused_one_by_one(|| update(Some(&base.roster), &top, 1, true, 0)),
+            refused_one_by_one(|| update(Some(&base.roster), &followers, 1, true, 0)),
+        ];
+        assert_eq!(counts, [1, 2, 39]);
+    }
+
+    #[test]
+    fn a_roster_comparison_without_room_for_its_index_still_compares_every_friend() {
+        let a = roster_of(Kind::Real(2), 30);
+        let same = roster_of(Kind::Real(2), 30);
+        let mut other = roster_of(Kind::Real(2), 30);
+        let (key, mut friend) = friend_of(Kind::Real(2), 7);
+        friend.lv = 1;
+        other.friends[7] = Arc::new(RosterEntry::new(key, friend));
+        let mut twins = roster_of(Kind::Real(2), 30);
+        twins.friends[3] = twins.friends[4].clone();
+        let pairs = [
+            (&a, &same),
+            (&a, &other),
+            (&other, &a),
+            (&twins, &a),
+            (&a, &twins),
+        ];
+        for refuse in [None, Some(0)] {
+            let got = pairs.map(|(x, y)| {
+                let (equal, count) = fallible::inject::counted(refuse, || x == y);
+                assert_eq!(count, 1);
+                equal
+            });
+            assert_eq!(got, [true, false, false, false, true]);
+        }
+        assert_eq!(a.same(&same), Ok(true));
+        let (refused, _) = fallible::inject::counted(Some(0), || a.same(&same));
+        assert_eq!(refused, Err(RosterFailure::OutOfMemory));
     }
 }

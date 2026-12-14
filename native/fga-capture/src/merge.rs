@@ -1,4 +1,5 @@
 use crate::canon::{self, Kind, Malformed};
+use crate::fallible::{self, NoRoom};
 use crate::response::{ParsedResponse, Text};
 use crate::state::{AccountState, ReadOptions, STATE_CAP};
 use crate::view::OTHER_PLAYER_TABLES;
@@ -52,6 +53,12 @@ pub struct Merged {
 impl From<Malformed> for MergeFailure {
     fn from(_: Malformed) -> MergeFailure {
         MergeFailure::Malformed
+    }
+}
+
+impl From<NoRoom> for MergeFailure {
+    fn from(_: NoRoom) -> MergeFailure {
+        MergeFailure::OutOfMemory
     }
 }
 
@@ -267,14 +274,15 @@ fn find<'a>(list: &'a [(Text, Text)], name: &[u8]) -> Option<&'a Text> {
         .map(|(_, t)| t)
 }
 
-fn put(tables: &mut Vec<(Text, Text)>, name: &Text, rows: Text) {
+fn put(tables: &mut Vec<(Text, Text)>, name: &Text, rows: Text) -> Result<(), NoRoom> {
     match tables
         .iter_mut()
         .find(|(n, _)| n.as_slice() == name.as_slice())
     {
         Some(slot) => slot.1 = rows,
-        None => tables.push((name.clone(), rows)),
+        None => fallible::push(tables, (name.clone(), rows))?,
     }
+    Ok(())
 }
 
 fn other_player(name: &[u8]) -> bool {
@@ -373,7 +381,7 @@ fn reduce(
         (true, _, Some(response)) => (Vec::new(), response.clone(), None, now),
         (true, _, None) => return Err(MergeFailure::Malformed),
         (false, Some(previous), _) => (
-            previous.tables().to_vec(),
+            fallible::copied(previous.tables())?,
             previous.login_response().clone(),
             previous.server_time().cloned(),
             previous.snapshot_time(),
@@ -382,7 +390,7 @@ fn reduce(
     };
     for (name, rows) in &sections.replaced {
         if !other_player(name) {
-            put(&mut tables, name, rows.clone());
+            put(&mut tables, name, rows.clone())?;
         }
     }
     for (name, rows) in &sections.updated {
@@ -398,7 +406,7 @@ fn reduce(
             (Some(text), Some(known)) => known.rows(text, &mut current)?,
             (Some(text), None) => {
                 for row in canon::items(text)? {
-                    current.push(row?);
+                    fallible::push(&mut current, row?)?;
                 }
             }
             (None, _) => {}
@@ -421,7 +429,7 @@ fn reduce(
             {
                 built.push((name.clone(), Arc::new(index)));
             }
-            put(&mut tables, name, text);
+            put(&mut tables, name, text)?;
         } else if let (Some(text), None, Some(tags)) = (existing.clone(), known, tags)
             && let Some(index) = RowIndex::new(text, &current, tags)
             && built.try_reserve(1).is_ok()
@@ -436,11 +444,12 @@ fn reduce(
         let Some(existing) = find(&tables, name).cloned() else {
             continue;
         };
-        let mut keys = std::collections::HashSet::new();
+        let mut keys: HashSet<Vec<u8>> = HashSet::new();
         let mut buffer = Vec::new();
         for row in canon::items(rows)? {
-            if row_key(name, row?, &mut buffer)? {
-                keys.insert(buffer.clone());
+            if row_key(name, row?, &mut buffer)? && !keys.contains(buffer.as_slice()) {
+                fallible::set_room(&mut keys, 1)?;
+                keys.insert(fallible::copied(&buffer)?);
             }
         }
         if keys.is_empty() {
@@ -452,12 +461,12 @@ fn reduce(
             let row = row?;
             rest += 1;
             if !(row_key(name, row, &mut buffer)? && keys.contains(&buffer)) {
-                kept.push(row);
+                fallible::push(&mut kept, row)?;
             }
         }
         if kept.len() != rest {
             let text = join(&kept)?;
-            put(&mut tables, name, Arc::new(text));
+            put(&mut tables, name, Arc::new(text))?;
         }
     }
     let time = sections.server_time.clone().or(base_time.clone());
@@ -534,7 +543,7 @@ fn merge_updated_rows<'a>(
 ) -> Result<(bool, Option<Vec<u64>>), MergeFailure> {
     let mut incoming: Vec<&'a [u8]> = Vec::new();
     for row in canon::items(rows)? {
-        incoming.push(row?);
+        fallible::push(&mut incoming, row?)?;
     }
     if incoming.is_empty() {
         return Ok((false, None));
@@ -554,7 +563,7 @@ fn merge_updated_rows<'a>(
         .map_err(|_| MergeFailure::OutOfMemory)?;
     for row in &incoming {
         if row_key(table, row, &mut buffer)? {
-            wanted.insert(buffer.clone());
+            wanted.insert(fallible::copied(&buffer)?);
         }
     }
     let mut out: Option<Vec<u64>> = None;
@@ -579,7 +588,7 @@ fn merge_updated_rows<'a>(
                     && wanted.contains(buffer.as_slice())
                     && !first.contains_key(buffer.as_slice())
                 {
-                    first.insert(buffer.clone(), i);
+                    first.insert(fallible::copied(&buffer)?, i);
                 }
             }
             let mut appended = Vec::new();
@@ -606,7 +615,7 @@ fn merge_updated_rows<'a>(
                     && wanted.contains(buffer.as_slice())
                     && !first.contains_key(buffer.as_slice())
                 {
-                    first.insert(buffer.clone(), i);
+                    first.insert(fallible::copied(&buffer)?, i);
                 }
             }
         }
@@ -621,7 +630,7 @@ fn merge_updated_rows<'a>(
         }
         match first.get(&buffer).copied() {
             None => {
-                first.insert(buffer.clone(), current.len());
+                first.insert(fallible::copied(&buffer)?, current.len());
                 current.push(row);
                 if let Some(all) = out.as_mut() {
                     all.push(tag(&buffer));
@@ -1366,5 +1375,65 @@ mod tests {
             assert_eq!(held > 0, indexed);
             assert!(held <= text.len() / INDEX_SHARE);
         }
+    }
+
+    fn refused_one_by_one(work: impl Fn() -> Merged) -> usize {
+        let (merged, count) = crate::fallible::inject::counted(None, &work);
+        assert!(matches!(merged.result, Merge::Changed(_)), "{merged:?}");
+        for k in 0..count {
+            let (refused, _) = crate::fallible::inject::counted(Some(k), &work);
+            assert_eq!(
+                refused.result,
+                Merge::Failure(MergeFailure::OutOfMemory),
+                "allocation {k}"
+            );
+        }
+        count
+    }
+
+    #[test]
+    fn every_input_sized_allocation_of_a_merge_is_counted_and_a_refused_one_is_out_of_memory() {
+        let rows: Vec<String> = (0..700)
+            .map(|k| format!(r#"{{"userId":1,"id":{k},"lv":1,"pad":"{}"}}"#, pad(k)))
+            .collect();
+        let Merge::Changed(start) =
+            merge(None, &login_with(&rows_of(&rows)), "login/top", 1, 0).result
+        else {
+            panic!("the login made no state");
+        };
+        let same = format!(
+            r#"{{"cache":{{"updated":{{"userSvt":[{{"userId":1,"id":5,"lv":1,"pad":"{}"}}]}}}}}}"#,
+            pad(5)
+        );
+        let same = crate::parse_response("home/top", same.as_bytes(), None).unwrap();
+        let (kept, index) = merge_indexed(
+            Some(&start),
+            Indexing::On(None),
+            &same,
+            "home/top",
+            2,
+            0,
+            STATE_CAP,
+        );
+        assert_eq!(kept.result, Merge::Unchanged);
+        let index = index.unwrap();
+        let body = r#"{"cache":{"updated":{"userSvt":[{"userId":1,"id":5,"lv":2},{"userId":1,"id":6,"lv":2},{"userId":1,"id":900,"lv":1}],"userItem":[{"userId":1,"itemId":100,"num":3},{"userId":1,"itemId":101,"num":1}]},"deleted":{"userSvt":[{"userId":1,"id":7},{"userId":1,"id":7},{"userId":1,"id":8}]}}}"#;
+        let parsed = crate::parse_response("home/top", body.as_bytes(), None).unwrap();
+        let counts = [
+            refused_one_by_one(|| merge(Some(&start), &parsed, "home/top", 3, 0)),
+            refused_one_by_one(|| {
+                merge_indexed(
+                    Some(&start),
+                    Indexing::On(Some(&index)),
+                    &parsed,
+                    "home/top",
+                    3,
+                    0,
+                    STATE_CAP,
+                )
+                .0
+            }),
+        ];
+        assert_eq!(counts, [35, 26]);
     }
 }

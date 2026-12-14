@@ -1,5 +1,6 @@
 use crate::battle::{self, BattleRead};
 use crate::budget::Budget;
+use crate::fallible;
 use crate::friend_fields::{self, FriendFields, Source};
 use crate::roster::{self, FriendInput};
 use crate::routing::{self, RoutingFacts, Shape};
@@ -126,7 +127,7 @@ impl Builder<'_> {
                     tape,
                     at: entry.value,
                 })?;
-                list.push((table, rows));
+                fallible::push(&mut list, (table, rows)).map_err(|_| Refusal::OutOfMemory)?;
             }
             match i {
                 0 => out.replaced = list,
@@ -253,7 +254,7 @@ impl Finish for Built {
             {
                 let table = builder.piece(&Name(table))?;
                 let rows = builder.piece(&FieldAt { tape, field })?;
-                list.push((table, rows));
+                fallible::push(&mut list, (table, rows)).map_err(|_| Refusal::OutOfMemory)?;
             }
             match which {
                 0 => out.replaced = list,
@@ -286,5 +287,39 @@ impl Finish for Built {
             .map(Arc::new),
             battle: None,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::fallible::inject::counted;
+    use crate::{Refusal, parse_response};
+
+    fn refused_one_by_one(path: &str, body: &str) -> usize {
+        let (parsed, count) = counted(None, || parse_response(path, body.as_bytes(), None));
+        assert!(parsed.unwrap().sections.is_some());
+        for k in 0..count {
+            let (refused, _) = counted(Some(k), || parse_response(path, body.as_bytes(), None));
+            assert_eq!(refused, Err(Refusal::OutOfMemory), "{path} allocation {k}");
+        }
+        count
+    }
+
+    #[test]
+    fn every_section_list_growth_is_counted_and_a_refused_one_is_out_of_memory() {
+        let tables = r#""userItem":[{"userId":1,"itemId":100,"num":1}],"userSvt":[{"userId":1,"id":5}],"userQuest":[{"userId":1,"questId":9}],"userEvent":[{"userId":1,"eventId":3}],"userGame":[{"userId":1,"exp":1}]"#;
+        let game = format!(
+            r#"{{"cache":{{"replaced":{{{tables}}},"updated":{{{tables}}},"deleted":{{"userSvt":[{{"userId":1,"id":5}}]}},"serverTime":1800000000}}}}"#
+        );
+        let login = format!(
+            r#"{{"response":[{{"nid":"login","resCode":"00"}}],"cache":{{"replaced":{{{tables}}},"serverTime":1800000000}}}}"#
+        );
+        let friend = r#"{"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{"tblFriend":[{"userId":"70001","friendId":"90001","status":3}],"userItem":[{"userId":"70001","itemId":100,"num":1}]},"updated":{"userGame":[{"userId":"70001","name":"Probe"}],"userItem":[{"userId":"70001","itemId":101,"num":1}]},"serverTime":1800000000}}"#;
+        let counts = [
+            refused_one_by_one("home/top", &game),
+            refused_one_by_one("login/top", &login),
+            refused_one_by_one("friend/top", friend),
+        ];
+        assert_eq!(counts, [5, 2, 2]);
     }
 }

@@ -1,6 +1,5 @@
 use crate::canon::{self, Kind, Malformed};
 use crate::state::AccountState;
-use std::collections::HashMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccountSummary {
@@ -76,7 +75,13 @@ impl AccountSummary {
             None => None,
         };
         let n = |field: &[u8]| -> Result<i64, Malformed> { Ok(number(game, field)?.unwrap_or(0)) };
-        let mut items: HashMap<i64, i64> = HashMap::new();
+        let mut fragments = 0;
+        let mut golden = 0;
+        let mut silver = 0;
+        let mut copper = 0;
+        let mut saplings = 0;
+        let mut bronze = 0;
+        let mut tickets = 0;
         if let Some(rows) = state.table(b"userItem") {
             for row in canon::items(rows)? {
                 let row = row?;
@@ -85,10 +90,19 @@ impl AccountSummary {
                 }
                 let id = number(Some(row), b"itemId")?.unwrap_or(-1);
                 let num = number(Some(row), b"num")?.unwrap_or(0);
-                items.insert(id, num);
+                let slot = match id {
+                    16 => &mut fragments,
+                    100 => &mut golden,
+                    101 => &mut silver,
+                    102 => &mut copper,
+                    103 => &mut saplings,
+                    104 => &mut bronze,
+                    4001 => &mut tickets,
+                    _ => continue,
+                };
+                *slot = num;
             }
         }
-        let item = |id: i64| items.get(&id).copied().unwrap_or(0);
         let max = n(b"actMax")?.max(0);
         let recover = n(b"actRecoverAt")?;
         Ok(AccountSummary {
@@ -100,13 +114,13 @@ impl AccountSummary {
             stone: n(b"stone")?,
             free_stone: n(b"freeStone")?,
             charge_stone: n(b"chargeStone")?,
-            fragments: item(16),
-            golden_apples: item(100),
-            silver_apples: item(101),
-            bronze_apples: item(104),
-            copper_apples: item(102),
-            bronze_saplings: item(103),
-            tickets: item(4001),
+            fragments,
+            golden_apples: golden,
+            silver_apples: silver,
+            bronze_apples: bronze,
+            copper_apples: copper,
+            bronze_saplings: saplings,
+            tickets,
             mana_prisms: n(b"mana")?,
             rare_prisms: n(b"rarePri")?,
             qp: n(b"qp")?,
@@ -159,4 +173,35 @@ pub fn safe_id(id: &str) -> bool {
         && id
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn the_last_row_of_an_item_wins_and_other_items_are_left_out() {
+        let items = br#"[{"itemId":100,"num":1},{"itemId":16,"num":4},{"itemId":100,"num":7},{"itemId":4001,"num":2},{"itemId":999,"num":5},{"num":8},{"itemId":101},{"itemId":101,"num":3},{"itemId":4001,"num":0}]"#;
+        let state = AccountState::new(
+            vec![(Arc::new(b"userItem".to_vec()), Arc::new(items.to_vec()))],
+            Arc::new(b"[]".to_vec()),
+            None,
+            1,
+            1,
+        );
+        let summary = AccountSummary::from(&state, 1).unwrap();
+        assert_eq!(
+            [
+                summary.golden_apples,
+                summary.fragments,
+                summary.silver_apples,
+                summary.tickets,
+                summary.bronze_apples,
+                summary.copper_apples,
+                summary.bronze_saplings,
+            ],
+            [7, 4, 3, 0, 0, 0, 0]
+        );
+    }
 }

@@ -9,6 +9,7 @@ mod decode;
 pub mod delta;
 mod element;
 pub mod engine;
+mod fallible;
 pub mod friend_fields;
 pub mod gains;
 mod guard;
