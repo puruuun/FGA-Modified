@@ -20,7 +20,7 @@ When **Enable Teapot/Storm Pod control** is turned off, all checking and togglin
 
 ## Behavior
 
-The launch sequence is **Support selection → 4 seconds → Party selection → 1 second → Item settings → 1 second → Quest Start**. Party selection retains its own 1.2-second and 1-second waits. After tapping Start, the existing flow follows: 2-second wait → boost item selection → story skip preparation → 5-second wait. These waits apply to all servers and scale with the general Wait Multiplier.
+The launch sequence is **Support selection → 4 seconds → Party selection → 1 second → Item settings → 1 second → Quest Start**. Party selection retains its own 1.2-second and 1-second waits. After tapping Start, the flow continues: 2-second wait → story skip preparation → 5-second wait. These waits apply to all servers and scale with the general Wait Multiplier.
 
 **Starting directly on the party confirmation screen is not supported.** Use the launch flow starting from support selection. If you already opened the item settings dialog manually, close it before starting.
 
