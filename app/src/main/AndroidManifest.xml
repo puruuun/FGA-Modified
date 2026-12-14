@@ -170,8 +170,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Always enabled: Shizuku sends its binder only when the app process starts or the Shizuku server starts.
-             Receiving it is passive; the app calls no Shizuku API while the Chaldea sync switch is off. -->
+        <!-- The Shizuku app hands its binder to FGA through this provider. -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

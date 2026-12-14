@@ -207,9 +207,7 @@
     <string name="p_auto_start_service">"自動でサービス開始"</string>
     <string name="p_battery_optimization">"バッテリー使用の最適化"</string>
     <string name="p_battery_optimization_action">"バッテリー使用最適化が無効"</string>
-    <string name="p_battery_optimization_description">"FGAはバッテリー使用最適化設定を「制限なし」にする必要があります。そうしないと、時間が経つとランダムに動作しなくなります。
-
-ボタンを押した後、アプリフィルターを「最近開いたアプリ」から「すべてのアプリ」に切り替え、FGAを「制限なし」に設定してください。"</string>
+    <string name="p_battery_optimization_description">"FGAはバッテリー使用最適化設定を「制限なし」にする必要があります。そうしないと、時間が経つとランダムに動作しなくなります。"</string>
 
     <!-- Fuzzy -->
     <string name="p_battery_optimization_dontkillmyapp">"また、お使いのデバイス固有の最適化を無効にする必要があるかもしれません。ガイドは%sでご覧いただけます。"</string>
@@ -356,8 +354,7 @@
     <string name="p_rearrange_cards">"カードの並べ替え"</string>
     <string name="p_receive_embers">"種火を受け取る"</string>
     <string name="p_record_screen">"画面録画"</string>
-    <string name="p_record_screen_summary">"画面録画し 'record.mp4' を出力フォルダに保存します。
-複製か名前を変更して保存してください。"</string>
+    <string name="p_record_screen_summary">"画面録画し 'record-YYYY-MM-DD-HH-mm-ss.mp4' を出力フォルダに保存します。"</string>
     <string name="p_refill">"AP回復アイテム"</string>
 
     <!-- Fuzzy -->
@@ -369,6 +366,10 @@
     <string name="p_roll_limit">"召喚回数の上限"</string>
     <string name="p_root_screenshot">"Root権限でスクリーンショットを撮影する"</string>
     <string name="p_root_screenshot_summary">"Nox (Android 7)などのエミュレータで使用します。有効にした後、一度停止させ、再度実行してください。"</string>
+    <string name="p_use_shizuku">"ユーザー補助と画面キャプチャの代わりにShizukuを使う"</string>
+    <string name="p_use_shizuku_summary">"スクリーンショット、タップ、スワイプ、ゲームサーバーの自動判定をShizukuで行います。ユーザー補助サービスと画面キャプチャの許可は不要です。変更した後、サービスを一度停止して再度実行してください。"</string>
+    <string name="shizuku_not_running">"Shizukuが起動していません。先にShizukuアプリで起動してください。"</string>
+    <string name="shizuku_permission_denied">"Shizukuの権限が拒否されました"</string>
     <string name="p_runs">"回数"</string>
 
     <!-- Fuzzy -->
@@ -1246,6 +1247,7 @@
     <string name="chaldea_sync_status_owner_changed">"Chaldeaのファイルの所有者または権限が変わり、元に戻せませんでした。バックアップは残っています。"</string>
     <string name="chaldea_sync_status_recovery_blocked">"以前に中断された反映を確認できませんでした（%s）。解決するまで何も書き込まず、バックアップは保持されます。"</string>
     <string name="error_screen_capture_stopped">"画面キャプチャが停止しました。画面がオフになったとき、システムや他のアプリが画面キャプチャを使ったとき、画面の設定が変わったときに停止します。再生ボタンをもう一度押すと画面キャプチャの許可を取り直します。"</string>
+    <string name="error_shizuku_unavailable">"Shizukuを使用できません。Shizukuアプリが起動していてFGAに権限があるか確認するか、その他の\"ユーザー補助と画面キャプチャの代わりにShizukuを使う\"をオフにしてください。"</string>
     <string name="error_support_folder_is_empty">"[%1$s] フォルダ: '%2$s' が空です!"</string>
     <string name="screen_capture_permission_denied">"画面キャプチャの許可がないため開始しませんでした。"</string>
     <!-- アカウントダッシュボード追加カード (#379) -->
@@ -1573,6 +1575,7 @@
     <string name="walkthrough_ex">EX</string>
     <string name="walkthrough_ex_farm">%1$s を周回</string>
     <string name="walkthrough_ex_high">高難易度クエストをクリア: %1$s</string>
+    <string name="walkthrough_ex_raids">レイドクエスト%1$d個は計算から除外しました</string>
     <string name="walkthrough_ex_missions">解放ミッション: %1$s</string>
     <string name="walkthrough_mission_number">ミッション %1$d</string>
     <string name="walkthrough_stopped">ここで計算を停止しました</string>

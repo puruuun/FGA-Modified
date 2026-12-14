@@ -1,19 +1,14 @@
 package io.github.fate_grand_automata.imaging
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.graphics.PixelFormat
-import android.hardware.display.VirtualDisplay
 import android.media.Image
 import android.media.ImageReader
-import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.Looper
 import io.github.fate_grand_automata.util.KnownException
-import io.github.fate_grand_automata.util.StorageProvider
 import io.github.lib_automata.ColorManager
 import io.github.lib_automata.Pattern
-import io.github.lib_automata.ScreenshotService
 import io.github.lib_automata.Size
 import org.opencv.core.CvType
 import org.opencv.core.Mat
@@ -23,16 +18,10 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * This class is responsible for creating screenshots using [mediaProjection].
+ * Takes screenshots from the frames that [mirror] continuously renders into an [ImageReader].
  */
-class MediaProjectionScreenshotService(
-    private val context: Context,
-    private val mediaProjection: MediaProjection,
-    private var imageSize: Size,
-    private var screenDensity: Int,
-    private val storageProvider: StorageProvider,
-    private val colorManager: ColorManager,
-) : StoppableScreenshotService {
+class ImageReaderScreenshotService(private val colorManager: ColorManager, private val mirror: ScreenMirror) :
+    StoppableScreenshotService {
     private val bufferMat = Mat()
     private val grayscaleMat = Mat()
     private val grayscalePattern = DroidCvPattern(grayscaleMat, ownsMat = false)
@@ -40,7 +29,12 @@ class MediaProjectionScreenshotService(
     private val colorPattern = DroidCvPattern(colorMat, ownsMat = false)
 
     @SuppressLint("WrongConstant")
-    private var imageReader = ImageReader.newInstance(imageSize.width, imageSize.height, PixelFormat.RGBA_8888, 2)
+    private var imageReader = ImageReader.newInstance(
+        mirror.imageSize.width,
+        mirror.imageSize.height,
+        PixelFormat.RGBA_8888,
+        2,
+    )
     private val closed = AtomicBoolean(false)
 
     override val isStopped: Boolean
@@ -54,8 +48,8 @@ class MediaProjectionScreenshotService(
     private val lock = Any()
 
     /**
-     * Counted down as soon as the [VirtualDisplay] hands out its first frame. Registered before
-     * the display is created so no frame can slip past it.
+     * Counted down as soon as the [mirror] hands out its first frame. Registered before
+     * the mirror is started so no frame can slip past it.
      */
     @Volatile
     private var firstFrame = CountDownLatch(1)
@@ -80,48 +74,31 @@ class MediaProjectionScreenshotService(
                 // Only the first frame is waited on, so stop posting to the looper after it.
                 reader.setOnImageAvailableListener(null, null)
             },
+            // Explicit, because this may be constructed on a thread without a Looper
             Handler(Looper.getMainLooper()),
         )
     }
 
-    private val mediaProjectionCallback = object : MediaProjection.Callback() {
-        override fun onStop() {
-            close()
-        }
-    }
+    /**
+     * Whether [mirror] is rendering into [imageReader]. False means no frame will ever arrive.
+     */
+    val isMirroring = mirror.start(imageReader.surface) { close() }
 
-    private val virtualDisplay: VirtualDisplay? = mediaProjection.apply {
-        this.registerCallback(mediaProjectionCallback, null)
-    }.createVirtualDisplay(
-        "ScreenCapture",
-        imageSize.width,
-        imageSize.height,
-        screenDensity,
-        0,
-        imageReader.surface,
-        null,
-        null,
-    )
-
-    /** Reuse the projection and its VirtualDisplay: Android 14 tokens are single-use. */
     @SuppressLint("WrongConstant")
     fun resize(size: Size, density: Int) = synchronized(lock) {
-        if (closed.get() || (imageSize == size && screenDensity == density)) return@synchronized
-        val display = virtualDisplay ?: return@synchronized
+        val resizable = mirror as? ResizableScreenMirror ?: return@synchronized
+        if (closed.get() || (resizable.imageSize == size && resizable.density == density)) return@synchronized
+        if (!resizable.canResize) return@synchronized
         val replacement = ImageReader.newInstance(size.width, size.height, PixelFormat.RGBA_8888, 2)
         val previous = imageReader
         try {
-            display.surface = null
-            display.resize(size.width, size.height, density)
-            display.surface = replacement.surface
+            resizable.resize(size, density, replacement.surface)
         } catch (e: RuntimeException) {
             replacement.close()
             throw e
         }
         previous.setOnImageAvailableListener(null, null)
         imageReader = replacement
-        imageSize = size
-        screenDensity = density
         hasFrame = false
         bufferMat.release()
         firstFrame = CountDownLatch(1)
@@ -131,14 +108,14 @@ class MediaProjectionScreenshotService(
 
     override fun takeScreenshot(): Pattern = synchronized(lock) {
         /*
-         * The projection can stop at any moment: the system revokes it, another app takes it
-         * over, or the display changes underneath us. [close] releases the Mats when that
-         * happens, and a released Mat is empty, which is what blows up in cvtColor below.
-         * A closed ImageReader hands out null images instead of throwing, so this is the only
-         * place the script gets to hear about it.
+         * The mirror can stop at any moment, e.g. the system revokes the projection or the
+         * Shizuku service dies. [close] releases the Mats when that happens, and a released Mat
+         * is empty, which is what blows up in cvtColor below. A closed ImageReader hands out
+         * null images instead of throwing, so this is the only place the script gets to hear
+         * about it.
          */
         if (closed.get()) {
-            throw KnownException(KnownException.Reason.ScreenCaptureStopped)
+            throw KnownException(mirror.stoppedReason)
         }
 
         screenshotIntoBuffer()
@@ -154,25 +131,14 @@ class MediaProjectionScreenshotService(
         }
     }
 
-    /**
-     * Reuses the projection to take an owned native-display grayscale frame, then restores the previous
-     * size. The same lock as ordinary captures keeps the temporary size invisible to script screenshots.
-     * When the capture already has [size] and [density] (a 1280x720 display), both resizes return early:
-     * no new reader, and the frame is the newest image or, if nothing changed, the last frame captured.
-     */
     fun takeFullDisplayScreenshot(size: Size, density: Int): Pattern =
         withFullDisplayFrames(size, density) { first, _ -> first }
 
-    /**
-     * [takeFullDisplayScreenshot] for a caller that may need a newer frame before the restore (the rust
-     * build's support score scan): [block] gets the first owned frame and a function for a newer one,
-     * which answers null when the reader received nothing since the last. The lock and the full size
-     * are held until [block] returns, and the previous size is restored once, after it, however it ends.
-     */
     fun <T> withFullDisplayFrames(size: Size, density: Int, block: (first: Pattern, next: () -> Pattern?) -> T): T =
         synchronized(lock) {
-            val previousSize = imageSize
-            val previousDensity = screenDensity
+            val resizable = checkNotNull(mirror as? ResizableScreenMirror)
+            val previousSize = resizable.imageSize
+            val previousDensity = resizable.density
             try {
                 resize(size, density)
                 if (closed.get()) throw KnownException(KnownException.Reason.ScreenCaptureStopped)
@@ -197,24 +163,14 @@ class MediaProjectionScreenshotService(
         }
     }
 
-    /** What the virtual display renders into; [rendersIntoReader] is false when a resize left it without the current reader's surface. */
     data class CaptureState(val size: Size, val density: Int, val rendersIntoReader: Boolean)
 
-    /**
-     * Reads the capture's state under the capture lock and changes nothing. For a caller of
-     * [withFullDisplayFrames] during a run (the beta and rust builds' support score scan), which compares
-     * it before and after: a first resize that throws after detaching the surface leaves the display
-     * without the reader, and later screenshots serve the old frame from [bufferMat] as "nothing new";
-     * a restore that throws leaves the full-size reader in place, so later screenshots are of the full
-     * size. Null once closed.
-     */
     fun captureState(): CaptureState? = synchronized(lock) {
         if (closed.get()) return@synchronized null
-        val display = virtualDisplay
-        CaptureState(imageSize, screenDensity, display != null && display.surface === imageReader.surface)
+        val resizable = mirror as? ResizableScreenMirror ?: return@synchronized null
+        CaptureState(resizable.imageSize, resizable.density, resizable.rendersInto(imageReader.surface))
     }
 
-    /** True when a new image was copied into [bufferMat]. */
     private fun screenshotIntoBuffer(): Boolean {
         val image = imageReader.acquireLatestImage()
             ?: awaitFirstImage()
@@ -242,7 +198,7 @@ class MediaProjectionScreenshotService(
     }
 
     /**
-     * The [VirtualDisplay] needs a moment after being created before the system composes the
+     * The [mirror] needs a moment after being started before the system composes the
      * first frame into it. Until that happens, [ImageReader.acquireLatestImage] returns `null`
      * and [bufferMat] stays empty, which used to blow up in `cvtColor` further down.
      *
@@ -254,7 +210,7 @@ class MediaProjectionScreenshotService(
             return null
         }
 
-        if (virtualDisplay == null) {
+        if (!isMirroring) {
             throw KnownException(KnownException.Reason.NoVirtualDisplay)
         }
 
@@ -263,11 +219,11 @@ class MediaProjectionScreenshotService(
         }
 
         /*
-         * close() counts the latch down too, so revoking the projection mid-wait doesn't
+         * close() counts the latch down too, so a mirror stopping mid-wait doesn't
          * leave the script sitting here for the full timeout.
          */
         if (closed.get()) {
-            throw KnownException(KnownException.Reason.ScreenCaptureStopped)
+            throw KnownException(mirror.stoppedReason)
         }
 
         return imageReader.acquireLatestImage()
@@ -276,9 +232,8 @@ class MediaProjectionScreenshotService(
 
     override fun close() {
         /*
-         * stop() below makes the projection call onStop(), which lands right back here. Unregistering
-         * first isn't enough on its own, because close() is also reached *from* onStop() when the
-         * user revokes the projection.
+         * Closing the mirror can make it report a stop, which lands right back here. That's also
+         * how close() is reached when the mirror stops on its own.
          */
         if (!closed.compareAndSet(false, true)) {
             return
@@ -297,17 +252,13 @@ class MediaProjectionScreenshotService(
             colorMat.release()
             colorPattern.close()
 
-            virtualDisplay?.release()
+            mirror.close()
 
             imageReader.close()
-
-            mediaProjection.unregisterCallback(mediaProjectionCallback)
-            mediaProjection.stop()
         }
     }
 
-    override fun startRecording() =
-        MediaProjectionRecording(context, mediaProjection, imageSize, screenDensity, storageProvider)
+    override fun startRecording() = mirror.startRecording()
 
     companion object {
         private const val FIRST_FRAME_TIMEOUT_SECONDS = 3L

@@ -2,9 +2,9 @@ package io.github.fate_grand_automata.ui.more
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatterySaver
@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.readerDiagnosticsOffered
+import rikka.shizuku.Shizuku
 
 fun LazyListScope.advancedGroup(
     prefs: PrefsCore,
@@ -122,9 +124,16 @@ fun LazyListScope.advancedGroup(
 
     item {
         val rootForScreenshots by prefs.useRootForScreenshots.remember()
+        val useShizuku by prefs.useShizuku.remember()
 
-        val enabled = !rootForScreenshots &&
-            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU
+        val enabled = when {
+            useShizuku -> true
+
+            rootForScreenshots -> false
+
+            // MediaProjection recording only works before Android 13
+            else -> android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU
+        }
         if (!enabled) {
             prefs.recordScreen.resetToDefault()
         }
@@ -138,6 +147,10 @@ fun LazyListScope.advancedGroup(
 
     item {
         RootForScreenshots(prefs.useRootForScreenshots)
+    }
+
+    item {
+        UseShizuku(prefs.useShizuku)
     }
 
     item {
@@ -164,7 +177,6 @@ fun LazyListScope.advancedGroup(
                             ),
                         )
                     } catch (_: ActivityNotFoundException) {
-                        // Some devices provide neither settings screen.
                     }
                 }
             },
@@ -214,20 +226,84 @@ private fun RootForScreenshots(pref: Pref<Boolean>) {
         }
     }
 
-    Column {
-        Preference(
-            title = stringResource(R.string.p_root_screenshot),
-            summary = stringResource(if (error) R.string.root_failed else R.string.p_root_screenshot_summary),
-            icon = icon(R.drawable.ic_key),
-            enabled = enabled,
-            onClick = { action(!state) },
-        ) {
-            Switch(
-                checked = state,
-                onCheckedChange = action,
-                enabled = enabled,
-                colors = FGASwitchColors(),
-            )
+    PermissionSwitch(
+        title = stringResource(R.string.p_root_screenshot),
+        summary = stringResource(if (error) R.string.root_failed else R.string.p_root_screenshot_summary),
+        checked = state,
+        onCheckedChange = action,
+        enabled = enabled,
+    )
+}
+
+private const val SHIZUKU_PERMISSION_REQUEST_CODE = 1
+
+/**
+ * Only turns on once Shizuku is running and has granted FGA its permission, asking for it if
+ * necessary.
+ */
+@Composable
+private fun UseShizuku(pref: Pref<Boolean>) {
+    var state by pref.remember()
+    var errorRes: Int? by remember { mutableStateOf(null) }
+
+    DisposableEffect(Unit) {
+        val listener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+            if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE) {
+                if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                    state = true
+                } else {
+                    errorRes = R.string.shizuku_permission_denied
+                }
+            }
         }
+
+        Shizuku.addRequestPermissionResultListener(listener)
+        onDispose { Shizuku.removeRequestPermissionResultListener(listener) }
+    }
+
+    val action: (Boolean) -> Unit = { enable ->
+        errorRes = null
+
+        when {
+            !enable -> state = false
+            !Shizuku.pingBinder() -> errorRes = R.string.shizuku_not_running
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED -> state = true
+            else -> Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE)
+        }
+    }
+
+    PermissionSwitch(
+        title = stringResource(R.string.p_use_shizuku),
+        summary = stringResource(errorRes ?: R.string.p_use_shizuku_summary),
+        checked = state,
+        onCheckedChange = action,
+    )
+}
+
+/**
+ * A switch for a setting that needs a permission first. Unlike [SwitchPreference], it leaves
+ * saving the new value to [onCheckedChange], which can refuse it.
+ */
+@Composable
+private fun PermissionSwitch(
+    title: String,
+    summary: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+) {
+    Preference(
+        title = title,
+        summary = summary,
+        icon = icon(R.drawable.ic_key),
+        enabled = enabled,
+        onClick = { onCheckedChange(!checked) },
+    ) {
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            colors = FGASwitchColors(),
+        )
     }
 }

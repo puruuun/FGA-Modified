@@ -31,11 +31,13 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoServantLevel
 import io.github.fate_grand_automata.scripts.entrypoints.AutoWeeklyRoute
 import io.github.fate_grand_automata.scripts.entrypoints.SkillLevelScript
 import io.github.fate_grand_automata.scripts.entrypoints.SupportImageMaker
+import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.modules.SkillLevelStep
 import io.github.fate_grand_automata.scripts.modules.SlotStop
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.shizuku.ShizukuConnection
 import io.github.fate_grand_automata.ui.exit.BattleExit
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncher
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncherResponse
@@ -67,6 +69,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
@@ -91,11 +94,11 @@ class ScriptManager @Inject constructor(
     private val gameAreaPreview: GameAreaPreviewManager,
     private val battleLog: BattleLogRepository,
     private val ownerTestScripts: OwnerTestScripts,
+    private val shizukuConnection: ShizukuConnection,
 ) {
     var scriptState: ScriptState = ScriptState.Stopped
         private set
 
-    /** The support-score engine of the current [ScriptComponent]. */
     private val runEngines = RunEngines()
 
     fun releaseEngines() = runEngines.release()
@@ -137,7 +140,7 @@ class ScriptManager @Inject constructor(
         }
     }
 
-    /** D-25: saves the probe's CSV below the FGA storage root, remembers the successes and builds the summary text. */
+    // docs/design/0009-weekly-mission-route.md
     private fun probeSummary(context: Context, reason: AutoWeeklyRoute.ExitReason.Probed): String {
         val results = reason.results
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
@@ -226,7 +229,6 @@ class ScriptManager @Inject constructor(
             return
         }
         captureSafely("recordBattleExit") {
-            // Capture before another run or a settings edit can change the selected config.
             val entry = CaptureTracker.finishRun(
                 BattleLogEntry.snapshot(
                     exception = exception,
@@ -239,9 +241,39 @@ class ScriptManager @Inject constructor(
         }
     }
 
+    @Volatile
+    private var runResources: List<AutoCloseable> = emptyList()
+
+    /**
+     * Set while [startScript] prepares a run. [scriptState] stays [ScriptState.Stopped] until the
+     * script thread starts, and the play button is enabled again before that.
+     */
+    private val isStarting = AtomicBoolean(false)
+
+    @Synchronized
+    fun releaseRunResources() {
+        val resources = runResources
+        runResources = emptyList()
+
+        for (resource in resources) {
+            runCatching { resource.close() }
+                .onFailure { e -> Timber.w(e, "Failed to release $resource") }
+        }
+    }
+
+    /**
+     * Frees the run's resources now, unless a run is being prepared or a script is running: those
+     * are still using them and free them themselves when they end.
+     */
+    fun releaseRunResourcesUnlessRunning() {
+        if (scriptState is ScriptState.Stopped && !isStarting.get()) {
+            releaseRunResources()
+        }
+    }
+
     private suspend fun showBattleExit(context: Context, exception: AutoBattle.ExitException) =
         withContext(Dispatchers.Main) {
-            suspendCancellableCoroutine<Unit> { continuation ->
+            suspendCancellableCoroutine { continuation ->
                 var dialog: DialogInterface? = null
 
                 val composeView = FakedComposeView(context) {
@@ -314,7 +346,7 @@ class ScriptManager @Inject constructor(
 
         val scriptExitedString by lazy { context.getString(R.string.script_exited) }
 
-        // Issue #568: the list is empty outside the beta and rust build types (BuildConfig.SCORE_SCAN).
+        // #568
         val ownerTestMessage = ownerTestScripts.scripts.firstNotNullOfOrNull { it.exitMessage(context, e) }
         if (ownerTestMessage != null) {
             messages.notify(ownerTestMessage)
@@ -654,11 +686,11 @@ class ScriptManager @Inject constructor(
      * @return false if the setting is auto-detect and no FGO app has been detected,
      * in which case the server is left unchanged.
      */
-    private fun updateGameServer(): Boolean {
+    private suspend fun updateGameServer(): Boolean {
         val server = prefsCore.gameServerRaw.get()
 
         if (server == PrefsCore.GAME_SERVER_AUTO_DETECT) {
-            val detected = TapperService.instance?.detectedFgoServer
+            val detected = detectFgoServer()
                 ?: return false
 
             Timber.d("Using auto-detected Game Server: $detected")
@@ -681,32 +713,82 @@ class ScriptManager @Inject constructor(
         return true
     }
 
-    fun startScript(context: Context, screenshotService: ScreenshotService, componentBuilder: ScriptComponentBuilder) {
-        val isGameServerKnown = updateGameServer()
-
-        if (scriptState !is ScriptState.Stopped) {
-            return
+    /**
+     * The server of the FGO app in the foreground. With Shizuku this asks for the foreground app
+     * right now; the accessibility service remembers the last FGO app it saw.
+     */
+    private suspend fun detectFgoServer(): GameServer? {
+        if (!prefsCore.useShizuku.get()) {
+            return TapperService.instance?.detectedFgoServer
         }
 
-        if (!isGameServerKnown) {
-            Timber.w("Game Server: auto-detect found no FGO app, not starting")
-
-            scope.launch {
-                messageBox.show(
-                    context.getString(R.string.p_game_server),
-                    context.getString(
-                        R.string.error_game_server_not_detected,
-                        context.getString(R.string.p_more_options),
-                        context.getString(R.string.p_script_mode_battle),
-                        context.getString(R.string.p_game_server),
-                    ),
-                )
+        // Waits for the binding off the main thread, which also covers a restarted Shizuku server
+        val foregroundPackage = withContext(Dispatchers.IO) {
+            try {
+                shizukuConnection.call { it.foregroundPackage() }
+            } catch (e: KnownException) {
+                Timber.e(e, "Failed to get the foreground app from Shizuku")
+                null
             }
+        }
 
+        return foregroundPackage?.let { GameServers.fromPackageName(it) }
+    }
+
+    fun startScript(context: Context, screenshotService: ScreenshotService, componentBuilder: ScriptComponentBuilder) {
+        if (scriptState !is ScriptState.Stopped || !isStarting.compareAndSet(false, true)) {
             return
         }
 
         uiStateHolder.isPlayButtonEnabled = false
+
+        scope.launch {
+            val failure = try {
+                prepareAndRun(context, screenshotService, componentBuilder)
+            } finally {
+                /*
+                 * On success, scriptState is already Started by now and the script frees the
+                 * resources when it exits. Otherwise, this is the only place that frees them, also
+                 * when the service's scope was canceled.
+                 */
+                if (scriptState is ScriptState.Stopped) {
+                    releaseRunResources()
+                }
+                isStarting.set(false)
+            }
+
+            // Shown after releasing the reservation, so Play works again while it's open
+            failure?.let { messageBox.show(it.title, it.message) }
+        }
+    }
+
+    private class StartFailure(val title: String, val message: String)
+
+    /**
+     * Prepares a run, lets the user pick the script and starts it.
+     *
+     * @return why the run couldn't start, or null if it started or the user canceled
+     */
+    private suspend fun prepareAndRun(
+        context: Context,
+        screenshotService: ScreenshotService,
+        componentBuilder: ScriptComponentBuilder,
+    ): StartFailure? {
+        if (!updateGameServer()) {
+            Timber.w("Game Server: auto-detect found no FGO app, not starting")
+
+            uiStateHolder.isPlayButtonEnabled = true
+
+            return StartFailure(
+                context.getString(R.string.p_game_server),
+                context.getString(
+                    R.string.error_game_server_not_detected,
+                    context.getString(R.string.p_more_options),
+                    context.getString(R.string.p_script_mode_battle),
+                    context.getString(R.string.p_game_server),
+                ),
+            )
+        }
 
         val scriptComponent = componentBuilder
             .screenshotService(screenshotService)
@@ -714,89 +796,88 @@ class ScriptManager @Inject constructor(
 
         val hiltEntryPoint = EntryPoints.get(scriptComponent, ScriptEntryPoint::class.java)
 
-        // A fresh ScriptComponent means a fresh engine; drop the previous one first
         releaseEngines()
         runEngines.attach(hiltEntryPoint.supportScoreEngine())
 
-        scope.launch {
-            val previewWasVisible = withContext(Dispatchers.Main) { gameAreaPreview.beginScript() }
-            try {
-                // Let MediaProjection replace the last frame containing the settings overlay.
-                if (previewWasVisible) delay(100.milliseconds)
-                /*
-                 * Screen detection needs a screenshot, which can fail when the projection never
-                 * delivered a frame. Don't let that take the whole app down.
-                 */
-                val detectedMode = try {
-                    hiltEntryPoint.autoDetect().get()
-                } catch (e: Exception) {
-                    Timber.e(e, "Screen detection failed")
+        // A fresh ScriptComponent comes with fresh resources; drop the previous ones first
+        releaseRunResources()
+        runResources = listOf(
+            hiltEntryPoint.screenshotManager(),
+            AutoCloseable(screenshotService::releaseBetweenRuns),
+        )
 
-                    val msg = if (e is KnownException) {
-                        e.reason.msg(context)
-                    } else {
-                        "${context.getString(R.string.unexpected_error)}: ${e.message}"
-                    }
+        val previewWasVisible = withContext(Dispatchers.Main) { gameAreaPreview.beginScript() }
+        try {
+            if (previewWasVisible) delay(100.milliseconds)
+            /*
+             * Screen detection needs a screenshot, which can fail when the projection never
+             * delivered a frame. Don't let that take the whole app down.
+             */
+            val detectedMode = try {
+                hiltEntryPoint.autoDetect().get()
+            } catch (e: Exception) {
+                Timber.e(e, "Screen detection failed")
 
-                    uiStateHolder.isPlayButtonEnabled = true
-                    releaseEngines()
-
-                    messageBox.show(context.getString(R.string.unexpected_error), msg)
-
-                    return@launch
+                val msg = if (e is KnownException) {
+                    e.reason.msg(context)
+                } else {
+                    "${context.getString(R.string.unexpected_error)}: ${e.message}"
                 }
-
-                // D-10: no settings dialog on a skill / append screen that has no servant selected.
-                if ((detectedMode == ScriptModeEnum.SkillLevel || detectedMode == ScriptModeEnum.AppendLevel) &&
-                    !hiltEntryPoint.autoDetect().skillServantSelected()
-                ) {
-                    uiStateHolder.isPlayButtonEnabled = true
-                    releaseEngines()
-
-                    messageBox.show(
-                        context.getString(R.string.script_exited),
-                        skillLevelStepMessage(
-                            context,
-                            SkillLevelStep.Select,
-                            context.getString(R.string.skill_level_select_servant),
-                        ),
-                    )
-
-                    return@launch
-                }
-
-                val resp = scriptPicker(context, detectedMode)
 
                 uiStateHolder.isPlayButtonEnabled = true
-                val effectiveResp = resp
-                launcherResponseHandler.handle(effectiveResp)
+                releaseEngines()
 
-                if (effectiveResp !is ScriptLauncherResponse.Cancel) {
-                    CaptureAutoStart.onScriptStart(
+                return StartFailure(context.getString(R.string.unexpected_error), msg)
+            }
+
+            if ((detectedMode == ScriptModeEnum.SkillLevel || detectedMode == ScriptModeEnum.AppendLevel) &&
+                !hiltEntryPoint.autoDetect().skillServantSelected()
+            ) {
+                uiStateHolder.isPlayButtonEnabled = true
+                releaseEngines()
+
+                return StartFailure(
+                    context.getString(R.string.script_exited),
+                    skillLevelStepMessage(
                         context,
-                        prefsCore,
-                        preferences.gameServer,
-                        battle = effectiveResp is ScriptLauncherResponse.Battle ||
-                            effectiveResp is ScriptLauncherResponse.WeeklyRoute,
-                    )
-                    delay(500.milliseconds)
-                    runEntryPoint(
-                        screenshotService = screenshotService,
-                        entryPointProvider = {
-                            (effectiveResp as? ScriptLauncherResponse.OwnerTest)?.script?.entryPoint(scriptComponent)
-                                ?: getEntryPoint(hiltEntryPoint)
-                        },
-                    )
-                } else {
-                    // onScriptExit never runs on this path
-                    releaseEngines()
-                }
-            } finally {
-                if (scriptState is ScriptState.Stopped) {
-                    withContext(NonCancellable + Dispatchers.Main) { gameAreaPreview.endScript() }
-                }
+                        SkillLevelStep.Select,
+                        context.getString(R.string.skill_level_select_servant),
+                    ),
+                )
+            }
+
+            val resp = scriptPicker(context, detectedMode)
+
+            uiStateHolder.isPlayButtonEnabled = true
+            val effectiveResp = resp
+            launcherResponseHandler.handle(effectiveResp)
+
+            if (effectiveResp !is ScriptLauncherResponse.Cancel) {
+                CaptureAutoStart.onScriptStart(
+                    context,
+                    prefsCore,
+                    preferences.gameServer,
+                    battle = effectiveResp is ScriptLauncherResponse.Battle ||
+                        effectiveResp is ScriptLauncherResponse.WeeklyRoute,
+                )
+                delay(500.milliseconds)
+                runEntryPoint(
+                    screenshotService = screenshotService,
+                    entryPointProvider = {
+                        (effectiveResp as? ScriptLauncherResponse.OwnerTest)?.script?.entryPoint(scriptComponent)
+                            ?: getEntryPoint(hiltEntryPoint)
+                    },
+                )
+            } else {
+                releaseEngines()
+            }
+        } finally {
+            if (scriptState is ScriptState.Stopped) {
+                withContext(NonCancellable + Dispatchers.Main) { gameAreaPreview.endScript() }
             }
         }
+
+        return null
     }
 
     fun stopScript() {
@@ -833,7 +914,12 @@ class ScriptManager @Inject constructor(
         }
 
         val entryPoint = entryPointProvider().apply {
-            scriptExitListener = { onScriptExit(it) }
+            scriptExitListener = {
+                // Runs on the script's thread once it stopped using the resources, and also when
+                // the service's scope was already canceled
+                releaseRunResources()
+                onScriptExit(it)
+            }
         }
 
         scriptState = ScriptState.Started(entryPoint, recording)
@@ -876,8 +962,7 @@ class ScriptManager @Inject constructor(
                                 android.view.WindowManager.LayoutParams.WRAP_CONTENT,
                             )
                         } else if (decor != null && widen > 1f) {
-                            // A panel restored open (#708) asks before the window has its first layout: the width it
-                            // has then is the unwidened one, which later widening and closing need as the base.
+                            // #708
                             decor.addOnLayoutChangeListener(object : android.view.View.OnLayoutChangeListener {
                                 override fun onLayoutChange(
                                     v: android.view.View,

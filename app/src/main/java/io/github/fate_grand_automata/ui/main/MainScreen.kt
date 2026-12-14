@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,6 +62,7 @@ import io.github.fate_grand_automata.capture.CaptureServiceLifecycle
 import io.github.fate_grand_automata.capture.rememberCaptureMain
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.scripts.prefs.wantsMediaProjectionToken
+import io.github.fate_grand_automata.shizuku.isShizukuReady
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.OnResume
@@ -72,7 +74,6 @@ import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
 import io.github.fate_grand_automata.widget.WidgetStartEffect
 
-/** How long after a widget tap the screen may still close itself when the service comes up. */
 private const val WIDGET_START_WINDOW_MS = 3 * 60_000L
 
 @Composable
@@ -83,7 +84,6 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
 
     var toggling by rememberSaveable { mutableStateOf(false) }
     var startTrackerWithService by rememberSaveable { mutableStateOf(false) }
-    // Widget-initiated start: the screen closes once the service (and the log-collection VPN) is up.
     var widgetStartDeadline by rememberSaveable { mutableLongStateOf(0L) }
     var widgetTrackerPending by remember { mutableStateOf(false) }
 
@@ -201,7 +201,6 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
                             trackerConsent.launch(it)
                         }
                     }
-                    // A consent prompt keeps the screen open until its result arrives.
                     if (!waitingForConsent) widgetTrackerPending = false
                 }
             }
@@ -256,7 +255,13 @@ private fun toggleOverlayService(
         return
     }
 
-    if (!TapperService.serviceStarted.value) {
+    if (vm.prefsCore.useShizuku.get()) {
+        // Only starting needs Shizuku; a running service must stay stoppable after Shizuku died
+        if (!ScriptRunnerService.serviceStarted.value && !isShizukuReady()) {
+            Toast.makeText(context, R.string.error_shizuku_unavailable, Toast.LENGTH_LONG).show()
+            return
+        }
+    } else if (!TapperService.serviceStarted.value) {
         showAccessibilityDisabled()
         return
     }
@@ -415,7 +420,6 @@ private fun OverlayServiceToggleButton(
     )
 }
 
-/** Measure both controls at their natural width; wrap the status without losing its end alignment. */
 @Composable
 internal fun MainBuildStatusRow(
     serviceStarted: Boolean,
@@ -439,7 +443,6 @@ internal fun MainBuildStatusRow(
             }
             Surface(
                 onClick = toggleService,
-                // Preserve the old guard against disabling accessibility during an overlay run.
                 enabled = !serviceStarted || !overlayServiceStarted,
                 shape = CircleShape,
                 color = if (serviceStarted) {

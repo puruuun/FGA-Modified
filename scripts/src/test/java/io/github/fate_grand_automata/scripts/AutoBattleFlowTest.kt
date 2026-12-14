@@ -207,7 +207,7 @@ class AutoBattleFlowTest {
                 mockk(relaxed = true), api, state, battle, support,
                 mockk(relaxed = true), QuestLaunch(api, party, items), mockk(relaxed = true),
                 mockk(relaxed = true), refill, mockk(relaxed = true), mockk(relaxed = true),
-                mockk(relaxed = true), mockk(relaxed = true),
+                mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
                 missionPopupClear = MissionPopupClear(api, popup, clock),
             )
         }

@@ -18,6 +18,7 @@ interface IPreferences {
     val boostItemSelectionMode: Int
 
     val useRootForScreenshots: Boolean
+    val useShizuku: Boolean
     val recordScreen: Boolean
     val skillDelay: Duration
     val masterSkillMenuDelay: Duration
@@ -40,11 +41,9 @@ interface IPreferences {
     var limitFP: Int
     var fpAutoSell: Boolean
 
-    /** Left-arrow presses from the first banner on return: 1 = last banner (default), 2 = second from the end, up to 7. */
     var fpBannerPosition: Int
     var fpSellDryRun: Boolean
 
-    /** Build policy supplied by the app; never persisted. */
     val fpSellStableBuild: Boolean
 
     var receiveEmbersWhenGiftBoxFull: Boolean
@@ -81,4 +80,4 @@ interface IPreferences {
     fun resetCompletedRuns()
 }
 
-val IPreferences.wantsMediaProjectionToken get() = !useRootForScreenshots
+val IPreferences.wantsMediaProjectionToken get() = !useRootForScreenshots && !useShizuku
