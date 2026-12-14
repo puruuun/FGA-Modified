@@ -550,7 +550,8 @@
   - `stored`, `detail`, 쓰지 않는 `RunGains` 한 벌;
   - 모르는 최상위 키(빠른 길은 이름을 아는 키만 풉니다);
   - `needsDisk` 답의 나머지(빠른 길은 `schema`를 확인한 뒤 `needsDisk` 키가 있는지만 봅니다).
-- 진짜 엔진은 이런 답을 만들지 않습니다. 답은 엔진 자신의 쓰기 코드(`reply.rs`의 `encode`와 `Fields`, `RunGains`는 `gains.rs`의 `bounded`)가 쓰고, `tests/c2_battles.rs`가 그 바이트를 Kotlin golden과 바이트로 비교합니다. (이 줄의 처음 판은 "Rust `serde_json`이 쓰는 모양"이라고 적었는데 틀렸습니다. 2라운드에서 고침.) 스위치를 켜면 정확한 길과 같습니다. 게임 밖 답의 빠른 길은 관찰되는 차이가 없습니다.
+- 진짜 엔진은 이런 답을 만들지 않습니다. 답은 엔진 자신의 쓰기 코드(`reply.rs`의 `encode`와 `Fields`, `RunGains`는 `gains.rs`의 `bounded`)가 쓰고, `tests/c2_battles.rs`가 그 바이트를 Kotlin golden과 바이트로 비교합니다. (이 줄의 처음 판은 "Rust `serde_json`이 쓰는 모양"이라고 적었는데 틀렸습니다. 2라운드에서 고침.) 스위치를 켜면 정확한 길과 같습니다.
+- 게임 밖 답의 빠른 길에도 차이가 하나 있습니다. 항목의 `period` 안에서 쉼표가 빠진 JSON을 빠른 길의 kotlinx 스트림 풀기는 받아들이고, 정확한 길의 트리 풀기는 실패로 봅니다. 1라운드부터 있던 차이이고(2라운드에서 PR #1006 검토가 찾음), 엔진의 쓰기 코드는 이런 답을 만들지 않습니다. 2라운드의 `OutcomeBytes`는 `period` 구간을 같은 스트림 풀기에 넘기므로 차이를 더하지 않습니다. (이 줄의 처음 판은 "게임 밖 답의 빠른 길은 관찰되는 차이가 없습니다"라고 적었는데 정확하지 않았습니다.)
 - 다음 라운드 후보: (1) `runFinish`가 부르는 쪽이 쓸 부분만 답에 쓰게 하는 Rust 쪽 선택지(네 벌 → 한 벌, 훑기와 JNI 복사가 줄어듦), (2) 스크립트 시작마다 따로 건너는 `outsideAccounts` 호출, (3) 작은 게임 밖 답의 읽기(`startRun`의 0.01 ms).
 
 ### 7. 태블릿 (planner가 잼, 2026-12-14)
@@ -604,11 +605,11 @@
 
 ### 2. 고친 것
 
-- `runFinish`: 새 JNI `runFinishPart(ids, current, serverCurrent, hasTimes, timesRan, part)`(`part` 0 = `finished`, 1 = `gains`)가 부르는 쪽이 쓸 `RunGains` 한 벌만 답에 씁니다. 답은 전체 답에서 다른 세 벌(`finished`나 `gains` 중 다른 하나, `stored`, `detail`)을 뺀 것과 바이트로 같습니다. 실패 길을 맞추려고 Rust는 쓰지 않는 벌도 크기만 셉니다(`kotlin_json_fits_within`: 쓰는 벌과 같은 순서로 `finished`, `gains`, `stored`). `detail`은 셀 필요가 없습니다(`detail`은 `[`배틀들`]`이고 `finished`와 `gains`는 같은 배틀을 `{"battles":[...]...}`로 쓰므로 언제나 짧거나 같음). `needsDisk`면 지금처럼 `disk.run { load() }` 뒤 다시 부르고, 잠금과 표시 이름(`runFinish`)도 같습니다.
+- `runFinish`: 새 JNI `runFinishPart(ids, current, serverCurrent, hasTimes, timesRan, part)`(`part` 0 = `finished`, 1 = `gains`)가 부르는 쪽이 쓸 `RunGains` 한 벌만 답에 씁니다. 답은 전체 답에서 다른 세 벌(`finished`나 `gains` 중 다른 하나, `stored`, `detail`)을 뺀 것과 바이트로 같습니다. 크기 초과(`TooLarge`) 실패를 전체 답과 맞추려고 Rust는 쓰지 않는 벌도 크기만 셉니다(`kotlin_json_fits_within`: 쓰는 벌과 같은 순서로 `finished`, `gains`, `stored`). 쓰지 않는 벌의 메모리는 잡지 않습니다(아래 5의 알고 있는 차이). `detail`은 셀 필요가 없습니다(`detail`은 `[`배틀들`]`이고 `finished`와 `gains`는 같은 배틀을 `{"battles":[...]...}`로 쓰므로 언제나 짧거나 같음). `needsDisk`면 지금처럼 `disk.run { load() }` 뒤 다시 부르고, 잠금과 표시 이름(`runFinish`)도 같습니다.
 - `RunGains` 풀기: 엔진이 쓰는 모양(키 순서 고정, 공백 없음, 기본값이면 키 없음, 정수는 Kotlin `Long` 표기)만 받는 바이트 읽기 `GainsBytes`로 풉니다. 조금이라도 다르면(공백, 순서, 모르는 키, `null`, 앞의 0, 넘치는 수, 소수, 따옴표 친 수 등) `null`을 돌려주고 같은 바이트를 1라운드의 kotlinx 풀기로 읽습니다.
 - 게임 밖 답: 같은 방식의 바이트 읽기 `OutcomeBytes`를 1라운드 `fastOutcome` 앞에 둡니다. `period`는 그 구간만 kotlinx로 풉니다(1라운드 빠른 길과 같은 풀기). 모양이 다르면 1라운드 빠른 길로, 그다음 정확한 길로 갑니다.
 - 답이 정확히 `{"schema":1}`이면(`effect`, `retain`, `release` 등) 풀지 않고 같은 `JsonObject`를 씁니다.
-- 스크립트 시작: `outsideAccounts`를 부르지 않고, 색인의 모든 계정과 서버 짝을 넘깁니다(`indexServers`). Rust `script_start`는 열린 기간이 있는 계정만 보고 그 계정의 서버만 찾으므로, 넘기는 짝이 열린 계정의 짝을 포함하면 결과가 같습니다(Rust 테스트 `a_script_start_with_the_servers_of_every_indexed_account_closes_what_the_open_period_map_closes`). 짝이 엔진의 목록 한도(`MAX_LIST` 4096개 항목, 합 `1 << 18` 단위, 문자열 하나 `64 * 1024` 단위)를 넘으면 지금처럼 `outsideAccounts`를 부릅니다. 캐시는 없습니다(부를 때마다 `stored`에서 만듦). 그래서 무효화할 것이 없습니다.
+- 스크립트 시작: `outsideAccounts`를 부르지 않고, 색인의 모든 계정과 서버 짝을 넘깁니다(`indexServers`). Rust `script_start`는 열린 기간이 있는 계정만 보고 그 계정의 서버만 찾으므로, 넘기는 짝이 열린 계정의 짝을 포함하면 결과가 같습니다(Rust 테스트 `a_script_start_with_the_servers_of_every_indexed_account_closes_what_the_open_period_map_closes`). 짝이 엔진의 목록 한도(`MAX_LIST` 4096개 항목, 합 `1 << 18` 단위, 문자열 하나 `64 * 1024` 단위)를 넘거나, 짝이 없는 서로게이트가 있는 문자열(엔진이 `Bad`로 거부)이 있으면 지금처럼 `outsideAccounts`를 부릅니다. 캐시는 없습니다(부를 때마다 `stored`에서 만듦). 그래서 무효화할 것이 없습니다.
 - Kotlin 핵심(엔진 없음)은 바꾸지 않았습니다.
 
 ### 3. 바꾼 뒤 (`kotlin, exact, fast, fast, exact, kotlin`)
@@ -660,6 +661,8 @@
 
 - 스위치: `CaptureEngine.exact = true`이면 1라운드와 2라운드의 빠른 길이 모두 꺼집니다. 스크립트 시작은 `outsideAccounts`를 부르고, `runFinish`는 예전 JNI `runFinish`(네 벌)를 부르며, 바이트 읽기와 `{"schema":1}` 지름길도 꺼집니다.
 - 같음(호스트 라이브러리, `FGA_CAPTURE_SAMPLES` 없음): `CaptureEngineEqualityTest` 합성 16흐름이 스위치 끔과 켬 모두 `differences=0 switchDifferences=0`(steps 283, responses 97, switches 318). 녹화 흐름 테스트 둘은 샘플이 없어 건너뜀, planner가 돌립니다.
+- 알고 있는 차이(빠른 길 켬): `runFinishPart`는 쓰지 않는 `RunGains` 벌의 크기만 세고 그 버퍼를 잡지 않습니다(`measured`, `room` 없음). 그래서 전체 답이 쓰지 않는 벌의 메모리를 잡다가 `OutOfMemory`로 실패하는 경우, 한 벌 답은 성공하거나 뒤의 `TooLarge`로 끝날 수 있습니다. 실패 길이 같은 것은 `TooLarge`까지이고, 쓰지 않는 벌의 할당 실패는 같지 않습니다. 64 MiB 안의 `try_reserve`가 실패할 때만 생기는 일입니다. 스위치를 켜면 전체 답(`runFinish`)이라 지금과 같습니다.
+- 스크립트 시작의 짝 목록은 엔진이 받는 목록만 한 번에 넘깁니다. 개수, 합, 문자열 길이 한도를 넘거나 짝이 없는 서로게이트가 있는 문자열(Rust `text_of`가 `Bad`로 거부)이 있으면 `outsideAccounts`를 부르는 예전 길로 갑니다.
 - `CaptureEngineBytesTest`: 엔진이 쓴 `RunGains`(C2 주회 golden의 `finish`와 `stored` 84개, 어댑터 답의 `RunGains`, `startHoldings`와 `Long`/`Int` 끝값을 담은 Kotlin 인코딩)를 바이트 읽기와 kotlinx가 같은 값과 같은 순서로 읽는지, 엔진 모양이 아닌 것을 모두 kotlinx에 넘기는지 확인합니다.
 - `CaptureEngineFastReplyTest`: 어댑터 답 묶음의 모든 게임 밖 답을 바이트 읽기와 정확한 길이 같게 읽고, 엔진 모양이 아닌 답은 바이트 읽기가 넘기며 두 길의 결과가 같음, 빠른 길은 `runFinishPart`를, 정확한 길은 `runFinish`를 부름, 스크립트 시작에서 `outsideAccounts`는 정확한 길에서만 부름, 목록 한도와 상수가 Rust와 같음.
 - Rust: `adapter-replies.json`에 `runFinishPart.finished`와 `runFinishPart.gains`를 더했습니다. 한 벌 답이 전체 답에서 다른 벌을 뺀 것과 바이트로 같음, 모든 크기 한도에서 실패가 전체 답과 같음, `needsDisk`와 고장 표시가 `runFinish`와 같음을 테스트합니다.

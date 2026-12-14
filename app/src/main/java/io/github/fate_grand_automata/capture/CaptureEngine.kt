@@ -880,11 +880,28 @@ internal class CaptureEngine(
         const val MAX_LIST_UNITS = 1 shl 18
         const val MAX_TEXT_UNITS = 64 * 1024
 
+        private fun wellFormed(text: String): Boolean {
+            var k = 0
+            while (k < text.length) {
+                val unit = text[k]
+                if (unit.isHighSurrogate()) {
+                    if (k + 1 >= text.length || !text[k + 1].isLowSurrogate()) return false
+                    k += 2
+                } else if (unit.isLowSurrogate()) {
+                    return false
+                } else {
+                    k++
+                }
+            }
+            return true
+        }
+
         fun fitsList(servers: Map<String, String>): Boolean {
             if (servers.size > MAX_LIST / 2) return false
             var units = 0L
             for ((account, server) in servers) {
                 if (account.length > MAX_TEXT_UNITS || server.length > MAX_TEXT_UNITS) return false
+                if (!wellFormed(account) || !wellFormed(server)) return false
                 units += account.length + server.length
             }
             return units <= MAX_LIST_UNITS

@@ -287,6 +287,14 @@ class CaptureEngineFastReplyTest {
         assertFalse(CaptureEngine.fitsList(accounts(5, 65534)))
     }
 
+    @Test fun aListWithAnUnpairedSurrogateIsLeftToTheOpenPeriodsLikeTheEngineRefusesIt() {
+        assertTrue(CaptureEngine.fitsList(mapOf("70001" to "KR", "\ud83d\ude00" to "J\ud83d\ude00P")))
+        for (bad in listOf("\ud800", "\udc00", "a\ud800b", "\udc00\ud800", "\ud83d")) {
+            assertFalse(CaptureEngine.fitsList(mapOf("70001" to "KR", bad to "KR")), "account ${bad.map { it.code }}")
+            assertFalse(CaptureEngine.fitsList(mapOf("70001" to "KR", "80001" to bad)), "server ${bad.map { it.code }}")
+        }
+    }
+
     @Test fun theListBoundsAreTheOnesTheEngineChecks() {
         val source = File(System.getProperty("fga.captureC2Engine"), "../../../../fga-ffi/src/capture_engine_jni.rs")
             .readText()
