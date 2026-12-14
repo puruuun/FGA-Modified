@@ -447,7 +447,7 @@ private fun DefaultPane(
 internal fun usageText(usage: ConfigUsage?): String {
     val last = usage?.lastRun ?: return stringResource(R.string.battle_config_pane_no_record)
     val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last.endedAt))
-    return stringResource(R.string.battle_config_pane_usage, time, last.reasonText, usage.windowSessions)
+    return stringResource(R.string.battle_config_pane_usage, time, usage.windowSessions)
 }
 
 @Composable

@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,6 +76,7 @@ import io.github.fate_grand_automata.ui.VerticalDivider
 import io.github.fate_grand_automata.ui.card_priority.getColorRes
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.prefs.EditTextPreference
+import io.github.fate_grand_automata.ui.prefs.LocalPreferenceContainerColor
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.stringRes
@@ -164,6 +166,25 @@ sealed class BattleConfigDestination {
 
 @Composable
 internal fun BattleConfigContent(
+    config: BattleConfigCore,
+    maxSkillText: String,
+    onExport: () -> Unit,
+    onCopy: () -> Unit,
+    onDelete: () -> Unit,
+    navigate: (BattleConfigDestination) -> Unit,
+    paneMode: Boolean = false,
+    onNameNotesEdited: () -> Unit = {},
+    paneSubtitle: String? = null,
+) {
+    CompositionLocalProvider(LocalPreferenceContainerColor provides Color.Transparent) {
+        BattleConfigContentBody(
+            config, maxSkillText, onExport, onCopy, onDelete, navigate, paneMode, onNameNotesEdited, paneSubtitle,
+        )
+    }
+}
+
+@Composable
+private fun BattleConfigContentBody(
     config: BattleConfigCore,
     maxSkillText: String,
     onExport: () -> Unit,
@@ -273,10 +294,12 @@ internal fun BattleConfigContent(
                 }
             }
 
+            val faceText = faceCardCheckText(config)
+
             if (paneMode) {
                 PaneHeader(
                     config = config,
-                    subtitle = paneSubtitle,
+                    subtitle = listOfNotNull(paneSubtitle, faceText).joinToString(" · "),
                     onEditNameNotes = { nameNotesOpen = true },
                     actions = actionsMenu,
                 )
@@ -284,6 +307,12 @@ internal fun BattleConfigContent(
                 Heading(
                     text = stringResource(R.string.battle_config_edit),
                     trailing = actionsMenu,
+                )
+                Text(
+                    faceText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
 
@@ -297,6 +326,7 @@ internal fun BattleConfigContent(
                             Column {
                                 NameCard(config)
                                 CommandsCard(config, cardCountMode, showSecond, navigate)
+                                SettingsCard(config, navigate)
                                 SummaryCard(config, cardCountMode, showSecond, navigate)
                             }
                         }
@@ -324,6 +354,8 @@ internal fun BattleConfigContent(
                         }
 
                         item { CommandsCard(config, cardCountMode, showSecond, navigate) }
+
+                        item { SettingsCard(config, navigate) }
 
                         item { SummaryCard(config, cardCountMode, showSecond, navigate) }
 
@@ -412,18 +444,18 @@ private fun NameCard(config: BattleConfigCore) {
         modifier = Modifier
             .padding(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
-        Column {
+        Column(modifier = Modifier.editorCardTag()) {
             config.name.EditTextPreference(
                 title = stringResource(R.string.p_battle_config_name),
                 validate = { it.isNotBlank() },
                 singleLine = true,
             )
 
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             val notesHint = stringResource(R.string.battle_config_notes_hint)
 
@@ -450,11 +482,11 @@ private fun CommandsCard(
             .padding(bottom = 16.dp)
             .testTag(COMMANDS_CARD_TAG),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
-        Column {
+        Column(modifier = Modifier.editorCardTag()) {
             SkillCommandGroup(
                 config = config.execution,
                 supportPrefs = config.support,
@@ -466,7 +498,7 @@ private fun CommandsCard(
                 openSkillMaker = { navigate(BattleConfigDestination.SkillMaker()) },
             )
             if (showSecond) {
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SkillCommandGroup(
                     config = config.secondaryExecution,
                     supportPrefs = config.support,
@@ -475,7 +507,7 @@ private fun CommandsCard(
                 )
             }
             if (showThird) {
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SkillCommandGroup(
                     config = config.tertiaryExecution,
                     supportPrefs = config.support,
@@ -505,85 +537,28 @@ private fun SummaryCard(
             .padding(bottom = 16.dp)
             .testTag(SUMMARY_CARD_TAG),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
-        Column {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .height(IntrinsicSize.Min),
-            ) {
-                config.materials.Materials(Modifier.weight(1f))
-
-                VerticalDivider()
-
-                val spam by config.spam.remember()
-                val spamEnabled = remember(spam) {
-                    spam.any { servant ->
-                        servant.np.spam != SpamEnum.None ||
-                            servant.skills.any { it.spam != SpamEnum.None }
-                    }
-                }
-
-                ConfigSummaryCell(
-                    label = stringResource(R.string.p_spam_spam),
-                    onClick = { navigate(BattleConfigDestination.Spam) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    ConfigSummaryValue(
-                        stringResource(
-                            if (spamEnabled) {
-                                R.string.config_state_on
-                            } else {
-                                R.string.config_state_off
-                            },
-                        ),
-                    )
-                }
-
-                VerticalDivider()
-
-                ServerSelection(config, Modifier.weight(1f))
-
-                VerticalDivider()
-
-                PartySelection(config, Modifier.weight(1f))
-
-                VerticalDivider()
-
-                RaidDelay(config = config, modifier = Modifier.weight(1f))
-
-                VerticalDivider()
-
-                TurnLimitRetreat(
-                    config = config,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            HorizontalDivider()
-
+        Column(modifier = Modifier.editorCardTag()) {
             if (cardCountMode) {
                 ProfilePriorityPreference(config.execution, 0, navigate)
             } else {
                 Preference(
-                    title = { Text(stringResource(R.string.p_battle_config_card_priority)) },
+                    title = { EditorSectionTitle(stringResource(R.string.p_battle_config_card_priority)) },
                     summary = { CardPrioritySummary(config.execution) },
                     onClick = { navigate(BattleConfigDestination.CardPriority()) },
                 )
             }
             if (showSecond) {
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ProfilePriorityPreference(config.secondaryExecution, 1, navigate)
             }
             if (showThird) {
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ProfilePriorityPreference(config.tertiaryExecution, 2, navigate)
             }
-            HorizontalDivider()
-            FaceCardCheckLine(config)
         }
     }
 }
@@ -595,7 +570,7 @@ private fun ProfilePriorityPreference(
     navigate: (BattleConfigDestination) -> Unit,
 ) {
     Preference(
-        title = { Text(stringResource(R.string.command_start_edit_priority, index + 1)) },
+        title = { EditorSectionTitle(stringResource(R.string.command_start_edit_priority, index + 1)) },
         summary = { CardPrioritySummary(profile) },
         onClick = { navigate(BattleConfigDestination.CardPriority(index)) },
     )
@@ -626,7 +601,7 @@ private fun profileInput(profile: ExecutionProfileCore): FaceCardCheckPolicy.Pro
 }
 
 @Composable
-private fun FaceCardCheckLine(config: BattleConfigCore) {
+internal fun faceCardCheckText(config: BattleConfigCore): String {
     val startMode by config.commandStartMode.remember()
     val secondEnabled by config.secondaryStartEnabled.remember()
     val shuffle by config.shuffleCards.remember()
@@ -641,12 +616,7 @@ private fun FaceCardCheckLine(config: BattleConfigCore) {
     val text = decision.reason?.takeIf { decision.enabled }?.let {
         stringResource(R.string.face_card_check_auto_on, faceCardReasonText(it))
     } ?: stringResource(R.string.face_card_check_auto_off)
-
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-    )
+    return text
 }
 
 @Composable
@@ -721,8 +691,9 @@ private fun CardPrioritySummary(profile: ExecutionProfileCore) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Card(
+                            modifier = Modifier.testTag(CARD_PRIORITY_CHIP_TAG),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                containerColor = Color.Transparent,
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         ) {

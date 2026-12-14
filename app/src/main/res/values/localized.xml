@@ -1095,7 +1095,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="battle_config_list_sort_recent">"Recently used"</string>
     <string name="battle_config_list_sort_frequent">"Most used"</string>
     <string name="battle_config_item_edit_name_notes">"Edit name and notes"</string>
-    <string name="battle_config_pane_usage">"Last run %1$s · %2$s · %3$d of the last 100"</string>
+    <string name="battle_config_pane_usage">"Last run %1$s · %2$d of the last 100"</string>
     <string name="battle_config_pane_no_record">"No run record yet"</string>
     <string name="capture_title">"Log collection"</string>
     <string name="capture_enable">"Enable log collection"</string>

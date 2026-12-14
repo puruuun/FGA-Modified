@@ -314,7 +314,7 @@ class SmallUi613Test {
         val second = MaterialEnum.entries[1]
         pref.set(setOf(first))
         compose.setContent { FGATheme { pref.Materials() } }
-        compose.onNodeWithText(context.getString(R.string.p_mats).uppercase()).performClick()
+        compose.onNodeWithText(context.getString(R.string.p_mats)).performClick()
         val firstName = context.getString(first.stringRes)
         val icon = compose.onNode(
             hasContentDescription(firstName) and hasAnyAncestor(isDialog()),
@@ -339,7 +339,7 @@ class SmallUi613Test {
         val pref = prefsCore("mat613b").forBattleConfig("t").materials
         pref.set(setOf(MaterialEnum.entries[0], MaterialEnum.entries[2]))
         compose.setContent { FGATheme { pref.Materials() } }
-        compose.onNodeWithText(context.getString(R.string.p_mats).uppercase()).performClick()
+        compose.onNodeWithText(context.getString(R.string.p_mats)).performClick()
         val clear = compose.onNodeWithText("Clear all")
         clear.assertIsEnabled().performClick()
         clear.assertIsNotEnabled()
