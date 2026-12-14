@@ -46,7 +46,7 @@ object PastEvents {
         val byId = events.associateBy { it.id }
         return joined.mapNotNull { (id, createdAt) ->
             val event = byId[id] ?: return@mapNotNull null
-            if (event.endedAt > now) return@mapNotNull null
+            if (event.endedAt > now || event.warIds.isEmpty()) return@mapNotNull null
             PastEventRow(id, event.name, event.startedAt, event.endedAt, createdAt, cachedKinds(id))
         }.sortedWith(compareByDescending<PastEventRow> { it.endedAt }.thenByDescending { it.eventId })
     }

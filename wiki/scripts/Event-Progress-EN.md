@@ -24,7 +24,7 @@
 
 The account dashboard (KR and JP accounts that have event records in the collected log data) has a **Past events** tab.
 
-- The list shows the events the account joined, newest ended first. Names come from the account's own server and do not depend on the app language. Each row shows the event period and the date the account first joined. The event type (mission, point, roulette) is shown only when that event's information has already been downloaded.
+- The list shows the events the account joined, newest ended first. Names come from the account's own server and do not depend on the app language. Events without event quests (campaigns such as AP discounts or download celebrations) are left out. Each row shows the event period and the date the game recorded the account's entry; the date is hidden when it falls after the event ended. The event type (mission, point, roulette) is shown only when that event's information has already been downloaded.
 - Events that are running now leave the list, and one row, **Running events: N · open walkthrough**, takes their place. Tapping it opens the walkthrough screen.
 - Records that are not in the event list (campaigns and the like) are not shown.
 - Tapping a row opens the event's details. Only that event's information file and its war files are downloaded then. Opening the list downloads nothing. An opened event stays in memory while the app is running.

@@ -49,6 +49,8 @@ internal const val PAST_EVENTS_MISSIONS_TOGGLE_TAG = "past-events-missions-toggl
 
 internal fun pastEventTag(id: Int) = "past-event:$id"
 
+internal fun pastEventRecordedTag(id: Int) = "past-event-recorded:$id"
+
 internal fun pastMissionTag(id: Int) = "past-mission:$id"
 
 internal fun pastQuestTag(id: Int) = "past-quest:$id"
@@ -143,7 +145,7 @@ private fun PastEventsListPane(source: PastEventsSource, onOpen: (Int) -> Unit, 
 }
 
 @Composable
-private fun PastEventRowCard(row: PastEventRow, onOpen: (Int) -> Unit) {
+internal fun PastEventRowCard(row: PastEventRow, onOpen: (Int) -> Unit) {
     Card(
         Modifier.fillMaxWidth().testTag(pastEventTag(row.eventId)).clickable { onOpen(row.eventId) },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -155,11 +157,14 @@ private fun PastEventRowCard(row: PastEventRow, onOpen: (Int) -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                stringResource(R.string.past_events_joined, dateOf(row.joinedAt)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (row.joinedAt <= row.endedAt) {
+                Text(
+                    stringResource(R.string.past_events_recorded, dateOf(row.joinedAt)),
+                    Modifier.testTag(pastEventRecordedTag(row.eventId)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             KindTags(row.kinds)
         }
     }
