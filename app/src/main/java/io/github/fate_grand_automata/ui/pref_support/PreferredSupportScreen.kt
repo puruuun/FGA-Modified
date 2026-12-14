@@ -120,6 +120,7 @@ internal fun SupportPrefsCore.clearHiddenChecks(hasServants: Boolean, grandServa
     }
     if (!grandServant) {
         if (grandScore16Check.get()) grandScore16Check.set(false)
+        if (grandBondTotalMin.get() != 0) grandBondTotalMin.set(0)
     }
 }
 
@@ -298,6 +299,10 @@ internal fun PreferredSupport(
                             config.grandScore16Check.SwitchPreference(
                                 title = stringResource(R.string.p_grand_score_16_check),
                             )
+                            scope(applied = true)
+                        }
+                        if (grandServant && filter != null) {
+                            GrandBondTotalPreference(config)
                             scope(applied = true)
                         }
                         if (prefServants.isNotEmpty()) {
@@ -537,4 +542,20 @@ internal fun MaxSkills(
             )
         }
     }
+}
+
+internal const val GRAND_BOND_TOTAL_TAG = "supportListFilter:grandBondTotal"
+
+// owner 2026-12-14, docs/design/0033-grand-bond-filter.md
+@Composable
+private fun GrandBondTotalPreference(config: SupportPrefsCore) {
+    val off = stringResource(R.string.p_grand_bond_total_off)
+    val entries = SupportPrefsCore.GRAND_BOND_TOTAL_STEPS.associateWith { min ->
+        if (min == 0) off else stringResource(R.string.p_grand_bond_total_entry, min)
+    }
+    config.grandBondTotalMin.ListPreference(
+        title = stringResource(R.string.p_grand_bond_total),
+        entries = entries,
+        modifier = Modifier.testTag(GRAND_BOND_TOTAL_TAG),
+    )
 }

@@ -255,6 +255,9 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_battle_config_support_friends_only">"フレンドのみ"</string>
     <string name="p_battle_config_support_grand_servant">"グランドサーヴァント"</string>
     <string name="p_grand_score_16_check">"グランドスコア+16を判定"</string>
+    <string name="p_grand_bond_total">"グランドクラス絆合計"</string>
+    <string name="p_grand_bond_total_off">オフ</string>
+    <string name="p_grand_bond_total_entry">%1$d以上</string>
     <string name="p_battle_config_support_max_ascended">"最終再臨"</string>
     <string name="p_battle_config_support_mlb">"最大進化"</string>
     <string name="p_battle_config_support_pref_ces">"選択する概念礼装"</string>
@@ -1532,6 +1535,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="support_list_filter_part_friends">"フレンドのみ"</string>
     <string name="support_list_filter_part_final">"最終再臨"</string>
     <string name="support_list_filter_part_grand_score">"グランドスコア+16"</string>
+    <string name="support_list_filter_part_grand_bond">"グランド絆合計%1$d以上"</string>
     <string name="support_list_filter_part_bond_ce">"絆礼装: %1$s"</string>
     <string name="support_list_filter_part_both_ces">"通常・報酬礼装の両方に一致"</string>
     <string name="support_list_filter_summary_profile">"再生ボタンのメニューでこのプロファイルを読み込むか「有効なフィルターにする」を押すと、サポート一覧フィルターにコピーされます。「フィルター適用」の付いた条件だけが適用されます。後でプロファイルを変えても有効なフィルターは変わらないので、もう一度読み込んでください。"</string>

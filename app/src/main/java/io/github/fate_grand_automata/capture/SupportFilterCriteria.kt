@@ -160,6 +160,7 @@ data class SupportFilterSettings(
     val bondCeEffect: BondCEEffectEnum = BondCEEffectEnum.Ignore,
     val bothCeSlots: Boolean = false,
     val requiredCe: String = "",
+    val grandBondTotalMin: Int = 0,
 ) {
     companion object {
         // #695
@@ -181,6 +182,7 @@ data class SupportFilterSettings(
             bondCeEffect = core.bondCEEffect.get(),
             bothCeSlots = core.requireBothNormalAndRewardMatch.get(),
             requiredCe = core.requiredCE.get(),
+            grandBondTotalMin = core.grandBondTotalMin.get(),
         )
 
         fun changes(core: SupportPrefsCore): Flow<Unit> = merge(
@@ -198,6 +200,7 @@ data class SupportFilterSettings(
             core.friendsOnly.asFlow(),
             core.grandServant.asFlow(), core.grandScore16Check.asFlow(), core.bondCEEffect.asFlow(),
             core.requireBothNormalAndRewardMatch.asFlow(), core.requiredCE.asFlow(),
+            core.grandBondTotalMin.asFlow(),
         ).map { }.onStart { emit(Unit) }
     }
 }
@@ -232,8 +235,9 @@ fun buildSupportFilter(settings: SupportFilterSettings, lookup: SupportIdLookup)
     val hasServants = servantIds.isNotEmpty()
     val grand = settings.grandServant
     val grandScore16 = grand && settings.grandScore16
+    val grandBondTotalMin = if (grand) settings.grandBondTotalMin else 0
     val grandCes = grand && ceIds.isNotEmpty()
-    val needsClass = settings.score62 || grandScore16
+    val needsClass = settings.score62 || grandScore16 || grandBondTotalMin > 0
     if (needsClass && lookup.servantClassIds.isEmpty()) return SupportFilterBuild.NoClassList
     if (needsClass) {
         val unknown = servantIds.filterValues { id ->
@@ -279,6 +283,7 @@ fun buildSupportFilter(settings: SupportFilterSettings, lookup: SupportIdLookup)
             bondCeEffect = if (grandCes) settings.bondCeEffect else BondCEEffectEnum.Ignore,
             bothCeSlots = grandCes && settings.bothCeSlots,
             requiredCeId = requiredCeId,
+            grandBondTotalMin = grandBondTotalMin,
         ),
     )
 }

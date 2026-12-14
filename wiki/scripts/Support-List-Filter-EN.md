@@ -17,8 +17,8 @@ The filter is always available and has no on/off switch of its own. You turn it 
 
 - **The Support list filter checkbox**: the same kind of checkbox as the options in the middle column; the whole row is tappable. Checked, the filter applies from that moment; unchecked, it stops at once. The state survives an app restart.
 - **Conditions from**: where the current conditions came from (a battle config name or a profile name).
-- **Every active condition**: servants (with the chosen ascension looks), CEs and MLB, skills, appends, NP level, final ascension, class score +62, the grand conditions (grand servant, grand score +16, bond CE effect, both CE slots match), friends only. Each condition is one line, shown only when it is set.
-- **Script** button in the **Take from** row: copies the support conditions of the battle config selected in the list on the left, whatever its support selection mode. Not available when no config is selected. A displayed ascension stored in the config is not copied.
+- **Every active condition**: servants (with the chosen ascension looks), CEs and MLB, skills, appends, NP level, final ascension, class score +62, the grand conditions (grand servant, grand score +16, grand class bond total, bond CE effect, both CE slots match), friends only. Each condition is one line, shown only when it is set.
+- **Script** button in the **Take from** row: copies the support conditions of the battle config selected in the list on the left, whatever its support selection mode. Not available when no config is selected. A displayed ascension stored in the config is not copied, and the grand class bond total becomes **Off** (a battle config has no such item).
 - **Profile** button in the **Take from** row: copies the conditions of a saved profile (displayed ascensions included). Not available while there is no profile.
 - The **Filter result** line: what the filter did to the last support list (for example "Filter result: 6 of 20 shown"), or "not changed".
 
@@ -33,7 +33,7 @@ The game asks the server for the support list only when it does not hold one yet
 Under **Profiles** in **Tools → Support list filter** you can keep sets of conditions. Profiles are stored apart from battle configs and are not part of a battle config export (.fga).
 
 - **Add profile**: names a new, empty profile and opens it for editing.
-- Tapping a profile opens its editor: the same items as a battle config's preferred support screen, without the items only a script uses (NP images, friend names, friend requests). The grand items (grand servant, grand score +16, bond CE effect preference, both normal and bonus-up CE slots match) are applied by the filter, so a profile has them too. **Import conditions from a battle config** copies a battle config's conditions into the profile.
+- Tapping a profile opens its editor: the same items as a battle config's preferred support screen, without the items only a script uses (NP images, friend names, friend requests). The grand items (grand servant, grand score +16, bond CE effect preference, both normal and bonus-up CE slots match) are applied by the filter, so a profile has them too. **Grand class bond total** is used by the filter only, so it is in a profile's editor only. **Import conditions from a battle config** copies a battle config's conditions into the profile.
 - **Use as active filter** copies the profile's conditions into the active filter (the same as **Load profile** in the play button menu).
 - The menu on the right has **Rename** and **Delete**. Deleting a profile leaves the conditions already copied into the active filter.
 
@@ -54,6 +54,7 @@ Only servant slots that meet **all** set conditions stay.
 | Class score +62 | The class score board (boards 1 to 9) of that servant's class is fully open. A servant whose class is unknown does not match |
 | Preferred CEs / MLB | One of the chosen CEs (with MLB on, that CE is MLB) |
 | Grand servant | Only grand servant slots match. A normal support slot does not, even with the same servant |
+| Grand class bond total | Off / 180 or more / 200 or more. Grand servant slots only. The support owner's total of bond levels over their servants of that class is at least the threshold. Extra classes are judged by the total over their whole grand group (Extra I: shielder, ruler, avenger, moon cancer; Extra II: alter ego, foreigner, pretender, the beast classes). Normal support slots are not judged by it. When nobody in the received list has this value, only this condition is skipped (see "Grand class bond total" below) |
 | Grand score +16 | The grand board (16 squares) of that servant's class is fully open: each of saber to berserker has its own, shielder, ruler, avenger and moon cancer use Extra I's, alter ego, foreigner, pretender and the beast classes use Extra II's. An unknown class stops the filter (see below). A person without that grand board does not match |
 | Bond CE effect preference | NP charge: a bond CE whose effect was switched to NP charge. Default effects: a bond CE whose effect was not switched. Ignore: not looked at |
 | Both CE slots match | The grand servant's normal CE slot and its bonus-up CE slot both hold a chosen CE (with MLB on, each MLB). Off: either one |
@@ -63,6 +64,17 @@ Only servant slots that meet **all** set conditions stay.
 As in the script, final ascension, skills and appends apply only with at least one preferred servant. NP level shows only with a preferred servant and switches off when the last one is removed. Class score +62 applies with no preferred servant too (the filter reads the class of each received support). The grand conditions apply on the script's terms too: grand servant on its own (with only preferred CEs the filter keeps grand supports that hold the CE), grand score +16 whenever grand servant is on, with no preferred servant needed, the bond CE effect and both CE slots only with a preferred CE.
 
 **Screen reading only** conditions (friend names, ascension by servant name + NP, the support class tab) are not applied by the filter.
+
+### Grand class bond total
+
+Some grand class skills scale with the support owner's total bond level in a class. The game's support screen does not show this value, so the filter reads the bond level total from the per-class statistics of the support owner that the game receives with the support list.
+
+- **Where**: in a profile's editor, with **Grand servant** on, **Grand class bond total** shows under **Grand score +16**. Choose **Off**, **180 or more** or **200 or more**; the default is Off. Turning grand servant off sets it back to Off.
+- **Grand servant slots only.** The filter finds the grand servant's class, and the slot stays only when the owner's bond total is at least the threshold. Saber to berserker count their own class only; an extra class counts its whole group, the same groups as grand score +16: Extra I adds shielder, ruler, avenger and moon cancer, Extra II adds alter ego, foreigner, pretender and the beast classes. An avenger grand servant, for example, is judged by the sum over those four classes. A person with grand servants in several classes is judged slot by slot, each by its own class. Normal support slots are not filtered by this condition.
+- **Skipped in quests where the game sends no statistics.** The game server leaves these statistics out in some quests (some JP quests send them empty; KR currently always does). When nobody in the received list has a bond total, only this condition is skipped for that list and the other conditions still apply. With only this condition set, such a list is shown as received.
+- When the list has statistics but a person has no value for a class, that class adds 0. So saber to berserker without a value are below the threshold, and an extra class is judged by the sum of the other classes of its group.
+- The class is needed, so the servant list must be on the device, and choosing a servant of unknown class stops the filter (see "What stops the filter" below).
+- The script's screen-reading support selection does not use this setting.
 
 ### How grand servants show
 
@@ -86,8 +98,8 @@ A followed player always stays in the list, whatever the conditions (friends onl
 With the toggle on, the filter still does not run in these cases, and the panel shows the reason in red.
 
 - **An entry that cannot be matched to a game ID**: an image of your own, for which the servant or CE is unknown, could hide the supports you want, so the filter does not run. The entry is named. Built-in images and images from **Download images** can be matched.
-- **Class score +62 or grand score +16 on with a chosen servant of unknown class**: the classes that can be matched to a class score board are saber, archer, lancer, rider, caster, assassin, berserker, shielder, ruler, alter ego, avenger, moon cancer, foreigner, pretender, beast and the two beast classes in JP's board 9 (Atlas's beastEresh and unBeastOlgaMarie). Grand score +16 needs the same classes to find the class's grand board. With a servant of another class chosen and class score +62 or grand score +16 on, every support of that servant would be hidden, so the filter does not run and the servant is named.
-- **No servant list for the class score or the grand score**: telling a servant's class needs the servant list on the device. The friend manager, the account dashboard and the image download get it. The filter never downloads it.
+- **Class score +62, grand score +16 or grand class bond total on with a chosen servant of unknown class**: the classes that can be matched to a class score board are saber, archer, lancer, rider, caster, assassin, berserker, shielder, ruler, alter ego, avenger, moon cancer, foreigner, pretender, beast and the two beast classes in JP's board 9 (Atlas's beastEresh and unBeastOlgaMarie). Grand score +16 needs the same classes to find the class's grand board. The grand class bond total also looks up the total of the servant's class. With a servant of another class chosen and one of these conditions on, every support of that servant would be hidden, so the filter does not run and the servant is named.
+- **No servant list for the class score, the grand score or the grand class bond total**: telling a servant's class needs the servant list on the device. The friend manager, the account dashboard and the image download get it. The filter never downloads it.
 - A support list in a shape the filter does not expect reaches the game as received.
 - With log collection off, the filter does nothing.
 
