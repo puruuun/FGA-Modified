@@ -1859,7 +1859,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="event_progress_roulette_no_account">계정 데이터가 없어 보유 코인은 보여 주지 않습니다.</string>
     <string name="event_progress_box_pending">상자 진행: 확인 후 표시</string>
     <string name="past_events_empty">지난 이벤트가 없습니다.</string>
-    <string name="past_events_joined">처음 참가 %1$s</string>
+    <string name="past_events_recorded">기록 %1$s</string>
     <string name="past_events_running">진행 중인 이벤트 %1$d개 · 이벤트 진행 열기</string>
     <string name="past_events_no_mission_records">미션 기록이 남아 있지 않습니다.</string>
     <string name="past_events_mission_received">보상 받음 · %1$s</string>

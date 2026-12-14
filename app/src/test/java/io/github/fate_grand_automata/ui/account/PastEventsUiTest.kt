@@ -4,12 +4,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.fate_grand_automata.capture.EventInfoLoaders
 import io.github.fate_grand_automata.capture.EventInfoRawTables
 import io.github.fate_grand_automata.capture.RecordsKey
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import io.github.fate_grand_automata.scripts.event.BasicEvent
+import io.github.fate_grand_automata.scripts.event.PastEventRow
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.screenshotRules
 import kotlinx.coroutines.flow.flowOf
@@ -48,6 +50,25 @@ class PastEventsUiTest {
         waitFor(pastEventTag(5))
         compose.onNodeWithTag(pastEventTag(5)).assertIsDisplayed()
         assertEquals(listOf(PastEventsFixture.LIST_PATH), fake.requests.toList())
+    }
+
+    private fun showRow(joinedAt: Long) {
+        val row = PastEventRow(5, "five", 1000L, 2000L, joinedAt, null)
+        compose.setContent { FGATheme { PastEventRowCard(row) {} } }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theRecordDateLineShowsWithTheRecordedLabelWhenNotAfterTheEnd() {
+        showRow(1500L)
+        compose.onNodeWithTag(pastEventRecordedTag(5), useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("기록", substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun theRecordDateLineIsAbsentWhenTheRecordDateIsAfterTheEnd() {
+        showRow(2001L)
+        compose.onNodeWithTag(pastEventRecordedTag(5), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

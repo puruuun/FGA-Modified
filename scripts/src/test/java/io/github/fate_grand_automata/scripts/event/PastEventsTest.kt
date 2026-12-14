@@ -27,6 +27,22 @@ class PastEventsTest {
     }
 
     @Test
+    fun aCampaignWithoutWarIdsIsLeftOut() {
+        val campaign = BasicEvent(9001, "campaign", "event", 100L, 200L, emptyList())
+        val real = jp.first { it.id == 80608 }
+        val rows = PastEvents.list(listOf(campaign, real), joined(9001, 80608), after) { null }
+        assertEquals(listOf(80608), rows.map { it.eventId })
+    }
+
+    @Test
+    fun anEventWithWarIdsIsKept() {
+        val real = jp.first { it.id == 80608 }
+        assertTrue(real.warIds.isNotEmpty())
+        val rows = PastEvents.list(listOf(real), joined(80608), after) { null }
+        assertEquals(listOf(80608), rows.map { it.eventId })
+    }
+
+    @Test
     fun idsNotInTheListAreDropped() {
         val rows = PastEvents.list(jp, joined(80608, 1), after) { null }
         assertEquals(listOf(80608), rows.map { it.eventId })
