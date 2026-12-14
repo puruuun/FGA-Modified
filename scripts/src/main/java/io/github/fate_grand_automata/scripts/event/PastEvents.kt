@@ -1,11 +1,24 @@
 package io.github.fate_grand_automata.scripts.event
 
+data class PointRecord(val eventId: Int, val createdAt: Long, val updatedAt: Long)
+
+data class MissionRecord(val missionId: Int, val createdAt: Long, val updatedAt: Long)
+
+data class QuestRecord(val questId: Int, val clearNum: Int, val createdAt: Long, val updatedAt: Long)
+
+data class PastEventRecords(
+    val events: List<UserEventEntry> = emptyList(),
+    val points: List<PointRecord> = emptyList(),
+    val missions: List<MissionRecord> = emptyList(),
+    val quests: List<QuestRecord> = emptyList(),
+)
+
 data class PastEventRow(
     val eventId: Int,
     val name: String,
     val startedAt: Long,
     val endedAt: Long,
-    val joinedAt: Long,
+    val joinedAt: Long?,
     val kinds: List<EventKind>?,
 )
 
@@ -34,20 +47,63 @@ data class PastEventDetail(
 object PastEvents {
     fun list(
         events: List<BasicEvent>,
-        account: EventAccountData,
+        records: PastEventRecords,
+        index: WarQuestIndex?,
         now: Long,
         cachedKinds: (Int) -> List<EventKind>?,
     ): List<PastEventRow> {
-        val joined = LinkedHashMap<Int, Long>()
-        for (entry in account.events) {
-            val known = joined[entry.eventId]
-            if (known == null || entry.createdAt < known) joined[entry.eventId] = entry.createdAt
+        val ended = events.filter { EventListing.qualifies(it) && it.endedAt <= now }.associateBy { it.id }
+        val found = LinkedHashSet<Int>()
+        val recordDates = HashMap<Int, Long>()
+        val questDates = HashMap<Int, Long>()
+        fun note(dates: MutableMap<Int, Long>, event: BasicEvent, vararg times: Long) {
+            for (t in times) {
+                if (t < event.startedAt || t > event.endedAt) continue
+                val known = dates[event.id]
+                if (known == null || t < known) dates[event.id] = t
+            }
         }
-        val byId = events.associateBy { it.id }
-        return joined.mapNotNull { (id, createdAt) ->
-            val event = byId[id] ?: return@mapNotNull null
-            if (event.endedAt > now) return@mapNotNull null
-            PastEventRow(id, event.name, event.startedAt, event.endedAt, createdAt, cachedKinds(id))
+        for (p in records.points) {
+            val event = ended[p.eventId] ?: continue
+            found += event.id
+            note(recordDates, event, p.createdAt, p.updatedAt)
+        }
+        for (m in records.missions) {
+            val event = ended[m.missionId / 1000] ?: continue
+            found += event.id
+            note(recordDates, event, m.createdAt, m.updatedAt)
+        }
+        if (index != null) {
+            val byWar = HashMap<Int, MutableList<BasicEvent>>()
+            for (event in ended.values) {
+                for (war in event.warIds.distinct()) byWar.getOrPut(war) { mutableListOf() }.add(event)
+            }
+            for (q in records.quests) {
+                if (q.clearNum <= 0) continue
+                val untimed = q.createdAt <= 0 && q.updatedAt <= 0
+                for (war in index.warsOf(q.questId)) {
+                    for (event in byWar[war].orEmpty()) {
+                        val inPeriod = listOf(q.createdAt, q.updatedAt).any { it in event.startedAt..event.endedAt }
+                        if (!untimed && !inPeriod) continue
+                        found += event.id
+                        note(questDates, event, q.createdAt, q.updatedAt)
+                    }
+                }
+            }
+        }
+        for (entry in records.events) {
+            if (entry.eventId in ended) found += entry.eventId
+        }
+        return found.map { id ->
+            val event = ended.getValue(id)
+            PastEventRow(
+                id,
+                event.name,
+                event.startedAt,
+                event.endedAt,
+                recordDates[id] ?: questDates[id],
+                cachedKinds(id),
+            )
         }.sortedWith(compareByDescending<PastEventRow> { it.endedAt }.thenByDescending { it.eventId })
     }
 

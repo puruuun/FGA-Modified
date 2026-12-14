@@ -1095,7 +1095,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="battle_config_list_sort_recent">"Recently used"</string>
     <string name="battle_config_list_sort_frequent">"Most used"</string>
     <string name="battle_config_item_edit_name_notes">"Edit name and notes"</string>
-    <string name="battle_config_pane_usage">"Last run %1$s · %2$s · %3$d of the last 100"</string>
+    <string name="battle_config_pane_usage">"Last run %1$s · %2$d of the last 100"</string>
     <string name="battle_config_pane_no_record">"No run record yet"</string>
     <string name="capture_title">"Log collection"</string>
     <string name="capture_enable">"Enable log collection"</string>
@@ -1892,7 +1892,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="event_progress_roulette_no_account">No account data, so held coins are not shown.</string>
     <string name="event_progress_box_pending">Box progress: shown after it is confirmed</string>
     <string name="past_events_empty">No past events.</string>
-    <string name="past_events_joined">First joined %1$s</string>
+    <string name="past_events_recorded">Recorded %1$s</string>
     <string name="past_events_running">Running events: %1$d · open walkthrough</string>
     <string name="past_events_no_mission_records">No mission records remain.</string>
     <string name="past_events_mission_received">Reward received · %1$s</string>

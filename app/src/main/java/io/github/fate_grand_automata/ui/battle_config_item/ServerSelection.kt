@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -35,10 +36,12 @@ fun ServerSelection(config: BattleConfigCore, modifier: Modifier = Modifier) {
      * shrinks to its content and stops matching the other cells in the strip.
      */
     Box(modifier = modifier.fillMaxHeight()) {
-        ConfigSummaryCell(
+        SettingsTile(
             label = stringResource(R.string.p_battle_config_server),
+            icon = Icons.Default.Public,
+            isSet = server.asGameServer() != null,
             onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
         ) {
             ConfigSummaryValue(
                 server.asGameServer()?.let { stringResource(it.stringRes) } ?: anyLabel,

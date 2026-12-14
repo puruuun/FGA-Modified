@@ -129,7 +129,7 @@ class BattleConfigPaneTest {
         renderPane(config(), subtitle = "usage line")
 
         composeRule.onNodeWithTag(PANE_SUBTITLE_TAG).assertIsDisplayed()
-        composeRule.onNodeWithText("usage line").assertIsDisplayed()
+        composeRule.onNodeWithText("usage line", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -154,7 +154,7 @@ class BattleConfigPaneTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(str(R.string.battle_config_pane_no_record)).assertIsDisplayed()
-        composeRule.onNodeWithText("8 runs completed", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("8 runs completed", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("2 of the last 100", substring = true).assertIsDisplayed()
     }
 

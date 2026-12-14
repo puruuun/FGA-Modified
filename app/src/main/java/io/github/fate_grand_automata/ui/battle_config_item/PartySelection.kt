@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,8 +56,10 @@ fun PartySelection(config: BattleConfigCore, modifier: Modifier = Modifier) {
         )
     }
 
-    ConfigSummaryCell(
+    SettingsTile(
         label = stringResource(R.string.p_battle_config_party),
+        icon = Icons.Default.Groups,
+        isSet = party != -1,
         onClick = { dialog.show() },
         modifier = modifier,
     ) {
@@ -71,7 +75,6 @@ fun PartySelection(config: BattleConfigCore, modifier: Modifier = Modifier) {
 
 @Composable
 private fun PartySelectionItem(text: String, isSelected: Boolean, onSelectedChange: () -> Unit) {
-    // The visible circle stays 40dp; the 48dp box around it is the touch target.
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier

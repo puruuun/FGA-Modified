@@ -1068,7 +1068,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="battle_config_list_sort_recent">"최근 사용순"</string>
     <string name="battle_config_list_sort_frequent">"자주 쓰는 순"</string>
     <string name="battle_config_item_edit_name_notes">"이름·메모 수정"</string>
-    <string name="battle_config_pane_usage">"최근 실행 %1$s · %2$s · 최근 100번 중 %3$d번"</string>
+    <string name="battle_config_pane_usage">"최근 실행 %1$s · 최근 100번 중 %2$d번"</string>
     <string name="battle_config_pane_no_record">"아직 실행 기록 없음"</string>
     <string name="capture_title">"로그 수집"</string>
     <string name="capture_enable">"로그 수집 사용"</string>
@@ -1863,7 +1863,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="event_progress_roulette_no_account">계정 데이터가 없어 보유 코인은 보여 주지 않습니다.</string>
     <string name="event_progress_box_pending">상자 진행: 확인 후 표시</string>
     <string name="past_events_empty">지난 이벤트가 없습니다.</string>
-    <string name="past_events_joined">처음 참가 %1$s</string>
+    <string name="past_events_recorded">기록 %1$s</string>
     <string name="past_events_running">진행 중인 이벤트 %1$d개 · 워크스루 열기</string>
     <string name="past_events_no_mission_records">미션 기록이 남아 있지 않습니다.</string>
     <string name="past_events_mission_received">보상 받음 · %1$s</string>
