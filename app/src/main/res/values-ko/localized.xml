@@ -1828,6 +1828,29 @@ Shizuku 앱에서 서비스를 시작하세요.
     <plurals name="event_missions_as_of_days">
         <item quantity="other">%1$d일 전 기준</item>
     </plurals>
+    <string name="home_block_events_title">진행 중 이벤트</string>
+    <string name="home_block_no_running_event">진행 중인 이벤트 없음</string>
+    <string name="home_block_next_event">다음 이벤트</string>
+    <string name="home_block_next_event_starts">%1$s 시작</string>
+    <plurals name="home_block_days">
+        <item quantity="other">%1$d일</item>
+    </plurals>
+    <plurals name="home_block_hours">
+        <item quantity="other">%1$d시간</item>
+    </plurals>
+    <string name="home_block_time_left">%1$s 남음</string>
+    <string name="home_block_time_left_under_hour">1시간 미만 남음</string>
+    <string name="home_block_recent_title">최근 실행</string>
+    <string name="home_block_top_title">최근 많이 돈 스크립트</string>
+    <plurals name="home_block_completed_runs">
+        <item quantity="other">%1$d회 완료</item>
+    </plurals>
+    <plurals name="home_block_sessions">
+        <item quantity="other">%1$d번</item>
+    </plurals>
+    <plurals name="home_block_loops">
+        <item quantity="other">%1$d회</item>
+    </plurals>
     <string name="home_settings_title">홈 화면 설정</string>
     <string name="home_recent_change_period">최근 변화 기간</string>
     <plurals name="home_recent_change_days">
