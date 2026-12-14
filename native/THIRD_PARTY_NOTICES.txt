@@ -896,13 +896,13 @@ scopeguard 1.2.0
   Licence files in the crate: LICENSE-APACHE, LICENSE-MIT
   Copyright (c) 2016-2019 Ulrik Sverdrup "bluss" and scopeguard developers
 
-serde 1.0.229
+serde 1.0.230
   Licence: MIT OR Apache-2.0
   Used under: MIT
   Licence files in the crate: LICENSE-APACHE, LICENSE-MIT
   No copyright line in its licence files. Authors in its Cargo.toml: Erick Tryzelaar, David Tolnay
 
-serde_core 1.0.229
+serde_core 1.0.230
   Licence: MIT OR Apache-2.0
   Used under: MIT
   Licence files in the crate: LICENSE-APACHE, LICENSE-MIT
