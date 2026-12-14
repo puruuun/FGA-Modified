@@ -131,22 +131,14 @@ internal object ProbeTrace {
         resolve()
         val out = LinkedHashMap<String, JSONArray>()
         for ((name, event) in phases) {
-            val json = JSONObject().put("kind", event.kind).put("name", event.name)
-                .put("atMs", ms(event.atNanos - origin)).put("thread", event.thread).put("tid", event.tid)
-                .put("lastCpu", event.cpu?.cpu ?: JSONObject.NULL)
-                .put("lastFreqKHz", event.cpu?.freqKHz ?: JSONObject.NULL)
-            event.detail?.let { json.put("stage", it) }
-            when (event.kind) {
-                "diskRun" -> json.put("totalMs", event.values[0]).put("queueMs", event.values[1])
-                    .put("blockMs", event.values[2]).put("returnMs", event.values[3])
-
-                "diskBlock", "write" -> json.put("ms", event.values[0])
-
-                "call" -> json.put("jniMs", event.values[0]).put("decodeMs", event.values[1])
-
-                "diskWait" -> json.put("ms", event.values[0])
-            }
-            out.getOrPut(name) { JSONArray() }.put(json)
+            if (event.kind == "diskWait") continue
+            val row = JSONArray().put(event.kind).put(event.name).put(event.detail ?: "")
+                .put(rounded(ms(event.atNanos - origin), 100.0))
+                .put(if (event.thread.startsWith("Instr")) "probe" else event.thread)
+                .put(event.cpu?.cpu ?: JSONObject.NULL)
+                .put(event.cpu?.freqKHz?.let { it / 1000 } ?: JSONObject.NULL)
+            event.values.forEach { row.put(rounded(it)) }
+            out.getOrPut(name) { JSONArray() }.put(row)
         }
         events.clear()
         phases.clear()
@@ -209,12 +201,15 @@ internal class ProbeSnapshot private constructor(
         val from = sched
         val to = after.sched
         if (from != null && to != null && from.size >= 3 && to.size >= 3) {
-            out.put("runMs", (to[0] - from[0]) / 1_000_000.0).put("runqueueMs", (to[1] - from[1]) / 1_000_000.0)
+            out.put("runMs", rounded((to[0] - from[0]) / 1_000_000.0))
+                .put("runqueueMs", rounded((to[1] - from[1]) / 1_000_000.0))
                 .put("slices", to[2] - from[2])
         }
         return out
     }
 }
+
+internal fun rounded(value: Double, scale: Double = 1000.0): Double = Math.round(value * scale) / scale
 
 internal fun probeThreadCpu(tid: Int): CpuPoint = runCatching {
     val text = File("/proc/self/task/$tid/stat").readText()
@@ -227,7 +222,7 @@ internal fun probeThreadCpu(tid: Int): CpuPoint = runCatching {
     CpuPoint(cpu, freq)
 }.getOrDefault(CpuPoint(null, null))
 
-internal class IterationLog {
+internal class IterationLog(private val dropped: Set<String> = emptySet()) {
     val iterations = JSONArray()
     private var current: JSONObject? = null
     private var before: ProbeSnapshot? = null
@@ -253,11 +248,12 @@ internal class IterationLog {
         current = null
         if (!keep) return
         for ((phase, list) in events) {
+            if (phase in dropped) continue
             val holder = iteration.optJSONObject(phase) ?: JSONObject().also { iteration.put(phase, it) }
             holder.put("events", list)
         }
-        totals.forEach { (name, ms) -> iteration.optJSONObject(name)?.put("totalMs", ms) }
-        rest.forEach { (name, ms) -> iteration.optJSONObject(name)?.put("kotlinRestMs", ms) }
+        totals.forEach { (name, ms) -> iteration.optJSONObject(name)?.put("totalMs", rounded(ms)) }
+        rest.forEach { (name, ms) -> iteration.optJSONObject(name)?.put("kotlinRestMs", rounded(ms)) }
         iterations.put(iteration)
     }
 }

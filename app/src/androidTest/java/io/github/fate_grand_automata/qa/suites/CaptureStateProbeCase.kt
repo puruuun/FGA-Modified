@@ -497,7 +497,8 @@ private class EngineSample(
     fun calls(): JSONObject {
         val out = JSONObject()
         for (label in labelRounds.flatMap { it.keys }.distinct()) {
-            fun each(pick: (ProbeTimer.Stage) -> Double) = JSONArray(labelRounds.map { it[label]?.let(pick) ?: 0.0 })
+            fun each(pick: (ProbeTimer.Stage) -> Double) =
+                JSONArray(labelRounds.map { rounded(it[label]?.let(pick) ?: 0.0) })
             out.put(
                 label,
                 JSONObject().put("calls", each { it.calls.toDouble() }).put("jniMs", each { it.jni / 1_000_000.0 })
@@ -831,7 +832,7 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
         } else {
             emptyMap()
         }
-        val iterationLog = IterationLog()
+        val iterationLog = IterationLog(if (warm) setOf("prelude") else emptySet())
         fun step(name: String, keep: Boolean, block: () -> Unit): Double = iterationLog.step(name) {
             val recorder = recorders[name]
             if (recorder != null) {
