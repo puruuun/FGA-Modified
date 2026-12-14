@@ -39,6 +39,7 @@ fun MoreOptionsScreen(
     navigateToFineTune: () -> Unit,
     navigateToAddedFeatureTuning: () -> Unit,
     navigateToLicense: () -> Unit,
+    navigateToHomeSettings: () -> Unit = {},
     navigateToWeeklySettings: () -> Unit = {},
     navigateToWidgetSettings: () -> Unit = {},
 ) {
@@ -64,6 +65,7 @@ fun MoreOptionsScreen(
         goToFineTune = navigateToFineTune,
         goToAddedFeatureTuning = navigateToAddedFeatureTuning,
         goToLicense = navigateToLicense,
+        goToHomeSettings = navigateToHomeSettings,
         goToWeeklySettings = navigateToWeeklySettings,
         goToWidgetSettings = navigateToWidgetSettings,
         pickDirectory = { pickDirectory.launch(Uri.EMPTY) },
@@ -85,6 +87,7 @@ internal fun MoreOptionsContent(
     downloadSummary: String = "",
     downloadIcons: () -> Unit = {},
     goToWidgetSettings: () -> Unit = {},
+    goToHomeSettings: () -> Unit = {},
 ) {
     val captureEnabled by prefs.captureTrackerEnabled.asFlow()
         .collectAsState(initial = prefs.captureTrackerEnabled.get())
@@ -136,6 +139,7 @@ internal fun MoreOptionsContent(
                                         prefs,
                                         goToFineTune = goToFineTune,
                                         goToAddedFeatureTuning = goToAddedFeatureTuning,
+                                        goToHomeSettings = goToHomeSettings,
                                         goToLicense = goToLicense,
                                         goToWeeklySettings = goToWeeklySettings,
                                         goToWidgetSettings = goToWidgetSettings,

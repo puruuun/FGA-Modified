@@ -1898,4 +1898,13 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
         <item quantity="one">Recent changes period: %1$d day</item>
         <item quantity="other">Recent changes period: %1$d days</item>
     </plurals>
+    <plurals name="home_changes_title">
+        <item quantity="one">Changes in the last %1$d day</item>
+        <item quantity="other">Changes in the last %1$d days</item>
+    </plurals>
+    <string name="home_changes_collecting">Records are building up. Changes will appear from the next game day.</string>
+    <string name="home_change_up">Up %1$s</string>
+    <string name="home_change_down">Down %1$s</string>
+    <string name="home_change_none">No change</string>
+    <string name="home_change_unknown">Change unknown</string>
 </resources>

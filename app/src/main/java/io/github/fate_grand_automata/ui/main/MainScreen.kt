@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.launch
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -67,6 +69,10 @@ import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.OnResume
 import io.github.fate_grand_automata.ui.StartMediaProjection
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
+import io.github.fate_grand_automata.ui.home.HomePadded
+import io.github.fate_grand_automata.ui.home.HomePairRow
+import io.github.fate_grand_automata.ui.home.LocalHomeTwoColumns
+import io.github.fate_grand_automata.ui.home.useTwoColumns
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
 import io.github.fate_grand_automata.widget.WidgetStartEffect
@@ -80,6 +86,7 @@ fun MainScreen(
     navigate: (MainScreenDestinations) -> Unit,
     events: @Composable () -> Unit = {},
     recentRuns: @Composable () -> Unit = {},
+    topScripts: @Composable () -> Unit = {},
     recentChanges: @Composable () -> Unit = {},
 ) {
     var dirPicker: ActivityResultLauncher<Uri?>? by remember { mutableStateOf(null) }
@@ -234,6 +241,7 @@ fun MainScreen(
         },
         events = events,
         recentRuns = recentRuns,
+        topScripts = topScripts,
         recentChanges = recentChanges,
     )
 }
@@ -310,6 +318,7 @@ internal fun MainScreenContent(
     toggleCapture: () -> Unit = {},
     events: @Composable () -> Unit = {},
     recentRuns: @Composable () -> Unit = {},
+    topScripts: @Composable () -> Unit = {},
     recentChanges: @Composable () -> Unit = {},
 ) {
     var buttonsHeight by remember { mutableIntStateOf(0) }
@@ -317,35 +326,46 @@ internal fun MainScreenContent(
 
     Box(Modifier.fillMaxSize()) {
         CappedWidth {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag(HOME_LIST_TAG),
-                contentPadding = PaddingValues(bottom = bottomPadding),
-            ) {
-                item {
-                    MainBuildStatusRow(
-                        accessibilityServiceStarted,
-                        overlayServiceStarted,
-                        { navigate(MainScreenDestinations.Releases) },
-                        toggleAccessibilityService,
-                        title = stringResource(R.string.app_name),
-                    )
-                }
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val twoColumns = useTwoColumns(maxWidth)
+                CompositionLocalProvider(LocalHomeTwoColumns provides twoColumns) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag(HOME_LIST_TAG),
+                        contentPadding = PaddingValues(bottom = bottomPadding),
+                    ) {
+                        item {
+                            MainBuildStatusRow(
+                                accessibilityServiceStarted,
+                                overlayServiceStarted,
+                                { navigate(MainScreenDestinations.Releases) },
+                                toggleAccessibilityService,
+                                title = stringResource(R.string.app_name),
+                            )
+                        }
 
-                if (capture.profiles.isNotEmpty()) {
-                    item {
-                        Box(Modifier.testTag(HOME_ACCOUNTS_TAG)) {
-                            CaptureProfileRow(capture.profiles, capture.now) {
-                                navigate(MainScreenDestinations.AccountDashboard(it))
+                        if (capture.profiles.isNotEmpty()) {
+                            item {
+                                Box(Modifier.testTag(HOME_ACCOUNTS_TAG)) {
+                                    CaptureProfileRow(capture.profiles, capture.now) {
+                                        navigate(MainScreenDestinations.AccountDashboard(it))
+                                    }
+                                }
                             }
+                        }
+
+                        if (twoColumns) {
+                            item { HomePairRow(events, recentChanges) }
+                            item { HomePairRow(recentRuns, topScripts) }
+                        } else {
+                            item { HomePadded(events) }
+                            item { HomePadded(recentRuns) }
+                            item { HomePadded(topScripts) }
+                            item { HomePadded(recentChanges) }
                         }
                     }
                 }
-
-                item { events() }
-                item { recentRuns() }
-                item { recentChanges() }
             }
         }
 
@@ -462,11 +482,7 @@ internal fun MainBuildStatusRow(
                 Text(
                     if (landscape) title.uppercase() else title,
                     Modifier.testTag(HOME_TITLE_TAG),
-                    style = if (landscape) {
-                        MaterialTheme.typography.titleSmall
-                    } else {
-                        MaterialTheme.typography.headlineMedium
-                    },
+                    style = MaterialTheme.typography.titleLarge,
                 )
             }
         },

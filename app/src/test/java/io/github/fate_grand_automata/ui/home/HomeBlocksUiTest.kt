@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.home
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -15,6 +16,7 @@ import io.github.fate_grand_automata.scripts.event.BasicEvent
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -127,9 +129,80 @@ class HomeBlocksUiTest {
             reasonKey = "abort",
             reasonText = "Stopped by user",
         )
-        composeRule.setContent { FGATheme { RecentRunsBlockContent(recentRunsState(listOf(done, stopped))) } }
+        val state = recentRunsState(listOf(done, stopped))
+        composeRule.setContent {
+            FGATheme {
+                RecentRunsBlockContent(state)
+                TopScriptsBlockContent(state)
+            }
+        }
         composeRule.onNodeWithText("8 runs completed", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Stopped by user", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("1 session · 8 runs").assertIsDisplayed()
+    }
+
+    @Test
+    fun mostRunScriptsHaveTheirOwnHeaderAndAreNotInsideTheRecentRunsBox() {
+        val state = recentRunsState(listOf(battleLogFixture("one").copy(configName = "Farm", timesRan = 8)))
+        composeRule.setContent {
+            FGATheme {
+                Column {
+                    RecentRunsBlockContent(state)
+                    TopScriptsBlockContent(state)
+                }
+            }
+        }
+        composeRule.onNodeWithText("Recent runs").assertIsDisplayed()
+        composeRule.onNodeWithText("Most run scripts").assertIsDisplayed()
+        composeRule.onNodeWithTag("home-top-scripts").assertIsDisplayed()
+        composeRule.onNodeWithTag("home-recent-runs").assertIsDisplayed()
+        val runs = composeRule.onNodeWithTag("home-recent-runs").fetchSemanticsNode().boundsInRoot
+        val top = composeRule.onNodeWithTag("home-top-scripts").fetchSemanticsNode().boundsInRoot
+        val header = composeRule.onNodeWithText("Most run scripts").fetchSemanticsNode().boundsInRoot
+        assertTrue(runs.bottom <= header.top)
+        assertTrue(header.bottom <= top.top)
+    }
+
+    @Test
+    fun noEntriesHidesMostRunScripts() {
+        composeRule.setContent { FGATheme { TopScriptsBlockContent(null) } }
+        composeRule.onNodeWithText("Most run scripts").assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutAnOpenCallbackRunningEventsAreNotClickable() {
+        composeRule.setContent {
+            FGATheme {
+                RunningEventsBlockContent(
+                    HomeEventsState(listOf(EventColumn("KR", listOf(event(7, now + 5000)), null)), now),
+                )
+            }
+        }
+        composeRule.onNodeWithTag("home-event:KR:7").assertHasNoClickAction()
+    }
+
+    @Test
+    fun theSectionHeadersShareOneStyle() {
+        val runs = recentRunsState(listOf(battleLogFixture("one").copy(configName = "Farm", timesRan = 8)))
+        composeRule.setContent {
+            FGATheme {
+                Column {
+                    RunningEventsBlockContent(
+                        HomeEventsState(listOf(EventColumn("KR", listOf(event(7, now + 5000)), null)), now),
+                    )
+                    RecentRunsBlockContent(runs)
+                    TopScriptsBlockContent(runs)
+                }
+            }
+        }
+        val styles = listOf("Running events", "Recent runs", "Most run scripts").map { title ->
+            val result = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            composeRule.onNodeWithText(
+                title,
+            ).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+                .action?.invoke(result)
+            result.single().layoutInput.style
+        }
+        assertEquals(1, styles.map { it.fontSize to it.fontWeight to it.color }.toSet().size)
     }
 }

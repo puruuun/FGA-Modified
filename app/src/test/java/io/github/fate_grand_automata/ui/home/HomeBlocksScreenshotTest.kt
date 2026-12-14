@@ -1,13 +1,18 @@
 package io.github.fate_grand_automata.ui.home
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.battlelog.battleLogFixture
+import io.github.fate_grand_automata.capture.CaptureMainState
+import io.github.fate_grand_automata.capture.DailyChange
+import io.github.fate_grand_automata.capture.DailyChanges
+import io.github.fate_grand_automata.capture.GameNameMap
+import io.github.fate_grand_automata.capture.mainProfiles
 import io.github.fate_grand_automata.scripts.event.BasicEvent
+import io.github.fate_grand_automata.ui.main.MainScreenContent
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
 import org.junit.Rule
@@ -42,24 +47,125 @@ class HomeBlocksScreenshotTest {
     private val krNext = EventColumn("KR", emptyList(), event(4, "다음에 열릴 이벤트", now + 4 * 86400, now + 20 * 86400))
     private val krNone = EventColumn("KR", emptyList(), null)
 
+    private val runEntries = listOf(
+        battleLogFixture(
+            "one",
+        ).copy(configName = "이벤트 주회", endedAt = 1_797_100_000_000, timesRan = 8, reasonKey = LIMIT_RUNS_KEY),
+        battleLogFixture(
+            "two",
+        ).copy(
+            configName = "요일 퀘스트",
+            endedAt = 1_797_000_000_000,
+            timesRan = 3,
+            reasonKey = "abort",
+            reasonText = "사용자가 중지함",
+        ),
+        battleLogFixture(
+            "three",
+        ).copy(
+            configName = "이벤트 주회",
+            endedAt = 1_796_900_000_000,
+            timesRan = 12,
+            reasonKey = "ap_ran_out",
+            reasonText = "AP가 부족함",
+        ),
+        battleLogFixture("four").copy(configName = "프리퀘스트", endedAt = 1_796_800_000_000, timesRan = 5),
+    )
+
+    private val changeAccounts = listOf(ChangesAccount("a", "마스터 1", 1), ChangesAccount("b", "마스터 2", 1))
+
+    private val sampleChanges = DailyChanges(
+        days = 7,
+        baseDate = "2026-12-07",
+        resources = listOf(
+            DailyChange("2", 1234, 30),
+            DailyChange("16", 540, -12),
+            DailyChange("4001", 8, 0),
+            DailyChange("teapots", 120, 4),
+            DailyChange("49", 80, null),
+            DailyChange("3", 900_000, 12_000),
+            DailyChange("18", 2400, -200),
+            DailyChange("103", 15, 1),
+            DailyChange("1", 123_456_789, 4_000_000),
+        ),
+        fruits = listOf(
+            DailyChange("100", 12, 2),
+            DailyChange("101", 5, 0),
+            DailyChange("104", 7, -1),
+            DailyChange("102", 33, 3),
+        ),
+        servants = listOf(DailyChange("owned", 312, 2), DailyChange("star5Np", 214, 6), DailyChange("allNp", 905, 0)),
+    )
+
+    private fun fullHome(profiles: Int, collecting: Boolean = false) = @androidx.compose.runtime.Composable {
+        MainScreenContent(
+            navigate = {},
+            overlayServiceStarted = false,
+            toggleOverlayService = {},
+            accessibilityServiceStarted = true,
+            toggleAccessibilityService = {},
+            capture = CaptureMainState(showButton = true, profiles = mainProfiles(profiles)),
+            events = { RunningEventsBlockContent(HomeEventsState(listOf(krRunning, jpRunning), now), { _, _ -> }) },
+            recentRuns = { RecentRunsBlockContent(recentRunsState(runEntries)) },
+            topScripts = { TopScriptsBlockContent(recentRunsState(runEntries)) },
+            recentChanges = {
+                if (profiles > 0) {
+                    RecentChangesBlockContent(
+                        accounts = changeAccounts.take(profiles),
+                        selectedId = "a",
+                        onSelect = {},
+                        period = 7,
+                        changes = if (collecting) {
+                            DailyChanges(7, null, emptyList(), emptyList(), emptyList())
+                        } else {
+                            sampleChanges
+                        },
+                        names = GameNameMap(),
+                    )
+                }
+            },
+        )
+    }
+
+    @Test
+    fun homePhone() = composeRule.shoot("home-blocks", "home-phone", 360, 1700, locale = "ko", content = fullHome(2))
+
+    @Test
+    fun homeLandscape() =
+        composeRule.shoot("home-blocks", "home-landscape", 1020, 900, locale = "ko", content = fullHome(2))
+
+    @Test
+    fun homeLandscapeCollecting() = composeRule.shoot(
+        "home-blocks",
+        "home-landscape-collecting",
+        1020,
+        900,
+        locale = "ko",
+        content = fullHome(1, collecting = true),
+    )
+
+    @Test
+    fun homeLandscapeWithoutCapture() =
+        composeRule.shoot("home-blocks", "home-landscape-no-capture", 1020, 900, locale = "ko", content = fullHome(0))
+
     @Test
     fun oneColumn() = composeRule.shoot("home-blocks", "events-one", 360, 360, locale = "ko") {
-        RunningEventsBlockContent(HomeEventsState(listOf(krRunning), now), { _, _ -> })
+        HomePadded { RunningEventsBlockContent(HomeEventsState(listOf(krRunning), now), { _, _ -> }) }
     }
 
     @Test
     fun twoColumns() = composeRule.shoot("home-blocks", "events-two", 360, 360, locale = "ko") {
-        RunningEventsBlockContent(HomeEventsState(listOf(krRunning, jpRunning), now), { _, _ -> })
+        HomePadded { RunningEventsBlockContent(HomeEventsState(listOf(krRunning, jpRunning), now), { _, _ -> }) }
     }
 
     @Test
     fun noRunningWithNext() = composeRule.shoot("home-blocks", "events-none-next", 360, 200, locale = "ko") {
-        RunningEventsBlockContent(HomeEventsState(listOf(krNext, jpRunning), now), { _, _ -> })
+        HomePadded { RunningEventsBlockContent(HomeEventsState(listOf(krNext, jpRunning), now), { _, _ -> }) }
     }
 
     @Test
     fun noRunningWithoutNext() = composeRule.shoot("home-blocks", "events-none", 360, 160, locale = "ko") {
-        RunningEventsBlockContent(HomeEventsState(listOf(krNone), now), { _, _ -> })
+        HomePadded { RunningEventsBlockContent(HomeEventsState(listOf(krNone), now), { _, _ -> }) }
     }
 
     @Test
@@ -88,9 +194,9 @@ class HomeBlocksScreenshotTest {
             ),
             battleLogFixture("four").copy(configName = "프리퀘스트", endedAt = 1_796_800_000_000, timesRan = 5),
         )
-        Column {
-            Spacer(Modifier.height(4.dp))
+        Column(Modifier.padding(horizontal = 16.dp)) {
             RecentRunsBlockContent(recentRunsState(entries))
+            TopScriptsBlockContent(recentRunsState(entries))
         }
     }
 }

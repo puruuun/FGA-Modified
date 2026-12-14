@@ -1672,4 +1672,12 @@ Shizukuアプリでサービスを開始してください。
     <plurals name="home_recent_change_period_summary">
         <item quantity="other">最近の変化の期間 %1$d日</item>
     </plurals>
+    <plurals name="home_changes_title">
+        <item quantity="other">最近%1$d日の変化</item>
+    </plurals>
+    <string name="home_changes_collecting">記録を蓄積中です。次のゲーム日から変化が表示されます。</string>
+    <string name="home_change_up">%1$s 増加</string>
+    <string name="home_change_down">%1$s 減少</string>
+    <string name="home_change_none">変化なし</string>
+    <string name="home_change_unknown">変化量不明</string>
 </resources>

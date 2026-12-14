@@ -220,8 +220,8 @@ fun CaptureProfileRow(profiles: List<CaptureAccount>, now: Long, onClick: (Strin
 fun CaptureProfileCard(summary: AccountSummary, now: Long, server: String = "KR", onClick: () -> Unit) {
     val context = LocalContext.current
     val fullAt = fullApAt(summary, now)
-    Card(onClick = onClick, modifier = Modifier.width(264.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Card(onClick = onClick, modifier = Modifier.width(264.dp), shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -229,12 +229,16 @@ fun CaptureProfileCard(summary: AccountSummary, now: Long, server: String = "KR"
                 PlayerNameText(
                     summary.masterName,
                     Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     background = CardDefaults.cardColors().containerColor,
                 )
-                Text(server, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                Text(
+                    server,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Text("AP ${summary.ap.grouped()} / ${summary.apMax.grouped()}")
+            Text("AP ${summary.ap.grouped()} / ${summary.apMax.grouped()}", style = MaterialTheme.typography.bodyMedium)
             Text(
                 if (fullAt == null) {
                     stringResource(R.string.capture_ap_full)

@@ -64,6 +64,7 @@ class ForkFirstScreenTest {
         overlay: Boolean = false,
         events: @androidx.compose.runtime.Composable () -> Unit = {},
         recentRuns: @androidx.compose.runtime.Composable () -> Unit = {},
+        topScripts: @androidx.compose.runtime.Composable () -> Unit = {},
         recentChanges: @androidx.compose.runtime.Composable () -> Unit = {},
     ) {
         compose.setContent {
@@ -78,6 +79,7 @@ class ForkFirstScreenTest {
                     toggleCapture = { captureToggles++ },
                     events = events,
                     recentRuns = recentRuns,
+                    topScripts = topScripts,
                     recentChanges = recentChanges,
                 )
             }
@@ -233,15 +235,101 @@ class ForkFirstScreenTest {
             CaptureMainState(profiles = mainProfiles(1)),
             events = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("events")) },
             recentRuns = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("recent-runs")) },
+            topScripts = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("top-scripts")) },
             recentChanges = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("recent-changes")) },
         )
         val account = compose.onNodeWithText("마스터 1").fetchSemanticsNode().boundsInRoot
         val order = "account=$account events=${bounds(
             "events",
-        )} runs=${bounds("recent-runs")} changes=${bounds("recent-changes")}"
+        )} runs=${bounds("recent-runs")} top=${bounds("top-scripts")} changes=${bounds("recent-changes")}"
         assertTrue(order, account.bottom <= bounds("events").top)
         assertTrue(order, bounds("events").bottom <= bounds("recent-runs").top)
-        assertTrue(order, bounds("recent-runs").bottom <= bounds("recent-changes").top)
+        assertTrue(order, bounds("recent-runs").bottom <= bounds("top-scripts").top)
+        assertTrue(order, bounds("top-scripts").bottom <= bounds("recent-changes").top)
+    }
+
+    private fun slots() = listOf("events", "recent-runs", "top-scripts", "recent-changes")
+
+    private fun homeWithBlocks(present: Set<String> = slots().toSet()) {
+        fun slot(tag: String): @androidx.compose.runtime.Composable () -> Unit = {
+            if (tag in present) Box(Modifier.fillMaxWidth().height(40.dp).testTag(tag))
+        }
+        home(
+            CaptureMainState(profiles = mainProfiles(1)),
+            events = slot("events"),
+            recentRuns = slot("recent-runs"),
+            topScripts = slot("top-scripts"),
+            recentChanges = slot("recent-changes"),
+        )
+    }
+
+    private fun density() = context.resources.displayMetrics.density
+
+    @Test
+    @Config(qualifiers = "en-w839dp-h800dp-hdpi")
+    fun justBelowEightHundredFortyDpTheBlocksStayInOneColumn() {
+        homeWithBlocks()
+        assertEquals(bounds("events").left, bounds("recent-changes").left, 1f)
+        assertTrue(bounds("events").bottom <= bounds("recent-runs").top)
+        assertTrue(bounds("top-scripts").bottom <= bounds("recent-changes").top)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w840dp-h800dp-hdpi")
+    fun atEightHundredFortyDpTheBlocksGoToTwoColumns() {
+        homeWithBlocks()
+        val found = slots().joinToString { "$it=${bounds(it)}" }
+        assertTrue(found, bounds("events").right <= bounds("recent-changes").left)
+        assertTrue(found, bounds("recent-runs").right <= bounds("top-scripts").left)
+        assertEquals(found, bounds("events").top, bounds("recent-changes").top, 1f)
+        assertEquals(found, bounds("recent-runs").top, bounds("top-scripts").top, 1f)
+        assertEquals(found, bounds("events").left, bounds("recent-runs").left, 1f)
+        assertEquals(found, bounds("recent-changes").left, bounds("top-scripts").left, 1f)
+        assertTrue(found, bounds("events").bottom <= bounds("recent-runs").top)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun aLandscapeTabletRowOrderIsEventsAndChangesThenRunsAndTopScripts() {
+        homeWithBlocks()
+        val found = slots().joinToString { "$it=${bounds(it)}" }
+        val account = compose.onNodeWithText("마스터 1").fetchSemanticsNode().boundsInRoot
+        assertTrue(found, account.bottom <= bounds("events").top)
+        assertTrue(found, bounds("events").bottom <= bounds("recent-runs").top)
+        assertTrue(found, bounds("events").right <= bounds("recent-changes").left)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun withoutRecentChangesTheRunningEventsSpanTheFullWidth() {
+        homeWithBlocks(slots().toSet() - "recent-changes")
+        val found = slots().filter { it != "recent-changes" }.joinToString { "$it=${bounds(it)}" }
+        val list = bounds(HOME_LIST_TAG)
+        assertEquals(found, list.left + 16 * density(), bounds("events").left, 1f)
+        assertEquals(found, list.right - 16 * density(), bounds("events").right, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun withoutTopScriptsTheRecentRunsSpanTheFullWidth() {
+        homeWithBlocks(slots().toSet() - "top-scripts")
+        val list = bounds(HOME_LIST_TAG)
+        assertEquals(list.right - 16 * density(), bounds("recent-runs").right, 1f)
+        assertEquals(list.left + 16 * density(), bounds("recent-runs").left, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun aLoneRightBlockStartsAtTheLeftEdge() {
+        homeWithBlocks(slots().toSet() - "events")
+        val list = bounds(HOME_LIST_TAG)
+        assertEquals(list.left + 16 * density(), bounds("recent-changes").left, 1f)
+        assertEquals(list.right - 16 * density(), bounds("recent-changes").right, 1f)
+    }
+
+    @Test fun inOneColumnTheBlocksStartAtTheSixteenDpEdge() {
+        homeWithBlocks()
+        slots().forEach { assertEquals(16 * density(), bounds(it).left, 1f) }
     }
 
     @Test fun theRealEventsBlockComesBeforeTheRecentRunsBlock() {

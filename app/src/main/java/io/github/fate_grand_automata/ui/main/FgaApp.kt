@@ -44,8 +44,10 @@ import io.github.fate_grand_automata.ui.card_priority.CardPriorityViewModel
 import io.github.fate_grand_automata.ui.fine_tune.AddedFeatureTuningScreen
 import io.github.fate_grand_automata.ui.fine_tune.FineTuneScreen
 import io.github.fate_grand_automata.ui.home.HomeBlocksViewModel
+import io.github.fate_grand_automata.ui.home.HomeRecentChangesBlock
 import io.github.fate_grand_automata.ui.home.HomeRecentRunsBlock
 import io.github.fate_grand_automata.ui.home.HomeRunningEventsBlock
+import io.github.fate_grand_automata.ui.home.HomeTopScriptsBlock
 import io.github.fate_grand_automata.ui.log.LogScreen
 import io.github.fate_grand_automata.ui.more.LicenseScreen
 import io.github.fate_grand_automata.ui.more.MoreOptionsScreen
@@ -187,6 +189,8 @@ private fun FgaNavDisplay(
                     vm = vm,
                     events = { HomeRunningEventsBlock(vm = homeBlocks) },
                     recentRuns = { HomeRecentRunsBlock(vm = homeBlocks) },
+                    topScripts = { HomeTopScriptsBlock(vm = homeBlocks) },
+                    recentChanges = { HomeRecentChangesBlock(vm = homeBlocks) },
                     navigate = {
                         when (it) {
                             MainScreenDestinations.AccessibilitySettings -> {
@@ -251,6 +255,7 @@ private fun FgaNavDisplay(
                     navigateToFineTune = { backStack.add(Route.FineTune) },
                     navigateToAddedFeatureTuning = { backStack.add(Route.AddedFeatureTuning) },
                     navigateToLicense = { backStack.add(Route.License) },
+                    navigateToHomeSettings = { backStack.add(Route.HomeSettings) },
                     navigateToWeeklySettings = { backStack.add(Route.WeeklyRouteSettings) },
                     navigateToWidgetSettings = { backStack.add(Route.WidgetSettings) },
                 )
@@ -287,6 +292,9 @@ private fun FgaNavDisplay(
                     vm = hiltViewModel(),
                     requestedId = key.userId,
                 )
+            }
+            entry<Route.HomeSettings> {
+                io.github.fate_grand_automata.ui.more.HomeSettingsScreen(vm.prefsCore)
             }
             entry<Route.License> {
                 LicenseScreen()
