@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import io.github.fate_grand_automata.ui.battle_config_item.editorCardTag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -74,7 +75,8 @@ fun CardPriorityListItem.Render(
 
         Card(
             modifier = Modifier
-                .padding(16.dp),
+                .padding(16.dp)
+                .editorCardTag(),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -189,7 +191,8 @@ fun CardPriorityListItem.Render(
 
         Card(
             modifier = Modifier
-                .padding(16.dp),
+                .padding(16.dp)
+                .editorCardTag(),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
