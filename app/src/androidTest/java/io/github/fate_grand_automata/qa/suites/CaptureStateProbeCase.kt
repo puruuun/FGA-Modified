@@ -387,6 +387,24 @@ private fun followerList(count: Int) =
         (1..count).joinToString(",") { follower(80000 + it).replaceFirst("{", """{"type":1,""") } +
         """]}]},"serverTime":1800000060}}"""
 
+private fun battleResultChanging(rows: Int, turn: Int): String {
+    val head = battleResult(rows)
+    val cache = head.indexOf(""""cache":{"updated":""")
+    check(cache > 0) { "the battle body has no cache section" }
+    return head.substring(0, cache) +
+        """"cache":{"updated":{"userItem":[""" +
+        (1..rows).joinToString(",") { """{"userId":"7001","itemId":${6500 + it},"num":${it * 3 + turn}}""" } +
+        """],"userSvt":[""" +
+        (1..6).joinToString(",") {
+            """{"userId":"7001","id":${5000 + it},"svtId":${100100 + it},"lv":90,"exp":${it * 41 + turn},""" +
+                """"limitCount":4,"hp":${10000 + it},"atk":${9000 + it}}"""
+        } +
+        """],"userQuest":[{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":10,"challengeNum":10,""" +
+        """"isEternalOpen":false,"keyCountRemain":0}],""" +
+        """"userGame":[{"userId":"7001","name":"Probe","lv":150,"exp":${1000100 + turn},"qp":2500,"actMax":140,""" +
+        """"actRecoverAt":1800000300}]},"serverTime":1800000000}}"""
+}
+
 private var outsideCounter = 0
 
 private fun outsideItems(): String {
@@ -742,7 +760,7 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
 
     CaptureTracker.startRun("KR")
     val battle = Body("battle-result-collecting", "battle/result", battleResult(BATTLE_ROWS), "deflate")
-    response(battle) { stage, parsed ->
+    response(battle, cpuLog = true) { stage, parsed ->
         val now = System.currentTimeMillis() / 1000
         val previous = CaptureTracker.snapshot()?.second
         stat(measured({}) { AccountState.applyParsed(previous, battle.target, parsed, now) }, "merge", stage)
@@ -821,6 +839,66 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
         responses.put(outside)
         mode.put("responses", responses)
     }
+
+    var productionTurn = 0
+    fun nextProduction() = Body(
+        "battle-result-production",
+        "battle/result",
+        battleResultChanging(BATTLE_ROWS, ++productionTurn),
+        "deflate",
+    )
+    CaptureTracker.startRun("KR")
+    val production = JSONObject().put("body", "battle-result-production")
+    val productionCpu = CpuLog()
+    var productionBody = nextProduction()
+    if (parser == null) {
+        val sample = engineMeasured(timer, {
+            settle(root)
+            productionBody = nextProduction()
+        }, { processed("battle-result-production") }, productionCpu) {
+            CaptureTracker.onGameResponse(productionBody.target, productionBody.payload, productionBody.encoding)
+        }
+        production.put("decodedBytes", productionBody.json.toByteArray(Charsets.UTF_8).size)
+            .put("payloadBytes", productionBody.payload.size)
+        stat(sample.totals, "total", production)
+        production.put("cpuSamples", productionCpu.json())
+        production.put("parseMedianMs", sample.medianMs("parse"))
+        production.put("restMedianMs", median(sample.totals) - sample.medianMs("parse"))
+        production.put("engineStages", sample.stages())
+        production.put("stages", JSONObject())
+    } else {
+        val productionTotal = measured({
+            settle(root)
+            productionBody = nextProduction()
+        }, { processed("battle-result-production") }, productionCpu) {
+            CaptureTracker.onGameResponse(productionBody.target, productionBody.payload, productionBody.encoding)
+        }
+        production.put("decodedBytes", productionBody.json.toByteArray(Charsets.UTF_8).size)
+            .put("payloadBytes", productionBody.payload.size)
+        stat(productionTotal, "total", production)
+        production.put("cpuSamples", productionCpu.json())
+        val last = productionBody
+        checkNotNull(parser.parse(last.target, last.payload, last.encoding)) { "battle-result-production: no parse" }
+        val parse = measured({}) { parser.parse(last.target, last.payload, last.encoding) }
+        stat(parse, "parse", production)
+        production.put("restMedianMs", median(productionTotal) - median(parse))
+        val stage = JSONObject()
+        val following = nextProduction()
+        val followingParsed = checkNotNull(parser.parse(following.target, following.payload, following.encoding)) {
+            "battle-result-production: no parse"
+        }
+        val previous = CaptureTracker.snapshot()?.second
+        val now = System.currentTimeMillis() / 1000
+        stat(
+            measured({}) { AccountState.applyParsed(previous, following.target, followingParsed, now) },
+            "merge",
+            stage,
+        )
+        production.put("stages", stage)
+    }
+    CaptureTracker.finishRun()
+    responses.put(production)
+    logChunks("mode $name response battle-result-production", production.toString())
 
     fun scriptPass(warm: Boolean): JSONObject {
         val start = ArrayList<Double>()
