@@ -122,7 +122,7 @@ class EditorCardStyleTest {
     private fun priorityLineHasNoBackground(dark: Boolean) {
         render(dark)
         val colors = checkNotNull(scheme)
-        val chip = composeRule.onAllNodesWithTag(CARD_PRIORITY_CHIP_TAG)
+        val chip = composeRule.onAllNodesWithTag(CARD_PRIORITY_CHIP_TAG, useUnmergedTree = true)
         assertThat(chip.fetchSemanticsNodes().size).isGreaterThan(0)
         val bitmap = chip[0].captureToImage().asAndroidBitmap()
         assertThat(Integer.toHexString(bitmap.getPixel(3, bitmap.height / 2)))
