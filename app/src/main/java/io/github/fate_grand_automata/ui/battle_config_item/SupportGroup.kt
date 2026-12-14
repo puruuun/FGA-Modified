@@ -181,9 +181,7 @@ fun SupportClassPicker(selected: SupportClass, onSelectedChange: (SupportClass) 
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
-        // Exception to the 48dp touch target rule, by owner decision: the ten classes stay on one row as before,
-        // each taking an equal share of the width. The diamond is drawn at most SupportClassIconMax wide (#613),
-        // while the touch target keeps its share of the row and the 48dp height it had before the diamonds shrank.
+        // owner 2026-11-21, #613
         Row(
             modifier = Modifier
                 .fillMaxWidth()

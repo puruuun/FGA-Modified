@@ -166,9 +166,7 @@ private fun InlineSubStepperRow(
         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     }
 
-    // Match ListItem's container/padding/leading slot (16 + 40 + 12; the content-slot ListItem that
-    // Preference uses since Material3 1.5 puts 12 dp after the leading content) plus 16 dp sub-item
-    // indent, without ListItem's mergeDescendants, keeping the title and stepper nodes individually addressable.
+    // #412
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceVariant,

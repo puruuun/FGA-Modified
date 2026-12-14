@@ -96,7 +96,6 @@ class SettingsViewModel @Inject constructor(
         storageSummary.value = storageProvider.rootDirName
     }
 
-    /** Only extracts the default support images; the icon download is a separate action. */
     fun performSupportImageExtraction() = supportExtraction.startExtraction()
 
     fun downloadLogIcons() = supportExtraction.startIconDownload()

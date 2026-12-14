@@ -258,11 +258,6 @@ fun <T> FgaDialog.multiChoiceList(
     }
 }
 
-/**
- * One choice of a single-choice dialog list: a radio button and the content.
- * The whole row is the touch target, so the button itself carries no click of its own.
- * Multi-select lists use [FaceChoiceRow] instead.
- */
 @Composable
 fun ChoiceListItem(
     modifier: Modifier = Modifier,

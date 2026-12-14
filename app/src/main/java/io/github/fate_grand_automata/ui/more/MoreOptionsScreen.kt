@@ -148,7 +148,6 @@ internal fun MoreOptionsContent(
 
                                 MoreSettingsGroup.AdditionalFeatures -> {
                                     item { additionalTools() }
-                                    // The VPN proxy hand-off needs Android 10 (API 29).
                                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                                         item {
                                             io.github.fate_grand_automata.ui.prefs.Preference(
