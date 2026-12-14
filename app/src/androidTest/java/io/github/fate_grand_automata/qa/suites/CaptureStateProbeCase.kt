@@ -820,60 +820,67 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
         mode.put("responses", responses)
     }
 
-    val start = ArrayList<Double>()
-    val startRun = ArrayList<Double>()
-    val finish = ArrayList<Double>()
-    val recorders = if (engineMode) {
-        listOf("outsideScriptStart", "startRun", "finishRun").associateWith {
-            StageRecorder(timer)
-        }
-    } else {
-        emptyMap()
-    }
-    val iterationLog = IterationLog()
-    fun step(name: String, keep: Boolean, block: () -> Unit): Double = iterationLog.step(name) {
-        val recorder = recorders[name]
-        if (recorder != null) {
-            recorder.time(keep, block)
+    fun scriptPass(warm: Boolean): JSONObject {
+        val start = ArrayList<Double>()
+        val startRun = ArrayList<Double>()
+        val finish = ArrayList<Double>()
+        val recorders = if (engineMode) {
+            listOf("outsideScriptStart", "startRun", "finishRun").associateWith {
+                StageRecorder(timer)
+            }
         } else {
-            val started = nowNanos()
-            block()
-            (nowNanos() - started) / 1_000_000.0
+            emptyMap()
         }
-    }
-    for (round in 0..ROUNDS) {
-        iterationLog.start(round)
-        val body = nextOutside()
-        CaptureTracker.onGameResponse(body.target, body.payload, body.encoding)
-        processed("script item/use")
-        settle(root)
-        val keep = round > 0
-        val scriptStartMs = step("outsideScriptStart", keep) { CaptureTracker.outsideScriptStart(true, "KR") }
-        val startRunMs = step("startRun", keep) { CaptureTracker.startRun("KR") }
-        ProbeTrace.phase("battle")
-        CaptureTracker.onGameResponse(battle.target, battle.payload, battle.encoding)
-        processed("script battle/result")
-        val finishMs = step("finishRun", keep) { CaptureTracker.finishRun() }
-        iterationLog.finish(
-            keep,
-            mapOf("outsideScriptStart" to scriptStartMs, "startRun" to startRunMs, "finishRun" to finishMs),
-            recorders.mapValues { it.value.lastRest },
-        )
-        if (keep) {
-            start += scriptStartMs
-            startRun += startRunMs
-            finish += finishMs
+        val iterationLog = IterationLog()
+        fun step(name: String, keep: Boolean, block: () -> Unit): Double = iterationLog.step(name) {
+            val recorder = recorders[name]
+            if (recorder != null) {
+                recorder.time(keep, block)
+            } else {
+                val started = nowNanos()
+                block()
+                (nowNanos() - started) / 1_000_000.0
+            }
         }
+        for (round in 0..ROUNDS) {
+            iterationLog.start(round)
+            val body = nextOutside()
+            CaptureTracker.onGameResponse(body.target, body.payload, body.encoding)
+            processed("script item/use")
+            settle(root)
+            val keep = round > 0
+            if (warm) warmCpus()
+            val scriptStartMs = step("outsideScriptStart", keep) { CaptureTracker.outsideScriptStart(true, "KR") }
+            if (warm) warmCpus()
+            val startRunMs = step("startRun", keep) { CaptureTracker.startRun("KR") }
+            ProbeTrace.phase("battle")
+            CaptureTracker.onGameResponse(battle.target, battle.payload, battle.encoding)
+            processed("script battle/result")
+            if (warm) warmCpus()
+            val finishMs = step("finishRun", keep) { CaptureTracker.finishRun() }
+            iterationLog.finish(
+                keep,
+                mapOf("outsideScriptStart" to scriptStartMs, "startRun" to startRunMs, "finishRun" to finishMs),
+                recorders.mapValues { it.value.lastRest },
+            )
+            if (keep) {
+                start += scriptStartMs
+                startRun += startRunMs
+                finish += finishMs
+            }
+        }
+        val script = JSONObject()
+        stat(start, "outsideScriptStart", script)
+        stat(startRun, "startRun", script)
+        stat(finish, "finishRun", script)
+        recorders.forEach { (name, recorder) -> putEngineStage(script, name, recorder.sample()) }
+        script.put("iterations", iterationLog.iterations)
+        return script
     }
-    val script = JSONObject()
-    stat(start, "outsideScriptStart", script)
-    stat(startRun, "startRun", script)
-    stat(finish, "finishRun", script)
-    recorders.forEach { (name, recorder) -> putEngineStage(script, name, recorder.sample()) }
-    script.put("iterations", iterationLog.iterations)
-    mode.put("script", script)
+    mode.put("script", scriptPass(false))
 
     mode.put("memory", JSONObject().put("atStart", memoryAtStart).put("afterRun", memory()))
+    mode.put("scriptWarm", scriptPass(true).put("warmMs", WARM_MS))
     mode.put(
         "save",
         if (parser ==
@@ -884,18 +891,20 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
             saveProbe(parser, saveFolder)
         },
     )
-    val diskFolder = File(saveFolder.path + "-disk")
-    try {
-        mode.put(
-            "saveOnDiskThread",
-            if (parser == null) {
-                saveProbeEngine(diskFolder, File(root, "capture"), TrackerDisk)
-            } else {
-                saveProbe(parser, diskFolder, TrackerDisk)
-            },
-        )
-    } finally {
-        if (diskFolder.exists()) check(deleteOwned(diskFolder)) { "cannot clear $diskFolder" }
+    for (warm in listOf(false, true)) {
+        val diskFolder = File(saveFolder.path + if (warm) "-disk-warm" else "-disk")
+        try {
+            mode.put(
+                if (warm) "saveOnDiskThreadWarm" else "saveOnDiskThread",
+                if (parser == null) {
+                    saveProbeEngine(diskFolder, File(root, "capture"), TrackerDisk, warm)
+                } else {
+                    saveProbe(parser, diskFolder, TrackerDisk, warm)
+                },
+            )
+        } finally {
+            if (diskFolder.exists()) check(deleteOwned(diskFolder)) { "cannot clear $diskFolder" }
+        }
     }
     mode.put("fileSizes", sizeReports)
     settle(root)
@@ -906,7 +915,33 @@ private object TrackerDisk : DiskRunner {
     override fun <T> run(block: () -> T): T = CaptureTracker.diskRunner.run(block)
 }
 
-private fun saveProbe(parser: ICaptureParser, folder: File, disk: DiskRunner = DiskRunner.Direct): JSONObject {
+private const val WARM_MS = 200L
+
+@Volatile private var warmSink = 0L
+
+private fun spin(until: Long) {
+    var x = 1L
+    while (SystemClock.elapsedRealtime() < until) {
+        for (k in 0 until 10_000) x = x * 6364136223846793005L + 1442695040888963407L
+    }
+    warmSink = x
+}
+
+private fun warmCpus() {
+    val until = SystemClock.elapsedRealtime() + WARM_MS
+    val helpers = (1 until Runtime.getRuntime().availableProcessors()).map {
+        Thread { spin(until) }.apply { start() }
+    }
+    spin(until)
+    helpers.forEach { it.join() }
+}
+
+private fun saveProbe(
+    parser: ICaptureParser,
+    folder: File,
+    disk: DiskRunner = DiskRunner.Direct,
+    warm: Boolean = false,
+): JSONObject {
     check(folder.mkdirs()) { "cannot create the save probe folder $folder" }
     val store = CaptureAccounts(disk = disk)
     store.load(folder)
@@ -939,6 +974,7 @@ private fun saveProbe(parser: ICaptureParser, folder: File, disk: DiskRunner = D
                 now + round,
             )
         }
+        if (warm) warmCpus()
         val millis = log.step("save") {
             val started = nowNanos()
             store.save("7001")
@@ -956,7 +992,12 @@ private fun saveProbe(parser: ICaptureParser, folder: File, disk: DiskRunner = D
     return out
 }
 
-private fun saveProbeEngine(folder: File, capture: File, disk: DiskRunner = DiskRunner.Direct): JSONObject {
+private fun saveProbeEngine(
+    folder: File,
+    capture: File,
+    disk: DiskRunner = DiskRunner.Direct,
+    warm: Boolean = false,
+): JSONObject {
     check(folder.mkdirs()) { "cannot create the save probe folder $folder" }
     val engine = CaptureTracker.captureEngine
     val store = CaptureAccounts(disk = disk)
@@ -985,6 +1026,7 @@ private fun saveProbeEngine(folder: File, capture: File, disk: DiskRunner = Disk
         for (round in 0..ROUNDS) {
             log.start(round)
             applied(Body("outside-item-update", "item/use", outsideItems(), "deflate"), now + round)
+            if (warm) warmCpus()
             val millis = log.step("save") { recorder.time(round > 0) { store.save("7001") } }
             log.finish(round > 0, mapOf("save" to millis), mapOf("save" to recorder.lastRest))
             if (round > 0) saves += millis
