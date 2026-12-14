@@ -1,6 +1,6 @@
 # Import Original FGA Data
 
-Open **More options → Additional features → Import original FGA data** and choose one of the following options:
+Open **Tools → Import original FGA data** and choose one of the following options:
 
 - **Scripts only**
 - **Support images only**
@@ -15,7 +15,7 @@ Open **More options → Additional features → Import original FGA data** and c
 
 When the app is updated, built-in support images are automatically re-extracted to the storage folder (and also extracted once right after changing the storage folder).
 
-Before importing images, set the FGA(mod) destination folder under **More options → Storage**. If importing both categories, select both the scripts and images folders. For script-only imports, you do not need to set an images folder or FGA(mod) storage folder.
+Before importing images, set the FGA(mod) destination folder under **Options → Storage**. If importing both categories, select both the scripts and images folders. For script-only imports, you do not need to set an images folder or FGA(mod) storage folder.
 
 ## Existing Data and Conflicts
 

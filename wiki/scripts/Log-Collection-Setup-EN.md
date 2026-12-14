@@ -5,11 +5,11 @@ This guide walks through enabling Log Collection for the first time and capturin
 !!! note "Requirements and privacy"
     - Requires **Android 10 or later** with the official KR app (`com.netmarble.fgok`) or the official JP app on a rooted device (`com.aniplex.fategrandorder`). BetterFGO and dual/cloned apps are not supported.
     - All traffic stays on-device inside a read-only local proxy; account credentials and login tokens are never stored or sent anywhere.
-    - Set your FGA storage folder under **More options → Storage** beforehand so certificate files can be saved easily ([Installation](Installation-EN.md)).
+    - Set your FGA storage folder under **Options → Storage** beforehand so certificate files can be saved easily ([Installation](Installation-EN.md)).
 
 ## 1. Enable Log Collection and Accept the Notice
 
-1. Open **More options → Additional features → Log collection**.
+1. Open **Tools → Log collection**.
 2. Turn on **Enable log collection**.
 3. Read the **Log collection notice** and tap **Agree and use** (tapping **Cancel** leaves it off).
 

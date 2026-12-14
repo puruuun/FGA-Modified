@@ -1,9 +1,9 @@
 # Game Area
 
 !!! note
-    This is an experimental feature. The menu item is **Game area (experimental)** at the bottom of **More options → Additional features**.
+    This is an experimental feature. The menu item is **Game area (experimental)** at the top of **Options → Advanced**.
 
-Configure the bounds of the game screen under **More options → Additional features → Game area (experimental)**. Choose from **Default**, **Custom**, or your saved presets. The Surface Duo-specific option has been removed; if you previously used it, it is read as Default. Existing custom offsets are kept.
+Configure the bounds of the game screen under **Options → Advanced → Game area (experimental)**. Choose from **Default**, **Custom**, or your saved presets. The Surface Duo-specific option has been removed; if you previously used it, it is read as Default. Existing custom offsets are kept.
 
 ## Fitting in Split Screen
 
@@ -12,7 +12,7 @@ Configure the bounds of the game screen under **More options → Additional feat
 On the JP or KR main screen, you can use **Calibrate from screenshot**.
 
 1. Start the FGA service with screen capture enabled, and leave the game on its main screen. Close any in-game popups.
-2. Under **More options → Additional features → Game area (experimental)**, choose **Custom**, then tap **Calibrate from screenshot** below it. The button is hidden when Default or a preset is selected.
+2. Under **Options → Advanced → Game area (experimental)**, choose **Custom**, then tap **Calibrate from screenshot** below it. The button is hidden when Default or a preset is selected.
 3. Existing preview borders hide briefly, and after 1 second the full display is read. The actual game image bounds are calculated from the positions and sizes of the Notice and MENU buttons. Split-screen title bars, dividers, and top/bottom dark-blue margins are excluded from the saved region.
 4. Check the Left, Top, Right, and Bottom offsets, game size, and scale in the result dialog, and verify that the preview border on the game side follows the edges of the game picture. It also runs the normal recognition path on the computed region to double-check that MENU is visible.
 5. Tapping **Save as new preset** creates and immediately selects a preset named **Auto MM-dd HH:mm**. Existing presets and Custom offsets are unchanged. Tapping **Cancel** discards the result and returns to the previous preview state.

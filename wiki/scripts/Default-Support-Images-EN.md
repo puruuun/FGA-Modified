@@ -1,10 +1,10 @@
 # Extract Default Support Images
 
-**More options → Storage** contains both default support image extraction and log/dashboard icon downloading. Both operate independently and display their own status or result below their respective rows.
+**Options → Storage** contains both default support image extraction and log/dashboard icon downloading. Both operate independently and display their own status or result below their respective rows.
 
 ## Extract Default Support Images
 
-Tapping **More options → Storage → Extract Default Support Images** extracts the app's built-in default Servant and Craft Essence support images into your selected FGA folder. First set the storage folder using **Change folder used for Support images, drops images, etc.** on the same tab.
+Tapping **Options → Storage → Extract Default Support Images** extracts the app's built-in default Servant and Craft Essence support images into your selected FGA folder. First set the storage folder using **Change folder used for Support images, drops images, etc.** on the same tab.
 
 - Image extraction triggered from the Support selection screen (**Preferred** supports) does not download log icons.
 

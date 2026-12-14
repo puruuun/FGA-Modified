@@ -1,15 +1,35 @@
 package io.github.fate_grand_automata.ui.main
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.capture.CaptureMainState
+import io.github.fate_grand_automata.capture.mainProfiles
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,46 +46,194 @@ class ForkFirstScreenTest {
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
-    @Test fun theFirstScreenIsTheForkMenuWithAutoSkillLogAndMoreOptions() {
-        var destination: MainScreenDestinations? = null
+    private var destination: MainScreenDestinations? = null
+    private var overlayToggles = 0
+    private var accessibilityToggles = 0
+    private var captureToggles = 0
+
+    private fun home(
+        capture: CaptureMainState = CaptureMainState(),
+        accessibility: Boolean = true,
+        overlay: Boolean = false,
+        events: @androidx.compose.runtime.Composable () -> Unit = {},
+        recentRuns: @androidx.compose.runtime.Composable () -> Unit = {},
+        recentChanges: @androidx.compose.runtime.Composable () -> Unit = {},
+    ) {
         compose.setContent {
             FGATheme {
                 MainScreenContent(
                     navigate = { destination = it },
-                    overlayServiceStarted = false,
-                    toggleOverlayService = {},
-                    accessibilityServiceStarted = true,
-                    toggleAccessibilityService = {},
+                    overlayServiceStarted = overlay,
+                    toggleOverlayService = { overlayToggles++ },
+                    accessibilityServiceStarted = accessibility,
+                    toggleAccessibilityService = { accessibilityToggles++ },
+                    capture = capture,
+                    toggleCapture = { captureToggles++ },
+                    events = events,
+                    recentRuns = recentRuns,
+                    recentChanges = recentChanges,
                 )
             }
         }
-
-        val menu = listOf(
-            R.string.p_battle_config to MainScreenDestinations.BattleConfigs,
-            R.string.p_logs to MainScreenDestinations.Logs,
-            R.string.p_more_options to MainScreenDestinations.MoreOptions,
-        )
-        for ((label, expected) in menu) {
-            compose.onNodeWithText(context.getString(label)).assertIsDisplayed().performClick()
-            assertEquals(expected, destination)
-        }
+        compose.waitForIdle()
     }
 
-    @Test fun theFirstScreenHasNoUpstreamHomeChecklistOrScriptGuide() {
-        compose.setContent {
-            FGATheme {
-                MainScreenContent(
-                    navigate = {},
-                    overlayServiceStarted = false,
-                    toggleOverlayService = {},
-                    accessibilityServiceStarted = false,
-                    toggleAccessibilityService = {},
-                )
-            }
-        }
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
-        compose.onNodeWithText(context.getString(R.string.setup_title)).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.home_scripts_title)).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.nav_home)).assertDoesNotExist()
+    @Test
+    @Config(qualifiers = "en-w840dp-h800dp-hdpi")
+    fun theHeaderHasTheAppNameWithTheBuildBadgeAndAccessibilityStatusToItsRight() {
+        home()
+        compose.onNodeWithTag(HOME_TITLE_TAG).assertIsDisplayed()
+            .assertTextEquals(context.getString(R.string.app_name).uppercase())
+        val title = bounds(HOME_TITLE_TAG)
+        val badge = bounds("buildBadge")
+        val status = bounds("accessibilityStatus")
+        val bounds = "title=$title badge=$badge status=$status"
+        assertTrue(bounds, title.right <= badge.left)
+        assertTrue(bounds, badge.right <= status.left)
+        assertTrue(bounds, badge.top < title.bottom && title.top < badge.bottom)
+        assertTrue(bounds, status.top < title.bottom && title.top < status.bottom)
+    }
+
+    @Test fun onANarrowPhoneTheBadgeAndStatusWrapUnderTheAppName() {
+        home()
+        compose.onNodeWithTag(HOME_TITLE_TAG).assertIsDisplayed()
+            .assertTextEquals(context.getString(R.string.app_name))
+        val title = bounds(HOME_TITLE_TAG)
+        val badge = bounds("buildBadge")
+        val status = bounds("accessibilityStatus")
+        val bounds = "title=$title badge=$badge status=$status"
+        assertTrue(bounds, title.bottom <= badge.top)
+        assertTrue(bounds, title.bottom <= status.top)
+        assertTrue(bounds, badge.right <= status.left)
+        assertTrue(bounds, status.right <= compose.onRoot().fetchSemanticsNode().boundsInRoot.right)
+    }
+
+    @Test fun theHomeHasNoMenuCardChecklistOrScriptGuide() {
+        home()
+        listOf(
+            R.string.p_battle_config,
+            R.string.p_logs,
+            R.string.p_more_options,
+            R.string.setup_title,
+            R.string.home_scripts_title,
+        ).forEach { compose.onNodeWithText(context.getString(it)).assertDoesNotExist() }
+    }
+
+    @Test fun theAccountRowIsHiddenWithoutAnAccount() {
+        home()
+        compose.onNodeWithTag(HOME_ACCOUNTS_TAG).assertDoesNotExist()
+        compose.onNodeWithText("마스터 1").assertDoesNotExist()
+    }
+
+    @Test fun theAccountRowFollowsTheHeaderAndOpensTheDashboard() {
+        home(CaptureMainState(profiles = mainProfiles(2)))
+        compose.onNodeWithTag(HOME_ACCOUNTS_TAG).assertIsDisplayed()
+        compose.onNodeWithText("마스터 1").assertIsDisplayed().performClick()
+        assertEquals(MainScreenDestinations.AccountDashboard("sample-1"), destination)
+        assertTrue(
+            bounds(HOME_TITLE_TAG).bottom <= compose.onNodeWithText("마스터 1").fetchSemanticsNode().boundsInRoot.top,
+        )
+    }
+
+    @Test fun theBadgeOpensReleasesAndTheStatusTogglesAccessibility() {
+        home(accessibility = true)
+        compose.onNodeWithTag("buildBadge").performClick()
+        assertEquals(MainScreenDestinations.Releases, destination)
+        compose.onNodeWithTag("accessibilityStatus").assertIsEnabled().performClick()
+        assertEquals(1, accessibilityToggles)
+    }
+
+    @Test fun accessibilityCannotBeTurnedOffWhileTheOverlayRuns() {
+        home(accessibility = true, overlay = true)
+        compose.onNodeWithTag("accessibilityStatus").assertIsNotEnabled()
+    }
+
+    @Test fun accessibilityCanBeTurnedOnWhileTheOverlayRuns() {
+        home(accessibility = false, overlay = true)
+        compose.onNodeWithTag("accessibilityStatus").assertIsEnabled().performClick()
+        assertEquals(1, accessibilityToggles)
+    }
+
+    @Test fun theStartButtonsCallTheirToggles() {
+        home(CaptureMainState(showButton = true))
+        compose.onNodeWithText(context.getString(R.string.start_service), useUnmergedTree = true).performClick()
+        assertEquals(1, overlayToggles)
+        assertEquals(0, captureToggles)
+        compose.onNodeWithText(context.getString(R.string.capture_main_start)).performClick()
+        assertEquals(1, captureToggles)
+        assertEquals(1, overlayToggles)
+        assertEquals(0, accessibilityToggles)
+        assertEquals(null, destination)
+    }
+
+    @Test fun theStopButtonsCallTheSameToggles() {
+        home(CaptureMainState(showButton = true, running = true), overlay = true)
+        compose.onNodeWithText(context.getString(R.string.stop_service), useUnmergedTree = true).performClick()
+        compose.onNodeWithText(context.getString(R.string.capture_main_stop)).performClick()
+        assertEquals(1, overlayToggles)
+        assertEquals(1, captureToggles)
+        assertEquals(0, accessibilityToggles)
+        assertEquals(null, destination)
+    }
+
+    @Test fun theCaptureButtonIsHiddenWhenLogCollectionCannotRun() {
+        home(CaptureMainState(showButton = false))
+        compose.onNodeWithText(context.getString(R.string.capture_main_start)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.start_service), useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test fun theButtonsFloatAtTheBottomRightInTheirOrderWithoutAStrip() {
+        home(CaptureMainState(showButton = true))
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val list = bounds(HOME_LIST_TAG)
+        val buttons = bounds(HOME_BUTTONS_TAG)
+        val capture = compose.onNodeWithText(context.getString(R.string.capture_main_start))
+            .fetchSemanticsNode().boundsInRoot
+        val service = compose.onNodeWithText(context.getString(R.string.start_service), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val found = "root=$root list=$list buttons=$buttons capture=$capture service=$service"
+        assertEquals(found, root.bottom, list.bottom, 1f)
+        assertEquals(found, root.bottom, buttons.bottom, 1f)
+        assertEquals(found, root.right, buttons.right, 1f)
+        assertTrue(found, buttons.top > list.top)
+        assertTrue(found, capture.right <= service.left || capture.bottom <= service.top)
+    }
+
+    @Test fun theLastBlockScrollsClearOfTheButtons() {
+        home(
+            CaptureMainState(showButton = true, profiles = mainProfiles(1)),
+            recentChanges = {
+                Column {
+                    Spacer(Modifier.height(1500.dp))
+                    Text("last block", Modifier.padding(16.dp).testTag("last-block"))
+                }
+            },
+        )
+        repeat(10) { compose.onNodeWithTag(HOME_LIST_TAG).performTouchInput { swipeUp() } }
+        compose.waitForIdle()
+        val last = bounds("last-block")
+        val buttons = bounds(HOME_BUTTONS_TAG)
+        val service = compose.onNodeWithText(context.getString(R.string.start_service), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(last.bottom <= buttons.top)
+        assertTrue(bounds(HOME_LIST_TAG).bottom - last.bottom >= service.height)
+    }
+
+    @Test fun theBlockPlacesComeAfterTheAccountsInOrder() {
+        home(
+            CaptureMainState(profiles = mainProfiles(1)),
+            events = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("events")) },
+            recentRuns = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("recent-runs")) },
+            recentChanges = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("recent-changes")) },
+        )
+        val account = compose.onNodeWithText("마스터 1").fetchSemanticsNode().boundsInRoot
+        val order = "account=$account events=${bounds(
+            "events",
+        )} runs=${bounds("recent-runs")} changes=${bounds("recent-changes")}"
+        assertTrue(order, account.bottom <= bounds("events").top)
+        assertTrue(order, bounds("events").bottom <= bounds("recent-runs").top)
+        assertTrue(order, bounds("recent-runs").bottom <= bounds("recent-changes").top)
     }
 }

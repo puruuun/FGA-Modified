@@ -70,12 +70,11 @@ fun AccountDashboardScreen(
     val progress by remember(vm, userId) { vm.progress(userId) }.collectAsStateWithLifecycle(DashboardProgress())
     val questRecords = remember(vm, userId) { QuestRecordsSource({ vm.questRecords(userId) }, vm::retryQuestNames) }
     val shopRecords = remember(vm, userId) { ShopRecordsSource({ vm.shopRecords(userId) }, vm::retryShopNames) }
-    val eventMissions = remember(vm, userId) { vm.eventMissions(userId) }
     AccountDashboardContent(
         version.data, names, version.displayName, openSettings, openLogs, battle, recentOutside,
         userId = userId, exportAccount = export, friendCount = version.friendCount, openFriends = openFriends,
         server = version.server, loading = version.loading, progress = progress, questRecords = questRecords,
-        shopRecords = shopRecords, eventMissions = eventMissions,
+        shopRecords = shopRecords,
     )
 }
 
@@ -98,7 +97,6 @@ internal fun AccountDashboardContent(
     progress: DashboardProgress = DashboardProgress(),
     questRecords: QuestRecordsSource? = null,
     shopRecords: ShopRecordsSource? = null,
-    eventMissions: EventMissionsSource? = null,
 ) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
     LaunchedEffect(Unit) {
@@ -173,7 +171,7 @@ internal fun AccountDashboardContent(
                     DashboardNavigation(
                         data, names, displayName, battle, outside, initialSection, friendCount, server, now,
                         wide = maxWidth >= 840.dp, openLogs = openLogs, progress = progress,
-                        questRecords = questRecords, shopRecords = shopRecords, eventMissions = eventMissions,
+                        questRecords = questRecords, shopRecords = shopRecords,
                     )
                 }
             }

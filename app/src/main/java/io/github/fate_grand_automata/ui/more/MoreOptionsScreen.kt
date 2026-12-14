@@ -8,10 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +27,6 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.Tabbed
-import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.settings.SettingsViewModel
 import io.github.fate_grand_automata.ui.settings.StorageGroup
 import io.github.fate_grand_automata.ui.settings.advancedGroup
@@ -46,9 +41,6 @@ fun MoreOptionsScreen(
     navigateToLicense: () -> Unit,
     navigateToWeeklySettings: () -> Unit = {},
     navigateToWidgetSettings: () -> Unit = {},
-    navigateToGainsTracker: () -> Unit = {},
-    navigateToFriendManager: () -> Unit = {},
-    navigateToSupportListFilter: () -> Unit = {},
 ) {
     GameAreaPreviewEffect(vm.prefsCore, vm.gameAreaPreview)
     val pickDirectory = rememberLauncherForActivityResult(OpenDocTreePersistable()) {
@@ -66,18 +58,14 @@ fun MoreOptionsScreen(
         extractSupportImages = vm::performSupportImageExtraction,
         downloadSummary = iconDownloadSummary(context, iconState),
         downloadIcons = vm::downloadLogIcons,
-        additionalFeatures = {
-            additionalFeaturesGroup(vm.prefsCore, vm.gameAreaPreview)
+        gameArea = {
+            gameAreaGroup(vm.prefsCore, vm.gameAreaPreview)
         },
         goToFineTune = navigateToFineTune,
         goToAddedFeatureTuning = navigateToAddedFeatureTuning,
         goToLicense = navigateToLicense,
         goToWeeklySettings = navigateToWeeklySettings,
         goToWidgetSettings = navigateToWidgetSettings,
-        goToGainsTracker = navigateToGainsTracker,
-        goToFriendManager = navigateToFriendManager,
-        goToSupportListFilter = navigateToSupportListFilter,
-        additionalTools = { AdditionalTools(vm) },
         pickDirectory = { pickDirectory.launch(Uri.EMPTY) },
     )
 }
@@ -88,19 +76,15 @@ internal fun MoreOptionsContent(
     storageSummary: String?,
     extractSummary: String,
     extractSupportImages: () -> Unit,
-    additionalFeatures: LazyListScope.() -> Unit,
     goToFineTune: () -> Unit,
     goToAddedFeatureTuning: () -> Unit,
     goToLicense: () -> Unit,
     goToWeeklySettings: () -> Unit,
-    goToGainsTracker: () -> Unit = {},
     pickDirectory: () -> Unit,
-    additionalTools: @Composable () -> Unit = {},
-    goToFriendManager: () -> Unit = {},
+    gameArea: LazyListScope.() -> Unit = {},
     downloadSummary: String = "",
     downloadIcons: () -> Unit = {},
     goToWidgetSettings: () -> Unit = {},
-    goToSupportListFilter: () -> Unit = {},
 ) {
     val captureEnabled by prefs.captureTrackerEnabled.asFlow()
         .collectAsState(initial = prefs.captureTrackerEnabled.get())
@@ -109,7 +93,7 @@ internal fun MoreOptionsContent(
         Column(
             modifier = Modifier.fillMaxSize(),
         ) {
-            Heading(stringResource(R.string.p_more_options))
+            Heading(stringResource(R.string.nav_options))
 
             Tabbed(
                 items = MoreSettingsGroup.entries.toList(),
@@ -146,36 +130,8 @@ internal fun MoreOptionsContent(
                                     }
                                 }
 
-                                MoreSettingsGroup.AdditionalFeatures -> {
-                                    item { additionalTools() }
-                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                                        item {
-                                            io.github.fate_grand_automata.ui.prefs.Preference(
-                                                title = stringResource(R.string.capture_title),
-                                                icon = icon(Icons.Default.VpnKey),
-                                                onClick = goToGainsTracker,
-                                            )
-                                            if (captureAvailable) {
-                                                io.github.fate_grand_automata.ui.prefs.Preference(
-                                                    title = stringResource(R.string.friends_title),
-                                                    icon = icon(Icons.Default.People),
-                                                    onClick = goToFriendManager,
-                                                )
-                                            }
-                                            if (captureAvailable) {
-                                                io.github.fate_grand_automata.ui.prefs.Preference(
-                                                    title = stringResource(R.string.support_list_filter),
-                                                    icon = icon(Icons.Default.FilterList),
-                                                    onClick = goToSupportListFilter,
-                                                    modifier = Modifier.testTag("more:supportListFilter"),
-                                                )
-                                            }
-                                        }
-                                    }
-                                    additionalFeatures()
-                                }
-
                                 MoreSettingsGroup.Advanced -> {
+                                    gameArea()
                                     advancedGroup(
                                         prefs,
                                         goToFineTune = goToFineTune,
@@ -200,7 +156,6 @@ private enum class MoreSettingsGroup {
     Battle,
     Storage,
     Advanced,
-    AdditionalFeatures,
     ;
 
     val stringRes
@@ -208,6 +163,5 @@ private enum class MoreSettingsGroup {
             Battle -> R.string.p_script_mode_battle
             Storage -> R.string.p_storage
             Advanced -> R.string.p_advanced
-            AdditionalFeatures -> R.string.p_additional_features
         }
 }
