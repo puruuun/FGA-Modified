@@ -79,6 +79,7 @@ private fun DashboardSection.label() = when (this) {
     DashboardSection.Formations -> R.string.dashboard_nav_formations
     DashboardSection.Collection -> R.string.dashboard_nav_collection
     DashboardSection.PresentBox -> R.string.dashboard_nav_present_box
+    DashboardSection.PastEvents -> R.string.dashboard_nav_past_events
 }
 
 private val HEADER_PADDING = 24.dp
@@ -99,6 +100,8 @@ internal fun DashboardNavigation(
     progress: DashboardProgress = DashboardProgress(),
     questRecords: QuestRecordsSource? = null,
     shopRecords: ShopRecordsSource? = null,
+    pastEvents: PastEventsSource? = null,
+    openEventProgress: (Int) -> Unit = {},
 ) {
     val sections = remember(data, server) { dashboardSections(data, server) }
     var chosen by rememberSaveable { mutableStateOf(sectionOfBlock(initialSection).name) }
@@ -156,6 +159,8 @@ internal fun DashboardNavigation(
                     progress,
                     questRecords,
                     shopRecords,
+                    pastEvents,
+                    openEventProgress,
                     Modifier.weight(1f),
                 )
             }
@@ -197,6 +202,8 @@ internal fun DashboardNavigation(
                     progress,
                     questRecords,
                     shopRecords,
+                    pastEvents,
+                    openEventProgress,
                     Modifier.weight(1f),
                 )
             }
@@ -248,6 +255,8 @@ private fun SectionPane(
     progress: DashboardProgress,
     questRecords: QuestRecordsSource?,
     shopRecords: ShopRecordsSource?,
+    pastEvents: PastEventsSource?,
+    openEventProgress: (Int) -> Unit,
     modifier: Modifier,
 ) {
     key(selected) {
@@ -282,6 +291,8 @@ private fun SectionPane(
                     data.presentBox?.let { DashboardPresentBoxSection(it, names) }
                     if (data.hasShopRecords && shopRecords != null) ShopRecordsBlock(shopRecords)
                 }
+
+                DashboardSection.PastEvents -> pastEvents?.let { DashboardPastEventsSection(it, openEventProgress) }
             }
         }
         if (sectionOfBlock(initialSection) == selected && isBlockAddressable(initialSection)) {

@@ -199,7 +199,7 @@ On KR and JP, FGA closes the **reward screen** that shows a command code card fu
 
 ### Clear Mission Popups Before Repeat
 
-Enabling **Options → Battle → Clear mission popups before Repeat** rapidly taps the top center of the Repeat dialog for a set duration (1–60 s, default 10 s) before pressing Repeat to dismiss stacked mission popups. [Details](Mission-Popup-Clear-EN.md)
+Enabling **Tools → Clear mission popups before Repeat** rapidly taps the top center of the Repeat dialog for a set duration (1–60 s, default 10 s) before pressing Repeat to dismiss stacked mission popups. [Details](Mission-Popup-Clear-EN.md)
 
 ### Re-Acquiring Screen Capture After Screen Off
 
@@ -215,7 +215,7 @@ The app has five tabs: **Home · Battle Configs · Log · Tools · Options**. Be
 
 **Home** shows the app name with the build badge and the accessibility status to its right (on a narrow phone the badge and status sit on a line under the name). With log-collection accounts, the account card row follows. The **Start log collection** and **Start Service** buttons float at the bottom right of Home; the list scrolls far enough that the buttons never cover its end, and the buttons work exactly as before. The old Home menu for Battle Configs, Log and More options has moved to the tabs.
 
-The **Tools** tab lists **Event walkthrough → Search and save support images → Import original FGA data → Export Chaldea file → Log collection → Friend manager → Support list filter**, each shown under the same conditions as before. The **Options** tab is the former **More options**. The **Additional features** group is gone, and **Game area (experimental)** has moved to the top of the **Advanced** tab.
+The **Tools** tab lists **Event progress → Search and save support images → Import original FGA data → Export Chaldea file → Log collection → Friend manager → Support list filter → Clear mission popups before Repeat**, each shown under the same conditions as before. The **Options** tab is the former **More options**. The **Additional features** group is gone, and **Game area (experimental)** has moved to the top of the **Advanced** tab.
 
 At the top of the **Advanced** tab is **Game area (experimental)**, followed by **Check for updates**, beta-only **Save support score diagnostics**, and **Weekly quest tracking settings**. At the bottom of the **Battle** tab are **Use weekly mission automation**, **Enable bond tracking**, and **Enable Teapot/Storm Pod control**.
 
