@@ -1913,4 +1913,12 @@ Shizuku 앱에서 서비스를 시작하세요.
     <plurals name="home_recent_change_period_summary">
         <item quantity="other">최근 변화 기간 %1$d일</item>
     </plurals>
+    <plurals name="home_changes_title">
+        <item quantity="other">최근 %1$d일 변화</item>
+    </plurals>
+    <string name="home_changes_collecting">기록이 쌓이는 중입니다. 다음 게임 날짜부터 변화가 보입니다.</string>
+    <string name="home_change_up">%1$s 증가</string>
+    <string name="home_change_down">%1$s 감소</string>
+    <string name="home_change_none">변화 없음</string>
+    <string name="home_change_unknown">변화량 알 수 없음</string>
 </resources>

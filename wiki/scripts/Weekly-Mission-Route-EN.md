@@ -15,7 +15,7 @@ Works on the KR and JP servers and requires an internet connection. It does not 
 
 **Options → Battle → Use weekly mission automation** defaults to ON. Turning it off hides the Weekly mission clear button in the battle launcher.
 
-Enable or disable candidate chapters and quests per server under **Options → Advanced → Weekly quest tracking settings**. Tap `+` on a chapter name to expand its free quests. All default to ON, and turning off a chapter preserves your individual quest selections. If no data is cached yet, download that server's data in the launcher panel first. Mictlan and Ordeal Call I–IV are unsupported and do not appear in the list.
+Enable or disable candidate chapters and quests per server under **Options → Battle → Weekly quest tracking settings**. Tap `+` on a chapter name to expand its free quests. All default to ON, and turning off a chapter preserves your individual quest selections. If no data is cached yet, download that server's data in the launcher panel first. Mictlan and Ordeal Call I–IV are unsupported and do not appear in the list.
 
 ## Confirmation Dialog and Route Calculation
 

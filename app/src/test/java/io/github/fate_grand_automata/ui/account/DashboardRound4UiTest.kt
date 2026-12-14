@@ -284,11 +284,10 @@ class DashboardRound4UiTest {
         compose.onNodeWithTag(
             "more-tab:Advanced",
         ).performScrollToNode(hasText(fixture.context.getString(R.string.p_check_for_updates)))
-        compose.onNode(
-            hasText(fixture.context.getString(R.string.weekly_route_settings)) and hasContentDescription("icon"),
-        )
-            .assertIsDisplayed().performClick()
-        assertEquals(1, weekly)
+        compose.onNodeWithTag(
+            "more-tab:Advanced",
+        ).performScrollToNode(hasText(fixture.context.getString(R.string.p_license)))
+        compose.onNodeWithText(fixture.context.getString(R.string.weekly_route_settings)).assertDoesNotExist()
         if (io.github.fate_grand_automata.util.readerDiagnosticsOffered()) {
             compose.onNodeWithText(fixture.context.getString(R.string.p_support_reader_diagnostics)).assertExists()
         } else {
@@ -307,5 +306,28 @@ class DashboardRound4UiTest {
                 hasText(fixture.context.getString(it)) and hasAnyAncestor(hasTestTag("more-tab:Battle")),
             ).assertExists()
         }
+        val weeklyRow = hasText(fixture.context.getString(R.string.weekly_route_settings)) and
+            hasContentDescription("icon")
+        compose.onNodeWithTag("more-tab:Battle").performScrollToNode(weeklyRow)
+        compose.onNode(weeklyRow).assertIsDisplayed().performClick()
+        assertEquals(1, weekly)
+    }
+
+    @Test fun theWeeklySettingsRowIsTheLastItemOfBattleAndOpensFromThere() {
+        var weekly = 0
+        content { fixture.More(weekly = { weekly++ }) }
+        compose.onNodeWithText(fixture.context.getString(R.string.p_script_mode_battle)).performClick()
+        val questItem = hasText(fixture.context.getString(R.string.p_enable_quest_item_control))
+        val weeklyRow = hasText(fixture.context.getString(R.string.weekly_route_settings)) and
+            hasAnyAncestor(hasTestTag("more-tab:Battle"))
+        compose.onNodeWithTag("more-tab:Battle").performScrollToNode(weeklyRow)
+        compose.onNode(weeklyRow).assertIsDisplayed()
+        val quest = compose.onNode(questItem).fetchSemanticsNode().boundsInRoot
+        val row = compose.onNode(weeklyRow).fetchSemanticsNode().boundsInRoot
+        assertTrue(quest.bottom <= row.top)
+        compose.onNode(weeklyRow).performClick()
+        assertEquals(1, weekly)
+        compose.onNodeWithText(fixture.context.getString(R.string.p_advanced)).performClick()
+        compose.onNodeWithText(fixture.context.getString(R.string.weekly_route_settings)).assertDoesNotExist()
     }
 }

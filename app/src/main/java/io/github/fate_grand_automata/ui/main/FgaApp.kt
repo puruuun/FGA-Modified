@@ -31,11 +31,11 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.ui.FgaScreen
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.account.EventProgressScreen
-import io.github.fate_grand_automata.ui.account.EventWalkthroughScreen
 import io.github.fate_grand_automata.ui.battle_config_item.BattleConfigDestination
 import io.github.fate_grand_automata.ui.battle_config_item.BattleConfigScreen
 import io.github.fate_grand_automata.ui.battle_config_item.BattleConfigScreenViewModel
@@ -45,8 +45,10 @@ import io.github.fate_grand_automata.ui.card_priority.CardPriorityViewModel
 import io.github.fate_grand_automata.ui.fine_tune.AddedFeatureTuningScreen
 import io.github.fate_grand_automata.ui.fine_tune.FineTuneScreen
 import io.github.fate_grand_automata.ui.home.HomeBlocksViewModel
+import io.github.fate_grand_automata.ui.home.HomeRecentChangesBlock
 import io.github.fate_grand_automata.ui.home.HomeRecentRunsBlock
 import io.github.fate_grand_automata.ui.home.HomeRunningEventsBlock
+import io.github.fate_grand_automata.ui.home.HomeTopScriptsBlock
 import io.github.fate_grand_automata.ui.log.LogScreen
 import io.github.fate_grand_automata.ui.more.LicenseScreen
 import io.github.fate_grand_automata.ui.more.MoreOptionsScreen
@@ -187,8 +189,17 @@ private fun FgaNavDisplay(
                 val homeBlocks: HomeBlocksViewModel = hiltViewModel()
                 MainScreen(
                     vm = vm,
-                    events = { HomeRunningEventsBlock(vm = homeBlocks) },
+                    events = {
+                        HomeRunningEventsBlock(
+                            vm = homeBlocks,
+                            onOpenEvent = { server, eventId ->
+                                backStack.add(homeEventRoute(server, eventId, CaptureTracker.accounts.value))
+                            },
+                        )
+                    },
                     recentRuns = { HomeRecentRunsBlock(vm = homeBlocks) },
+                    topScripts = { HomeTopScriptsBlock(vm = homeBlocks) },
+                    recentChanges = { HomeRecentChangesBlock(vm = homeBlocks) },
                     navigate = {
                         when (it) {
                             MainScreenDestinations.AccessibilitySettings -> {
@@ -279,12 +290,10 @@ private fun FgaNavDisplay(
                     navigateToFineTune = { backStack.add(Route.FineTune) },
                     navigateToAddedFeatureTuning = { backStack.add(Route.AddedFeatureTuning) },
                     navigateToLicense = { backStack.add(Route.License) },
+                    navigateToHomeSettings = { backStack.add(Route.HomeSettings) },
                     navigateToWeeklySettings = { backStack.add(Route.WeeklyRouteSettings) },
                     navigateToWidgetSettings = { backStack.add(Route.WidgetSettings) },
                 )
-            }
-            entry<Route.EventWalkthrough> {
-                EventWalkthroughScreen(vm = hiltViewModel())
             }
             entry<Route.EventProgress> { key ->
                 EventProgressScreen(eventId = key.eventId, userId = key.userId)
@@ -318,6 +327,9 @@ private fun FgaNavDisplay(
                     vm = hiltViewModel(),
                     requestedId = key.userId,
                 )
+            }
+            entry<Route.HomeSettings> {
+                io.github.fate_grand_automata.ui.more.HomeSettingsScreen(vm.prefsCore)
             }
             entry<Route.License> {
                 LicenseScreen()

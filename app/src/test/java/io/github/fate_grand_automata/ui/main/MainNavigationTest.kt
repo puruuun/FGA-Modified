@@ -142,7 +142,7 @@ class MainNavigationTest {
     }
 
     @Test fun aSubScreenShowsNeitherBarNorRail() {
-        listOf(Route.AccountDashboard("1"), Route.FriendManager(), Route.EventWalkthrough, Route.GainsTracker).forEach {
+        listOf(Route.AccountDashboard("1"), Route.FriendManager(), Route.EventProgress(), Route.GainsTracker).forEach {
             assertEquals(null, TopLevelDestination.of(it))
         }
         layout(TopLevelDestination.of(Route.AccountDashboard("1")))
@@ -163,7 +163,7 @@ class MainNavigationTest {
         assertEquals(listOf(Route.Home, Route.Logs), stack)
         selectTab(stack, TopLevelDestination.Tools)
         assertEquals(listOf(Route.Home, Route.Tools), stack)
-        stack.add(Route.EventWalkthrough)
+        stack.add(Route.EventProgress())
         selectTab(stack, TopLevelDestination.Home)
         assertEquals(listOf<NavKey>(Route.Home), stack)
     }

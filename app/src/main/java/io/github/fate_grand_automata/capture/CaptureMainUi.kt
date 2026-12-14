@@ -175,13 +175,27 @@ fun rememberCaptureMain(
 val captureStopBackground = Color(0xFFFFD54F)
 val captureStopForeground = Color(0xFF1B1B1B)
 
+internal data class CaptureButtonColors(val container: Color, val content: Color)
+
+@Composable
+internal fun captureButtonColors(running: Boolean): CaptureButtonColors =
+    if (captureButtonState(running) == CaptureButtonState.Stop) {
+        CaptureButtonColors(captureStopBackground, captureStopForeground)
+    } else {
+        CaptureButtonColors(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+    }
+
 @Composable
 fun CaptureMainButton(running: Boolean, onClick: () -> Unit) {
     val collecting = captureButtonState(running) == CaptureButtonState.Stop
+    val colors = captureButtonColors(running)
     ExtendedFloatingActionButton(
         onClick = onClick,
-        containerColor = if (collecting) captureStopBackground else MaterialTheme.colorScheme.primary,
-        contentColor = if (collecting) captureStopForeground else MaterialTheme.colorScheme.onPrimary,
+        containerColor = colors.container,
+        contentColor = colors.content,
     ) {
         Icon(Icons.Default.VpnKey, contentDescription = null)
         Spacer(Modifier.width(12.dp))
@@ -220,8 +234,8 @@ fun CaptureProfileRow(profiles: List<CaptureAccount>, now: Long, onClick: (Strin
 fun CaptureProfileCard(summary: AccountSummary, now: Long, server: String = "KR", onClick: () -> Unit) {
     val context = LocalContext.current
     val fullAt = fullApAt(summary, now)
-    Card(onClick = onClick, modifier = Modifier.width(264.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Card(onClick = onClick, modifier = Modifier.width(264.dp), shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -229,12 +243,16 @@ fun CaptureProfileCard(summary: AccountSummary, now: Long, server: String = "KR"
                 PlayerNameText(
                     summary.masterName,
                     Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     background = CardDefaults.cardColors().containerColor,
                 )
-                Text(server, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                Text(
+                    server,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Text("AP ${summary.ap.grouped()} / ${summary.apMax.grouped()}")
+            Text("AP ${summary.ap.grouped()} / ${summary.apMax.grouped()}", style = MaterialTheme.typography.bodyMedium)
             Text(
                 if (fullAt == null) {
                     stringResource(R.string.capture_ap_full)

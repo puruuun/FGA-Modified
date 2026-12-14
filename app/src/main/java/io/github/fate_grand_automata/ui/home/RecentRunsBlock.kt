@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -34,67 +31,50 @@ internal fun HomeRecentRunsBlock(modifier: Modifier = Modifier, vm: HomeBlocksVi
 }
 
 @Composable
+internal fun HomeTopScriptsBlock(modifier: Modifier = Modifier, vm: HomeBlocksViewModel = viewModel()) {
+    val state by vm.recent.collectAsState()
+    TopScriptsBlockContent(state, modifier)
+}
+
+@Composable
 internal fun RecentRunsBlockContent(state: RecentRunsState?, modifier: Modifier = Modifier) {
     if (state == null || state.latest.isEmpty()) return
     val format = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
-    Column(modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(R.string.home_block_recent_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        Card(
-            Modifier.fillMaxWidth().testTag("home-recent-runs"),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Column(
-                Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                state.latest.forEach { entry -> RecentRunRow(entry, format) }
-            }
+    HomeSection(stringResource(R.string.home_block_recent_title), modifier) {
+        Column(Modifier.fillMaxWidth().testTag("home-recent-runs")) {
+            state.latest.forEach { entry -> RecentRunRow(entry, format) }
         }
-        if (state.ranking.isNotEmpty()) {
-            Text(
-                stringResource(R.string.home_block_top_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-            )
-            Card(
-                Modifier.fillMaxWidth().testTag("home-top-scripts"),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            ) {
-                Column(
-                    Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+    }
+}
+
+@Composable
+internal fun TopScriptsBlockContent(state: RecentRunsState?, modifier: Modifier = Modifier) {
+    if (state == null || state.latest.isEmpty() || state.ranking.isEmpty()) return
+    HomeSection(stringResource(R.string.home_block_top_title), modifier) {
+        Column(Modifier.fillMaxWidth().testTag("home-top-scripts")) {
+            state.ranking.forEachIndexed { index, rank ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = HomeRowPadding).testTag("home-top-script:$index"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    state.ranking.forEachIndexed { index, rank ->
-                        Row(
-                            Modifier.fillMaxWidth().testTag("home-top-script:$index"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                rank.configName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                stringResource(
-                                    R.string.home_block_result_separator,
-                                    pluralStringResource(R.plurals.home_block_sessions, rank.sessions, rank.sessions),
-                                    pluralStringResource(R.plurals.home_block_loops, rank.totalRuns, rank.totalRuns),
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
-                        }
-                    }
+                    Text(
+                        rank.configName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        stringResource(
+                            R.string.home_block_result_separator,
+                            pluralStringResource(R.plurals.home_block_sessions, rank.sessions, rank.sessions),
+                            pluralStringResource(R.plurals.home_block_loops, rank.totalRuns, rank.totalRuns),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -104,14 +84,10 @@ internal fun RecentRunsBlockContent(state: RecentRunsState?, modifier: Modifier 
 @Composable
 private fun RecentRunRow(entry: BattleLogEntry, format: DateFormat) {
     val completed = entry.completedRuns()
-    Column(
-        Modifier.fillMaxWidth().testTag("home-recent-run:${entry.id}"),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+    Column(Modifier.fillMaxWidth().padding(vertical = HomeRowPadding).testTag("home-recent-run:${entry.id}")) {
         Text(
             entry.configName,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
