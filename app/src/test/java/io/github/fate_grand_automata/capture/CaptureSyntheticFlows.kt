@@ -648,6 +648,54 @@ internal object SyntheticFlows {
         }
     }
 
+    private fun servants(id: String, from: Int, count: Int, lv: Int) = (from until from + count).joinToString(",") {
+        """{"userId":"$id","id":$it,"svtId":${100100 + it % 400},"lv":$lv,"exp":${it * 37},"limitCount":4,""" +
+            """"skillLv1":10,"skillLv2":9,"skillLv3":8,"hp":${1000 + it},"atk":${900 + it},"createdAt":1700000000}"""
+    }
+
+    private fun largeLogin(id: String, lv: Int) = login(id).replace(
+        """"userSvt":[{"userId":"$id","id":5001,"svtId":100100,"lv":80},{"userId":"$id","id":5002,"svtId":100300,"lv":70}]""",
+        """"userSvt":[${servants(id, 5001, 1200, lv)}]""",
+    ).also { check(it.length > 160_000) { "the large login is too small to hold a row index" } }
+
+    private fun largeServantTableThroughBattlesAndALogin(): SyntheticFlow {
+        val b = Builder()
+        b.start(T0)
+        b.resp(T0 + 10, "login/top", largeLogin(A, 80))
+        b.op(T0 + 100, "scriptStart", "battle" to "true", "server" to "KR")
+        b.resp(T0 + 160, "battle/setup", setup(94000101))
+        b.resp(T0 + 220, "battle/result", result(A, 250, 60, 100, ""","userSvt":[${servants(A, 5001, 6, 81)}]"""))
+        b.resp(T0 + 230, "battle/result", result(A, 250, 60, 100, ""","userSvt":[${servants(A, 5001, 6, 81)}]"""))
+        b.resp(
+            T0 + 280,
+            "item/use",
+            """{"cache":{"updated":{"userSvt":[${servants(
+                A,
+                9001,
+                1,
+                1,
+            )},${servants(A, 5003, 1, 90)},${servants(A, 9001, 1, 2)}]}}}""",
+        )
+        b.resp(T0 + 340, "battle/setup", """{"cache":{"updated":{"userBattle":[{"id":12,"questId":94000102}]}}}""")
+        b.resp(
+            T0 + 400,
+            "battle/result",
+            result(A, 320, 90, 150, ""","userSvt":[${servants(A, 5001, 6, 82)},${servants(A, 9001, 1, 3)}]"""),
+        )
+        b.resp(T0 + 460, "item/use", """{"cache":{"deleted":{"userSvt":[{"userId":"$A","id":5010}]}}}""")
+        b.resp(T0 + 520, "battle/result", result(A, 390, 120, 150, ""","userSvt":[${servants(A, 5011, 2, 90)}]"""))
+        b.op(T0 + 580, "scriptEnd")
+        b.op(T0 + 581, "finishRun", "timesRan" to "3")
+        b.resp(T0 + 640, "login/top", largeLogin(A, 85))
+        b.resp(T0 + 700, "item/use", """{"cache":{"updated":{"userSvt":[${servants(A, 5001, 1, 86)}]}}}""")
+        b.op(T0 + 900, "captureOff")
+        return SyntheticFlow("largeServantTableThroughBattlesAndALogin", b.steps) { all ->
+            check(responses(all, "battle/result").size == 4) { "four battle results expected" }
+        }
+    }
+
+    val largeServantTable: () -> SyntheticFlow = ::largeServantTableThroughBattlesAndALogin
+
     val all: List<() -> SyntheticFlow> = listOf(
         ::gameDayBoundaryOutsideBattleScript,
         ::loginDuringBattleScriptOnNewGameDay,

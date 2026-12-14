@@ -287,15 +287,24 @@ class CaptureEngineEqualityTest {
         val parses: Int,
     )
 
+    class Side(val name: String, val engineCore: Boolean, val exact: Boolean)
+
+    private val kotlinSide = Side("kotlin", false, false)
+
     private fun compare(
         label: String,
         flow: List<FlowStep>,
         index: Int,
         showValues: Boolean,
         exact: Boolean = false,
+        left: Side = kotlinSide,
+        right: Side = Side("engine", true, exact),
     ): Compared {
-        val kotlin = TrackerDriver(File(directory, "k$index"), false, RecordingDisk()).also { it.run(flow) }
-        val engine = TrackerDriver(File(directory, "e$index"), true, RecordingDisk(), exact).also { it.run(flow) }
+        val kotlin = TrackerDriver(File(directory, "k$index"), left.engineCore, RecordingDisk(), left.exact)
+            .also { it.run(flow) }
+        val engine = TrackerDriver(File(directory, "e$index"), right.engineCore, RecordingDisk(), right.exact)
+            .also { it.run(flow) }
+        if (left.engineCore) assertEquals(null, kotlin.engine.unavailable.value, label)
         assertEquals(null, engine.engine.unavailable.value, label)
         val differences = mutableListOf<String>()
         val switches = mutableListOf<String>()
@@ -312,13 +321,15 @@ class CaptureEngineEqualityTest {
                 val b = e.record[key]
                 if (a != b) {
                     differences += if (showValues) {
-                        "$label #$n ${k.name} $key:\n  kotlin=$a\n  engine=$b"
+                        "$label #$n ${k.name} $key:\n  ${left.name}=$a\n  ${right.name}=$b"
                     } else {
                         "$label #$n ${k.name} $key"
                     }
                 }
             }
-            if (k.switches != e.switches) switches += "$label #$n ${k.name}: kotlin=${k.switches} engine=${e.switches}"
+            if (k.switches != e.switches) {
+                switches += "$label #$n ${k.name}: ${left.name}=${k.switches} ${right.name}=${e.switches}"
+            }
         }
         File(directory, "k$index").deleteRecursively()
         File(directory, "e$index").deleteRecursively()
@@ -373,6 +384,37 @@ class CaptureEngineEqualityTest {
         }
         report("synthetic exact", results)
         assertEquals(16, results.size)
+        assertEquals(emptyList(), results.flatMap { it.differences })
+        assertEquals(emptyList(), results.flatMap { it.switchDifferences })
+    }
+
+    @Test fun aLargeServantTableGivesTheSameFilesAndStateOnBothCoresWithTheSwitchOffAndOn() {
+        assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
+        val flow = SyntheticFlows.largeServantTable()
+        val results = listOf(false, true).mapIndexed { i, exact ->
+            compare(flow.name, flow.steps, 40 + i, showValues = true, exact = exact)
+        }
+        report("large table", results)
+        assertEquals(emptyList(), results.flatMap { it.differences })
+        assertEquals(emptyList(), results.flatMap { it.switchDifferences })
+    }
+
+    @Test fun everySyntheticFlowGivesTheSameFilesAndStateWithAndWithoutTheRowIndex() {
+        assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
+        val flows = SyntheticFlows.all + SyntheticFlows.largeServantTable
+        val results = flows.mapIndexed { i, build ->
+            val flow = build()
+            compare(
+                flow.name,
+                flow.steps,
+                60 + i,
+                showValues = true,
+                left = Side("index", true, false),
+                right = Side("exact", true, true),
+            )
+        }
+        report("index against exact", results)
+        assertEquals(17, results.size)
         assertEquals(emptyList(), results.flatMap { it.differences })
         assertEquals(emptyList(), results.flatMap { it.switchDifferences })
     }

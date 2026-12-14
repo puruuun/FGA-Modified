@@ -507,7 +507,7 @@ internal class CaptureEngine(
         inIndex: Boolean,
         current: Boolean,
         now: Long,
-    ): JsonObject = computed(1, "merge") { native.merge(handle, id, loadPrevious, inIndex, current, now) }
+    ): JsonObject = computed(1, "merge") { native.merge(handle, id, loadPrevious, inIndex, current, now, exact) }
 
     fun run(handle: Long, server: String?, now: Long): EngineRan {
         val reply = call("run") { native.run(handle, server, now) }

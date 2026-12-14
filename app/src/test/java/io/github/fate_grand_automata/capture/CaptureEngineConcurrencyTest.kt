@@ -42,7 +42,8 @@ class CaptureEngineConcurrencyTest {
                 inIndex: Boolean,
                 current: Boolean,
                 now: Long,
-            ) = base.merge(handle, id, loadPrevious, inIndex, current, now).also { check("merge", false) }
+                exact: Boolean,
+            ) = base.merge(handle, id, loadPrevious, inIndex, current, now, exact).also { check("merge", false) }
             override fun load() = base.load().also { check("load", true) }
             override fun saveState(id: String) = base.saveState(id).also { check("saveState", true) }
             override fun writeRoster(handle: Long) = base.writeRoster(handle).also { check("writeRoster", true) }

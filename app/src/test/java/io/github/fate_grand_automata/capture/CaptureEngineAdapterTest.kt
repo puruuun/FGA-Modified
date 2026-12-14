@@ -74,6 +74,16 @@ class CaptureEngineAdapterTest {
         assertTrue(list.view!!.containsKey("cache"))
     }
 
+    @Test fun theExactSwitchReachesTheEngineMergeOnEveryCall() {
+        native.queue("merge", r("merge.changed"), r("merge.changed"), r("merge.changed"))
+        engine.merge(1, "70001", true, true, true, 1)
+        engine.exact = true
+        engine.merge(1, "70001", true, true, true, 2)
+        engine.exact = false
+        engine.merge(1, "70001", true, true, true, 3)
+        assertEquals(listOf(false, true, false), native.calls.filter { it.method == "merge" }.map { it.args.last() })
+    }
+
     @Test fun mergeRosterRestoreAndReadRowsDecode() {
         native.queue("merge", r("merge.changed"))
         val changed = engine.merge(1, "70001", true, true, true, 1)

@@ -65,8 +65,15 @@ internal class FakeEngineNative(private val disk: RecordingDisk? = null) : Captu
     override fun roster(handle: Long, id: String, hasRoster: Boolean, allowNew: Boolean, now: Long) =
         next("roster", "roster.noChange", handle, id, hasRoster, allowNew)
     override fun writeRoster(handle: Long) = next("writeRoster", "writeRoster", handle)
-    override fun merge(handle: Long, id: String, loadPrevious: Boolean, inIndex: Boolean, current: Boolean, now: Long) =
-        next("merge", "merge.login", handle, id, loadPrevious, inIndex, current)
+    override fun merge(
+        handle: Long,
+        id: String,
+        loadPrevious: Boolean,
+        inIndex: Boolean,
+        current: Boolean,
+        now: Long,
+        exact: Boolean,
+    ) = next("merge", "merge.login", handle, id, loadPrevious, inIndex, current, exact)
     override fun run(handle: Long, server: String?, now: Long) = next("run", "run.idle", handle, server)
     override fun outside(handle: Long, server: String?, servers: Array<String>, now: Long, periodId: String) =
         next("outside", "outside.quiet", handle, server, servers, periodId)

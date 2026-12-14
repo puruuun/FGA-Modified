@@ -1,7 +1,7 @@
 use crate::Refusal;
 use crate::friend_fields;
 use crate::legacy::{self, LegacyFolder};
-use crate::merge::{self, Merge, MergeFailure, StateIndex};
+use crate::merge::{self, Indexing, Merge, MergeFailure, StateIndex};
 use crate::outside::{Collect, Effect, Outcome, OutsideSession, Restore, Servers};
 use crate::period_file::{Pending, delete_period_file, write_period_file};
 use crate::reply::{
@@ -924,6 +924,20 @@ impl Engine {
         current: bool,
         now: i64,
     ) -> Reply {
+        self.merge_with(handle, id, load_previous, in_index, current, now, false)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn merge_with(
+        &self,
+        handle: u64,
+        id: &str,
+        load_previous: bool,
+        in_index: bool,
+        current: bool,
+        now: i64,
+        exact: bool,
+    ) -> Reply {
         self.with_session("merge", |e, s| {
             checked_id(id)?;
             let parked = e.step(s, handle)?.parked.clone();
@@ -940,10 +954,15 @@ impl Engine {
                     .filter(|r| Arc::ptr_eq(&r.state, previous))
                     .and_then(|r| r.rows)
             });
+            let indexing = if exact {
+                Indexing::Off
+            } else {
+                Indexing::On(known.as_deref())
+            };
             let elsewhere = e.battle_bytes(s, id).saturating_add(e.roster_bytes(s, id));
             let (merged, rows) = merge::merge_indexed(
                 previous.as_ref(),
-                known.as_deref(),
+                indexing,
                 &parked.parsed,
                 &parked.path,
                 now,

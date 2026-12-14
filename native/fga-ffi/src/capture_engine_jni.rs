@@ -144,7 +144,7 @@ pub type HandleArgs = u64;
 pub type ParseArgs = (String, Vec<u8>, Option<String>);
 pub type DiagnoseArgs = (u64, String, i64);
 pub type RosterArgs = (u64, String, bool, bool, i64);
-pub type MergeArgs = (u64, String, bool, bool, bool, i64);
+pub type MergeArgs = (u64, String, bool, bool, bool, i64, bool);
 pub type RunArgs = (u64, Option<String>, i64);
 pub type OutsideArgs = (u64, Option<String>, Servers, i64, String);
 pub type RestoreArgs = (usize, i64, bool);
@@ -208,8 +208,8 @@ pub fn merge_entry_with<F: FnOnce() -> Result<MergeArgs, ArgumentError>>(
 ) -> Vec<u8> {
     entry_with(
         fetch,
-        |(handle, id, load_previous, in_index, current, now)| {
-            e.merge(handle, &id, load_previous, in_index, current, now)
+        |(handle, id, load_previous, in_index, current, now, exact)| {
+            e.merge_with(handle, &id, load_previous, in_index, current, now, exact)
         },
     )
 }
@@ -685,6 +685,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     in_index: jboolean,
     current: jboolean,
     now: jlong,
+    exact: jboolean,
 ) -> jbyteArray {
     let reply = with_engine(engine, |e| {
         merge_entry_with(e, || {
@@ -695,6 +696,7 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
                 flag(in_index),
                 flag(current),
                 now,
+                flag(exact),
             ))
         })
     });

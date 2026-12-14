@@ -44,7 +44,9 @@ fn entries() -> Vec<(&'static str, Entry)> {
         (
             "merge",
             Box::new(|e, f| {
-                merge_entry_with(e, || f().map(|()| (1, "1".to_owned(), true, true, true, 0)))
+                merge_entry_with(e, || {
+                    f().map(|()| (1, "1".to_owned(), true, true, true, 0, false))
+                })
             }),
         ),
         (
@@ -320,6 +322,7 @@ fn run_flow(engine: &Engine, root: &Path) {
             false,
             true,
             1_800_000_010,
+            false,
         ))
     }));
     assert_eq!(merged["result"], "changed");
@@ -385,7 +388,15 @@ fn run_flow(engine: &Engine, root: &Path) {
     }));
     let handle = parsed["handle"].as_u64().unwrap();
     let merged = json(&merge_entry_with(engine, || {
-        Ok((handle, "70001".to_owned(), true, true, true, 1_800_000_060))
+        Ok((
+            handle,
+            "70001".to_owned(),
+            true,
+            true,
+            true,
+            1_800_000_060,
+            false,
+        ))
     }));
     assert_eq!(merged["result"], "changed");
     let outcome = json(&outside_entry_with(engine, || {
@@ -545,7 +556,7 @@ fn a_full_waiting_table_is_code_103_and_a_failed_write_is_code_104() {
     );
     let handle = first["handle"].as_u64().unwrap();
     json(&merge_entry_with(&engine, || {
-        Ok((handle, "70001".to_owned(), false, false, true, 1))
+        Ok((handle, "70001".to_owned(), false, false, true, 1, false))
     }));
     std::fs::create_dir_all(
         root.join("accounts")
@@ -579,7 +590,7 @@ fn respond(engine: &Engine, path: &str, body: &[u8], load: bool, now: i64) -> (u
     }));
     let handle = parsed["handle"].as_u64().unwrap();
     let merged = json(&merge_entry_with(engine, || {
-        Ok((handle, "70001".to_owned(), load, true, true, now))
+        Ok((handle, "70001".to_owned(), load, true, true, now, false))
     }));
     (handle, merged)
 }
@@ -859,7 +870,15 @@ fn a_merge_that_needs_a_saved_state_asks_and_the_load_entry_reads_it() {
     let handle = parsed["handle"].as_u64().unwrap();
     let merge = || {
         json(&merge_entry_with(&engine, || {
-            Ok((handle, "70001".to_owned(), true, true, false, 1_800_000_060))
+            Ok((
+                handle,
+                "70001".to_owned(),
+                true,
+                true,
+                false,
+                1_800_000_060,
+                false,
+            ))
         }))
     };
     let asked = merge();

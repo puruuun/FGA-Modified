@@ -73,7 +73,22 @@ pub fn merge_capped(
     held_elsewhere: usize,
     cap: usize,
 ) -> Merged {
-    merge_indexed(previous, None, parsed, path, now, held_elsewhere, cap).0
+    merge_indexed(
+        previous,
+        Indexing::Off,
+        parsed,
+        path,
+        now,
+        held_elsewhere,
+        cap,
+    )
+    .0
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Indexing<'i> {
+    Off,
+    On(Option<&'i StateIndex>),
 }
 
 pub const INDEX_MIN_TEXT: usize = 64 * 1024;
@@ -164,7 +179,7 @@ impl StateIndex {
 
 pub fn merge_indexed(
     previous: Option<&Arc<AccountState>>,
-    index: Option<&StateIndex>,
+    indexing: Indexing<'_>,
     parsed: &ParsedResponse,
     path: &str,
     now: i64,
@@ -172,7 +187,12 @@ pub fn merge_indexed(
     cap: usize,
 ) -> (Merged, Option<StateIndex>) {
     let mut built: Vec<(Text, Arc<RowIndex>)> = Vec::new();
-    match reduce(previous, index, parsed, kind_of(path), now, &mut built) {
+    let index = match indexing {
+        Indexing::Off => None,
+        Indexing::On(index) => index,
+    };
+    let on = matches!(indexing, Indexing::On(_));
+    match reduce(previous, index, on, parsed, kind_of(path), now, &mut built) {
         Ok(Reduced::Same) => {
             let merged = Merged {
                 result: if previous.is_some() {
@@ -324,9 +344,11 @@ fn same_time(a: Option<&Text>, b: Option<&Text>) -> Result<bool, Malformed> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn reduce(
     previous: Option<&Arc<AccountState>>,
     index: Option<&StateIndex>,
+    indexing: bool,
     parsed: &ParsedResponse,
     kind: ApiKind,
     now: i64,
@@ -381,9 +403,10 @@ fn reduce(
             }
             (None, _) => {}
         }
-        let keep = existing
-            .as_ref()
-            .is_some_and(|text| text.len() >= INDEX_MIN_TEXT);
+        let keep = indexing
+            && existing
+                .as_ref()
+                .is_some_and(|text| text.len() >= INDEX_MIN_TEXT);
         let tags = match known {
             Some(known) => Tags::Known(&known.tags),
             None if keep => Tags::Build,
@@ -393,12 +416,15 @@ fn reduce(
         let changed = changed || existing.is_none();
         if changed {
             let text: Text = Arc::new(join(&current)?);
-            if let Some(index) = tags.and_then(|t| RowIndex::new(text.clone(), &current, t)) {
+            if let Some(index) = tags.and_then(|t| RowIndex::new(text.clone(), &current, t))
+                && built.try_reserve(1).is_ok()
+            {
                 built.push((name.clone(), Arc::new(index)));
             }
             put(&mut tables, name, text);
         } else if let (Some(text), None, Some(tags)) = (existing.clone(), known, tags)
             && let Some(index) = RowIndex::new(text, &current, tags)
+            && built.try_reserve(1).is_ok()
         {
             built.push((name.clone(), Arc::new(index)));
         }
@@ -585,6 +611,9 @@ fn merge_updated_rows<'a>(
             }
         }
     }
+    current
+        .try_reserve(incoming.len())
+        .map_err(|_| MergeFailure::OutOfMemory)?;
     let mut changed = false;
     for row in incoming {
         if !row_key(table, row, &mut buffer)? {
@@ -1124,7 +1153,7 @@ mod tests {
                 let expected = merge(Some(&plain), &parsed, "home/top", now, 0);
                 let (got, next) = merge_indexed(
                     Some(&indexed),
-                    index.as_ref(),
+                    Indexing::On(index.as_ref()),
                     &parsed,
                     "home/top",
                     now,
@@ -1174,7 +1203,15 @@ mod tests {
         };
         let update = r#"{"cache":{"updated":{"userSvt":[{"userId":1,"id":5,"lv":9,"pad":"x"}]}}}"#;
         let parsed = crate::parse_response("home/top", update.as_bytes(), None).unwrap();
-        let (got, index) = merge_indexed(Some(&a), None, &parsed, "home/top", 2, 0, STATE_CAP);
+        let (got, index) = merge_indexed(
+            Some(&a),
+            Indexing::On(None),
+            &parsed,
+            "home/top",
+            2,
+            0,
+            STATE_CAP,
+        );
         let Merge::Changed(c) = got.result else {
             panic!("the update changed nothing");
         };
@@ -1192,7 +1229,15 @@ mod tests {
             panic!("no state");
         };
         let expected = merge(Some(&b), &parsed, "home/top", 2, 0);
-        let (got, _) = merge_indexed(Some(&b), Some(&index), &parsed, "home/top", 2, 0, STATE_CAP);
+        let (got, _) = merge_indexed(
+            Some(&b),
+            Indexing::On(Some(&index)),
+            &parsed,
+            "home/top",
+            2,
+            0,
+            STATE_CAP,
+        );
         assert_eq!(got, expected);
         let both: Vec<String> = (0..700)
             .map(|k| format!(r#"{{"id":{k},"itemId":{k},"num":1,"pad":"{}"}}"#, pad(k)))
@@ -1213,7 +1258,15 @@ mod tests {
             pad(5)
         );
         let same = crate::parse_response("home/top", same.as_bytes(), None).unwrap();
-        let (got, index) = merge_indexed(Some(&d), None, &same, "home/top", 2, 0, STATE_CAP);
+        let (got, index) = merge_indexed(
+            Some(&d),
+            Indexing::On(None),
+            &same,
+            "home/top",
+            2,
+            0,
+            STATE_CAP,
+        );
         assert_eq!(got.result, Merge::Unchanged);
         let index = index.unwrap();
         assert_eq!(index.tables(), 1);
@@ -1225,7 +1278,15 @@ mod tests {
         let item = r#"{"cache":{"updated":{"userItem":[{"id":9,"itemId":5,"num":3}]}}}"#;
         let item = crate::parse_response("home/top", item.as_bytes(), None).unwrap();
         let expected = merge(Some(&d), &item, "home/top", 3, 0);
-        let (got, _) = merge_indexed(Some(&d), Some(&index), &item, "home/top", 3, 0, STATE_CAP);
+        let (got, _) = merge_indexed(
+            Some(&d),
+            Indexing::On(Some(&index)),
+            &item,
+            "home/top",
+            3,
+            0,
+            STATE_CAP,
+        );
         assert_eq!(got, expected);
         let Merge::Changed(e) = expected.result else {
             panic!("the item update changed nothing");
@@ -1234,6 +1295,45 @@ mod tests {
             canon::items(e.table(b"userItem").unwrap()).unwrap().count(),
             both.len()
         );
+    }
+
+    #[test]
+    fn a_merge_with_the_index_off_builds_none_and_matches_the_merge_with_it_on() {
+        let mut rng = Rng(0x0F1E_2D3C_4B5A_6978);
+        let rows: Vec<String> = (0..700).map(|_| big_row(&mut rng, 300)).collect();
+        let Merge::Changed(a) = merge(None, &login_with(&rows_of(&rows)), "login/top", 1, 0).result
+        else {
+            panic!("no state");
+        };
+        assert!(a.table(b"userSvt").unwrap().len() >= INDEX_MIN_TEXT);
+        let update = |svt: &str| {
+            let body = format!(r#"{{"cache":{{"updated":{{"userSvt":[{svt}]}}}}}}"#);
+            crate::parse_response("home/top", body.as_bytes(), None).unwrap()
+        };
+        let same = update(rows.get(3).unwrap());
+        let changed = update(r#"{"userId":1,"id":5,"lv":9,"pad":"x"}"#);
+        for (parsed, result) in [(&same, "unchanged"), (&changed, "changed")] {
+            let (on, built) = merge_indexed(
+                Some(&a),
+                Indexing::On(None),
+                parsed,
+                "home/top",
+                2,
+                0,
+                STATE_CAP,
+            );
+            assert!(built.is_some());
+            let (off, none) =
+                merge_indexed(Some(&a), Indexing::Off, parsed, "home/top", 2, 0, STATE_CAP);
+            assert!(none.is_none());
+            assert_eq!(off, on);
+            assert_eq!(off, merge(Some(&a), parsed, "home/top", 2, 0));
+            assert_eq!(
+                matches!(off.result, Merge::Changed(_)),
+                result == "changed",
+                "{result}"
+            );
+        }
     }
 
     #[test]
@@ -1252,8 +1352,15 @@ mod tests {
             };
             let text = state.table(b"userSvt").unwrap().clone();
             assert!(text.len() >= INDEX_MIN_TEXT);
-            let (got, index) =
-                merge_indexed(Some(&state), None, &parsed, "home/top", 2, 0, STATE_CAP);
+            let (got, index) = merge_indexed(
+                Some(&state),
+                Indexing::On(None),
+                &parsed,
+                "home/top",
+                2,
+                0,
+                STATE_CAP,
+            );
             assert!(matches!(got.result, Merge::Changed(_)));
             let held = index.as_ref().map_or(0, StateIndex::held_bytes);
             assert_eq!(held > 0, indexed);

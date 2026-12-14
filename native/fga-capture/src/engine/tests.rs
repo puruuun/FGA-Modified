@@ -2873,9 +2873,8 @@ fn svt_update(id: &str, rows: &[(usize, usize)]) -> Vec<u8> {
     .into_bytes()
 }
 
-#[test]
-fn a_resident_row_index_serves_the_next_merges_and_the_state_matches_the_plain_merge() {
-    let (engine, root) = open_engine("row-index", Limits::default());
+fn row_index_flow(name: &str, exact: &dyn Fn(usize) -> bool) {
+    let (engine, root) = open_engine(name, Limits::default());
     let id = "70001";
     let steps: Vec<(&str, Vec<u8>, bool)> = vec![
         ("login/top", big_login(id, 1000, 1), false),
@@ -2904,7 +2903,12 @@ fn a_resident_row_index_serves_the_next_merges_and_the_state_matches_the_plain_m
     let mut plain: Option<Arc<AccountState>> = None;
     for (step, (path, body, indexed)) in steps.iter().enumerate() {
         let now = 1_800_000_010 + step as i64;
-        let (handle, merged) = apply(&engine, path, body, id, now);
+        let exact = exact(step);
+        let handle = parse(&engine, path, body);
+        let load = *path != "login/top";
+        let merged = json(with_disk(&engine, |e| {
+            e.merge_with(handle, id, load, true, true, now, exact)
+        }));
         json(engine.release(handle));
         let parsed = crate::parse_response(path, body, None).unwrap();
         match merge::merge(plain.as_ref(), &parsed, path, now, 0).result {
@@ -2922,10 +2926,25 @@ fn a_resident_row_index_serves_the_next_merges_and_the_state_matches_the_plain_m
         assert_eq!(
             rows.as_ref()
                 .is_some_and(|r| r.get(b"userSvt", svt).is_some()),
-            *indexed,
+            *indexed && !exact,
             "step {step}"
         );
     }
     drop(engine);
     std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_resident_row_index_serves_the_next_merges_and_the_state_matches_the_plain_merge() {
+    row_index_flow("row-index", &|_| false);
+}
+
+#[test]
+fn the_exact_switch_builds_keeps_and_uses_no_row_index() {
+    row_index_flow("row-index-exact", &|_| true);
+}
+
+#[test]
+fn turning_the_exact_switch_on_drops_a_held_row_index_and_off_builds_it_again() {
+    row_index_flow("row-index-flip", &|step| step == 3 || step == 6);
 }

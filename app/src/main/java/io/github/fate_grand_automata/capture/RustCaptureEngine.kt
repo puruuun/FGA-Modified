@@ -15,6 +15,7 @@ object RustCaptureEngine {
         inIndex: Boolean,
         current: Boolean,
         now: Long,
+        exact: Boolean,
     ): ByteArray?
     external fun run(handle: Long, server: String?, now: Long): ByteArray?
     external fun outside(handle: Long, server: String?, servers: Array<String>, now: Long, periodId: String): ByteArray?
@@ -89,6 +90,7 @@ interface CaptureEngineNative {
         inIndex: Boolean,
         current: Boolean,
         now: Long,
+        exact: Boolean,
     ): ByteArray?
     fun run(handle: Long, server: String?, now: Long): ByteArray?
     fun outside(handle: Long, server: String?, servers: Array<String>, now: Long, periodId: String): ByteArray?
@@ -158,8 +160,15 @@ object RustCaptureEngineNative : CaptureEngineNative {
     override fun roster(handle: Long, id: String, hasRoster: Boolean, allowNew: Boolean, now: Long) =
         RustCaptureEngine.roster(handle, id, hasRoster, allowNew, now)
     override fun writeRoster(handle: Long) = RustCaptureEngine.writeRoster(handle)
-    override fun merge(handle: Long, id: String, loadPrevious: Boolean, inIndex: Boolean, current: Boolean, now: Long) =
-        RustCaptureEngine.merge(handle, id, loadPrevious, inIndex, current, now)
+    override fun merge(
+        handle: Long,
+        id: String,
+        loadPrevious: Boolean,
+        inIndex: Boolean,
+        current: Boolean,
+        now: Long,
+        exact: Boolean,
+    ) = RustCaptureEngine.merge(handle, id, loadPrevious, inIndex, current, now, exact)
     override fun run(handle: Long, server: String?, now: Long) = RustCaptureEngine.run(handle, server, now)
     override fun outside(handle: Long, server: String?, servers: Array<String>, now: Long, periodId: String) =
         RustCaptureEngine.outside(handle, server, servers, now, periodId)
