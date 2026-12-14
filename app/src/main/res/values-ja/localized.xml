@@ -204,8 +204,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="nav_home">"ホーム"</string>
     <string name="nav_tools">ツール</string>
     <string name="nav_options">オプション</string>
-    <string name="tools_event_walkthrough">イベント進行</string>
-    <string name="tools_event_walkthrough_summary">開催中のイベントのウォークスルー、ポイント、ルーレットの進行状況を表示します。</string>
+    <string name="tools_event_walkthrough">ウォークスルー</string>
     <string name="navigate_back">"戻る"</string>
     <string name="no_embers_found">"画面上に「種火」が見つかりません。サーヴァント(経験値)のフィルタリングを確認してください。"</string>
     <string name="note">"注意:"</string>
@@ -872,7 +871,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="battle_config_folder_selected_count">"%d件選択"</string>
     <string name="battle_config_folder_error_blank">"フォルダ名を入力してください"</string>
     <string name="battle_config_folder_error_too_long">"30文字まで入力できます"</string>
-    <string name="battle_config_folder_unfiled">"フォルダなし"</string>
     <string name="battle_config_list_chip_all">"すべて %d"</string>
     <string name="battle_config_list_sort_name">"名前順"</string>
     <string name="battle_config_list_sort_recent">"最近使った順"</string>
@@ -1673,7 +1671,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="event_progress_box_pending">ボックス進行: 確認後に表示</string>
     <string name="past_events_empty">過去のイベントはありません。</string>
     <string name="past_events_joined">初参加 %1$s</string>
-    <string name="past_events_running">開催中のイベント %1$d件 · イベント進行を開く</string>
+    <string name="past_events_running">開催中のイベント %1$d件 · ウォークスルーを開く</string>
     <string name="past_events_no_mission_records">ミッションの記録が残っていません。</string>
     <string name="past_events_mission_received">報酬受け取り済み · %1$s</string>
     <string name="past_events_mission_achieved">達成(報酬未受け取り) · %1$s</string>

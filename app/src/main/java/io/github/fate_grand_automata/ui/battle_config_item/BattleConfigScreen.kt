@@ -447,7 +447,8 @@ private fun CommandsCard(
     Card(
         modifier = Modifier
             .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp),
+            .padding(bottom = 16.dp)
+            .testTag(COMMANDS_CARD_TAG),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -486,6 +487,9 @@ private fun CommandsCard(
     }
 }
 
+internal const val COMMANDS_CARD_TAG = "commands-card"
+internal const val SUMMARY_CARD_TAG = "summary-card"
+
 @Composable
 private fun SummaryCard(
     config: BattleConfigCore,
@@ -498,7 +502,8 @@ private fun SummaryCard(
     Card(
         modifier = Modifier
             .padding(horizontal = 16.dp)
-            .padding(bottom = 5.dp),
+            .padding(bottom = 16.dp)
+            .testTag(SUMMARY_CARD_TAG),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,

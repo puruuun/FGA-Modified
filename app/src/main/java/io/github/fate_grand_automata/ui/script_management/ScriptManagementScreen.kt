@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -365,8 +366,6 @@ internal fun ScriptPickerContent(
                         )
                     }
                 }
-                val hasFolders = grouped.any { it is ConfigEntry.Folder }
-                val unfiled = grouped.filterIsInstance<ConfigEntry.Unfiled>()
                 grouped.forEach { entry ->
                     when (entry) {
                         is ConfigEntry.Folder -> {
@@ -387,23 +386,6 @@ internal fun ScriptPickerContent(
                         }
 
                         is ConfigEntry.Unfiled -> {
-                            if (hasFolders && entry === unfiled.first()) {
-                                item(key = "unfiled-header") {
-                                    Box(
-                                        modifier = Modifier.padding(
-                                            horizontal = 16.dp,
-                                        ).testTag("${PICKER_FOLDER_TAG_PREFIX}unfiled"),
-                                    ) {
-                                        FolderHeader(
-                                            stringResource(R.string.battle_config_folder_unfiled),
-                                            unfiled.size,
-                                            null,
-                                            0,
-                                            null,
-                                        )
-                                    }
-                                }
-                            }
                             item(key = entry.item.id) {
                                 byId[entry.item.id]?.let { PickerRow(it, it.id in checked, onToggle) }
                             }
@@ -434,7 +416,8 @@ private fun PickerRow(core: BattleConfigCore, isChecked: Boolean, onToggle: (Str
         modifier = Modifier
             .fillMaxWidth()
             .toggleable(value = isChecked, role = Role.Checkbox, onValueChange = { onToggle(core.id) })
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp)
             .testTag("$PICKER_ROW_TAG_PREFIX${core.id}"),
     ) {
         Checkbox(checked = isChecked, onCheckedChange = null)

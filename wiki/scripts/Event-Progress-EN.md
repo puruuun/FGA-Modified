@@ -1,10 +1,10 @@
-# Event progress
+# Walkthrough
 
-**Shows the progress of a running event in the way that fits its type. It never operates the game; it only displays information.** Open it from **Tools → Event progress**.
+**Shows the progress of a running event in the way that fits its type. It never operates the game; it only displays information.** Open it from **Tools → Walkthrough**.
 
-## The event progress screen
+## The walkthrough screen
 
-1. **Tools → Event progress** lists the events that are running now. Tap an event to open its screen. Tapping a running event on the home screen opens the same screen.
+1. **Tools → Walkthrough** lists the events that are running now. Tap an event to open its screen. Tapping a running event on the home screen opens the same screen.
 2. If you have a KR or JP log collection account, pick it with the chips at the top. Without one the screen is shown without an account (the server follows the app language: Korean uses KR, others use JP).
 3. Every section that applies to the event is shown, in the order mission, point, roulette.
 
@@ -25,7 +25,7 @@
 The account dashboard (KR and JP accounts that have event records in the collected log data) has a **Past events** tab.
 
 - The list shows the events the account joined, newest ended first. Names come from the account's own server and do not depend on the app language. Each row shows the event period and the date the account first joined. The event type (mission, point, roulette) is shown only when that event's information has already been downloaded.
-- Events that are running now leave the list, and one row, **Running events: N · open event progress**, takes their place. Tapping it opens the event progress screen.
+- Events that are running now leave the list, and one row, **Running events: N · open walkthrough**, takes their place. Tapping it opens the walkthrough screen.
 - Records that are not in the event list (campaigns and the like) are not shown.
 - Tapping a row opens the event's details. Only that event's information file and its war files are downloaded then. Opening the list downloads nothing. An opened event stays in memory while the app is running.
   - Missions: completed missions / total missions. **Show missions** lists each mission as "Reward received" (with the date), "Achieved, reward not received" (with the date) or "Not done". The date of a received reward is the date of the last change, so it can be the day the reward was received rather than the day the mission was achieved.

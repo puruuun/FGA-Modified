@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.ui.main
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Activity
 import android.content.Context
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -17,6 +16,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -68,8 +67,8 @@ import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.OnResume
 import io.github.fate_grand_automata.ui.StartMediaProjection
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
+import io.github.fate_grand_automata.ui.home.HomeColumns
 import io.github.fate_grand_automata.ui.home.HomePadded
-import io.github.fate_grand_automata.ui.home.HomePairRow
 import io.github.fate_grand_automata.ui.home.useTwoColumns
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
@@ -353,8 +352,18 @@ internal fun MainScreenContent(
                     }
 
                     if (twoColumns) {
-                        item { HomePairRow(events, recentChanges) }
-                        item { HomePairRow(recentRuns, topScripts) }
+                        item {
+                            HomeColumns(
+                                left = {
+                                    Column {
+                                        events()
+                                        recentRuns()
+                                        topScripts()
+                                    }
+                                },
+                                right = recentChanges,
+                            )
+                        }
                     } else {
                         item { HomePadded(events) }
                         item { HomePadded(recentRuns) }
@@ -430,16 +439,15 @@ internal fun MainBuildStatusRow(
     toggleService: () -> Unit,
     title: String? = null,
 ) {
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Layout(
         modifier = Modifier.fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = if (title != null) 16.dp else 0.dp, bottom = 16.dp),
+            .padding(start = 16.dp, end = 16.dp, top = if (title != null) 12.dp else 0.dp, bottom = 12.dp),
         content = {
             Box(Modifier.testTag("buildBadge")) {
                 Text(
                     "Build: ${BuildConfig.VERSION_NAME}",
                     Modifier.clickable(role = Role.Button, onClick = openBuild),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -473,9 +481,10 @@ internal fun MainBuildStatusRow(
             }
             if (title != null) {
                 Text(
-                    if (landscape) title.uppercase() else title,
+                    title,
                     Modifier.testTag(HOME_TITLE_TAG),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
         },

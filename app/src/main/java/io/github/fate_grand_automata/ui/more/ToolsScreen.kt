@@ -89,7 +89,6 @@ internal fun ToolsContent(
                     item {
                         Preference(
                             title = stringResource(R.string.tools_event_walkthrough),
-                            summary = stringResource(R.string.tools_event_walkthrough_summary),
                             icon = icon(Icons.Default.Flag),
                             onClick = openWalkthrough,
                             modifier = Modifier.testTag(TOOLS_WALKTHROUGH_TAG),

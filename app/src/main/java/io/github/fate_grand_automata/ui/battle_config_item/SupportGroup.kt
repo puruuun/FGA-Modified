@@ -60,6 +60,8 @@ import io.github.fate_grand_automata.util.portraits.ServantPortraitFolder
 import io.github.fate_grand_automata.util.stringRes
 import java.io.File
 
+internal const val SUPPORT_CARD_TAG = "support-card"
+
 @Composable
 fun SupportGroup(
     config: SupportPrefsCore,
@@ -70,7 +72,7 @@ fun SupportGroup(
     val supportMode by config.selectionMode.remember()
 
     Card(
-        modifier = modifier,
+        modifier = modifier.testTag(SUPPORT_CARD_TAG),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,

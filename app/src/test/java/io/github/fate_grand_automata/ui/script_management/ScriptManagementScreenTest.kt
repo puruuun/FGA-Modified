@@ -178,8 +178,18 @@ class ScriptManagementScreenTest {
         composeRule.onNodeWithTag("${PICKER_CHIP_TAG_PREFIX}${GameServer.Kr.serialize()}").assertIsDisplayed()
         composeRule.onNodeWithTag("${PICKER_CHIP_TAG_PREFIX}${GameServer.Jp.Original.serialize()}").assertIsDisplayed()
         composeRule.onNodeWithTag("${PICKER_FOLDER_TAG_PREFIX}events").assertIsDisplayed()
-        composeRule.onNodeWithTag("${PICKER_FOLDER_TAG_PREFIX}unfiled").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("${PICKER_FOLDER_TAG_PREFIX}unfiled").assertCountEquals(0)
         composeRule.onNodeWithTag("${PICKER_ROW_TAG_PREFIX}kr-1").assertIsDisplayed()
+    }
+
+    @Test
+    fun `every picker row is exactly forty eight dp tall`() {
+        showPicker()
+
+        listOf("kr-1", "jp-1").forEach {
+            val bounds = composeRule.onNodeWithTag("${PICKER_ROW_TAG_PREFIX}$it").getBoundsInRoot()
+            org.junit.Assert.assertEquals(it, 48f, (bounds.bottom - bounds.top).value, 0.5f)
+        }
     }
 
     @Test

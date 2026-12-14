@@ -303,6 +303,32 @@ class MainNavigationTest {
 
     @Test
     @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
+    fun theRailBarIsAStraightStripAtTheItemLeftEdgeNotClippedByTheItemCorners() {
+        var primary = Color.Unspecified
+        compose.setContent {
+            FGATheme {
+                primary = MaterialTheme.colorScheme.primary
+                MainNavigationRail(TopLevelDestination.Logs) {}
+            }
+        }
+        compose.waitForIdle()
+        val item = compose.onNodeWithTag(mainTabTag(TopLevelDestination.Logs)).fetchSemanticsNode().boundsInRoot
+        val bar = compose.onNodeWithTag(mainTabBarTag(TopLevelDestination.Logs), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals(item.left, bar.left, 0.5f)
+        assertEquals(item.top, bar.top, 0.5f)
+        assertEquals(item.bottom, bar.bottom, 0.5f)
+        val pixels = compose.onNodeWithTag(mainTabBarTag(TopLevelDestination.Logs), useUnmergedTree = true)
+            .captureToImage().toPixelMap()
+        val expected = primary.toArgb()
+        for (y in 0 until pixels.height) {
+            assertEquals("row $y", expected, pixels[0, y].toArgb())
+            assertEquals("row $y", expected, pixels[1, y].toArgb())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
     fun theBarMovesWithTheSelection() {
         val selected = mutableStateOf(TopLevelDestination.Home)
         compose.setContent { FGATheme { MainNavigationRail(selected.value) { selected.value = it } } }

@@ -153,6 +153,37 @@ class HomeBlocksScreenshotTest {
     )
 
     @Test
+    fun homeLandscapeTallChanges() = composeRule.shoot(
+        "home-blocks",
+        "home-landscape-tall-changes",
+        1020,
+        900,
+        locale = "ko",
+        content = {
+            MainScreenContent(
+                navigate = {},
+                overlayServiceStarted = false,
+                toggleOverlayService = {},
+                accessibilityServiceStarted = true,
+                toggleAccessibilityService = {},
+                capture = CaptureMainState(showButton = true, profiles = mainProfiles(2)),
+                events = { RunningEventsBlockContent(HomeEventsState(listOf(jpRunning), now), { _, _ -> }) },
+                recentRuns = { RecentRunsBlockContent(recentRunsState(runEntries.take(1))) },
+                recentChanges = {
+                    RecentChangesBlockContent(
+                        accounts = changeAccounts,
+                        selectedId = "a",
+                        onSelect = {},
+                        period = 7,
+                        changes = sampleChanges,
+                        names = GameNameMap(),
+                    )
+                },
+            )
+        },
+    )
+
+    @Test
     fun homeLandscapeWithoutCapture() =
         composeRule.shoot("home-blocks", "home-landscape-no-capture", 1020, 900, locale = "ko", content = fullHome(0))
 

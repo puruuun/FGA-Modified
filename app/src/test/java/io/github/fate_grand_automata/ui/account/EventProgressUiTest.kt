@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.sampleCaptureSummary
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,6 +96,22 @@ class EventProgressUiTest {
         show { Screen(running = RunningListState.Ready(emptyList(), false)) }
         compose.onNodeWithTag(eventProgressAccountTag("a2")).performClick()
         assertEquals(listOf("a2"), selected)
+    }
+
+    @Test
+    fun noRunningEventsShowsTheImageAndTheTextBelowTheAccountChips() {
+        show { Screen(running = RunningListState.Ready(emptyList(), false)) }
+        compose.onNodeWithTag("event-missions-empty-image").assertIsDisplayed()
+        compose.onNodeWithTag("event-missions-none").assertIsDisplayed()
+            .assertTextEquals("진행 중인 이벤트가 없습니다.")
+        compose.onNodeWithTag(EVENT_PROGRESS_ACCOUNTS_TAG).assertIsDisplayed()
+        val image = compose.onNodeWithTag("event-missions-empty-image").fetchSemanticsNode().boundsInRoot
+        val text = compose.onNodeWithTag("event-missions-none").fetchSemanticsNode().boundsInRoot
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertEquals(160f * compose.density.density, image.width, 1f)
+        assertEquals(root.center.x, image.center.x, 1f)
+        assertEquals(root.center.x, text.center.x, 1f)
+        assertTrue(image.bottom <= text.top)
     }
 
     @Test

@@ -23,7 +23,7 @@ When you have many battle configs, you can group them into collapsible folders. 
   - Most used: configs with the most records among the newest 100 battle log records first (ties go to the larger total of runs), then the rest by name.
   - The sort applies inside folders and among unfiled configs. Folders themselves stay in name order.
 - Rows show only the config name and a small server badge. Pick the sort from the sort button (it shows the current sort) just below the chips.
-- When at least one folder exists, a "No folder" header precedes the configs that are in no folder, so it is clear which configs belong to a folder.
+- Configs that are in no folder are listed after the folders, with no header of their own.
 - Battle log records are linked to configs by config ID (recorded from this version on). Records from earlier versions count for a config only when exactly one config has that name; with two or more configs of the same name they count for none. Renaming a config keeps its later records.
 
 ## Creating Folders and Moving Configs

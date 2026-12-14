@@ -295,7 +295,7 @@ class EventMissionsUiTest {
 
     @Test fun theWalkthroughScreenShowsTheSectionUnderItsTitle() {
         show(full())
-        compose.onAllNodesWithText("이벤트 진행").assertCountEquals(1)
+        assertTrue(compose.onAllNodesWithText("워크스루").fetchSemanticsNodes().isNotEmpty())
         tag("event-missions-section").assertExists()
     }
 

@@ -1,6 +1,6 @@
 # Event Walkthrough
 
-**Calculates which quests to run and how many times for a running event, from start to end. It does not operate the game; it only shows lists.** Pick a running event in **Tools → Event progress**, and a mission-type event shows this walkthrough. Points and roulette events are covered in [Event progress](Event-Progress-EN.md).
+**Calculates which quests to run and how many times for a running event, from start to end. It does not operate the game; it only shows lists.** Pick a running event in **Tools → Walkthrough**, and a mission-type event shows this walkthrough. Points and roulette events are covered in [Walkthrough](Event-Progress-EN.md).
 
 With log-collection accounts on KR or JP, chips at the top pick the account (the first one at first), and the walkthrough uses its progress. Without an account, or when log collection is unavailable, the server follows the app language (Korean picks KR, any other language JP) and the walkthrough is calculated without progress. The account dashboard no longer has a Walkthrough tab or an event line in its Overview.
 

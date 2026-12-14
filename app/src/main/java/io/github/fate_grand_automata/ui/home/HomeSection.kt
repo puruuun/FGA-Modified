@@ -56,7 +56,7 @@ internal fun HomePadded(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun HomePairRow(left: @Composable () -> Unit, right: @Composable () -> Unit, modifier: Modifier = Modifier) {
+internal fun HomeColumns(left: @Composable () -> Unit, right: @Composable () -> Unit, modifier: Modifier = Modifier) {
     Layout(
         content = {
             Box { left() }

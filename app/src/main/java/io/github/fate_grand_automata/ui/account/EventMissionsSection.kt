@@ -222,26 +222,9 @@ internal fun DashboardEventMissionsSection(
                 }
                 overview.issue?.let { Notice(issueText(it), "event-missions-issue") }
                 if (noEvent) {
-                    Column(
-                        Modifier.fillMaxWidth().heightIn(
-                            min = (paneHeight - 96.dp).coerceAtLeast(0.dp),
-                        ).testTag("event-missions-empty"),
-                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Image(
-                            painterResource(R.drawable.walkthrough_no_event),
-                            contentDescription = null,
-                            modifier = Modifier.width(160.dp).testTag("event-missions-empty-image"),
-                            contentScale = ContentScale.Fit,
-                        )
-                        Text(
-                            stringResource(R.string.event_missions_none),
-                            Modifier.testTag("event-missions-none"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    NoRunningEventState(
+                        Modifier.fillMaxWidth().heightIn(min = (paneHeight - 96.dp).coerceAtLeast(0.dp)),
+                    )
                 }
                 events.forEach {
                     EventBlock(
@@ -257,6 +240,28 @@ internal fun DashboardEventMissionsSection(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun NoRunningEventState(modifier: Modifier = Modifier) {
+    Column(
+        modifier.testTag("event-missions-empty"),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Image(
+            painterResource(R.drawable.walkthrough_no_event),
+            contentDescription = null,
+            modifier = Modifier.width(160.dp).testTag("event-missions-empty-image"),
+            contentScale = ContentScale.Fit,
+        )
+        Text(
+            stringResource(R.string.event_missions_none),
+            Modifier.testTag("event-missions-none"),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
