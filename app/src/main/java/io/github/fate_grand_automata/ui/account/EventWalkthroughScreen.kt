@@ -42,27 +42,6 @@ internal const val WALKTHROUGH_ACCOUNTS_TAG = "walkthrough-accounts"
 internal fun walkthroughAccountTag(id: String) = "walkthrough-account:$id"
 
 @Composable
-fun EventWalkthroughScreen(vm: EventWalkthroughViewModel = hiltViewModel()) {
-    val all by vm.accounts.collectAsStateWithLifecycle()
-    val captureEnabled by vm.prefs.captureTrackerEnabled.asFlow()
-        .collectAsStateWithLifecycle(initialValue = vm.prefs.captureTrackerEnabled.get())
-    val accounts = walkthroughAccounts(all, captureFeaturesAvailable(captureEnabled, Build.VERSION.SDK_INT))
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    val language = LocalConfiguration.current.locales[0].language
-    val target = walkthroughTarget(accounts, selected, language)
-    val source = remember(vm, target) { vm.source(target) }
-    val names by remember(vm, target) { vm.names(target) }.collectAsStateWithLifecycle(GameNameMap())
-
-    EventWalkthroughContent(
-        accounts = accounts,
-        selectedId = (target as? WalkthroughTarget.Account)?.id,
-        onSelect = { selected = it },
-        source = source,
-        names = names,
-    )
-}
-
-@Composable
 internal fun EventWalkthroughContent(
     accounts: List<CaptureAccount>,
     selectedId: String?,
