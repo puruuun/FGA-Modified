@@ -13,9 +13,9 @@ Works on the KR and JP servers and requires an internet connection. It does not 
 5. Manual missions have no checkbox, and any previously saved selection is ignored. Unchecked missions remain grayed out in their original order. Uncheck a mission to exclude already-completed or unwanted missions from the calculation. All supported missions default to checked, per-server/per-week selections persist across app restarts, and selections reset on a new week. Changing selections recalculates the route and resets **−/+ counts** to the newly computed values.
 6. Check the total AP and per-quest counts, then tap the shared **OK** button. If the panel is open and the route still has remaining runs, it executes the weekly route; if the route is empty, tapping OK displays **There are no quests to run** without running. If the panel is collapsed, tapping OK starts a normal battle; tapping **Cancel** performs no game actions.
 
-**More options → Battle → Use weekly mission automation** defaults to ON. Turning it off hides the Weekly mission clear button in the battle launcher.
+**Options → Battle → Use weekly mission automation** defaults to ON. Turning it off hides the Weekly mission clear button in the battle launcher.
 
-Enable or disable candidate chapters and quests per server under **More options → Advanced → Weekly quest tracking settings**. Tap `+` on a chapter name to expand its free quests. All default to ON, and turning off a chapter preserves your individual quest selections. If no data is cached yet, download that server's data in the launcher panel first. Mictlan and Ordeal Call I–IV are unsupported and do not appear in the list.
+Enable or disable candidate chapters and quests per server under **Options → Advanced → Weekly quest tracking settings**. Tap `+` on a chapter name to expand its free quests. All default to ON, and turning off a chapter preserves your individual quest selections. If no data is cached yet, download that server's data in the launcher panel first. Mictlan and Ordeal Call I–IV are unsupported and do not appear in the list.
 
 ## Confirmation Dialog and Route Calculation
 

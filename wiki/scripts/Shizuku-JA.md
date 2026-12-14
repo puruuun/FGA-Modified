@@ -85,7 +85,7 @@
 ## 手順3: FGAでオンにする
 
 1. FGAのサービスが動いている場合は停止します。
-2. **その他の設定 → その他** で **ユーザー補助と画面キャプチャの代わりにShizukuを使う** をオンにします。
+2. **オプション → その他** で **ユーザー補助と画面キャプチャの代わりにShizukuを使う** をオンにします。
 3. ShizukuがFGAに使用を許可するか確認します。**Always allow**（元のShizukuアプリでは **常に許可**）をタップします。
 
    ![FGAのShizukuへのアクセスを許可するか確認する画面](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/allow-fga.png)

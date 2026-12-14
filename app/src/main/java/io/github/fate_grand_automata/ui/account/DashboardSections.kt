@@ -3,11 +3,10 @@ import io.github.fate_grand_automata.capture.DashboardData
 import io.github.fate_grand_automata.capture.STORM_POD_ID
 import io.github.fate_grand_automata.capture.SUMMON_TICKET_ID
 
-internal enum class DashboardSection { Overview, EventMissions, Servants, Items, Formations, Collection, PresentBox }
+internal enum class DashboardSection { Overview, Servants, Items, Formations, Collection, PresentBox }
 
 internal fun dashboardSections(data: DashboardData, server: String): List<DashboardSection> = buildList {
     add(DashboardSection.Overview)
-    if (data.hasEventMissions && server in setOf("KR", "JP")) add(DashboardSection.EventMissions)
     if (!data.servants.isNullOrEmpty()) add(DashboardSection.Servants)
     if (!data.inventory.isNullOrEmpty()) add(DashboardSection.Items)
     add(DashboardSection.Formations)

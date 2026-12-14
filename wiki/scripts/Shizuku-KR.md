@@ -85,7 +85,7 @@
 ## 3단계: FGA에서 켜기
 
 1. FGA 서비스가 켜져 있으면 끕니다.
-2. **더 많은 옵션 → 고급**에서 **접근성과 화면 캡처 대신 Shizuku 사용**을 켭니다.
+2. **옵션 → 고급**에서 **접근성과 화면 캡처 대신 Shizuku 사용**을 켭니다.
 3. Shizuku가 FGA의 사용을 허용할지 묻습니다. **Always allow**(원래 Shizuku 앱에서는 **항상 허용**)를 누릅니다.
 
    ![FGA의 Shizuku 사용을 허용할지 묻는 창](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/allow-fga.png)

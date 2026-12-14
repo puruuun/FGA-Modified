@@ -151,9 +151,6 @@ class EventMissionsUiTest {
 
     private fun show(
         state: EventMissionUiState,
-        hasTable: Boolean = true,
-        server: String = "KR",
-        initialNav: Boolean = true,
         view: WalkthroughView = WalkthroughView.Chart,
         source: EventMissionsSource? = null,
     ) {
@@ -161,23 +158,16 @@ class EventMissionsUiTest {
         compose.setContent {
             FGATheme {
                 CompositionLocalProvider(LocalNavigateBack provides {}) {
-                    AccountDashboardContent(
-                        fixture.data.copy(hasEventMissions = hasTable),
+                    EventWalkthroughContent(
+                        emptyList(),
+                        null,
+                        {},
+                        source ?: source(flow, view),
                         fixture.names,
-                        "Alias",
-                        {},
-                        {},
-                        server = server,
-                        eventMissions = source ?: source(flow, view),
                     )
                 }
             }
         }
-        if (initialNav && hasTable && server in setOf("KR", "JP")) openSection()
-    }
-
-    private fun openSection() {
-        compose.onNodeWithTag("dashboard-nav:EventMissions").performClick()
         compose.waitForIdle()
     }
 
@@ -280,38 +270,32 @@ class EventMissionsUiTest {
     private fun top(t: String) = tag(t).fetchSemanticsNode().boundsInRoot.top
     private fun left(t: String) = tag(t).fetchSemanticsNode().boundsInRoot.left
 
-    @Test fun theTabLabelIsWalkthrough() {
-        show(full())
-        tag("dashboard-nav:EventMissions").assertTextContains("워크스루")
-    }
-
-    @Test fun theSectionIsListedForKrWithTheTable() {
-        show(full())
-        tag("dashboard-nav:EventMissions").assertExists()
-        tag("event-missions-section").assertExists()
-    }
-
-    @Test fun theSectionIsHiddenWithoutTheTable() {
-        show(full(), hasTable = false)
-        tag("dashboard-nav:EventMissions").assertDoesNotExist()
-    }
-
-    @Test fun theSectionIsHiddenForAServerOtherThanKrAndJp() {
-        show(full(), server = "NA")
-        tag("dashboard-nav:EventMissions").assertDoesNotExist()
-    }
-
-    @Test fun theSectionIsListedForJp() {
-        show(full("JP"), server = "JP")
-        tag("dashboard-nav:EventMissions").assertExists()
-    }
-
-    @Test fun theOverviewLineJumpsToTheSection() {
-        show(full(), initialNav = false)
-        tag("overview-event-mission:1").assertExists().assertTextContains("테스트 이벤트 · 미션 2 / 10 완료")
-        tag("event-missions-section").assertDoesNotExist()
-        tag("overview-event-mission:1").performClick()
+    @Test fun theDashboardHasNoWalkthroughTabOrOverviewLineEvenWithTheMissionTable() {
+        compose.setContent {
+            FGATheme {
+                CompositionLocalProvider(LocalNavigateBack provides {}) {
+                    AccountDashboardContent(
+                        fixture.data.copy(hasEventMissions = true),
+                        fixture.names,
+                        "Alias",
+                        {},
+                        {},
+                        server = "KR",
+                    )
+                }
+            }
+        }
         compose.waitForIdle()
+        tag("dashboard-nav:Overview").assertExists()
+        tag("dashboard-nav:EventMissions").assertDoesNotExist()
+        compose.onAllNodesWithText("워크스루", substring = true).assertCountEquals(0)
+        tag("overview-event-mission:1").assertDoesNotExist()
+        tag("event-missions-section").assertDoesNotExist()
+    }
+
+    @Test fun theWalkthroughScreenShowsTheSectionUnderItsTitle() {
+        show(full())
+        compose.onAllNodesWithText("이벤트 워크스루").assertCountEquals(1)
         tag("event-missions-section").assertExists()
     }
 
@@ -355,7 +339,7 @@ class EventMissionsUiTest {
     }
 
     @Test fun jpHasNoViewSelectorAndShowsTheCurrentStep() {
-        show(full("JP", walkthrough(status = null, chart = null)), server = "JP")
+        show(full("JP", walkthrough(status = null, chart = null)))
         tag("walkthrough-mode").assertExists()
         tag("walkthrough-view").assertDoesNotExist()
         tag("walkthrough-current:1").assertExists()

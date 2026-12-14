@@ -1,12 +1,12 @@
 # Event Walkthrough
 
-**Calculates, on the account dashboard, which quests to run and how many times for a running event, from start to end. It does not operate the game; it only shows lists.**
+**Calculates which quests to run and how many times for a running event, from start to end. It does not operate the game; it only shows lists.** Open it from **Tools → Event walkthrough**.
 
-The **Walkthrough** tab appears for log-collection accounts on KR and JP. The account must have event mission data collected for the tab to show.
+With log-collection accounts on KR or JP, chips at the top pick the account (the first one at first), and the walkthrough uses its progress. Without an account, or when log collection is unavailable, the server follows the app language (Korean picks KR, any other language JP) and the walkthrough is calculated without progress. The account dashboard no longer has a Walkthrough tab or an event line in its Overview.
 
 ## What it shows
 
-The dashboard **Overview** lists the event name and `missions done / total`; tapping it opens the **Walkthrough** tab. Two selectors sit at the top, and your choice is saved.
+Two selectors sit at the top, and your choice is saved.
 
 - **Mode**: `90++ first | Stepwise`
   - **90++ first**: goes through the open quests in efficiency order (recommended level 90++, 90+, 90, then by number, then larger bond, then smaller AP) and runs each until the mission it helps most is done. This is the default.
@@ -53,7 +53,7 @@ With no ongoing event, the selectors and the Recalculate button are hidden and t
 
 ## Automatic recalculation
 
-When a battle result reaches the account data (the last update time changes), the walkthrough recalculates while the dashboard is open. **Recalculate** downloads the event and war data again.
+When a battle result reaches the account data (the last update time changes), the walkthrough recalculates while its screen is open. **Recalculate** downloads the event and war data again.
 
 ## Requirements
 

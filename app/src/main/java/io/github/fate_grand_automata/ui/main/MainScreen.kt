@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.ui.main
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Activity
 import android.content.Context
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -14,21 +15,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.launch
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,14 +31,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -64,12 +64,9 @@ import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.scripts.prefs.wantsMediaProjectionToken
 import io.github.fate_grand_automata.shizuku.isShizukuReady
 import io.github.fate_grand_automata.ui.CappedWidth
-import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.OnResume
 import io.github.fate_grand_automata.ui.StartMediaProjection
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
-import io.github.fate_grand_automata.ui.icon
-import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
 import io.github.fate_grand_automata.widget.WidgetStartEffect
@@ -78,7 +75,13 @@ private const val WIDGET_START_WINDOW_MS = 3 * 60_000L
 
 @Composable
 @OptIn(ExperimentalPermissionsApi::class)
-fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDestinations) -> Unit) {
+fun MainScreen(
+    vm: MainScreenViewModel = viewModel(),
+    navigate: (MainScreenDestinations) -> Unit,
+    events: @Composable () -> Unit = {},
+    recentRuns: @Composable () -> Unit = {},
+    recentChanges: @Composable () -> Unit = {},
+) {
     var dirPicker: ActivityResultLauncher<Uri?>? by remember { mutableStateOf(null) }
     val permissionState = rememberPermissionState(permission = POST_NOTIFICATIONS)
 
@@ -216,15 +219,7 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
     val accessibilityServiceStarted by TapperService.serviceStarted
 
     MainScreenContent(
-        navigate = {
-            if (it is MainScreenDestinations.BattleConfigs) {
-                if (vm.ensureRootDir(context, pickDirectory)) {
-                    navigate(it)
-                }
-            } else {
-                navigate(it)
-            }
-        },
+        navigate = navigate,
         capture = capture.state,
         toggleCapture = capture.toggle,
         overlayServiceStarted = overlayServiceStarted,
@@ -237,6 +232,9 @@ fun MainScreen(vm: MainScreenViewModel = viewModel(), navigate: (MainScreenDesti
                 navigate(MainScreenDestinations.AccessibilitySettings)
             }
         },
+        events = events,
+        recentRuns = recentRuns,
+        recentChanges = recentChanges,
     )
 }
 
@@ -290,14 +288,15 @@ private fun toggleOverlayService(
 
 sealed class MainScreenDestinations {
     object Releases : MainScreenDestinations()
-    object BattleConfigs : MainScreenDestinations()
-    object Logs : MainScreenDestinations()
     data class AccountDashboard(val userId: String) : MainScreenDestinations()
-    object MoreOptions : MainScreenDestinations()
     object GainsTracker : MainScreenDestinations()
     object AccessibilitySettings : MainScreenDestinations()
     object OverlaySettings : MainScreenDestinations()
 }
+
+internal const val HOME_LIST_TAG = "home-list"
+internal const val HOME_BUTTONS_TAG = "home-buttons"
+internal const val HOME_TITLE_TAG = "home-title"
 
 @Composable
 internal fun MainScreenContent(
@@ -308,20 +307,28 @@ internal fun MainScreenContent(
     toggleAccessibilityService: () -> Unit,
     capture: CaptureMainState = CaptureMainState(),
     toggleCapture: () -> Unit = {},
+    events: @Composable () -> Unit = {},
+    recentRuns: @Composable () -> Unit = {},
+    recentChanges: @Composable () -> Unit = {},
 ) {
-    Column(Modifier.fillMaxSize()) {
-        CappedWidth(modifier = Modifier.weight(1f)) {
+    var buttonsHeight by remember { mutableIntStateOf(0) }
+    val bottomPadding = with(LocalDensity.current) { buttonsHeight.toDp() }
+
+    Box(Modifier.fillMaxSize()) {
+        CappedWidth {
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize(),
+                    .fillMaxSize()
+                    .testTag(HOME_LIST_TAG),
+                contentPadding = PaddingValues(bottom = bottomPadding),
             ) {
                 item {
-                    Heading(stringResource(R.string.app_name))
                     MainBuildStatusRow(
                         accessibilityServiceStarted,
                         overlayServiceStarted,
                         { navigate(MainScreenDestinations.Releases) },
                         toggleAccessibilityService,
+                        title = stringResource(R.string.app_name),
                     )
                 }
 
@@ -333,48 +340,24 @@ internal fun MainScreenContent(
                     }
                 }
 
-                item {
-                    Card(
-                        modifier = Modifier
-                            .padding(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    ) {
-                        Column {
-                            Preference(
-                                title = stringResource(R.string.p_battle_config),
-                                icon = icon(R.drawable.ic_formation),
-                                onClick = { navigate(MainScreenDestinations.BattleConfigs) },
-                            )
-
-                            HorizontalDivider()
-
-                            Preference(
-                                title = stringResource(R.string.p_logs),
-                                icon = icon(Icons.Default.History),
-                                onClick = { navigate(MainScreenDestinations.Logs) },
-                            )
-
-                            HorizontalDivider()
-
-                            Preference(
-                                title = stringResource(R.string.p_more_options),
-                                icon = icon(R.drawable.ic_dots_horizontal),
-                                onClick = { navigate(MainScreenDestinations.MoreOptions) },
-                            )
-                        }
-                    }
-                }
+                item { events() }
+                item { recentRuns() }
+                item { recentChanges() }
             }
         }
 
-        CaptureServiceButtons(capture, toggleCapture) {
-            OverlayServiceToggleButton(
-                serviceStarted = overlayServiceStarted,
-                toggleService = toggleOverlayService,
-            )
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .onSizeChanged { buttonsHeight = it.height }
+                .testTag(HOME_BUTTONS_TAG),
+        ) {
+            CaptureServiceButtons(capture, toggleCapture) {
+                OverlayServiceToggleButton(
+                    serviceStarted = overlayServiceStarted,
+                    toggleService = toggleOverlayService,
+                )
+            }
         }
     }
 }
@@ -426,9 +409,12 @@ internal fun MainBuildStatusRow(
     overlayServiceStarted: Boolean,
     openBuild: () -> Unit,
     toggleService: () -> Unit,
+    title: String? = null,
 ) {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Layout(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        modifier = Modifier.fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = if (title != null) 16.dp else 0.dp, bottom = 16.dp),
         content = {
             Box(Modifier.testTag("buildBadge")) {
                 AssistChip(
@@ -469,20 +455,45 @@ internal fun MainBuildStatusRow(
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
+            if (title != null) {
+                Text(
+                    if (landscape) title.uppercase() else title,
+                    Modifier.testTag(HOME_TITLE_TAG),
+                    style = if (landscape) {
+                        MaterialTheme.typography.titleSmall
+                    } else {
+                        MaterialTheme.typography.headlineMedium
+                    },
+                )
+            }
         },
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val badge = measurables[0].measure(loose)
         val status = measurables[1].measure(loose)
         val gap = 8.dp.roundToPx()
-        val fits = badge.width + gap + status.width <= constraints.maxWidth
-        val height = if (fits) maxOf(badge.height, status.height) else badge.height + gap + status.height
-        layout(constraints.maxWidth, height) {
-            badge.placeRelative(0, if (fits) (height - badge.height) / 2 else 0)
-            status.placeRelative(
-                constraints.maxWidth - status.width,
-                if (fits) (height - status.height) / 2 else badge.height + gap,
-            )
+        val heading = measurables.getOrNull(2)?.measure(loose)
+        val trailing = badge.width + gap + status.width
+        if (heading != null && heading.width + gap + trailing <= constraints.maxWidth) {
+            val height = maxOf(heading.height, badge.height, status.height)
+            layout(constraints.maxWidth, height) {
+                heading.placeRelative(0, (height - heading.height) / 2)
+                status.placeRelative(constraints.maxWidth - status.width, (height - status.height) / 2)
+                badge.placeRelative(constraints.maxWidth - trailing, (height - badge.height) / 2)
+            }
+        } else {
+            val top = heading?.let { it.height + gap } ?: 0
+            val fits = trailing <= constraints.maxWidth
+            val rows = if (fits) maxOf(badge.height, status.height) else badge.height + gap + status.height
+            val height = top + rows
+            layout(constraints.maxWidth, height) {
+                heading?.placeRelative(0, 0)
+                badge.placeRelative(0, top + if (fits) (rows - badge.height) / 2 else 0)
+                status.placeRelative(
+                    constraints.maxWidth - status.width,
+                    top + if (fits) (rows - status.height) / 2 else badge.height + gap,
+                )
+            }
         }
     }
 }

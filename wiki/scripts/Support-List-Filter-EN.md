@@ -6,7 +6,7 @@ There is one filter, and you switch it yourself. Starting or ending a script doe
 
 ## Turning it on
 
-The filter is always available and has no on/off switch of its own. You turn it on per play button menu with its **Support filter** checkbox (off by default). The menu and the button need log collection to be on. **More options → Additional features → Support list filter** holds only the profiles.
+The filter is always available and has no on/off switch of its own. You turn it on per play button menu with its **Support filter** checkbox (off by default). The menu and the button need log collection to be on. **Tools → Support list filter** holds only the profiles.
 
 - With log collection off, the battle menu shows no support filter and nothing is filtered. The support list reaches the game as received.
 - With log collection on, the button row at the bottom of the battle menu (the play button menu where you pick a battle config and start a battle) gets a **Support filter · On/Off** button. The same goes for that menu when it is opened from the support selection screen (the one that also shows the support image maker button): it is the same battle config list menu, and the button does not depend on the weekly mission button being shown. The menus of the other scripts (FP gacha, lottery, gift box and so on) show neither the button nor the panel and look as they did before the filter existed.
@@ -30,7 +30,7 @@ The game asks the server for the support list only when it does not hold one yet
 
 ## Profiles
 
-Under **Profiles** in **More options → Additional features → Support list filter** you can keep sets of conditions. Profiles are stored apart from battle configs and are not part of a battle config export (.fga).
+Under **Profiles** in **Tools → Support list filter** you can keep sets of conditions. Profiles are stored apart from battle configs and are not part of a battle config export (.fga).
 
 - **Add profile**: names a new, empty profile and opens it for editing.
 - Tapping a profile opens its editor: the same items as a battle config's preferred support screen, without the items only a script uses (NP images, friend names, friend requests). The grand items (grand servant, grand score +16, bond CE effect preference, both normal and bonus-up CE slots match) are applied by the filter, so a profile has them too. **Import conditions from a battle config** copies a battle config's conditions into the profile.

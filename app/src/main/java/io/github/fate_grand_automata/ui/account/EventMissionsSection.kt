@@ -73,12 +73,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-internal data class EventMissionLine(val eventId: Int, val name: String, val done: Int, val total: Int)
-
-internal fun eventMissionLines(state: EventMissionUiState, now: Long): List<EventMissionLine> =
-    state.overview?.events.orEmpty().filter { it.endedAt > now && it.plan != null }
-        .map { EventMissionLine(it.eventId, it.name, it.plan!!.doneCount, it.plan.totalCount) }
-
 internal fun eventDateTime(
     epochSeconds: Long,
     locale: Locale = Locale.getDefault(),
@@ -969,18 +963,5 @@ private fun Collapsible(tag: String, title: String, count: Int, content: @Compos
             color = MaterialTheme.colorScheme.primary,
         )
         if (open) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
-    }
-}
-
-@Composable
-internal fun OverviewEventMissions(lines: List<EventMissionLine>, open: () -> Unit) {
-    lines.forEach { line ->
-        Text(
-            stringResource(R.string.event_missions_overview_line, line.name, line.done, line.total),
-            Modifier.fillMaxWidth().heightIn(
-                min = 36.dp,
-            ).clickable(onClick = open).padding(vertical = 6.dp).testTag("overview-event-mission:${line.eventId}"),
-            style = MaterialTheme.typography.bodyMedium.tnum(),
-        )
     }
 }
