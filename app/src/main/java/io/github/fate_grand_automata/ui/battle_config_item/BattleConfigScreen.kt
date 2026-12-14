@@ -294,10 +294,12 @@ private fun BattleConfigContentBody(
                 }
             }
 
+            val faceText = faceCardCheckText(config)
+
             if (paneMode) {
                 PaneHeader(
                     config = config,
-                    subtitle = paneSubtitle,
+                    subtitle = listOfNotNull(paneSubtitle, faceText).joinToString(" · "),
                     onEditNameNotes = { nameNotesOpen = true },
                     actions = actionsMenu,
                 )
@@ -305,6 +307,12 @@ private fun BattleConfigContentBody(
                 Heading(
                     text = stringResource(R.string.battle_config_edit),
                     trailing = actionsMenu,
+                )
+                Text(
+                    faceText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
 
@@ -318,6 +326,7 @@ private fun BattleConfigContentBody(
                             Column {
                                 NameCard(config)
                                 CommandsCard(config, cardCountMode, showSecond, navigate)
+                                SettingsCard(config, navigate)
                                 SummaryCard(config, cardCountMode, showSecond, navigate)
                             }
                         }
@@ -345,6 +354,8 @@ private fun BattleConfigContentBody(
                         }
 
                         item { CommandsCard(config, cardCountMode, showSecond, navigate) }
+
+                        item { SettingsCard(config, navigate) }
 
                         item { SummaryCard(config, cardCountMode, showSecond, navigate) }
 
@@ -526,61 +537,6 @@ private fun SummaryCard(
         ),
     ) {
         Column(modifier = Modifier.editorCardTag()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .height(IntrinsicSize.Min),
-            ) {
-                config.materials.Materials(Modifier.weight(1f))
-
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                val spam by config.spam.remember()
-                val spamEnabled = remember(spam) {
-                    spam.any { servant ->
-                        servant.np.spam != SpamEnum.None ||
-                            servant.skills.any { it.spam != SpamEnum.None }
-                    }
-                }
-
-                ConfigSummaryCell(
-                    label = stringResource(R.string.p_spam_spam),
-                    onClick = { navigate(BattleConfigDestination.Spam) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    ConfigSummaryValue(
-                        stringResource(
-                            if (spamEnabled) {
-                                R.string.config_state_on
-                            } else {
-                                R.string.config_state_off
-                            },
-                        ),
-                    )
-                }
-
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                ServerSelection(config, Modifier.weight(1f))
-
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                PartySelection(config, Modifier.weight(1f))
-
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                RaidDelay(config = config, modifier = Modifier.weight(1f))
-
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                TurnLimitRetreat(
-                    config = config,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
             if (cardCountMode) {
                 ProfilePriorityPreference(config.execution, 0, navigate)
             } else {
@@ -598,8 +554,6 @@ private fun SummaryCard(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ProfilePriorityPreference(config.tertiaryExecution, 2, navigate)
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            FaceCardCheckLine(config)
         }
     }
 }
@@ -642,7 +596,7 @@ private fun profileInput(profile: ExecutionProfileCore): FaceCardCheckPolicy.Pro
 }
 
 @Composable
-private fun FaceCardCheckLine(config: BattleConfigCore) {
+internal fun faceCardCheckText(config: BattleConfigCore): String {
     val startMode by config.commandStartMode.remember()
     val secondEnabled by config.secondaryStartEnabled.remember()
     val shuffle by config.shuffleCards.remember()
@@ -657,12 +611,7 @@ private fun FaceCardCheckLine(config: BattleConfigCore) {
     val text = decision.reason?.takeIf { decision.enabled }?.let {
         stringResource(R.string.face_card_check_auto_on, faceCardReasonText(it))
     } ?: stringResource(R.string.face_card_check_auto_off)
-
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-    )
+    return text
 }
 
 @Composable

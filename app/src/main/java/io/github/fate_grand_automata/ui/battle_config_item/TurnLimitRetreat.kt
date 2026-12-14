@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -104,8 +106,10 @@ fun TurnLimitRetreat(modifier: Modifier = Modifier, config: BattleConfigCore) {
         }
     }
 
-    ConfigSummaryCell(
+    SettingsTile(
         label = stringResource(R.string.p_battle_config_turn_limit_retreat_label),
+        icon = Icons.Default.Replay,
+        isSet = enabled,
         onClick = { dialog.show() },
         modifier = modifier,
     ) {
