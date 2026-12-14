@@ -572,10 +572,13 @@ impl Engine {
         in_index: bool,
         current: bool,
     ) -> Result<Lookup, EngineError> {
+        if !in_index {
+            return Ok(Lookup::Known(None, false));
+        }
         if let Some(resident) = self.resident(id) {
             return Ok(Lookup::Known(Some(resident.state), false));
         }
-        if !in_index || self.accounts().is_none() {
+        if self.accounts().is_none() {
             return Ok(Lookup::Known(None, false));
         }
         let loaded = session.loaded.iter().find_map(|loaded| match loaded {
@@ -969,9 +972,9 @@ impl Engine {
                     Lookup::OnDisk => return Engine::asked(s),
                 }
             } else {
-                (e.resident(id).map(|r| r.state), false)
+                (e.resident(id).filter(|_| in_index).map(|r| r.state), false)
             };
-            let known = e.resident(id).and_then(|r| r.rows);
+            let known = e.resident(id).filter(|_| in_index).and_then(|r| r.rows);
             let indexing = if exact {
                 Indexing::Off
             } else {

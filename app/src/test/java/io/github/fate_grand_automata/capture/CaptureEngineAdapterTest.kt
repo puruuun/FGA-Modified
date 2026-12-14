@@ -441,6 +441,20 @@ class CaptureEngineAdapterTest {
         assertEquals(0, CaptureTracker.droppedCount.value)
     }
 
+    @Test fun anAccountTheIndexDidNotTakeIsMergedAgainAsOneTheIndexDoesNotHold() {
+        tracker()
+        val noSummary = r("merge.login").toString(Charsets.UTF_8)
+            .replace(Regex("\"summary\":\\{[^}]*\\}"), "\"summary\":null").toByteArray()
+        native.queue("merge", noSummary, r("merge.login"))
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        assertEquals(1, CaptureTracker.droppedCount(CaptureDropReason.HandlerFailure))
+        assertTrue(CaptureTracker.accounts.value.isEmpty())
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        assertEquals(listOf(false, false), native.calls.filter { it.method == "merge" }.map { it.args[3] })
+        assertEquals(1, CaptureTracker.droppedCount(CaptureDropReason.HandlerFailure))
+        assertEquals(listOf("70001"), CaptureTracker.accounts.value.map { it.id })
+    }
+
     @Test fun aStopInTheMiddleOfAResponseIsNotCountedAndReleasesTheHandle() {
         tracker()
         native.queue("merge", code(102))
@@ -547,5 +561,20 @@ class CaptureEngineAdapterTest {
         )
         assertEquals(2, native.calls.single { it.method == "stoppedAt" }.args[0])
         assertTrue(trackerWarnings.contains("outside log storage failed: stopped"))
+    }
+
+    @Test fun aUsedPeriodIdIsNotOfferedAgainWhenThePublishAfterAFailedEffectFails() {
+        tracker()
+        val usedAndStopped = r("stoppedAt.notOk").toString(Charsets.UTF_8)
+            .replace("\"periodIdUsed\":false", "\"periodIdUsed\":true").toByteArray()
+        native.queue("outside", r("outside.open"), r("outside.quiet"))
+        native.queue("effect", code(104))
+        native.queue("stoppedAt", usedAndStopped)
+        native.queue("outsidePublish", code(11))
+        CaptureTracker.onGameResponse(kr("item/use"), byteArrayOf(1), null)
+        CaptureTracker.onGameResponse(kr("item/use"), byteArrayOf(1), null)
+        val offered = native.calls.filter { it.method == "outside" }.map { it.args[3] }
+        assertEquals(2, offered.size)
+        assertTrue(offered[0] != offered[1], offered.toString())
     }
 }

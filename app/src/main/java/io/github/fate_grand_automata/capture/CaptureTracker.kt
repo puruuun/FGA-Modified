@@ -549,38 +549,41 @@ object CaptureTracker {
     private fun execute(engine: CaptureEngine, outcome: EngineOutcome, throwFailure: Boolean = false) {
         var used = outcome.periodIdUsed
         var failure: Throwable? = null
-        for ((k, effect) in outcome.effects.withIndex()) {
-            try {
-                when (effect) {
-                    is EngineEffect.Save -> if (!effect.unlessStateFile ||
-                        !stored.hasStateFile(effect.account)
-                    ) {
-                        stored.save(effect.account)
+        try {
+            for ((k, effect) in outcome.effects.withIndex()) {
+                try {
+                    when (effect) {
+                        is EngineEffect.Save -> if (!effect.unlessStateFile ||
+                            !stored.hasStateFile(effect.account)
+                        ) {
+                            stored.save(effect.account)
+                        }
+
+                        is EngineEffect.Write -> engine.effect(k, "effectWrite")
+
+                        is EngineEffect.Delete -> engine.effect(k, "effectDelete")
+
+                        is EngineEffect.HandOver -> OutsideLogRepository.add(entryOf(effect.entry))
+
+                        is EngineEffect.Publish -> _openOutsideEntries.value = effect.entries.map(::entryOf)
                     }
-
-                    is EngineEffect.Write -> engine.effect(k, "effectWrite")
-
-                    is EngineEffect.Delete -> engine.effect(k, "effectDelete")
-
-                    is EngineEffect.HandOver -> OutsideLogRepository.add(entryOf(effect.entry))
-
-                    is EngineEffect.Publish -> _openOutsideEntries.value = effect.entries.map(::entryOf)
+                } catch (stopped: CaptureEngineStopped) {
+                    throw stopped
+                } catch (broke: Exception) {
+                    failure = broke
+                    if (!throwFailure) warn("outside log storage failed: ${broke.javaClass.simpleName}")
+                    val (ok, periodUsed) = engine.stoppedAt(k)
+                    used = periodUsed
+                    if (!ok) {
+                        warn("outside log storage failed: stopped")
+                        execute(engine, engine.outsidePublish())
+                    }
+                    break
                 }
-            } catch (stopped: CaptureEngineStopped) {
-                throw stopped
-            } catch (broke: Exception) {
-                failure = broke
-                if (!throwFailure) warn("outside log storage failed: ${broke.javaClass.simpleName}")
-                val (ok, periodUsed) = engine.stoppedAt(k)
-                used = periodUsed
-                if (!ok) {
-                    warn("outside log storage failed: stopped")
-                    execute(engine, engine.outsidePublish())
-                }
-                break
             }
+        } finally {
+            if (used) periodCandidate = null
         }
-        if (used) periodCandidate = null
         outcome.failure?.let {
             val failed = RustCaptureFailure("the outside log could not record: $it")
             if (failure == null && throwFailure) failure = failed else warn("outside log storage failed: $it")

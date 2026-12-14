@@ -800,6 +800,7 @@ abstract class CheckRustKeepRules : DefaultTask() {
                 "byte[] runStart(boolean,java.lang.String,java.lang.String[],java.lang.String[],java.lang.String[])",
                 "byte[] runStopCollection(java.lang.String[],java.lang.String[],java.lang.String[])",
                 "byte[] runFinish(java.lang.String[],java.lang.String[],java.lang.String[],boolean,int)",
+                "byte[] runFinishPart(java.lang.String[],java.lang.String[],java.lang.String[],boolean,int,int)",
                 "byte[] runDiscard()",
                 "byte[] adoptFolder(java.lang.String,long)",
                 "byte[] load()",
