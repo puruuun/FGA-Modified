@@ -1261,6 +1261,8 @@
   - 두는 곳: 엔진의 상주 상태 옆(`engine.rs` `Resident.rows`, `Arc`). 바뀐 `merge`는 새 상태와 함께 `commit`하고, 그대로인 `merge`는 지금 상태에 붙입니다(`attach`, 상태가 같은 `Arc`일 때만).
   - 쓰는 때: 다음 `merge`가 같은 표 이름과 **같은 텍스트**(`Arc::ptr_eq`)일 때만 씁니다. `login/top`이 표를 바꾸면 텍스트가 달라 색인은 쓰이지 않고, 그 `merge`가 다시 나누며 새로 만듭니다.
   - 조건: 텍스트가 64 KiB 이상이고, 색인이 그 텍스트의 1/8 이하일 때만 둡니다(`INDEX_MIN_TEXT`, `INDEX_SHARE`). 행이 `[`로 시작해 쉼표로 이어진 정규 텍스트가 아니면 만들지 않습니다.
+  - 상주 상태의 색인은 그 계정의 지금 상태를 가리키는 것만 씁니다. 엔진이 넘기는 색인은 상주 계정의 것이고, 표마다 `StateIndex::get`이 같은 텍스트(`Arc::ptr_eq`)인지 확인합니다. 처음에는 엔진에도 "상주 상태가 `previous`와 같은 `Arc`일 때만" 거르는 줄이 있었습니다. 이 줄을 꺼도 결과가 바뀌는 경우가 없어 지웠습니다(planner 질문 3): 다른 상태의 색인이라도 텍스트가 다른 표는 `get`이 쓰지 않고, 텍스트가 같은 표는 같은 행입니다.
+  - 붙이기(`attach`)는 상주 상태가 그 `merge`의 상태와 같은 `Arc`일 때만 합니다. 그 사이 다른 `merge`가 새 상태를 `commit`했으면, 늦은 `attach`는 옛 텍스트의 색인을 새 상태에 걸지 않습니다.
 - **색인이 있을 때의 `merge`**: 행 목록을 시작 자리에서 바로 만들고(`canon::items`로 훑지 않음), 들어온 키의 꼬리표와 같은 꼬리표의 행에만 `row_key`를 부릅니다. 꼬리표가 같아도 실제 키 바이트를 견줘 확인하므로 해시 충돌은 결과를 바꾸지 않습니다. 반영 단계와 `join`, `fits_read`, 새 상태, 상한(C2.8), `TooLarge`는 바꾸지 않았습니다.
 - **결과가 같은 까닭**: 색인은 그 텍스트(바뀌지 않는 `Arc` 바이트)를 나눈 행과 그 행의 키에서만 만들어지므로, 색인에서 꺼낸 행은 `canon::items`의 행과 같고, 꼬리표가 다른 행은 들어온 키와 키가 같을 수 없습니다. 첫 자리 규칙(`!first.contains_key`, 앞 행이 갱신을 받음)은 행 차례대로 훑어 그대로입니다.
 - **실패가 같은 까닭**: 색인은 모든 행이 오류 없이 나뉘고 키가 만들어진 텍스트에만 생기므로, 그 행들을 건너뛰어도 숨는 `Malformed`가 없습니다. 들어온 행은 지금처럼 모두 나누고 키를 만듭니다.
@@ -1269,7 +1271,7 @@
   - 키 지도 `first`, 들어온 키 집합 `wanted`, 찾는 꼬리표 집합(`try_reserve`), 색인에서 만드는 행 목록(`try_reserve_exact`), 덧붙는 행을 위한 행 목록 늘리기(`try_reserve`): 실패하면 `OutOfMemory`로 그 응답을 거절합니다.
   - 색인 길의 `first`는 들어온 행 수만큼 예약합니다(지도에 들어가는 키는 모두 들어온 키). 바꾸기 전 길은 있던 행 수 + 들어온 행 수를 예약했습니다. 그래서 **할당기가 실패할 때 `OutOfMemory`가 나는 자리는 5라운드와 같지 않습니다.** planner가 이것을 받아들였습니다(같은 자리를 맞추려고 약 1 MB를 더 예약하지 않음). 성공한 결과는 다르지 않습니다.
   - 들어온 행의 목록, 키 복사본, 색인 없는 길의 행 목록 만들기는 5라운드와 같습니다.
-- **스위치**(planner 판정: 설계 0027 C2.7 2단계, 빠른 길은 정확한 길 옆에 있고 스위치 하나가 모든 빠른 길을 끔): `CaptureEngine.exact`가 이제 엔진 `merge`까지 닿습니다(`CaptureEngineNative.merge`와 JNI `merge`의 `exact` 인자, `Engine::merge_with`). 켜면 `merge`가 `Indexing::Off`로 돌아 색인을 만들지도, 쓰지도, 두지도 않고, 그 계정이 들고 있던 색인은 그 `merge`의 `commit` 또는 `attach`에서 버려집니다. 끄면(운영 기본) 위의 색인 길입니다. `merge::merge`와 `merge_capped`(테스트와 다른 부르는 곳)는 늘 `Indexing::Off`입니다. 바꾸기 전 함수(5라운드의 `merge_updated_rows`)는 테스트 안에 기준 구현(`updated_rows_before`)으로 남겨 견줍니다.
+- **스위치**(planner 판정: 설계 0027 C2.7 2단계, 빠른 길은 정확한 길 옆에 있고 스위치 하나가 모든 빠른 길을 끔): `CaptureEngine.exact`가 이제 엔진 `merge`까지 닿습니다(`CaptureEngineNative.merge`와 JNI `merge`의 `exact` 인자, `Engine::merge_with`). 켜면 `merge`가 `Indexing::Off`로 돌아 색인을 만들지도, 쓰지도, 두지도 않습니다. 그 `merge`의 계정이 들고 있던 색인은 `merge`의 맨 앞에서 버려집니다(`drop_rows`). 그래서 `TooLarge`, `Malformed`, 거절처럼 `commit`이나 `attach`에 닿지 않는 실패에서도 버려집니다. **다른 계정의 색인은 그 계정의 다음 `merge`까지 남습니다.** 스위치는 `merge` 호출마다 넘어가는 인자이고 엔진에 남는 상태가 아니기 때문입니다. 끄면(운영 기본) 위의 색인 길입니다. `merge::merge`와 `merge_capped`(테스트와 다른 부르는 곳)는 늘 `Indexing::Off`입니다. 바꾸기 전 함수(5라운드의 `merge_updated_rows`)는 테스트 안에 기준 구현(`updated_rows_before`)으로 남겨 견줍니다.
   - 프로브는 `exact`를 켜지 않으므로 프로브의 엔진 모드는 실행 3과 같은 길입니다(바뀐 것은 인자 하나). 그래서 스위치 뒤에 태블릿 실행을 더 하지 않았습니다.
 
 ### 7. PC와 태블릿 결과
@@ -1298,7 +1300,7 @@
 ### 8. 쓰기, 스레드, 메모리, 같음
 
 - **쓰기와 스레드**: 바뀌지 않았습니다. `merge`와 색인은 부르는 스레드에서 계산만 하고 파일을 건드리지 않습니다(C2.12). 파일 I/O는 그대로 `disk.run` 안뿐입니다.
-- **메모리**: 계정마다 색인된 표의 행마다 12 바이트(시작 자리 4 + 꼬리표 8)를 상주 상태와 함께 더 듭니다. 64 KiB 이상의 표에만 두고 표 텍스트의 1/8을 넘지 않습니다. 프로브에서는 `userSvt`(26,500행)만 해당해 약 318 KB(4,958,349 바이트 텍스트의 약 6.4%)입니다. 실제 계정의 색인 크기는 그 계정의 큰 표 행 수에 따르며 재지 않았습니다(실제 상태 크기 4.9~5.3 MB는 프로브와 같은 크기대, 5라운드 3). 바뀐 `merge` 동안은 예전 색인과 새 색인이 잠깐 함께 있습니다(예전 상태를 놓을 때까지).
+- **메모리**: 계정마다 색인된 표의 행마다 12 바이트(시작 자리 4 + 꼬리표 8)를 상주 상태와 함께 더 듭니다. 64 KiB 이상의 표에만 두고 표 텍스트의 1/8을 넘지 않습니다. 색인은 계정 상한과 합계 상한(C2.8)에 세지 않습니다. 표마다 1/8로 묶이므로 64 MiB 상한에서 계정마다 약 8 MiB가 최대입니다(설계 0027 C2.8에 같은 줄을 더함). 프로브에서는 `userSvt`(26,500행)만 해당해 약 318 KB(4,958,349 바이트 텍스트의 약 6.4%)입니다. 실제 계정의 색인 크기는 그 계정의 큰 표 행 수에 따르며 재지 않았습니다(실제 상태 크기 4.9~5.3 MB는 프로브와 같은 크기대, 5라운드 3). 바뀐 `merge` 동안은 예전 색인과 새 색인이 잠깐 함께 있습니다(예전 상태를 놓을 때까지).
 
   | 엔진 차례 | 네이티브 힙 시작 | 네이티브 힙 주회 뒤 | 자바 힙 시작 | 자바 힙 주회 뒤 |
   |---|---:|---:|---:|---:|
@@ -1314,7 +1316,8 @@
     - 16흐름에는 64 KiB 이상의 표가 없어 색인이 생기지 않습니다. 그래서 큰 `userSvt` 표(1,200행, 약 180 KB)로 전투, 덧붙음, 겹친 키, 지움, 같은 응답의 되풀이, 표를 바꾸는 로그인을 지나는 흐름 `largeServantTableThroughBattlesAndALogin`을 `SyntheticFlows.largeServantTable`로 더했습니다(`all`에 넣지 않아 기존 golden과 단계 파일은 그대로). Kotlin 대 엔진, 스위치 끔과 켬 모두 `differences=0 switchDifferences=0`(responses 22, switches 62).
     - 색인 대 정확(`everySyntheticFlowGivesTheSameFilesAndStateWithAndWithoutTheRowIndex`): 같은 엔진을 스위치 끔(색인)과 켬(정확)으로 17흐름 끝까지 돌려 견줌, `differences=0 switchDifferences=0`(responses 108, switches 349).
     - 녹화 흐름 테스트 둘은 샘플이 없어 건너뜀.
-  - 스위치 테스트: `the_exact_switch_builds_keeps_and_uses_no_row_index`(매 단계 색인 없음, 상태는 색인 없는 `merge` 사슬과 같음), `turning_the_exact_switch_on_drops_a_held_row_index_and_off_builds_it_again`(그대로인 `merge`의 `attach`와 바뀐 `merge`의 `commit`에서 버려지고, 끈 뒤 그 표를 합치는 `merge`에서 다시 생김), `a_merge_with_the_index_off_builds_none_and_matches_the_merge_with_it_on`(`merge.rs`), Kotlin `theExactSwitchReachesTheEngineMergeOnEveryCall`(`CaptureEngine.exact`가 `merge` 호출마다 그대로 넘어감).
+  - 베타 APK의 R8 보존 확인(`checkRustKeepRulesBeta`)이 기대하는 JNI 시그니처 목록(`app/build.gradle.kts`)을 새 `merge(long,String,boolean,boolean,boolean,long,boolean)`로 고쳤습니다. 첫 push의 Main CI가 이 확인에서 실패했습니다. `proguard-rust.pro`는 `native <methods>`를 모두 지켜 바꿀 것이 없었습니다. 로컬에서 CI와 같은 `:app:assembleBeta -PfgaDebugSigning=true`로 확인을 통과했고, `seeds.txt`에 새 시그니처가 있습니다.
+  - 스위치 테스트: `an_exact_merge_that_fails_still_drops_that_accounts_row_index_and_no_other`(스위치를 켠 `merge`가 `TooLarge`로 실패해도 그 계정의 색인은 버려지고 상태와 세대는 그대로, 다른 계정의 색인은 남음), `the_exact_switch_builds_keeps_and_uses_no_row_index`(매 단계 색인 없음, 상태는 색인 없는 `merge` 사슬과 같음), `turning_the_exact_switch_on_drops_a_held_row_index_and_off_builds_it_again`(그대로인 `merge`의 `attach`와 바뀐 `merge`의 `commit`에서 버려지고, 끈 뒤 그 표를 합치는 `merge`에서 다시 생김), `a_merge_with_the_index_off_builds_none_and_matches_the_merge_with_it_on`(`merge.rs`), Kotlin `theExactSwitchReachesTheEngineMergeOnEveryCall`(`CaptureEngine.exact`가 `merge` 호출마다 그대로 넘어감).
   - 보호 줄을 끄고 테스트가 실패하는지 확인했습니다(끈 뒤 되돌림):
     - `StateIndex::get`의 `Arc::ptr_eq`(같은 텍스트만): 이어 쓰기, 다른 텍스트, 엔진 테스트가 실패.
     - `StateIndex::get`의 표 이름 비교: `an_index_of_another_text_is_never_used`가 실패.
@@ -1326,6 +1329,8 @@
     - 엔진의 `if exact { Indexing::Off }`(늘 색인 길로): 두 스위치 엔진 테스트가 실패.
     - `reduce`의 `indexing &&`(끈 길에서도 색인을 만듦): `merge.rs`의 끈 길 테스트와 두 스위치 엔진 테스트가 실패.
     - `CaptureEngine.merge`가 `exact` 대신 `false`를 넘김: `theExactSwitchReachesTheEngineMergeOnEveryCall`이 실패.
+    - 스위치를 켠 `merge` 맨 앞의 `drop_rows`: `an_exact_merge_that_fails_still_drops_that_accounts_row_index_and_no_other`가 실패.
+    - `attach`의 `Arc::ptr_eq(&resident.state, state)`: `a_late_attach_does_not_hang_an_old_row_index_on_a_newer_state`가 실패. 이 테스트는 `attach` 직전의 시험 고리(`stop_in("attach")`)에서 새 상태를 `commit`해, 늦은 `attach`가 새 상태에 옛 색인을 걸지 않는지 봅니다.
     - JNI 내보내기의 `flag(exact)`는 이를 끄면 실패하는 테스트가 없습니다. 색인은 답과 파일을 바꾸지 않아 호스트 테스트에서 보이지 않기 때문입니다(검토로 확인).
 
 ### 9. 완료 기준 5와 멈춤 조건
