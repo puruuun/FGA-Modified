@@ -123,6 +123,15 @@ class DailySummaryTest {
         assertNotNull(store.readState("7001"))
     }
 
+    @Test fun aRowWithAnInvalidDateMakesTheFileUnreadableAndKept() {
+        accounts.mkdirs()
+        val text = """{"version":1,"rows":[{"date":"2026-13-40","savedAt":1,"resources":{},"fruits":{}}]}"""
+        val file = summaryFile("7001").apply { writeText(text) }
+        assertEquals(DailySummaryRead.Unreadable, DailySummaryStore.read(file))
+        assertFalse(DailySummaryStore.write(file, row("2026-12-14", 1)))
+        assertEquals(text, file.readText())
+    }
+
     @Test fun aVersionTwoFileIsNotReadAndNotOverwritten() {
         accounts.mkdirs()
         val text = """{"version":2,"rows":[{"date":"2026-12-13","savedAt":1,"resources":{},"fruits":{}}]}"""

@@ -132,11 +132,10 @@ internal object DailySummaryStore {
 
                 version > VERSION -> DailySummaryRead.Newer
 
-                else -> DailySummaryRead.Rows(
-                    json.decodeFromJsonElement(DailySummaryFile.serializer(), tree as JsonObject).rows
-                        .filter { GameDate.epochDay(it.date) != null }
-                        .sortedBy { GameDate.epochDay(it.date) },
-                )
+                else -> json.decodeFromJsonElement(DailySummaryFile.serializer(), tree as JsonObject).rows
+                    .takeIf { rows -> rows.all { GameDate.epochDay(it.date) != null } }
+                    ?.let { rows -> DailySummaryRead.Rows(rows.sortedBy { GameDate.epochDay(it.date) }) }
+                    ?: DailySummaryRead.Unreadable
             }
         } catch (_: SerializationException) {
             DailySummaryRead.Unreadable
