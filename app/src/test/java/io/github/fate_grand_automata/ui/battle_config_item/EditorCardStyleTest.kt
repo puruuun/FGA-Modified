@@ -118,4 +118,20 @@ class EditorCardStyleTest {
 
     @Test
     fun `editor section titles are primary medium in the dark theme`() = titlesArePrimary(dark = true)
+
+    private fun priorityLineHasNoBackground(dark: Boolean) {
+        render(dark)
+        val colors = checkNotNull(scheme)
+        val chip = composeRule.onAllNodesWithTag(CARD_PRIORITY_CHIP_TAG)
+        assertThat(chip.fetchSemanticsNodes().size).isGreaterThan(0)
+        val bitmap = chip[0].captureToImage().asAndroidBitmap()
+        assertThat(Integer.toHexString(bitmap.getPixel(3, bitmap.height / 2)))
+            .isEqualTo(Integer.toHexString(colors.surfaceContainer.toArgb()))
+    }
+
+    @Test
+    fun `the card priority letters have no background in the light theme`() = priorityLineHasNoBackground(dark = false)
+
+    @Test
+    fun `the card priority letters have no background in the dark theme`() = priorityLineHasNoBackground(dark = true)
 }
