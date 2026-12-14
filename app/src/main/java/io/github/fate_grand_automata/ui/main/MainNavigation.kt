@@ -231,7 +231,7 @@ internal fun BarItem(
     val lineHeight = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() }
     Box(
         modifier = modifier
-            .fillMaxHeight()
+            .heightIn(min = 72.dp)
             .clip(ItemShape)
             .selectable(selected = selected, onClick = onClick, role = Role.Tab)
             .testTag(mainTabTag(destination)),

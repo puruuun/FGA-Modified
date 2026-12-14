@@ -252,7 +252,8 @@ internal const val ACTION_DELETE_TAG = "action_delete"
 const val CONFIG_CHECKBOX_TAG_PREFIX = "configCheckbox:"
 
 private val ListPaneWidth = 320.dp
-private val RowShape = RoundedCornerShape(8.dp)
+private val RowShape = RoundedCornerShape(10.dp)
+private val FolderBoxShape = RoundedCornerShape(14.dp)
 
 @Composable
 internal fun BattleConfigListContent(
@@ -524,7 +525,7 @@ private fun ListPane(
                 .fillMaxWidth()
                 .testTag(CONFIG_GRID_TAG),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (configs.isEmpty()) {
                 item {
@@ -547,8 +548,12 @@ private fun ListPane(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("$FOLDER_BOX_TAG_PREFIX${entry.key}"),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                .padding(vertical = 2.dp)
+                                .testTag("$FOLDER_BOX_TAG_PREFIX${entry.key}")
+                                .clip(FolderBoxShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             FolderHeader(
                                 name = entry.displayName,
@@ -559,7 +564,15 @@ private fun ListPane(
                             )
                             if (expanded) {
                                 entry.items.mapNotNull { byId[it.id] }.forEach { core ->
-                                    ConfigRow(core, wide, selectionMode, selectedConfigs, selectedId, action)
+                                    ConfigRow(
+                                        core,
+                                        wide,
+                                        selectionMode,
+                                        selectedConfigs,
+                                        selectedId,
+                                        action,
+                                        inFolder = true,
+                                    )
                                 }
                             }
                         }
@@ -597,6 +610,7 @@ private fun ConfigRow(
     selectedConfigs: Set<String>,
     selectedId: String?,
     action: (BattleConfigListAction) -> Unit,
+    inFolder: Boolean = false,
 ) {
     val name by core.name.remember()
     val server = core.server.get().asGameServer()
@@ -624,9 +638,16 @@ private fun ConfigRow(
             .testTag("$CONFIG_ROW_TAG_PREFIX${core.id}")
             .heightIn(min = 48.dp)
             .clip(RowShape)
+            .background(
+                when {
+                    highlighted -> MaterialTheme.colorScheme.primaryContainer
+                    inFolder -> MaterialTheme.colorScheme.surfaceContainerLowest
+                    else -> MaterialTheme.colorScheme.surfaceContainer
+                },
+            )
             .then(
                 if (highlighted) {
-                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
+                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RowShape)
                 } else {
                     Modifier
                 },
@@ -655,7 +676,7 @@ private fun ConfigRow(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             color = if (highlighted) {
-                MaterialTheme.colorScheme.onSecondaryContainer
+                MaterialTheme.colorScheme.onPrimaryContainer
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
