@@ -12,7 +12,7 @@ When you have many battle configs, you can group them into collapsible folders. 
   - Copying a config selects the copy; deleting selects the next config in the list (the previous one if it was last). With no configs left, an empty state with the new-config button is shown.
   - The selection is kept when you switch tabs or rotate the screen.
 - **Narrow screens** (below 840 dp): only the list is shown. Tapping a config opens the editor full screen, unchanged from before (name and notes card included). New configs are created with the button at the bottom right.
-- **Export / Import**: **Export all** and **Import** at the top of the list are unchanged in both layouts. In selection mode the header shows **Export**, **Move to folder** and **Delete**.
+- **Export / Import**: the list has no import or export buttons; use [FGA Script Management](Script-Management-EN.md). In selection mode the header shows **Move to folder** and **Delete**.
 
 ## Top of the List: Server Chips and Sort
 

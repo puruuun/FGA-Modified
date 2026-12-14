@@ -56,6 +56,7 @@ import io.github.fate_grand_automata.ui.openLinkIntent
 import io.github.fate_grand_automata.ui.pref_support.PreferredSupportScreen
 import io.github.fate_grand_automata.ui.pref_support.PreferredSupportViewModel
 import io.github.fate_grand_automata.ui.pref_support.SupportViewModel
+import io.github.fate_grand_automata.ui.script_management.ScriptManagementScreen
 import io.github.fate_grand_automata.ui.skill_maker.SkillMakerActivity
 import io.github.fate_grand_automata.ui.spam.SpamScreen
 import io.github.fate_grand_automata.ui.spam.SpamScreenViewModel
@@ -266,7 +267,11 @@ private fun FgaNavDisplay(
                     navigateToGainsTracker = { backStack.add(Route.GainsTracker) },
                     navigateToFriendManager = { backStack.add(Route.FriendManager()) },
                     navigateToSupportListFilter = { backStack.add(Route.SupportListFilter) },
+                    navigateToScriptManagement = { backStack.add(Route.ScriptManagement) },
                 )
+            }
+            entry<Route.ScriptManagement> {
+                ScriptManagementScreen(vm = hiltViewModel(), settings = hiltViewModel())
             }
             entry<Route.MoreOptions>(metadata = tabTransitions) {
                 MoreOptionsScreen(

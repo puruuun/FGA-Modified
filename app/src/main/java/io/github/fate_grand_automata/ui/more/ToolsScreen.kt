@@ -46,6 +46,7 @@ fun ToolsScreen(
     navigateToGainsTracker: () -> Unit,
     navigateToFriendManager: () -> Unit,
     navigateToSupportListFilter: () -> Unit,
+    navigateToScriptManagement: () -> Unit,
 ) {
     ToolsContent(
         prefs = vm.prefsCore,
@@ -53,7 +54,7 @@ fun ToolsScreen(
         goToGainsTracker = navigateToGainsTracker,
         goToFriendManager = navigateToFriendManager,
         goToSupportListFilter = navigateToSupportListFilter,
-        additionalTools = { AdditionalTools(vm) },
+        additionalTools = { AdditionalTools(vm, navigateToScriptManagement) },
     )
 }
 

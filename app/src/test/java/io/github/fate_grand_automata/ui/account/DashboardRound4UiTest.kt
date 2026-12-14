@@ -215,7 +215,7 @@ class DashboardRound4UiTest {
             listOf(
                 R.string.tools_event_walkthrough,
                 R.string.portrait_import_title,
-                R.string.original_import_title,
+                R.string.script_management_title,
                 R.string.tools_chaldea_export,
                 R.string.capture_title,
                 R.string.friends_title,

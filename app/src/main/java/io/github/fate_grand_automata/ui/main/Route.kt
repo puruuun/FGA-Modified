@@ -48,6 +48,9 @@ sealed interface Route : NavKey {
     data object EventWalkthrough : Route
 
     @Serializable
+    data object ScriptManagement : Route
+
+    @Serializable
     data class EventProgress(val eventId: Int = 0, val userId: String? = null) : Route
 
     @Serializable

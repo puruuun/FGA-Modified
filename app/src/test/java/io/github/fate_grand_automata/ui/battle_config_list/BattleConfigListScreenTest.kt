@@ -19,6 +19,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -352,24 +353,18 @@ class BattleConfigListScreenTest {
     }
 
     @Test
-    fun `there is no heading and the actions sit in the list pane next to the chips`() {
+    fun `there is no heading and the chips head the list pane`() {
         render(listOf(makeConfig("a", "Alpha", server = GameServer.Kr)))
 
         composeRule.onNodeWithText(context.getString(R.string.p_battle_config)).assertDoesNotExist()
         val list = composeRule.onNodeWithTag(LIST_PANE_TAG).getBoundsInRoot()
         val chip = composeRule.onNodeWithTag("$CHIP_TAG_PREFIX$CHIP_ALL_KEY").getBoundsInRoot()
-        val export = composeRule.onNodeWithTag(ACTION_EXPORT_TAG).getBoundsInRoot()
-        val import = composeRule.onNodeWithTag(ACTION_IMPORT_TAG).getBoundsInRoot()
 
-        assertThat(export.top).isLessThan(chip.bottom)
-        assertThat(chip.right).isLessThan(export.left + 1.dp)
-        assertThat(import.right).isLessThan(list.right + 1.dp)
         assertThat(list.top).isLessThan(chip.top)
     }
 
     @Test
-    fun `export all and import are icon buttons with descriptions outside selection mode`() {
-        val actions = mutableListOf<BattleConfigListAction>()
+    fun `the list has no import or export icons outside selection mode`() {
         composeRule.setContent {
             FGATheme {
                 BattleConfigListContent(
@@ -378,24 +373,22 @@ class BattleConfigListScreenTest {
                     selectedConfigs = emptySet(),
                     expandedFolders = emptySet(),
                     folderRevision = 0,
-                    action = { actions += it },
+                    action = {},
                 )
             }
         }
 
-        composeRule.onNodeWithContentDescription(
-            context.getString(R.string.battle_config_list_export_all),
-        ).performClick()
-        composeRule.onNodeWithContentDescription(context.getString(R.string.battle_config_list_import)).performClick()
-
-        assertThat(actions.map { it::class }).isEqualTo(
-            listOf(BattleConfigListAction.Export::class, BattleConfigListAction.Import::class),
-        )
+        composeRule.onAllNodesWithContentDescription(context.getString(R.string.battle_config_list_export_all))
+            .assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription(context.getString(R.string.battle_config_item_export))
+            .assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription("Import").assertCountEquals(0)
+        composeRule.onAllNodesWithTag(ACTION_MOVE_TAG).assertCountEquals(0)
     }
 
     @Test
     @Config(qualifiers = "w400dp-h800dp")
-    fun `selection mode shows export move and delete in the first row on a phone`() {
+    fun `selection mode shows only move and delete in the first row on a phone`() {
         val actions = mutableListOf<BattleConfigListAction>()
         composeRule.setContent {
             FGATheme {
@@ -410,14 +403,15 @@ class BattleConfigListScreenTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription(context.getString(R.string.battle_config_item_export)).performClick()
         composeRule.onNodeWithContentDescription(context.getString(R.string.battle_config_folder_move)).performClick()
         composeRule.onNodeWithContentDescription(context.getString(R.string.battle_config_list_delete)).performClick()
-        composeRule.onAllNodesWithTag(ACTION_IMPORT_TAG).assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription(context.getString(R.string.battle_config_item_export))
+            .assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription(context.getString(R.string.battle_config_list_export_all))
+            .assertCountEquals(0)
 
         assertThat(actions.map { it::class }).isEqualTo(
             listOf(
-                BattleConfigListAction.Export::class,
                 BattleConfigListAction.MoveToFolder::class,
                 BattleConfigListAction.Delete::class,
             ),

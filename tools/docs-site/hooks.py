@@ -106,6 +106,7 @@ GETTING_STARTED = [
     "scripts/Installation",
     "scripts/Log-Collection-Setup",
     "scripts/Original-FGA-Import",
+    "scripts/Script-Management",
 ]
 
 # Sidebar categories inside the Guides tab. Any future scripts/* page not listed here

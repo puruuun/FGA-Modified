@@ -1,8 +1,6 @@
 package io.github.fate_grand_automata.ui.more
 
-import android.net.Uri
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,48 +29,27 @@ import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.rememberChaldeaAccountExport
 import io.github.fate_grand_automata.ui.settings.SettingsViewModel
-import io.github.fate_grand_automata.util.OpenDocTreePersistable
 
 @Composable
-fun AdditionalTools(vm: SettingsViewModel = viewModel()) {
+fun AdditionalTools(vm: SettingsViewModel = viewModel(), openScriptManagement: () -> Unit = {}) {
     val context = LocalContext.current
     val accounts by CaptureTracker.accounts.collectAsStateWithLifecycle()
     LaunchedEffect(context) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CaptureTracker.init(context) }
     }
     val export = rememberChaldeaAccountExport()
-    val originalImport by vm.originalImport.collectAsStateWithLifecycle()
     PortraitImportHost(vm.portraitController, vm.storageProvider, onDirectoryPicked = vm::pickedDirectory)
-    val importScripts = rememberLauncherForActivityResult(OpenDocTreePersistable()) {
-        vm.selectImportFolder(scripts = true, uri = it)
-    }
-    val importImages = rememberLauncherForActivityResult(OpenDocTreePersistable()) {
-        vm.selectImportFolder(scripts = false, uri = it)
-    }
-    if (originalImport.open) {
-        OriginalFgaImportDialog(
-            state = originalImport,
-            destinationName = vm.storageProvider.rootDirName,
-            onDismiss = vm::closeOriginalImport,
-            onSelection = vm::selectImportMode,
-            onPickScripts = { importScripts.launch(originalImport.scripts ?: Uri.EMPTY) },
-            onPickImages = { importImages.launch(originalImport.images ?: Uri.EMPTY) },
-            onOverwrite = vm::overwriteImportedImages,
-            onImport = vm::importOriginalData,
-        )
-    }
-
     val captureEnabled by vm.prefsCore.captureTrackerEnabled.asFlow().collectAsStateWithLifecycle(
         initialValue = vm.prefsCore.captureTrackerEnabled.get(),
     )
-    AdditionalToolsContent(accounts, vm::openPortraitImport, vm::openOriginalImport, export, captureEnabled)
+    AdditionalToolsContent(accounts, vm::openPortraitImport, openScriptManagement, export, captureEnabled)
 }
 
 @Composable
 internal fun AdditionalToolsContent(
     accounts: List<CaptureAccount>,
     importPortraits: () -> Unit,
-    importOriginalData: () -> Unit,
+    openScriptManagement: () -> Unit,
     exportAccount: (String) -> Unit,
     captureEnabled: Boolean = true,
 ) {
@@ -86,10 +63,10 @@ internal fun AdditionalToolsContent(
             onClick = importPortraits,
         )
         Preference(
-            title = stringResource(R.string.original_import_title),
-            summary = stringResource(R.string.original_import_summary),
+            title = stringResource(R.string.script_management_title),
+            summary = stringResource(R.string.script_management_summary),
             icon = icon(R.drawable.ic_folder_edit),
-            onClick = importOriginalData,
+            onClick = openScriptManagement,
         )
         if (canExport) {
             Preference(

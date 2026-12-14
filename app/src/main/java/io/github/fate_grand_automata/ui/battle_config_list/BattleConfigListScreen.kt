@@ -1,10 +1,7 @@
 package io.github.fate_grand_automata.ui.battle_config_list
 
 import android.content.res.Configuration
-import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -37,8 +34,6 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
@@ -71,7 +66,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -119,20 +113,6 @@ internal fun BattleConfigListScreen(
         enabled = selectionMode,
         onBack = { vm.endSelection() },
     )
-
-    val context = LocalContext.current
-
-    val battleConfigsExport = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree(),
-    ) { dirUri ->
-        vm.exportBattleConfigs(context, dirUri)
-    }
-
-    val battleConfigImport = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments(),
-    ) { uris ->
-        vm.importBattleConfigs(context, uris)
-    }
 
     val deleteConfirmDialog = FgaDialog()
     deleteConfirmDialog.build {
@@ -216,12 +196,6 @@ internal fun BattleConfigListScreen(
 
                     is BattleConfigListAction.SetSort -> vm.setSort(it.sort)
 
-                    BattleConfigListAction.Export -> battleConfigsExport.launch(Uri.EMPTY)
-
-                    BattleConfigListAction.Import -> battleConfigImport.launch(
-                        arrayOf("application/json", "application/octet-stream"),
-                    )
-
                     is BattleConfigListAction.ToggleSelected -> vm.toggleSelected(it.id)
 
                     is BattleConfigListAction.StartSelection -> vm.startSelection(it.id)
@@ -250,8 +224,6 @@ internal fun BattleConfigListScreen(
 }
 
 internal sealed class BattleConfigListAction {
-    object Export : BattleConfigListAction()
-    object Import : BattleConfigListAction()
     object Delete : BattleConfigListAction()
     object AddNew : BattleConfigListAction()
     object MoveToFolder : BattleConfigListAction()
@@ -275,8 +247,6 @@ internal const val EDITOR_PANE_TAG = "editor_pane"
 internal const val NEW_CONFIG_TAG = "new_config"
 internal const val SORT_BUTTON_TAG = "sort_button"
 internal const val UNFILED_HEADER_TAG = "unfiled_header"
-internal const val ACTION_EXPORT_TAG = "action_export"
-internal const val ACTION_IMPORT_TAG = "action_import"
 internal const val ACTION_MOVE_TAG = "action_move"
 internal const val ACTION_DELETE_TAG = "action_delete"
 const val CONFIG_CHECKBOX_TAG_PREFIX = "configCheckbox:"
@@ -434,36 +404,19 @@ private fun ActionIcon(
 
 @Composable
 private fun ActionRow(selectionMode: Boolean, action: (BattleConfigListAction) -> Unit) {
+    if (!selectionMode) return
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (selectionMode) {
-            ActionIcon(
-                Icons.Default.FileUpload,
-                stringResource(R.string.battle_config_item_export),
-                ACTION_EXPORT_TAG,
-            ) { action(BattleConfigListAction.Export) }
-            ActionIcon(
-                Icons.Default.Folder,
-                stringResource(R.string.battle_config_folder_move),
-                ACTION_MOVE_TAG,
-            ) { action(BattleConfigListAction.MoveToFolder) }
-            ActionIcon(
-                Icons.Default.Delete,
-                stringResource(R.string.battle_config_list_delete),
-                ACTION_DELETE_TAG,
-                tint = MaterialTheme.colorScheme.error,
-            ) { action(BattleConfigListAction.Delete) }
-        } else {
-            ActionIcon(
-                Icons.Default.FileUpload,
-                stringResource(R.string.battle_config_list_export_all),
-                ACTION_EXPORT_TAG,
-            ) { action(BattleConfigListAction.Export) }
-            ActionIcon(
-                Icons.Default.FileDownload,
-                stringResource(R.string.battle_config_list_import),
-                ACTION_IMPORT_TAG,
-            ) { action(BattleConfigListAction.Import) }
-        }
+        ActionIcon(
+            Icons.Default.Folder,
+            stringResource(R.string.battle_config_folder_move),
+            ACTION_MOVE_TAG,
+        ) { action(BattleConfigListAction.MoveToFolder) }
+        ActionIcon(
+            Icons.Default.Delete,
+            stringResource(R.string.battle_config_list_delete),
+            ACTION_DELETE_TAG,
+            tint = MaterialTheme.colorScheme.error,
+        ) { action(BattleConfigListAction.Delete) }
     }
 }
 
@@ -734,7 +687,7 @@ private fun ConfigRow(
 }
 
 @Composable
-private fun ServerBadge(server: GameServer) {
+internal fun ServerBadge(server: GameServer) {
     Text(
         stringResource(server.simpleStringRes),
         style = MaterialTheme.typography.labelSmall,
@@ -747,7 +700,7 @@ private fun ServerBadge(server: GameServer) {
 }
 
 @Composable
-private fun ServerChip(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+internal fun ServerChip(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Box(
         contentAlignment = Alignment.Center,
