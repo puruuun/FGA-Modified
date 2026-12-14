@@ -52,6 +52,7 @@
     <string name="battle_config_list_delete">"삭제"</string>
     <string name="battle_config_list_delete_confirm_message">"%d개의 설정들을 정말로 지우시겠습니까?"</string>
     <string name="battle_config_list_delete_confirm_title">"삭제 확인"</string>
+    <string name="battle_config_list_import">"불러오기"</string>
     <string name="battle_config_list_export_all">"모두 내보내기"</string>
     <string name="battle_config_list_export_failed">"%d개의 항목 내보내기 실패"</string>
     <string name="battle_config_list_import_failed">"%d개의 항목 불러오기 실패"</string>

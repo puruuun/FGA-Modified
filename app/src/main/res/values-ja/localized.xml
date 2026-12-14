@@ -22,6 +22,7 @@
     <string name="battle_config_list_delete">"削除"</string>
     <string name="battle_config_list_delete_confirm_message">"本当に %d 個の設定を削除しますか?"</string>
     <string name="battle_config_list_delete_confirm_title">"再確認"</string>
+    <string name="battle_config_list_import">"インポート"</string>
     <string name="battle_config_list_export_all">"すべてエクスポートする"</string>
     <string name="battle_config_list_export_failed">"%d 個の設定がエクスポートできませんでした"</string>
     <string name="battle_config_list_import_failed">"%d 個の設定がインポートできませんでした"</string>
