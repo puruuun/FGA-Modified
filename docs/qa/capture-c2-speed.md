@@ -872,3 +872,153 @@
 - 스위치 `CaptureEngine.exact`는 바뀌지 않았습니다. 새 빠른 길은 없습니다.
 - 같음(호스트 라이브러리, `FGA_CAPTURE_SAMPLES` 없음): `CaptureEngineEqualityTest` 합성 16흐름이 스위치 끔과 켬 모두 `differences=0 switchDifferences=0`(responses 97, switches 318). 녹화 흐름 테스트 둘은 샘플이 없어 건너뜀.
 - `CaptureEngineTimerTest`: 호출 이름과 단계, 읽은 길(`gainsBytes`, `outcomeBytes`, `finishFull`, `outcomeTree`), 쓰기 이음매(`outside-log.json`, `outside-period.json delete`), 운영에서 쓰기 이음매가 `null`임을 확인합니다.
+
+## C2-5s 라운드 4 (2026-12-14)
+
+설계 0027 C2.7의 네 번째 라운드입니다. 3라운드 planner 확인 실행(`50d562044`, `20261214-155536`)에서 같은 데우기 뒤에도 엔진이 느렸던 `finishRun`(약 0.05~0.1 ms)을 프로브 비용과 나누고, 그 시간이 어디에 드는지 찾아 줄이는 라운드입니다. 기준 커밋은 `rust` `50d562044`입니다.
+
+### 1. 기기 실행
+
+태블릿 HA29GCWH(TB322FC). 실행 전마다 `dumpsys power`의 `mWakefulness`와 `dumpsys window`의 `mCurrentFocus`를 확인했습니다(owner 규칙 2026-12-14). 온도는 실행 전 `dumpsys battery`와 차례 시작 때의 `batteryTempC`입니다.
+
+| 실행 | 폴더 (`build/device-qa/`) | 커밋 | 실행 전 화면 | 앞 창 | 온도(실행 전 / 차례) | 결과 |
+|---|---|---|---|---|---|---|
+| 1 | - | `7d7914182` | Asleep | `NotificationShade` | 26.3 / - | 돌지 않음: `run.py --build`의 Gradle `:app:packageDeviceTest`가 `java.lang.OutOfMemoryError: Java heap space`(`ApkFlinger.close`)로 멈춤. 기기에는 아무것도 설치하지 않았습니다 |
+| 2 | `20261214-175328` | `7d7914182` | Asleep | `NotificationShade` | 25.5 / 25.3~26.5 °C | 통과 3/3 |
+| 3 | `20261214-181231` | `7d7914182` | Asleep | `NotificationShade` | 26.7 / 26.5~27.1 °C | 통과 3/3 |
+| planner 확인 실행 | | | | | | |
+
+- 실행 2와 3의 APK는 `run.py`가 부르는 것과 같은 Gradle 명령(`-Pfga.native=true`, 같은 두 모델, `:app:assembleDeviceTest :app:assembleDeviceTestAndroidTest`)을 `--no-daemon`으로 새 Gradle JVM에서 빌드한 뒤, `run.py`를 `--build` 없이(`--native`는 그대로) 돌렸습니다. 실행 1의 Gradle 데몬은 같은 작업 트리의 단위 테스트를 여러 번 돌린 데몬이었습니다(`org.gradle.jvmargs=-Xmx1536m`). 데몬을 멈추지는 않았습니다.
+- 모든 차례에서 `interactive=false`였습니다. 보고 크기(공백 없는 JSON)는 `captureStateTiming` 하나가 199,134 B와 199,315 B로 256 KB 아래입니다(3라운드 planner 실행 196,974 B).
+
+### 2. 프로브 변경 (측정만, 속도 이득 아님)
+
+- **`scriptWarmBare`**(모드 전부): `scriptWarm`과 같은 순서, 같은 회차(데우기 1회 + 5회), 같은 CPU 데우기(`warmCpus`, 200 ms)를 하되 `CaptureEngine.timer`를 모든 모드에서 `null`로 둡니다(호출마다 `check(engine.timer == null)`). 단계(`outsideScriptStart`, `startRun`, `finishRun`)마다 전체 시간만 남깁니다(`...Ms`, `...MedianMs`, µs로 반올림). `combined.<모드>.scriptWarmBare`에 두 차례를 모은 값이 있습니다.
+  - 회차 기록(`IterationLog`)도 하지 않아 `ProbeTrace`가 꺼져 있습니다. 그래서 재는 구간 안에 남는 프로브 일은 세 모드에 같은 `disk.run` 감싸기와 `captureWriteTimer`의 시각 읽기뿐이고, 사건은 기록되지 않습니다(3라운드 2의 "세 모드에 같은 것").
+  - `scriptWarmBare`는 `scriptWarm` 뒤에 돕니다. 같은 모드 안에서 `scriptWarm`보다 늦게 재므로 두 값을 서로 빼지 않고, 같은 측정 안에서 모드끼리만 견줍니다.
+- 기존 필드는 뜻이 그대로입니다. 바꾼 것은 엔진 `finishRun`의 읽은 길 이름뿐입니다(아래 4: `gainsBytes` 대신 `finishBytes`).
+- PC `CaptureC2ScriptSpeedTest`: 회차를 한 벌 더 돌려 타이머 없는 전체(`bare median`)를 찍고, `fast` 차례의 마지막 `runFinishPart` 답으로 읽기를 나눠 잽니다(`C2-5s-4 PC SPLIT`, 500번씩 40묶음의 호출당 중앙값).
+
+### 3. PC에서 본 것 (`kotlin, exact, fast, fast, exact, kotlin`, ms)
+
+`finishRun`, 20회 데운 뒤 30회 중앙값. "전"은 `50d562044` + 위 측정, "뒤"는 `7d7914182`입니다. 다른 작업 트리의 Gradle 빌드가 같은 PC에서 함께 돈 때가 있어 흔들림이 큽니다.
+
+| 항목 | 모드 | 때 | Kotlin #1 | exact #2 | fast #3 | fast #4 | exact #5 | Kotlin #6 |
+|---|---|---|---|---|---|---|---|---|
+| 전체(타이머 있음) | JIT | 전 | 0.211 | 0.292 | 0.131 | 0.087 | 0.310 | 0.104 |
+| | | 뒤 | 0.165 | 0.213 | **0.066** | **0.063** | 0.170 | 0.095 |
+| 전체(타이머 없음, bare) | JIT | 전 | 0.162 | 0.185 | 0.102 | 0.089 | 0.265 | 0.128 |
+| | | 뒤 | 0.152 | 0.156 | **0.059** | **0.060** | 0.156 | 0.106 |
+| ㄴ `runFinishPart` 풀기 | JIT | 전 | - | - | 0.065 | 0.015 | - | - |
+| | | 뒤 | - | - | 0.013 | 0.010 | - | - |
+| ㄴ `runFinishPart` JNI | JIT | 전 / 뒤 | - | - | 0.044 / 0.040 | 0.043 / 0.041 | - | - |
+| 전체(타이머 있음) | `-Xint` | 전 | 1.616 | 8.602 | 0.368 | 0.366 | 8.717 | 2.032 |
+| | | 뒤 | 1.651 | 8.686 | **0.235** | **0.240** | 8.833 | 1.580 |
+| 전체(타이머 없음, bare) | `-Xint` | 전 | 1.592 | 8.550 | 0.330 | 0.328 | 9.112 | 2.309 |
+| | | 뒤 | 1.607 | 8.469 | **0.203** | **0.209** | 8.930 | 1.618 |
+| ㄴ `runFinishPart` 풀기 | `-Xint` | 전 / 뒤 | - | - | 0.271 / 0.142 | 0.269 / 0.143 | - | - |
+| ㄴ `runFinishPart` JNI | `-Xint` | 전 / 뒤 | - | - | 0.046 / 0.044 | 0.046 / 0.045 | - | - |
+| ㄴ `outsideScriptEnd` JNI + 풀기 | `-Xint` | 뒤 | - | 0.034 | 0.0025 | 0.0025 | 0.034 | - |
+
+`fastFinish`의 읽기 나누기(같은 4,785 B 답, 호출당 ms, `fast #3 / #4`):
+
+| 읽기 | JIT 전 | JIT 뒤 | `-Xint` 전 | `-Xint` 뒤 |
+|---|---|---|---|---|
+| `ReplySpans.of` | 0.0043 / 0.0024 | (쓰지 않음) | 0.070 / 0.072 | (쓰지 않음) |
+| 다섯 값 `parseToJsonElement` | 0.0005 / 0.0003 | (쓰지 않음) | 0.028 / 0.029 | (쓰지 않음) |
+| `GainsBytes` | 0.0039 / 0.0026 | (`FinishBytes` 안) | 0.134 / 0.136 | (`FinishBytes` 안) |
+| `FinishBytes`(답 전체) | - | 0.0028 / 0.0029 | - | 0.131 / 0.136 |
+| 엔진 풀기 전체(`runFinish`, 가짜 네이티브) | 0.0058 / 0.0100 | 0.0030 / 0.0032 | 0.259 / 0.255 | 0.140 / 0.142 |
+
+- `-Xint`에서 훑기(`ReplySpans`)와 다섯 값 읽기가 풀기의 약 38%(0.10 / 0.26 ms)였고, 나머지는 `GainsBytes`(0.13 ms)였습니다. 이 둘을 없애 `-Xint` 풀기가 0.27 → 0.14 ms, `finishRun` 전체가 0.37 → 0.24 ms가 되었습니다.
+- `-Xint` "뒤" 실행에는 `CanonicalBytes.long()`의 자리마다 나눗셈을 없앤 바꿈이 함께 들어 있었습니다. `GainsBytes`가 0.134~0.136 → 0.135~0.154 ms로 줄지 않아 그 바꿈은 넣지 않았습니다. 그래서 위 `-Xint` 뒤 숫자는 넣은 코드의 값과 같다고 보지만, 그 바꿈 없이 다시 재지는 않았습니다(가정).
+- JNI(`runFinishPart`)는 PC에서 0.04~0.046 ms로 라운드 전후 같고, `outsideScriptEnd`는 0.003 ms 아래입니다. 엔진 `finishRun` 전체가 JIT와 `-Xint` 모두 Kotlin 핵심보다 빨라, Rust를 바꿀 비용은 보이지 않았습니다. Rust는 바꾸지 않았습니다.
+
+### 4. 고친 것
+
+- **`FinishBytes`**(`CaptureEngineBytes.kt`): 엔진이 쓰는 `runFinishPart` 답 전체를 바이트에서 바로 읽습니다. 모양은 `{"schema":1,"failure":` 문자열이나 `null` `,"accountId":` 문자열이나 `null` `,"hadRun":` 참거짓 `,"finished":`(또는 `"gains":`, 부르는 쪽이 고른 한 벌) `null`이나 `RunGains` `,"unreadable":` 정수 `}`이고 뒤에 아무것도 없어야 합니다. `RunGains`는 `GainsBytes`와 같은 읽기(`GainsReader`로 옮긴 같은 코드)입니다.
+  - 문자열은 `CanonicalBytes.text()`라 역슬래시, 제어 문자, ASCII 밖 바이트가 있으면 받지 않습니다. 정수는 같은 `long()`이고, `unreadable`은 정확한 길과 같이 `Long`을 `toInt()`합니다.
+  - 공백, 키 순서, 모르는 키, 겹친 키, 다른 벌의 키, `needsDisk` 답, 따옴표 친 수, 앞의 0, 넘치는 수, 소수 등 조금이라도 다르면 `null`을 돌려주고, 같은 바이트를 3라운드까지의 읽기(`ReplySpans` + 다섯 값 + `GainsBytes`, 그다음 트리)가 읽습니다. `needsDisk` 답은 그 길이 지금처럼 `load` 뒤 다시 부르게 합니다.
+- 읽은 길 이름: 바이트 읽기가 받으면 `finishBytes`입니다(3라운드의 `gainsBytes`는 이제 `FinishBytes`가 넘긴 답에서만 나옵니다).
+- 스위치 `CaptureEngine.exact = true`이면 `runFinish`가 예전 JNI `runFinish`(네 벌)를 부르고 트리로 읽으므로 `FinishBytes`도 꺼집니다(`finishFull`).
+- Kotlin 핵심, 엔진의 다른 호출, Rust는 바꾸지 않았습니다.
+
+### 5. 태블릿 결과 (실행 2 / 실행 3, 차례 순서 `kotlin, rust, engine, engine, rust, kotlin`, 중앙값 ms)
+
+**같은 CPU 데우기 뒤(`scriptWarm`, 엔진 타이머 있음).** 괄호는 3라운드 planner 실행(`50d562044`)입니다.
+
+| 호출 | kotlin #1 | rust #2 | engine #3 | engine #4 | rust #5 | kotlin #6 |
+|---|---|---|---|---|---|---|
+| `outsideScriptStart` | 4.12 / 4.64 (4.55) | 3.78 / 4.25 (4.43) | 3.58 / 4.30 (3.50) | 3.90 / 3.29 (4.17) | 3.71 / 3.55 (3.25) | 3.35 / 3.81 (3.32) |
+| `startRun` | 0.14 / 0.14 (0.14) | 0.15 / 0.15 (0.15) | 0.12 / 0.12 (0.13) | 0.12 / 0.12 (0.12) | 0.15 / 0.15 (0.16) | 0.12 / 0.12 (0.14) |
+| `finishRun` | 0.23 / 0.23 (0.20) | 0.16 / 0.17 (0.18) | **0.20 / 0.21** (0.28) | **0.16 / 0.17** (0.23) | 0.16 / 0.16 (0.16) | 0.16 / 0.15 (0.13) |
+| `saveOnDiskThreadWarm` | 8.56 / 9.39 (8.97) | 8.80 / 9.26 (9.33) | 3.30 / 3.28 (3.33) | 2.44 / 3.41 (3.25) | 8.47 / 8.46 (9.15) | 9.53 / 8.31 (8.44) |
+
+엔진 `finishRun`의 회차별 값(데운 측정, 엔진 차례 회차 20개, ms): `runFinishPart` 풀기 0.078~0.134(3라운드 planner 실행 0.134~0.219), JNI 0.053~0.072(0.059~0.077), Kotlin 쪽 나머지 0.010~0.027. 읽은 길은 20회 모두 `finishBytes`입니다. 재는 스레드는 cpu6~7(4320 MHz)이었고, 한 회차만 cpu5(3532.8 MHz)에서 시작했습니다.
+
+**엔진 타이머 없이(`scriptWarmBare`).** 세 모드가 재는 구간 안에서 같은 코드를 돕니다.
+
+| 호출 | kotlin #1 | rust #2 | engine #3 | engine #4 | rust #5 | kotlin #6 |
+|---|---|---|---|---|---|---|
+| `outsideScriptStart` | 4.86 / 4.94 | 4.01 / 4.49 | 4.67 / 3.92 | 4.50 / 4.44 | 3.62 / 4.71 | 4.02 / 3.59 |
+| `startRun` | 0.165 / 0.173 | 0.164 / 0.160 | 0.181 / 0.229 | 0.180 / 0.179 | 0.248 / 0.171 | 0.198 / 0.137 |
+| `finishRun` | 0.242 / 0.246 | 0.226 / 0.230 | **0.145 / 0.173** | **0.167 / 0.176** | 0.187 / 0.252 | 0.240 / 0.224 |
+
+- 회차 범위(ms, 실행 2와 3): `finishRun` 엔진 0.133~0.394(20회 중 0.25를 넘은 것 2회), Kotlin 핵심(`kotlin`, `rust`) 0.149~0.357. `startRun` 엔진 0.110~0.323, Kotlin 핵심 0.107~0.277. `outsideScriptStart` 엔진 3.48~4.87, Kotlin 핵심 3.11~6.25.
+- 모든 모드에서 `scriptWarmBare`의 `finishRun`과 `startRun`이 같은 모드의 `scriptWarm`보다 대체로 깁니다(Kotlin 핵심 `finishRun` 0.15~0.23 → 0.19~0.25). `scriptWarmBare`가 같은 모드에서 나중에 돌기 때문으로 보지만 원인은 재지 않았습니다(가정). 그래서 두 측정의 차이를 프로브 비용으로 읽지 않습니다.
+
+**데우지 않은 측정(기존 `script`).** 3라운드의 낮은 주파수 갈래가 그대로입니다(엔진 차례의 `finishRun`은 20회 모두 재는 스레드가 cpu0~5 묶음, 1363~3321 MHz).
+
+| 호출 | kotlin #1 | rust #2 | engine #3 | engine #4 | rust #5 | kotlin #6 |
+|---|---|---|---|---|---|---|
+| `outsideScriptStart` | 6.55 / 6.56 | 6.20 / 6.60 | 10.50 / 10.41 | 10.88 / 7.69 | 6.16 / 6.48 | 5.80 / 6.56 |
+| `startRun` | 0.30 / 0.28 | 0.28 / 0.32 | 0.77 / 0.78 | 0.57 / 0.27 | 0.26 / 0.32 | 0.26 / 0.29 |
+| `finishRun` | 0.25 / 0.25 | 0.13 / 0.13 | 0.59 / 0.61 | 0.41 / 0.33 | 0.12 / 0.11 | 0.12 / 0.11 |
+
+- 엔진 `finishRun`의 `runFinishPart` 풀기는 데우지 않은 측정에서 0.167~0.423 ms(3라운드 planner 실행 0.277~0.520)입니다.
+
+### 6. 바뀐 것
+
+- 엔진 `finishRun`(같은 데우기 뒤, 타이머 있음): 0.28 / 0.23 → 0.20~0.21 / 0.16~0.17 ms(약 25~29% 줄어듦). 풀기는 회차 범위로 0.134~0.219 → 0.078~0.134 ms입니다.
+- 타이머 없이 재면 엔진 `finishRun` 0.145~0.176 ms, Kotlin 핵심 0.224~0.252 ms로 엔진이 빠릅니다. 타이머가 있으면 엔진 0.16~0.21, Kotlin 핵심 0.15~0.23으로 흔들림 안에서 겹칩니다. 3라운드에서 엔진이 느리게 보인 0.05~0.1 ms 중 일부는 엔진만 내는 프로브 비용이었고, 나머지는 이번 라운드의 풀기 바꿈이 없앴습니다. 둘의 몫은 나누지 않았습니다(위 5의 순서 효과 때문에 `scriptWarm`과 `scriptWarmBare`를 빼서 나눌 수 없음).
+- `outsideScriptStart`, `startRun`, 저장은 바꾸지 않았고 3라운드와 같은 범위입니다.
+
+### 7. 쓰기와 스레드 (바꾸기 전과 뒤가 같음)
+
+- 이번 라운드는 답 읽기만 바꿨습니다. 읽기는 부르는 스레드에서 돌고(바이트 배열 하나를 한 번 훑음), 파일 일과 그 스레드(`disk.run`의 `load`, 현재 계정 파일, `outside-log.json`, `outside-period.json`, 예약 저장)는 3라운드 7의 표와 같습니다. 옮기거나 더한 쓰기는 없습니다(C2.12).
+
+### 8. 스위치, 같음
+
+- 스위치: `CaptureEngine.exact = true`이면 `FinishBytes`를 포함해 1~4라운드의 빠른 길이 모두 꺼집니다(`CaptureEngineFinishBytesTest.theExactSwitchReadsTheFullReplyAndNeverThePartBytes`: 빠른 길은 `runFinishPart`와 `finishBytes`, 정확한 길은 `runFinish`와 `finishFull`).
+- `CaptureEngineFinishBytesTest`(새로 더함). 바이트 읽기가 받으면 그 값이 트리 읽기(정확한 길과 같은 `text`/`bool`/`long().toInt()`/`RunGains` 풀기)와 같고, 받지 않으면 `null`입니다. 엔진을 거친 비교는 가짜 네이티브로 같은 답을 `exact` 켬과 끔에 줍니다.
+  - 엔진이 쓰는 모든 모양: 두 벌 각각 실패(`tooLarge`, `outOfMemory`, `malformed`, 주회 있음과 없음), 주회 없음, `times_ran` 있음과 없음(`null` 벌), 빈 `RunGains`, `unreadable` 0, 1, 2, 7, `Int.MAX_VALUE`, `Int.MAX_VALUE + 1`, `Long.MAX_VALUE`, DEL과 `/`가 든 계정. 모두 바이트 읽기가 받고 트리와 같으며, 두 엔진 길이 같습니다.
+  - 어댑터 답 묶음(`adapter-replies.json`): `runFinishPart.finished`와 `runFinishPart.gains` 둘만 받고 트리와 같습니다.
+  - 이스케이프(`\"`, `\\`, `\u0001`, `\n`)와 ASCII 밖 문자(한글, 서로게이트 짝, `é`)가 든 계정과 실패 문자열: 바이트 읽기가 넘기고, 두 엔진 길이 같습니다.
+  - 엔진 모양이 아닌 답 23가지(위 4의 목록): 바이트 읽기가 넘기고, 두 엔진 길이 같습니다. 벌마다 자기 키만 받습니다.
+  - 무작위 답 3,000개(무작위 `RunGains`, `Long`/`Int` 끝값, 따옴표·역슬래시·제어 문자·한글·이모지가 든 문자열): 바이트 읽기가 받은 것은 트리와 같고, 모든 답에서 두 엔진 길이 같습니다.
+  - 한 바이트 바꿈 20,000개(바꾸기, 끼우기, 지우기): 바이트 읽기가 받은 것은 모두 트리와 같습니다.
+  - 진짜 Rust 작성기(호스트 `fga_ffi.dll`, `FGA_C2_ENGINE_LIB`): 트래커로 주회 120번(무작위 드롭, QP, 인연, 퀘스트, `finishRun()`과 `finishRun(entry)`, 시작 없는 마무리)을 돌려 엔진이 쓴 `runFinishPart` 답을 모두 바이트 읽기가 받고 트리와 같음을 봅니다. 2라운드에 `GainsBytes`용 무작위 작성기 장치는 없었습니다(2라운드는 golden과 Kotlin 인코딩으로 봄). 그래서 이 테스트를 새로 넣었습니다.
+- 같음(호스트 라이브러리, `FGA_CAPTURE_SAMPLES` 없음): `CaptureEngineEqualityTest` 합성 16흐름이 스위치 끔과 켬 모두 `differences=0 switchDifferences=0`(steps 283, responses 97, switches 318). 녹화 흐름 테스트 둘은 샘플이 없어 건너뜀.
+- `CaptureEngineTimerTest`: 빠른 길의 읽은 길이 `finishBytes`가 되었습니다.
+- 보호 줄을 끄고 테스트가 실패하는지 확인했습니다(끈 뒤 되돌림):
+  - `fastFinish`의 `FinishBytes` 줄을 지우면 `CaptureEngineTimerTest.aSetTimerSeesWhichReaderTookTheReply`와 `theExactSwitchReadsTheFullReplyAndNeverThePartBytes`가 실패.
+  - `FinishBytes.read`의 `done()`을 지우면 `aReplyOffTheEngineLayoutIsLeftToTheTreeAndReadsTheSame`과 `singleByteChangesToARunFinishReplyReadTheSameOnTheBytesAndTheTree`가 실패.
+  - 끝의 `take(CLOSE)`를 지우면 위 둘과 모양, 어댑터, 무작위, 스위치 테스트까지 6개가 실패.
+  - 벌 키를 늘 `"gains"`로 두면 `eachPartReaderTakesOnlyItsOwnKey`와 모양, 어댑터, 무작위, 스위치 테스트 5개가 실패.
+
+### 9. 완료 기준 5와 멈춤 조건
+
+완료 기준 5(같은 CPU 데우기 뒤의 태블릿 중앙값, 실행 2와 3):
+
+- 응답 처리(1): 이번 라운드는 바꾸지 않았습니다.
+- 저장(2): 엔진이 빠릅니다(`saveOnDiskThreadWarm` 엔진 2.44~3.41, Kotlin 핵심 8.31~9.53 ms).
+- `outsideScriptStart`(3): 느리지 않습니다. 데운 측정 엔진 3.29~4.30, Kotlin 핵심 3.35~4.64 ms이고, 타이머 없이도 엔진 3.92~4.67, Kotlin 핵심 3.59~4.94 ms로 흔들림 안에서 겹칩니다.
+- `startRun`(3): 데운 측정에서 엔진이 빠릅니다(0.118~0.120 대 0.122~0.153 ms). 타이머 없이는 엔진 0.179~0.229, Kotlin 핵심 0.137~0.248 ms로 흔들림 안입니다.
+- `finishRun`(3): 타이머 없이 엔진이 빠릅니다(0.145~0.176 대 0.224~0.252 ms). 타이머가 있으면 흔들림 안에서 겹칩니다(0.16~0.21 대 0.15~0.23 ms).
+- 데우지 않은 측정에서는 엔진의 `outsideScriptStart`, `startRun`, `finishRun`이 여전히 느립니다. 3라운드 5의 1(엔진 차례의 낮은 CPU 주파수)과 같은 갈래이고, 이번 라운드는 그것을 바꾸지 않았습니다. 운영에서 이 상태를 만나는지는 재지 않았습니다(3라운드의 가정 그대로).
+
+멈춤 조건(C2.7):
+
+- **"그 라운드의 이득이 모두 5% 미만"은 아직 아닙니다.** 이번 라운드 `finishRun`이 같은 데우기 뒤 약 25~29%(planner 실행 0.28 / 0.23 → 0.20~0.21 / 0.16~0.17 ms) 줄었습니다. `outsideScriptStart`, `startRun`, 저장은 이번 라운드에 바꾸지 않아 이득이 0%이고, 3라운드 planner 실행과의 차이는 흔들림 안입니다.
+- 엔진 `finishRun`에 남은 시간(데운 측정): `runFinishPart` JNI 0.053~0.072 ms(Rust의 주회 마무리, 답 쓰기와 크기 세기 두 번, 인덱스 배열 셋 넘기기)와 4.8 KB 답을 한 번 읽어 `RunGains`(드롭 60행)를 만드는 0.078~0.134 ms입니다. 읽기는 이제 "모든 바이트를 한 번 읽기"이고, JNI는 PC에서 0.04 ms입니다. 둘 중 무엇을 더 줄일 수 있는지는 재지 않았습니다.
+- 그래서 멈춤 여부는 다음 라운드에서 `finishRun`의 이득이 5% 미만인지로 판단하는 것이 C2.7의 규칙에 맞습니다. 엔진은 이미 모든 호출에서 완료 기준 5(Kotlin보다 느리지 않음)를 만족합니다(타이머 없는 비교 기준).
