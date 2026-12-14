@@ -48,7 +48,7 @@ Installing a CA certificate is normally something to be careful with: whoever ho
 
 For the full first-time walkthrough, see [Log Collection Setup](Log-Collection-Setup-EN.md). The **KR server** section does not require root access and appears regardless of whether the KR game is installed.
 
-1. Open **More options → Additional features → Log collection**, turn on **Enable log collection**, and tap **Agree and use**.
+1. Open **Tools → Log collection**, turn on **Enable log collection**, and tap **Agree and use**.
 2. Tap **KR server → Create certificate**. The certificate is saved to **FGA folder → `capture` → `fga-capture-ca.crt`**, and the saved folder and filename are shown on screen. Any existing file with the same name is overwritten; if that filename cannot be written, a fallback copy is saved as `fga-capture-ca-<date>-<time>.crt`. If the FGA folder is unavailable, the system save dialog opens. Files created in `Download` by older versions are left untouched.
 3. Under **How to install → Open security settings**, install `fga-capture-ca.crt` as a **CA certificate**; returning to FGA updates the status to **KR certificate: Installed as a CA certificate.**
 4. Start collection under **Connection** according to your chosen mode ([FGA VPN / External proxy app / Root](Log-Collection-Setup-EN.md)), then launch the game fresh to populate the account summary card. Before any snapshot is captured, **Start the game while log collection is on** is shown.
@@ -86,7 +86,7 @@ When opening the Battle launcher while log collection is running, the **Track bo
 
 You do not need to pick an account manually. FGA automatically adds accounts by `userId` in login responses and files subsequent responses under their matching account ID. Logging into another account moves the **last-played account** to the front of the main screen's horizontal card list. Responses whose account ID differs or is mixed are never merged across accounts.
 
-Under **More options → Additional features → Log collection**, per-account cards appear ordered by most recently played. Each card shows the account name, Master level, server (`KR` / `JP`), a **Last played** tag on the active account, snapshot time, and last update time. Current resources and AP can be inspected in the Account dashboard.
+Under **Tools → Log collection**, per-account cards appear ordered by most recently played. Each card shows the account name, Master level, server (`KR` / `JP`), a **Last played** tag on the active account, snapshot time, and last update time. Current resources and AP can be inspected in the Account dashboard.
 
 - **Rename**: Uses the in-game Master name initially. You can set any custom name; leaving it blank restores the Master name. The main card displays this name too.
 - **Delete**: Removes only the captured data and Chaldea export files for the account shown in the confirmation prompt. Deleting the last-played account promotes the next most recent remaining account. Logging back into that account later recreates it.
@@ -115,9 +115,9 @@ At Battle script start, **if the server is KR and log collection is running**, t
 
 CE drop checks, screenshots, and all other screen detections, taps, and waits follow your existing settings. For bond setup and screen-reading details, see [Bond Tracking & MAX Stop](Bond-Tracking-EN.md).
 
-## Additional Features and Chaldea File Export
+## Tools and Chaldea File Export
 
-Under **More options → Additional features**, you will find **Search and save support images**, **Import original FGA data**, **Export Chaldea file**, **Log collection**, **Friend manager**, and **Game area (experimental)**.
+Under **Tools**, you will find **Search and save support images**, **Import original FGA data**, **Export Chaldea file**, **Log collection**, **Friend manager**, and **Support list filter**. **Game area (experimental)** has moved to **Options → Advanced**.
 
 **Export Chaldea file** appears only on Android 10+ when log collection is enabled and at least one captured account exists. With one account, it exports immediately; with multiple accounts, pick the account to export. You can also export an account from its card in Log collection settings. Check the account card's last-updated timestamp before exporting. The exported file holds only the account tables Chaldea reads, leaving out records Chaldea does not use, such as payment and gacha-time logs.
 
@@ -153,7 +153,7 @@ Gains and uses appear as compact tiles grouped under **Gains (+)** and **Uses (�
 
 ## Account Dashboard
 
-Tapping an account card on the main screen opens the Account dashboard **for that account**. The top-right **Settings icon** opens Log collection settings. The **Export icon** to its left exports a Chaldea file for the viewed account and shows the save dialog above (Android 10+). For accounts that have received a friend list, a **Friends icon** appears to the left of Settings (right of Export), opening Friend manager pre-selected to that account. You can also reach settings via **More options → Additional features → Log collection**.
+Tapping an account card on the main screen opens the Account dashboard **for that account**. The top-right **Settings icon** opens Log collection settings. The **Export icon** to its left exports a Chaldea file for the viewed account and shows the save dialog above (Android 10+). For accounts that have received a friend list, a **Friends icon** appears to the left of Settings (right of Export), opening Friend manager pre-selected to that account. You can also reach settings via **Tools → Log collection**.
 
 The dashboard only reads stored capture state on the device and refreshes when new responses arrive. Missing items are hidden; only the resource rows of an account whose item list was captured show 0 when absent. The content is split into **sections**, and one section is shown at a time. Sections are listed as **Overview → Event missions → Servants → Items → Formations → Collection and records → Present box and shop**; a section with no data is left out of the list (Formations always appears because the support formation card always did). Section names carry no counts.
 
@@ -163,7 +163,7 @@ The dashboard only reads stored capture state on the device and refreshes when n
 
 The **account header** shows the name and the AP number largest and everything else as small secondary text. On wide screens (the left pane) it reads top to bottom: the name on one line (custom name · in-game name; a long name shrinks down to 12 sp before it is cut with an ellipsis), `Lv N` and the server badge (**KR / JP**) below it, a hairline divider, and the AP row. The AP row has the current AP in large type on the left, followed by `/ max AP` in small text. Under it, an **AP bar** looks like the Overview storage bars and is filled by the current share of AP; a screen reader reads it as one element, `AP 82 / 147`. On its own start-aligned line right below the bar, while recovering, a **Full** label and the clock time it will be full, or only **Full** when already full. There is a little more space above the name. Last comes **N minutes ago** on its own start-aligned line (relative to the last update time and recalculated every minute; the exact time is in the accessibility description). Without AP data it follows the `Lv N` line directly. On narrow screens (the top header) it is a 56 dp ring with only the current AP inside and four lines beside it: the name, `Lv N` and the server badge, `AP 82 / 147 · HH:mm full`, and the update time. Without a game record there is no AP and no ring, only the name, level, server and update time. It is visible in every section. The friend code is not in the header; it is in the Overview **Account** group. Birthday and profile message are not shown. The Export, Friends and Settings icons stay in the top bar.
 
-For the event mission route, see [Walkthrough](Event-Mission-Route-EN.md).
+The event walkthrough opens from **Tools → Event walkthrough**, not from the dashboard. [Details](Event-Mission-Route-EN.md)
 
 ### Overview
 
@@ -229,7 +229,7 @@ Formation cards do not show a separate timestamp; check the account header for l
 
 Public Atlas KR lists for items, Servants, CEs, and Mystic Codes are cached per file, with per-file daily retry limits on failure. When the viewed account is JP or an ID is missing from KR, separate JP lists supplement names, portraits, icons, and categories. Class score and summon summaries extract only needed names, periods, and node IDs from the account's region (`KR` or `JP`) into compact summary files. While a script is running, the dashboard does not download Atlas lists and reads only stored local files. The in-progress block adds two more public Atlas downloads: the weekly mission list shares its file with the weekly route (about 2 MB for KR and 4 MB for JP. It is downloaded only when it is missing from the device or has no set for the snapshot time, and when a download failed or the new list still has no set for that time, the same snapshot is not tried again for 24 hours. The current set is kept in a small summary file, and the large list is read again only when it changes), and event data is one small file per event in the device cache folder. While a script is running nothing is downloaded, as with the other Atlas lists, and only what is already on the device is read. Unknown Servants display as `#ID`. Portraits and Mystic Code icons are downloaded on demand from public HTTPS asset servers and stored permanently; they remain even after **Delete log collection data**. No account data is transmitted.
 
-You can also pre-prepare dashboard and log icons via **More options → Storage → Download log icon data** (shown only on Android 10+ with log collection enabled). This is separate from support image extraction. It downloads regular Servant + Mash portraits, skill/NP enhancement materials, currencies/fruits, and Mystic Codes, excluding event items. The initial download is roughly 15 MB (Wi-Fi recommended). Downloads continue even if you leave the screen, and tapping again mid-download does not duplicate work. After an app restart, tapping again downloads only missing files. Only progress or results appear under the item. See [Progress and Retry Guide](Default-Support-Images-EN.md).
+You can also pre-prepare dashboard and log icons via **Options → Storage → Download log icon data** (shown only on Android 10+ with log collection enabled). This is separate from support image extraction. It downloads regular Servant + Mash portraits, skill/NP enhancement materials, currencies/fruits, and Mystic Codes, excluding event items. The initial download is roughly 15 MB (Wi-Fi recommended). Downloads continue even if you leave the screen, and tapping again mid-download does not duplicate work. After an app restart, tapping again downloads only missing files. Only progress or results appear under the item. See [Progress and Retry Guide](Default-Support-Images-EN.md).
 
 ## Changes Outside Scripts
 

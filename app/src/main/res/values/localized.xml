@@ -364,6 +364,10 @@ NOTE: You might have to use 'Show Internal Storage' in your device's file picker
     <string name="setup_allow">"Allow"</string>
     <string name="setup_turn_on">"Turn on"</string>
     <string name="nav_home">"Home"</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_options">Options</string>
+    <string name="tools_event_walkthrough">Event walkthrough</string>
+    <string name="tools_event_walkthrough_summary">The order to clear the running event\'s story, quests and missions.</string>
     <string name="scroll_down">"Scroll down"</string>
     <string name="settings">"Settings"</string>
     <string name="help">"Help"</string>
@@ -676,7 +680,7 @@ Please turn on accessibility for this app from System settings. If it is already
 
 Go to the Shizuku app and start the Service.
 
-Alternatively, turn off \"Use Shizuku\" in More options → Advanced."</string>
+Alternatively, turn off \"Use Shizuku\" in Options → Advanced."</string>
     <string name="error_shizuku_connection_lost">"FGA lost its connection to the Shizuku Service.
 
 Restart the Service in the Shizuku app, then try again."</string>
@@ -823,7 +827,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="original_import_script_folder">Select exported script folder</string>
     <string name="original_import_image_folder">Select original support image folder</string>
     <string name="original_import_image_hint">Select the original FGA storage folder or its support subfolder. Images will be copied into the current FGA(mod) storage folder.</string>
-    <string name="original_import_need_destination">Set the FGA(mod) folder in More options → Storage before importing images.</string>
+    <string name="original_import_need_destination">Set the FGA(mod) folder in Options → Storage before importing images.</string>
     <string name="original_import_destination">Copy images to: %1$s</string>
     <string name="original_import_overwrite">Overwrite existing images with the same name</string>
     <string name="original_import_start">Import</string>
@@ -1715,7 +1719,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_list_filter">"Support list filter"</string>
     <string name="support_list_filter_applied">"Filtered"</string>
     <string name="support_list_filter_screen_only">"Screen reading only"</string>
-    <string name="support_list_filter_capture_off">"Log collection is off, so the filter does nothing. Turn on log collection under More > Additional features."</string>
+    <string name="support_list_filter_capture_off">"Log collection is off, so the filter does nothing. Turn on log collection under Tools."</string>
     <string name="support_list_filter_unmapped">"The filter does not run: these could not be matched to a game ID: %1$s"</string>
     <string name="support_list_filter_no_class_list">"The filter does not run: the class score or grand score condition needs the servant list, which is not on this device yet. The friend manager, the account dashboard and the image download get it."</string>
     <string name="support_list_filter_unknown_class">"The filter does not run: the class score or grand score condition needs the class of these servants, which is not known yet: %1$s"</string>
@@ -1771,7 +1775,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_filter_line_servants">"Servants: %1$s"</string>
     <string name="support_filter_line_ces">"CEs: %1$s"</string>
     <string name="dashboard_nav_event_missions">Walkthrough</string>
-    <string name="event_missions_overview_line">%1$s · missions %2$d / %3$d done</string>
     <string name="event_missions_none">No event is running.</string>
     <string name="event_missions_loading">Loading event data…</string>
     <string name="event_missions_ends">Ends %1$s</string>

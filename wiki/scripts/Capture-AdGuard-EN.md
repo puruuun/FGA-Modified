@@ -9,7 +9,7 @@ The default Connection mode is **FGA VPN**; if you do not use another VPN or pro
 
 ## Prerequisites
 
-1. Under **More options → Additional features → Log collection**, turn on **Enable log collection** and agree to the notice ([Log Collection Setup](Log-Collection-Setup-EN.md)).
+1. Under **Tools → Log collection**, turn on **Enable log collection** and agree to the notice ([Log Collection Setup](Log-Collection-Setup-EN.md)).
 2. Just as in VPN mode, generate the FGA certificate and install it as a **user CA certificate** on the device. (If using JP server root auto-injection, certificate and module setup remain the same.)
 3. Under **Connection mode**, select **External proxy app**.
 4. Check the **Host** (`127.0.0.1`) and **Port** (e.g., `8899`) at the top of the card. Tap **Copy** beside each field to copy host or port separately, or enter a different port in the `1024–65535` range and tap **Apply** (or Done on the keyboard) to change it.
@@ -61,7 +61,7 @@ When AdGuard (`com.adguard.android`) is installed on your device, the **AdGuard 
 ## Proxy Standby and Turning Reading On/Off
 
 - **Proxy waiting**: To keep external proxy apps able to pass FGO connections through, FGA's local proxy service stays open persistently even when **reading is off**. In this state, it forwards traffic untouched without reading or decrypting game responses. (With AdGuard auto-switch enabled, AdGuard's proxy is on only while collecting.)
-- **Turn reading on / Turn reading off**: Toggle via the persistent notification action, **More options → Additional features → Log collection**, the main-screen button, or the home-screen widget. No FGA VPN permission prompt appears, and turning reading off keeps the proxy open so FGO's connection does not drop.
+- **Turn reading on / Turn reading off**: Toggle via the persistent notification action, **Tools → Log collection**, the main-screen button, or the home-screen widget. No FGA VPN permission prompt appears, and turning reading off keeps the proxy open so FGO's connection does not drop.
 - **Changing the port**: If collecting is active, FGA turns reading off first, opens the new port, and closes the old port, though FGO's active connection may drop briefly during the switch. If not using auto-switch, update the port number in your external app to match.
 
 ## Checking Status and Troubleshooting

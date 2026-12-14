@@ -2,7 +2,7 @@
 
 ## How to Use
 
-1. Turn on **More options → Battle → Enable Teapot/Storm Pod control**. It defaults to ON for new configurations.
+1. Turn on **Options → Battle → Enable Teapot/Storm Pod control**. It defaults to ON for new configurations.
 2. Select the KR or JP server and tap the Play button.
 3. On the right side of the launcher, under **Item auto-use** (between **Refill** and **Limit**), set **Use Storm Pods** and **Use Teapots** shown side by side on one row. You can toggle each by tapping the checkbox or its label. If the labels are too narrow to fit on one line, they wrap onto two lines.
 4. Checked means ON; unchecked means OFF. Tapping **OK** starts with the selected launch settings.

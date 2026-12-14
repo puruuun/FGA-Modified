@@ -85,7 +85,7 @@ Some phones restrict wireless debugging. Shizuku then doesn't start, or it start
 ## Step 3: Turn it on in FGA
 
 1. Stop the FGA service if it's running.
-2. Go to **More options → Advanced** and turn on **Use Shizuku**.
+2. Go to **Options → Advanced** and turn on **Use Shizuku**.
 3. Shizuku asks whether FGA may use it. Tap **Always allow** (**Allow all the time** in the original Shizuku app).
 
    ![Allow FGA to access Shizuku?](https://raw.githubusercontent.com/Fate-Grand-Automata/FGA/0fb6f094ba12990ab494734f7ced1f003767df02/wiki/img/shizuku/allow-fga.png)

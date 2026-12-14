@@ -45,7 +45,6 @@ internal fun BatteryPreferenceMoreOptions() {
             storageSummary = "",
             extractSummary = "",
             extractSupportImages = {},
-            additionalFeatures = {},
             goToFineTune = {},
             goToAddedFeatureTuning = {},
             goToLicense = {},

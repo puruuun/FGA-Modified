@@ -4,7 +4,7 @@ Search for Servants and Craft Essences by collection number or name and save the
 
 ## How to use
 
-1. Open **More options → Additional features → Search and save support images**.
+1. Open **Tools → Search and save support images**.
 2. Choose **Servant** or **Craft Essence**, enter a **Collection number or name** (official name or partial match), and tap **Search**—for example, Servant `90`, `Nero` (`네로`), `スカサハ`; CE `34`, `Kaleido` (`컬라이더`), `カレイド`.
 3. Check the number, name, class, rarity, and portrait, then select the entry to save. A single search result is selected automatically; when there are multiple results, FGA does not auto-select the first one.
 4. Tap **Generate and save**. Search and dedicated portrait lookup run in **JP → KR → NA** order, stopping at the first server with results. There is no manual server picker, and CN/TW are not used for portrait lookup.
@@ -18,7 +18,7 @@ You can open the same search-and-save dialog directly from **Download images** a
 
 Saving one or more images reloads the list and immediately checks the saved folder while keeping your previously checked entries in the open picker. If you switched types inside the search dialog before saving, only entries matching the current picker's type are checked. You must tap **OK** to apply the selection to your config; tapping **Cancel** discards selection changes for this dialog, though the downloaded images stay in the folder. Simply closing the search dialog, failing to save, or having no storage folder set leaves selections unchanged.
 
-If a numbered folder already exists, opening from the picker saves images into that folder while keeping its name and existing preferences. The standalone **More options → Additional features** entry remains available as before.
+If a numbered folder already exists, opening from the picker saves images into that folder while keeping its name and existing preferences. The standalone **Tools** entry remains available as before.
 
 ## Chip layout and deleting images
 
@@ -31,7 +31,7 @@ In the **Preferred Servants** and **Preferred CEs** pickers a **long press** on 
 3. Back or the close button leaves delete mode and deletes nothing.
 4. **Delete** asks for confirmation. On **Delete**, a servant's whole folder or a CE's image file is removed from `support` in the FGA folder, and the deleted entries leave the list and the saved selection of every battle config. An entry that could not be deleted stays (a partly emptied folder keeps its preference), and an error is shown.
 
-**Built-in images** cannot be deleted: they are written back when the app is updated or when support images are extracted again from More options, so a long press on one only shows a message. The NP level and friend name pickers have no delete.
+**Built-in images** cannot be deleted: they are written back when the app is updated or when support images are extracted again from Options, so a long press on one only shows a message. The NP level and friend name pickers have no delete.
 
 ## Naming language and search
 

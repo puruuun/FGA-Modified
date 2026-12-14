@@ -83,18 +83,16 @@ internal fun DashboardOverview(
     wide: Boolean,
     openLogs: () -> Unit,
     progress: DashboardProgress = DashboardProgress(),
-    eventMissions: List<EventMissionLine> = emptyList(),
-    openEventMissions: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().testTag("dashboard-overview"), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         val first: @Composable ColumnScope.() -> Unit = {
             OverviewResourceList(data, names)
             OverviewFruits(data, names)
-            if (!wide) OverviewProgress(progress, now, eventMissions, openEventMissions)
+            if (!wide) OverviewProgress(progress, now)
             data.servants?.takeIf { it.isNotEmpty() }?.let { OverviewServants(it, data.servantCatalog) }
         }
         val second: @Composable ColumnScope.() -> Unit = {
-            if (wide) OverviewProgress(progress, now, eventMissions, openEventMissions)
+            if (wide) OverviewProgress(progress, now)
             data.storage?.let { OverviewStorage(it) }
             if (battle != null || outside != null) OverviewRecent(battle, outside, names, openLogs)
             if (wide) OverviewAccount(data, friendCount, now)
@@ -129,13 +127,8 @@ internal fun weeklyDates(
 }
 
 @Composable
-private fun OverviewProgress(
-    progress: DashboardProgress,
-    now: Long,
-    eventMissions: List<EventMissionLine>,
-    openEventMissions: () -> Unit,
-) {
-    if (progress.isEmpty(now) && eventMissions.isEmpty()) return
+private fun OverviewProgress(progress: DashboardProgress, now: Long) {
+    if (progress.isEmpty(now)) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("overview-progress")) {
         OverviewTitle(stringResource(R.string.dashboard_overview_progress))
         progress.weekly?.let { weekly ->
@@ -171,7 +164,6 @@ private fun OverviewProgress(
                 }
             }
         }
-        OverviewEventMissions(eventMissions, openEventMissions)
     }
 }
 

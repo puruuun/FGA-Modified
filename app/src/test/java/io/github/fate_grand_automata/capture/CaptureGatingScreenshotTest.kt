@@ -62,23 +62,20 @@ class CaptureGatingScreenshotTest(private val width: Int) {
         compose.onNode(isDialog()).captureRoboImage("$SCREENSHOT_DIR/issue-239/log-filter-search_${width}dp.png")
     }
 
-    @Test fun additionalFeaturesSwitchOff() = additional(false)
+    @Test fun toolsSwitchOff() = tools(false)
 
-    @Test fun additionalFeaturesSwitchOn() = additional(true)
+    @Test fun toolsSwitchOn() = tools(true)
 
-    private fun additional(on: Boolean) {
+    private fun tools(on: Boolean) {
         val fixture = DashboardUiFixture()
         compose.shoot(
             "issue-239",
-            "additional-features-${if (on) "on" else "off"}",
+            "tools-${if (on) "on" else "off"}",
             width,
             800,
             locale = "ko",
-            beforeCapture = {
-                compose.onNodeWithText(fixture.context.getString(R.string.p_additional_features)).performClick()
-            },
         ) {
-            CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.Icons { fixture.More(captureOn = on) } }
+            CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.Icons { fixture.Tools(captureOn = on) } }
         }
     }
 

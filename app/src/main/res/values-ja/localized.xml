@@ -95,7 +95,7 @@ Shizukuアプリでサービスを再起動してから、もう一度お試し�
 
 Shizukuアプリでサービスを開始してください。
 
-または、その他の設定 → その他 で「ユーザー補助と画面キャプチャの代わりにShizukuを使う」をオフにしてください。"</string>
+または、オプション → その他 で「ユーザー補助と画面キャプチャの代わりにShizukuを使う」をオフにしてください。"</string>
     <string name="failed_to_determine_card">"コマンドカードが認識できませんでした: %s"</string>
     <string name="fine_tune_menu_reset_to_defaults">"初期設定へ戻す"</string>
     <string name="first_clear_rewards">"QUEST CLEAR報酬入手！"</string>
@@ -202,6 +202,10 @@ Shizukuアプリでサービスを開始してください。
     <string name="mat_young_horn">"戦馬の幼角"</string>
     <string name="mats_farmed">"%d 個の素材を入手しました"</string>
     <string name="nav_home">"ホーム"</string>
+    <string name="nav_tools">ツール</string>
+    <string name="nav_options">オプション</string>
+    <string name="tools_event_walkthrough">イベントウォークスルー</string>
+    <string name="tools_event_walkthrough_summary">開催中のイベントのストーリー、クエスト、ミッションを進める順番を表示します。</string>
     <string name="navigate_back">"戻る"</string>
     <string name="no_embers_found">"画面上に「種火」が見つかりません。サーヴァント(経験値)のフィルタリングを確認してください。"</string>
     <string name="note">"注意:"</string>
@@ -748,7 +752,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="original_import_script_folder">エクスポートしたスクリプトのフォルダーを選択</string>
     <string name="original_import_image_folder">元のサポート画像フォルダーを選択</string>
     <string name="original_import_image_hint">オリジナルFGAの保存先、またはその中のsupportフォルダーを選んでください。画像は現在のFGA(mod)の保存先にコピーされます。</string>
-    <string name="original_import_need_destination">画像を取り込む前に、その他のオプション → ストレージでFGA(mod)のフォルダーを設定してください。</string>
+    <string name="original_import_need_destination">画像を取り込む前に、オプション → ストレージでFGA(mod)のフォルダーを設定してください。</string>
     <string name="original_import_destination">画像のコピー先：%1$s</string>
     <string name="original_import_overwrite">同名の既存画像を上書きする</string>
     <string name="original_import_start">取り込む</string>
@@ -1499,7 +1503,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="support_list_filter">"サポート一覧フィルター"</string>
     <string name="support_list_filter_applied">"フィルター適用"</string>
     <string name="support_list_filter_screen_only">"画面判定のみ"</string>
-    <string name="support_list_filter_capture_off">"ログ収集がオフのため、フィルターは動作しません。追加機能でログ収集をオンにしてください。"</string>
+    <string name="support_list_filter_capture_off">"ログ収集がオフのため、フィルターは動作しません。ツールでログ収集をオンにしてください。"</string>
     <string name="support_list_filter_unmapped">"次の項目をゲームのIDと対応付けられないため、フィルターは動作しません: %1$s"</string>
     <string name="support_list_filter_no_class_list">"クラススコア・グランドスコアの条件に必要なサーヴァント一覧がまだこの端末にないため、フィルターは動作しません。サーヴァント一覧はフレンド管理、アカウント状況、画像の取得でダウンロードされます。"</string>
     <string name="support_list_filter_unknown_class">"クラススコア・グランドスコアの条件に必要な次のサーヴァントのクラスがまだ分からないため、フィルターは動作しません: %1$s"</string>
@@ -1555,7 +1559,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="support_filter_line_servants">"サーヴァント: %1$s"</string>
     <string name="support_filter_line_ces">"礼装: %1$s"</string>
     <string name="dashboard_nav_event_missions">ウォークスルー</string>
-    <string name="event_missions_overview_line">%1$s · ミッション %2$d / %3$d 達成</string>
     <string name="event_missions_none">開催中のイベントはありません。</string>
     <string name="event_missions_loading">イベントデータを読み込み中…</string>
     <string name="event_missions_ends">終了 %1$s</string>

@@ -42,6 +42,12 @@ sealed interface Route : NavKey {
     data object Logs : Route
 
     @Serializable
+    data object Tools : Route
+
+    @Serializable
+    data object EventWalkthrough : Route
+
+    @Serializable
     data class AccountDashboard(val userId: String) : Route
 
     @Serializable

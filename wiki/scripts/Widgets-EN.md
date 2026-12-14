@@ -18,7 +18,7 @@ Starts at the same 1x1 size as before. You can resize it horizontally up to roug
 When the service is stopped, a circle with ▶ and **OFF** are shown; when running, ■ and an accented **ON** are shown. Whenever the service starts or stops, both widget types update their status.
 
 - **Tapping from OFF** opens FGA and runs the exact same sequence as the **Start Service** button on the main screen once: Storage folder → notification permission → Display over other apps permission → Accessibility Service → screen capture permission → Start Service, and if log collection is enabled, also starts the log-collection VPN at the end.
-- Even if FGA was left on the Account dashboard, Log, or More options screen, it navigates to the main screen first to run the start flow. If initial setup is needed, the start request is dropped; if the service is already running, a duplicate start request is not run.
+- Even if FGA was left on the Account dashboard, Log, or Options screen, it navigates to the main screen first to run the start flow. If initial setup is needed, the start request is dropped; if the service is already running, a duplicate start request is not run.
 - If any permission is missing, the usual prompt dialog appears. Once the service starts, the FGA screen closes automatically and returns you to what you were viewing. If starting fails or you cancel screen capture permission, the FGA screen stays open.
 - **Tapping from ON** stops the service without opening FGA. Log collection stops along with it according to the existing rule (**Stop log collection when the service stops** in settings).
 
@@ -73,7 +73,7 @@ The widget does not send notifications when AP reaches full.
 
 ## Widget settings
 
-Customize the appearance of both widgets (the 1x1 service widget and the Account info widget) under **More options → Advanced → Widget settings**. Changes immediately redraw widgets placed on your home screen.
+Customize the appearance of both widgets (the 1x1 service widget and the Account info widget) under **Options → Advanced → Widget settings**. Changes immediately redraw widgets placed on your home screen.
 
 | Setting | Options | Default |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ Customize the appearance of both widgets (the 1x1 service widget and the Account
 
 ## Starting and Stopping Log Collection from a Widget
 
-Available on Android 10+ devices with **More options → Advanced → Widget settings → Show log collection button** and Log collection enabled. While log collection is active, a key icon (matching **Start log collection** on the main screen) and **ON** appear on a yellow background. Starting or stopping log collection refreshes both widgets.
+Available on Android 10+ devices with **Options → Advanced → Widget settings → Show log collection button** and Log collection enabled. While log collection is active, a key icon (matching **Start log collection** on the main screen) and **ON** appear on a yellow background. Starting or stopping log collection refreshes both widgets.
 
 - **Tapping from ON** stops log collection immediately without opening the FGA screen.
 - **Tapping from OFF** starts log collection without opening FGA if current-version consent, a certificate, and VPN permission are all already ready.
