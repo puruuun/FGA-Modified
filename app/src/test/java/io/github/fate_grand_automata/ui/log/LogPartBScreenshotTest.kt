@@ -83,7 +83,7 @@ class LogPartBScreenshotTest(private val width: Int, private val height: Int, pr
                 Column(Modifier.fillMaxSize()) {
                     LogList(
                         mixedCaptureLogs(listOf(battle), emptyList(), listOf(outside)), "outside:${outside.id}", {},
-                        LogDeleteSelection(), {}, {}, {}, {}, true, "", {}, null,
+                        LogDeleteSelection(), {}, {}, {}, {}, "", {},
                     )
                 }
             }
@@ -91,8 +91,7 @@ class LogPartBScreenshotTest(private val width: Int, private val height: Int, pr
     }
 
     @Test fun deleteMode() = rule.shoot("log-part-b", "DeleteMode", width, height, dark, "ko", beforeCapture = {
-        rule.onNodeWithText("삭제").performClick()
-        rule.onNodeWithTag("log-card:outside:${outside.id}").performClick()
+        rule.longPressCard("log-card:outside:${outside.id}")
         rule.onNodeWithTag("log-card:battle").performClick()
         awaitIcons()
     }) { WithIcons { LogScreenContent(listOf(battle), {}, {}, names, openOutsideEntries = listOf(outside)) } }

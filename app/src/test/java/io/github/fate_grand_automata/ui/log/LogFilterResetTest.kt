@@ -131,29 +131,28 @@ class LogFilterResetTest {
     @Test fun appliedFilterChangesOnlyOnApplyAndHasNoClearButton() {
         showScreen()
         applySelection("2:6510")
-        rule.onNodeWithTag("log-filter-summary").assertExists()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("Clear").assertDoesNotExist()
         card("gem").assertDoesNotExist()
         openFilter()
         rule.onNodeWithTag("log-filter-reset").performClick()
         rule.onNodeWithText("Cancel").performClick()
-        rule.onNodeWithTag("log-filter-summary").assertExists()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertExists()
         card("gem").assertDoesNotExist()
         openFilter()
         rule.onNodeWithTag("log-filter-reset").performClick()
         rule.onNodeWithText("Apply").performClick()
-        rule.onNodeWithTag("log-filter-summary").assertDoesNotExist()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertDoesNotExist()
         card("gem").assertExists()
     }
 
-    @Test fun twoResourcesMatchWithOrAndAppearInTheSummary() {
+    @Test fun twoResourcesMatchWithOrAndLightTheFilterDot() {
         showScreen()
         applySelection("2:6510", "2:6001")
         card("gear").assertExists()
         card("gem").assertExists()
         card("fruit").assertDoesNotExist()
-        rule.onNodeWithTag("log-filter-summary").assertIsDisplayed()
-        rule.onNodeWithText("무간의 톱니바퀴 · 검의 휘석").assertIsDisplayed()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun chipsToggleAndAllClearsTheSelection() {
@@ -213,19 +212,11 @@ class LogFilterResetTest {
         var current by mutableStateOf(entries)
         rule.setContent { FGATheme(false) { LogScreenContent(emptyList(), {}, {}, names, outsideEntries = current) } }
         applySelection("2:6001")
-        rule.onNodeWithTag("log-filter-summary").assertExists()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertExists()
         card("gear").assertDoesNotExist()
         rule.runOnIdle { current = listOf(gear, fruit) }
-        rule.onNodeWithTag("log-filter-summary").assertDoesNotExist()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertDoesNotExist()
         card("gear").assertExists()
         card("fruit").assertExists()
-    }
-
-    @Test fun summaryNamesFirstTwoAndCountsTheRestBeyondThree() {
-        val many = (1L..4L).map { out("n$it", 6500L + it) }
-        val names = GameNameMap(items = (1L..4L).associate { 6500L + it to "Item $it" })
-        rule.setContent { FGATheme(false) { LogScreenContent(emptyList(), {}, {}, names, outsideEntries = many) } }
-        applySelection("2:6501", "2:6502", "2:6503", "2:6504")
-        rule.onNodeWithText("Item 1 · Item 2 and 2 more").assertIsDisplayed()
     }
 }

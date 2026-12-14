@@ -36,7 +36,7 @@ class LogSourceUiTest {
             .add(ChangeSource(ChangeSource.Group.Summon, script = true), AccountDelta(friendPoint = -200), 3),
     )
 
-    @Test fun sourceDraftAndAppliedFilterSurviveRestoreAndSummaryCanClearIt() {
+    @Test fun sourceDraftAndAppliedFilterSurviveRestoreAndKeepTheDot() {
         val restoration = StateRestorationTester(rule)
         restoration.setContent {
             FGATheme(false) {
@@ -62,8 +62,7 @@ class LogSourceUiTest {
         rule.onNodeWithTag("log-filter-source:Shop").assertIsNotSelected()
         rule.onNodeWithText("적용").performClick()
         restoration.emulateSavedInstanceStateRestore()
-        rule.onNodeWithTag("log-filter-summary").assertExists()
-        rule.onNodeWithText("스크립트").assertExists()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("log-card:outside:manual").assertDoesNotExist()
         rule.onNodeWithTag("log-card:outside:" + outside.id).assertExists()
@@ -71,7 +70,7 @@ class LogSourceUiTest {
         rule.onNodeWithTag("log-filter-button").performClick()
         rule.onNodeWithTag("log-filter-reset").performClick()
         rule.onNodeWithText("적용").performClick()
-        rule.onNodeWithTag("log-filter-summary").assertDoesNotExist()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithTag("log-card:outside:manual").assertExists()
     }
 
@@ -92,7 +91,7 @@ class LogSourceUiTest {
         rule.onNodeWithTag("log-filter-source:Shop").assertIsSelected()
         rule.onNodeWithTag("log-filter-source:all").performScrollTo().performClick()
         rule.onNodeWithText("적용").performClick()
-        rule.onNodeWithTag("log-filter-summary").assertDoesNotExist()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithTag("log-card:" + battleLogFixture().id).assertExists()
         rule.onNodeWithTag("log-card:outside:" + outside.id).assertExists()
     }
