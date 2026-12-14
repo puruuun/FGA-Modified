@@ -70,6 +70,26 @@ class RecentChangesUiTest {
     }
 
     @Test
+    fun theHomeResourcesAndApplesUseTheAppDrawnIcons() {
+        show(accounts) { changes(1000) }
+        listOf("2", "16", "4001", "100", "101", "104").forEach {
+            composeRule.onNodeWithTag(changesIconTag(it), useUnmergedTree = true).assertExists()
+        }
+        composeRule.onNodeWithTag(changesIconTag("teapots"), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun theAppDrawnIconsCoverQuartzFragmentsTicketQpAndEachAppleColour() {
+        listOf("2", "16", "4001", "1").forEach { assertEquals(null, homeResourceIcon(it)!!.tint) }
+        assertEquals(GoldAppleTint, homeResourceIcon("100")!!.tint)
+        assertEquals(SilverAppleTint, homeResourceIcon("101")!!.tint)
+        assertEquals(BronzeAppleTint, homeResourceIcon("102")!!.tint)
+        assertEquals(BlueAppleTint, homeResourceIcon("104")!!.tint)
+        assertEquals(null, homeResourceIcon("teapots"))
+        assertEquals(null, homeResourceIcon("6999"))
+    }
+
+    @Test
     fun theBlockIsHiddenWithoutCaptureAccounts() {
         show(emptyList()) { changes(1000) }
         composeRule.onNodeWithTag(CHANGES_BLOCK_TAG).assertDoesNotExist()
