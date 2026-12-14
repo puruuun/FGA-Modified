@@ -31,11 +31,13 @@ data class SupportListCriteria(
     val bondCeEffect: BondCEEffectEnum = BondCEEffectEnum.Ignore,
     val bothCeSlots: Boolean = false,
     val requiredCeId: Long? = null,
+    val grandBondTotalMin: Int = 0, // owner 2026-12-14, docs/design/0033-grand-bond-filter.md
 ) {
     val hasConditions: Boolean
         get() = servantIds.isNotEmpty() || ceIds.isNotEmpty() || maxAscended || displayedAscensions.isNotEmpty() ||
             skillsMax.any { it } || appendsMax.any { it } || minimumNpLevel > 0 || classScore62 || friendsOnly ||
-            grandServant || grandScore16 || bondCeEffect != BondCEEffectEnum.Ignore || bothCeSlots
+            grandServant || grandScore16 || bondCeEffect != BondCEEffectEnum.Ignore || bothCeSlots ||
+            grandBondTotalMin > 0
 }
 
 object DisplayedAscension { // #685
@@ -104,6 +106,7 @@ data class SupportListCounts(
     val slotsAfter: Int = 0,
     val placeholderKept: Boolean = false, // #740
     val followsBlanked: Int = 0, // #894
+    val bondSkipped: Boolean = false,
 )
 
 class SupportListFiltered(val wire: ByteArray, val counts: SupportListCounts)
@@ -150,11 +153,14 @@ object SupportListFilter {
         return SupportListFiltered(encoded, filtered.second)
     }
 
-    internal fun filter(root: JsonObject, criteria: SupportListCriteria): Pair<JsonObject, SupportListCounts>? {
-        if (!criteria.hasConditions) return null
+    internal fun filter(root: JsonObject, requested: SupportListCriteria): Pair<JsonObject, SupportListCounts>? {
+        if (!requested.hasConditions) return null
         val cache = root["cache"] as? JsonObject ?: return null
         val updated = cache["updated"] as? JsonObject ?: return null
         val followers = updated["userFollower"] as? JsonArray ?: return null
+        val bondSkipped = requested.grandBondTotalMin > 0 && !(listHasBondTotals(followers) ?: return null)
+        val criteria = if (bondSkipped) requested.copy(grandBondTotalMin = 0) else requested
+        if (!criteria.hasConditions) return null
         var before = 0
         var after = 0
         var slotsBefore = 0
@@ -239,6 +245,7 @@ object SupportListFilter {
                 slotsAfter,
                 placeholderKept = placeholder,
                 followsBlanked = followsBlanked,
+                bondSkipped = bondSkipped,
             )
     }
 
@@ -299,6 +306,7 @@ object SupportListFilter {
         if (boards == Boards.Odd) return null
         val grandBoards = if (criteria.grandScore16 && !excluded) grandBoards(follower) else GrandBoards.Missing
         if (grandBoards == GrandBoards.Odd) return null
+        val bondTotals = if (criteria.grandBondTotalMin > 0 && !excluded) bondTotals(follower) else BondTotals.Missing
 
         fun matchOf(slot: JsonElement, grand: Boolean): Boolean? {
             val row = slot as? JsonObject
@@ -309,7 +317,7 @@ object SupportListFilter {
             }
             if (svtId <= 0L) return null
             filledBefore++
-            val matches = if (excluded) false else passes(row, grand, criteria, boards, grandBoards)
+            val matches = if (excluded) false else passes(row, grand, criteria, boards, grandBoards, bondTotals)
             if (matches == null) {
                 failed = true
                 return null
@@ -391,6 +399,7 @@ object SupportListFilter {
         criteria: SupportListCriteria,
         boards: Boards,
         grandBoards: GrandBoards,
+        bondTotals: BondTotals,
     ): Boolean? {
         val svtId = row.long("svtId")
         if (svtId == null || svtId <= 0L) return false
@@ -472,6 +481,11 @@ object SupportListFilter {
             ) {
                 return false
             }
+        }
+        if (criteria.grandBondTotalMin > 0 && grand) {
+            val classId = criteria.servantClassIds[svtId] ?: return false
+            val total = (bondTotals as? BondTotals.Read)?.totals?.get(classId.toLong()) ?: return false
+            if (total < criteria.grandBondTotalMin) return false
         }
         return true
     }
@@ -593,6 +607,50 @@ object SupportListFilter {
             squares[base] = maxOf(squares[base] ?: 0, ids.size)
         }
         return GrandBoards.Read(squares)
+    }
+
+    private sealed interface BondTotals {
+        data object Missing : BondTotals
+
+        data object Odd : BondTotals
+
+        class Read(val totals: Map<Long, Long>) : BondTotals
+    }
+
+    private const val BOND_TOTAL_TYPE = 2L
+
+    private fun bondTotals(follower: JsonObject): BondTotals {
+        val value = follower["followerClassStatistics"]
+        if (value == null || value is JsonNull) return BondTotals.Missing
+        val rows = value as? JsonArray ?: return BondTotals.Odd
+        val totals = HashMap<Long, Long>()
+        for (row in rows) {
+            val entry = row as? JsonObject ?: return BondTotals.Odd
+            val classId = integer(entry["classId"] ?: return BondTotals.Odd) ?: return BondTotals.Odd
+            val type = integer(entry["type"] ?: return BondTotals.Odd) ?: return BondTotals.Odd
+            val total = integer(entry["typeVal"] ?: return BondTotals.Odd) ?: return BondTotals.Odd
+            if (type != BOND_TOTAL_TYPE) continue
+            val earlier = totals.put(classId, total)
+            if (earlier != null && earlier != total) return BondTotals.Odd
+        }
+        return BondTotals.Read(totals)
+    }
+
+    private fun listHasBondTotals(followers: JsonArray): Boolean? {
+        var found = false
+        for (follower in followers) {
+            val infos = (follower as? JsonObject)?.get("followerInfo") as? JsonArray ?: continue
+            for (info in infos) {
+                val candidate = info as? JsonObject ?: continue
+                if (!isFilterable(candidate)) continue
+                when (val totals = bondTotals(candidate)) {
+                    BondTotals.Odd -> return null
+                    BondTotals.Missing -> Unit
+                    is BondTotals.Read -> if (totals.totals.isNotEmpty()) found = true
+                }
+            }
+        }
+        return found
     }
 
     private fun integer(element: JsonElement): Long? =

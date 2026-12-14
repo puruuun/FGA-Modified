@@ -874,11 +874,12 @@ class ProxyServer(
             if (filtered != null && head != null) {
                 val c = filtered.counts
                 Timber.d(
-                    "Capture: support list filter followers %d>%d filled slots %d>%d",
+                    "Capture: support list filter followers %d>%d filled slots %d>%d%s",
                     c.followersBefore,
                     c.followersAfter,
                     c.slotsBefore,
                     c.slotsAfter,
+                    if (c.bondSkipped) " grand bond total skipped: no statistics" else "",
                 )
                 SupportListLastResult.filtered(c)
                 head + filtered.wire

@@ -43,6 +43,11 @@ class SupportPrefsCore(maker: PrefMaker) {
     val appendSkillsMax = (1..5).map { maker.bool("support_append_skill_max_$it") }
     val score62Check = maker.bool("support_score_62_check")
     val grandScore16Check = maker.bool("support_grand_score_16_check")
+    val grandBondTotalMin: Pref<Int> = maker.int("support_grand_bond_total_min", 0).map(
+        0,
+        convert = { if (it in GRAND_BOND_TOTAL_STEPS) it else 0 },
+        reverse = { if (it in GRAND_BOND_TOTAL_STEPS) it else 0 },
+    )
     val minimumNpLevel = maker.int("support_np_min_level", 5)
     private val storedNpCheck = maker.bool("support_np_level_check")
     private val effectiveNpCheck = storedNpCheck.map(
@@ -96,11 +101,16 @@ class SupportPrefsCore(maker: PrefMaker) {
         appendSkillsMax.zip(other.appendSkillsMax).forEach { (mine, theirs) -> mine.set(theirs.get()) }
         score62Check.set(other.score62Check.get())
         grandScore16Check.set(other.grandScore16Check.get())
+        grandBondTotalMin.set(other.grandBondTotalMin.get())
         minimumNpLevel.set(other.minimumNpLevel.get())
         storedNpCheck.set(other.storedNpCheck.get())
         grandServant.set(other.grandServant.get())
         bondCEEffect.set(other.bondCEEffect.get())
         requireBothNormalAndRewardMatch.set(other.requireBothNormalAndRewardMatch.get())
+    }
+
+    companion object {
+        val GRAND_BOND_TOTAL_STEPS = listOf(0, 180, 200) // owner 2026-12-14, docs/design/0033-grand-bond-filter.md
     }
 }
 
