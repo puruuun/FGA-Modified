@@ -10,7 +10,6 @@ import io.github.fate_grand_automata.scripts.enums.MaterialEnum
 import io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum
 import io.github.fate_grand_automata.scripts.models.BondFrame
 import io.github.fate_grand_automata.scripts.models.BondSummary
-import io.github.fate_grand_automata.scripts.models.BoostItem
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.modules.Battle
@@ -211,18 +210,6 @@ class AutoBattle @Inject constructor(
     }
 
     override fun pausedStatus() = ExitException(ExitReason.Paused, makeExitState())
-
-    private fun useBoostItem() {
-        val boostItem = BoostItem.of(prefs.boostItemSelectionMode)
-        if (boostItem is BoostItem.Enabled) {
-            locations.locate(boostItem).click()
-
-            // in case you run out of items
-            if (boostItem !is BoostItem.Enabled.Skip) {
-                locations.locate(BoostItem.Enabled.Skip).click()
-            }
-        }
-    }
 
     class ExitState(
         val timesRan: Int,
@@ -505,21 +492,7 @@ class AutoBattle @Inject constructor(
         val continueButtonRegion = findRepeatButton()?.region
             ?: return
 
-        // If Boost items are usable, Continue button shifts to the right
-        val useBoost = if (continueButtonRegion.x > locations.scriptArea.center.x + 350) {
-            val boost = BoostItem.of(prefs.boostItemSelectionMode)
-
-            boost is BoostItem.Enabled && boost != BoostItem.Enabled.Skip
-        } else {
-            false
-        }
-
-        if (useBoost) {
-            locations.continueBoostClick.click()
-            useBoostItem()
-        } else {
-            continueButtonRegion.click()
-        }
+        continueButtonRegion.click()
 
         missionPopupClearedForRepeat = false
 
@@ -624,7 +597,6 @@ class AutoBattle @Inject constructor(
     private fun startQuest() {
         questLaunch.start()
 
-        useBoostItem()
         storySkipPossible = true
     }
 

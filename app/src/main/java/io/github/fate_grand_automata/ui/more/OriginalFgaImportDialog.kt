@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.ui.settings.OriginalImportState
 import io.github.fate_grand_automata.util.migration.ImportCounts
 import io.github.fate_grand_automata.util.migration.ImportPart
 import io.github.fate_grand_automata.util.migration.ImportProblem

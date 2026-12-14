@@ -32,11 +32,15 @@ import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.Tabbed
 import io.github.fate_grand_automata.ui.icon
+import io.github.fate_grand_automata.ui.settings.SettingsViewModel
+import io.github.fate_grand_automata.ui.settings.StorageGroup
+import io.github.fate_grand_automata.ui.settings.advancedGroup
+import io.github.fate_grand_automata.ui.settings.battleGroup
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 
 @Composable
 fun MoreOptionsScreen(
-    vm: MoreOptionsViewModel = viewModel(),
+    vm: SettingsViewModel = viewModel(),
     navigateToFineTune: () -> Unit,
     navigateToAddedFeatureTuning: () -> Unit,
     navigateToLicense: () -> Unit,

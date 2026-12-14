@@ -1,7 +1,6 @@
 package io.github.fate_grand_automata.scripts.locations
 
 import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
-import io.github.fate_grand_automata.scripts.models.BoostItem
 import io.github.lib_automata.Location
 import io.github.lib_automata.Region
 import io.github.lib_automata.dagger.ScriptScope
@@ -21,8 +20,6 @@ class Locations @Inject constructor(
 ) : IScriptAreaTransforms by scriptAreaTransforms {
 
     val continueRegion = Region(120, 1000, 800, 300).xFromCenter()
-
-    val continueBoostClick = Location(-20, 1120).xFromCenter()
 
     val missionPopupClearClick = Location(0, 100).xFromCenter()
 
@@ -94,13 +91,6 @@ class Locations @Inject constructor(
         }.let { y -> Location(-530, y).xFromCenter() }
         return listOf(scrollBarLoc, resourceLoc)
     }
-
-    fun locate(boost: BoostItem.Enabled) = when (boost) {
-        BoostItem.Enabled.Skip -> Location(1652, 1304)
-        BoostItem.Enabled.BoostItem1 -> Location(1280, 418)
-        BoostItem.Enabled.BoostItem2 -> Location(1280, 726)
-        BoostItem.Enabled.BoostItem3 -> Location(1280, 1000)
-    }.xFromCenter()
 
     val selectedPartyRegion = Region(-370, 62, 740, 72).xFromCenter()
 

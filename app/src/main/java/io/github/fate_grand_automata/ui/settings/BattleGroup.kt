@@ -1,4 +1,4 @@
-package io.github.fate_grand_automata.ui.more
+package io.github.fate_grand_automata.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.OfflineBolt
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +31,6 @@ import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.ui.Stepper
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.ListPreference
-import io.github.fate_grand_automata.ui.prefs.SingleSelectChipPreference
 import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.stringRes
@@ -132,13 +130,6 @@ fun LazyListScope.battleGroup(prefs: PrefsCore) {
     }
 
     item {
-        prefs.boostItemSelectionMode.SingleSelectChipPreference(
-            title = stringResource(R.string.p_boost_item),
-            icon = icon(Icons.Default.OfflineBolt),
-            entries = (-1..3).associateWith { it.boostItemString() },
-        )
-    }
-    item {
         prefs.weeklyRouteFeatureEnabled.SwitchPreference(
             title = stringResource(R.string.p_weekly_route_feature_enabled),
             icon = icon(R.drawable.ic_gift),
@@ -216,11 +207,4 @@ private fun InlineSubStepperRow(
             }
         }
     }
-}
-
-@Composable
-private fun Int.boostItemString() = when (this) {
-    -1 -> stringResource(R.string.p_boost_item_disabled)
-    0 -> stringResource(R.string.p_boost_item_skip)
-    else -> toString()
 }

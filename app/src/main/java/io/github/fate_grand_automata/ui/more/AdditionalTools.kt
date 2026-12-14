@@ -30,10 +30,11 @@ import io.github.fate_grand_automata.scripts.capture.PlayerName
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.rememberChaldeaAccountExport
+import io.github.fate_grand_automata.ui.settings.SettingsViewModel
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 
 @Composable
-fun AdditionalTools(vm: MoreOptionsViewModel = viewModel()) {
+fun AdditionalTools(vm: SettingsViewModel = viewModel()) {
     val context = LocalContext.current
     val accounts by CaptureTracker.accounts.collectAsStateWithLifecycle()
     LaunchedEffect(context) {
