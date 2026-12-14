@@ -276,6 +276,34 @@ class ForkFirstScreenTest {
         assertTrue(order, bounds("top-scripts").bottom <= bounds("recent-changes").top)
     }
 
+    private fun assertAccountsFirstAfterTheHeader() {
+        homeWithBlocks()
+        val title = bounds(HOME_TITLE_TAG)
+        val status = bounds("accessibilityStatus")
+        val accounts = bounds(HOME_ACCOUNTS_TAG)
+        val list = bounds(HOME_LIST_TAG)
+        val found = "title=$title status=$status accounts=$accounts list=$list"
+        assertTrue(found, accounts.top >= maxOf(title.bottom, status.bottom))
+        slots().forEach { assertTrue("$it $found", accounts.bottom <= bounds(it).top) }
+        assertEquals(found, list.left, accounts.left, 1f)
+        assertEquals(found, list.right, accounts.right, 1f)
+    }
+
+    @Test fun theAccountRowIsTheFirstBlockAfterTheHeaderOnAPhone() = assertAccountsFirstAfterTheHeader()
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun theAccountRowIsTheFirstBlockAfterTheHeaderAndSpansTheFullWidthAtTabletLandscape() =
+        assertAccountsFirstAfterTheHeader()
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun tappingAnAccountOpensItsDashboardAtTabletLandscape() {
+        homeWithBlocks()
+        compose.onNodeWithText("마스터 1").performClick()
+        assertEquals(MainScreenDestinations.AccountDashboard("sample-1"), destination)
+    }
+
     private fun slots() = listOf("events", "recent-runs", "top-scripts", "recent-changes")
 
     private fun homeWithBlocks(present: Set<String> = slots().toSet()) {

@@ -4,16 +4,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -21,18 +22,17 @@ import androidx.compose.ui.unit.dp
 internal val HomeEdge = 16.dp
 internal val HomeSectionGap = 24.dp
 internal val HomeHeaderGap = 8.dp
-internal val HomeCardPadding = 12.dp
 internal val HomeColumnGap = 16.dp
 
-internal val LocalHomeTwoColumns = compositionLocalOf { false }
+internal const val HOME_SECTION_TITLE_TAG = "home-section-title"
 
 @Composable
 internal fun HomeSection(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth().padding(top = HomeSectionGap),
-        verticalArrangement = Arrangement.spacedBy(HomeHeaderGap),
-    ) {
+    Column(modifier.fillMaxWidth().padding(top = HomeSectionGap)) {
         HomeSectionHeader(title)
+        Spacer(Modifier.height(HomeHeaderGap))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(HomeHeaderGap))
         content()
     }
 }
@@ -41,23 +41,14 @@ internal fun HomeSection(title: String, modifier: Modifier = Modifier, content: 
 internal fun HomeSectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        modifier,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
+        modifier.testTag(HOME_SECTION_TITLE_TAG),
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,
     )
 }
 
-@Composable
-internal fun HomeCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(Modifier.padding(HomeCardPadding), content = content)
-    }
-}
+internal val HomeRowPadding = 6.dp
 
 @Composable
 internal fun HomePadded(content: @Composable () -> Unit) {

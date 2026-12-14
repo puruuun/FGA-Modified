@@ -29,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,7 +70,6 @@ import io.github.fate_grand_automata.ui.StartMediaProjection
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.home.HomePadded
 import io.github.fate_grand_automata.ui.home.HomePairRow
-import io.github.fate_grand_automata.ui.home.LocalHomeTwoColumns
 import io.github.fate_grand_automata.ui.home.useTwoColumns
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
@@ -328,42 +326,40 @@ internal fun MainScreenContent(
         CappedWidth {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val twoColumns = useTwoColumns(maxWidth)
-                CompositionLocalProvider(LocalHomeTwoColumns provides twoColumns) {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag(HOME_LIST_TAG),
-                        contentPadding = PaddingValues(bottom = bottomPadding),
-                    ) {
-                        item {
-                            MainBuildStatusRow(
-                                accessibilityServiceStarted,
-                                overlayServiceStarted,
-                                { navigate(MainScreenDestinations.Releases) },
-                                toggleAccessibilityService,
-                                title = stringResource(R.string.app_name),
-                            )
-                        }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag(HOME_LIST_TAG),
+                    contentPadding = PaddingValues(bottom = bottomPadding),
+                ) {
+                    item {
+                        MainBuildStatusRow(
+                            accessibilityServiceStarted,
+                            overlayServiceStarted,
+                            { navigate(MainScreenDestinations.Releases) },
+                            toggleAccessibilityService,
+                            title = stringResource(R.string.app_name),
+                        )
+                    }
 
-                        if (capture.profiles.isNotEmpty()) {
-                            item {
-                                Box(Modifier.testTag(HOME_ACCOUNTS_TAG)) {
-                                    CaptureProfileRow(capture.profiles, capture.now) {
-                                        navigate(MainScreenDestinations.AccountDashboard(it))
-                                    }
+                    if (capture.profiles.isNotEmpty()) {
+                        item {
+                            Box(Modifier.testTag(HOME_ACCOUNTS_TAG)) {
+                                CaptureProfileRow(capture.profiles, capture.now) {
+                                    navigate(MainScreenDestinations.AccountDashboard(it))
                                 }
                             }
                         }
+                    }
 
-                        if (twoColumns) {
-                            item { HomePairRow(events, recentChanges) }
-                            item { HomePairRow(recentRuns, topScripts) }
-                        } else {
-                            item { HomePadded(events) }
-                            item { HomePadded(recentRuns) }
-                            item { HomePadded(topScripts) }
-                            item { HomePadded(recentChanges) }
-                        }
+                    if (twoColumns) {
+                        item { HomePairRow(events, recentChanges) }
+                        item { HomePairRow(recentRuns, topScripts) }
+                    } else {
+                        item { HomePadded(events) }
+                        item { HomePadded(recentRuns) }
+                        item { HomePadded(topScripts) }
+                        item { HomePadded(recentChanges) }
                     }
                 }
             }

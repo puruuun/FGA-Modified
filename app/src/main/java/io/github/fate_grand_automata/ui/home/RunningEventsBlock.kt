@@ -1,22 +1,21 @@
 package io.github.fate_grand_automata.ui.home
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.scripts.event.BasicEvent
@@ -44,29 +43,24 @@ internal fun RunningEventsBlockContent(
     val columns = state?.columns.orEmpty()
     if (state == null || columns.isEmpty()) return
     val format = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
-    val stacked = LocalHomeTwoColumns.current
     HomeSection(stringResource(R.string.home_block_events_title), modifier) {
-        if (stacked) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                columns.forEach { column ->
-                    HomeCard(Modifier.testTag("home-events-column:${column.server}")) {
-                        EventColumnContent(column, state.nowSeconds, format, onOpenEvent)
-                    }
-                }
-            }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                columns.forEach { column ->
-                    HomeCard(Modifier.weight(1f).testTag("home-events-column:${column.server}")) {
-                        EventColumnContent(column, state.nowSeconds, format, onOpenEvent)
-                    }
-                }
-                if (columns.size == 1) {
-                    Spacer(Modifier.weight(1f))
+        Column {
+            columns.forEach { column ->
+                Column(Modifier.fillMaxWidth().testTag("home-events-column:${column.server}")) {
+                    EventColumnContent(column, state.nowSeconds, format, onOpenEvent)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ServerLabel(server: String) {
+    Text(
+        " · $server",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -76,60 +70,70 @@ private fun EventColumnContent(
     format: DateFormat,
     onOpenEvent: ((String, Int) -> Unit)?,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (column.running.isEmpty()) {
+    if (column.running.isEmpty()) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = HomeRowPadding).testTag("home-events-none:${column.server}"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 stringResource(R.string.home_block_no_running_event),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("home-events-none:${column.server}"),
             )
-            column.next?.let { NextEventRow(column.server, it, format) }
+            ServerLabel(column.server)
         }
-        column.running.forEach { event ->
-            Column(
-                Modifier.fillMaxWidth()
-                    .testTag("home-event:${column.server}:${event.id}")
-                    .let { base ->
-                        onOpenEvent?.let { open -> base.clickable { open(column.server, event.id) } } ?: base
-                    },
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(event.name, style = MaterialTheme.typography.titleSmall)
+        column.next?.let { NextEventRow(column.server, it, format) }
+    }
+    column.running.forEach { event ->
+        Column(
+            Modifier.fillMaxWidth()
+                .testTag("home-event:${column.server}:${event.id}")
+                .let { base -> onOpenEvent?.let { open -> base.clickable { open(column.server, event.id) } } ?: base }
+                .padding(vertical = HomeRowPadding),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(
-                        R.string.home_block_period,
-                        format.format(Date(event.startedAt * 1000)),
-                        format.format(Date(event.endedAt * 1000)),
-                    ),
+                    event.name,
                     style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                Text(
-                    timeLeftText(timeLeft(event.endedAt, now)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("home-event-left:${event.id}"),
-                )
+                ServerLabel(column.server)
             }
+            Text(
+                stringResource(
+                    R.string.home_block_period,
+                    format.format(Date(event.startedAt * 1000)),
+                    format.format(Date(event.endedAt * 1000)),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                timeLeftText(timeLeft(event.endedAt, now)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("home-event-left:${event.id}"),
+            )
         }
     }
 }
 
 @Composable
 private fun NextEventRow(server: String, event: BasicEvent, format: DateFormat) {
-    Column(
-        Modifier.fillMaxWidth().testTag("home-next-event:$server"),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            stringResource(R.string.home_block_next_event),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(event.name, style = MaterialTheme.typography.titleSmall)
+    Column(Modifier.fillMaxWidth().padding(vertical = HomeRowPadding).testTag("home-next-event:$server")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.home_block_next_event),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ServerLabel(server)
+        }
+        Text(event.name, style = MaterialTheme.typography.bodyMedium)
         Text(
             stringResource(R.string.home_block_next_event_starts, format.format(Date(event.startedAt * 1000))),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

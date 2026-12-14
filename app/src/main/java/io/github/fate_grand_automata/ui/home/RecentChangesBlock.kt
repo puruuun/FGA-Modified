@@ -124,9 +124,7 @@ internal fun RecentChangesBlockContent(
             )
         }
         if (view.hasValues()) {
-            HomeCard {
-                ChangesBody(view.changes, names)
-            }
+            ChangesBody(view.changes, names)
         }
     }
 }
@@ -135,16 +133,19 @@ internal fun RecentChangesBlockContent(
 private fun ChangesBody(changes: DailyChanges, names: GameNameMap) {
     var needDivider = false
     if (changes.resources.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column {
             changes.resources.forEach { ResourceChangeRow(it, names) }
         }
         needDivider = true
     }
     if (changes.fruits.isNotEmpty()) {
         if (needDivider) Divider()
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column {
             changes.fruits.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = HomeRowPadding),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
                     pair.forEach { FruitChangeCell(it, names, Modifier.weight(1f)) }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
@@ -154,7 +155,10 @@ private fun ChangesBody(changes: DailyChanges, names: GameNameMap) {
     }
     if (changes.servants.isNotEmpty()) {
         if (needDivider) Divider()
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = HomeRowPadding),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             changes.servants.forEach { ServantChangeCell(it, Modifier.weight(1f)) }
         }
     }
@@ -162,7 +166,7 @@ private fun ChangesBody(changes: DailyChanges, names: GameNameMap) {
 
 @Composable
 private fun Divider() {
-    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    HorizontalDivider(Modifier.padding(vertical = 2.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
@@ -174,7 +178,7 @@ private fun ResourceChangeRow(row: DailyChange, names: GameNameMap) {
         id?.let { resourceName(2, it, names) } ?: row.key
     }
     Row(
-        Modifier.fillMaxWidth().testTag(changesResourceTag(row.key)),
+        Modifier.fillMaxWidth().padding(vertical = HomeRowPadding).testTag(changesResourceTag(row.key)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

@@ -182,7 +182,7 @@ class HomeBlocksUiTest {
     }
 
     @Test
-    fun theSectionHeadersShareOneStyle() {
+    fun theSectionHeadersShareOneBlackSemiBoldTitleSmallStyle() {
         val runs = recentRunsState(listOf(battleLogFixture("one").copy(configName = "Farm", timesRan = 8)))
         composeRule.setContent {
             FGATheme {
@@ -195,14 +195,13 @@ class HomeBlocksUiTest {
                 }
             }
         }
-        val styles = listOf("Running events", "Recent runs", "Most run scripts").map { title ->
+        val styles = composeRule.onAllNodesWithTag(HOME_SECTION_TITLE_TAG).fetchSemanticsNodes().map { node ->
             val result = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-            composeRule.onNodeWithText(
-                title,
-            ).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
-                .action?.invoke(result)
+            node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(result)
             result.single().layoutInput.style
         }
-        assertEquals(1, styles.map { it.fontSize to it.fontWeight to it.color }.toSet().size)
+        assertEquals(3, styles.size)
+        assertEquals(1, styles.map { Triple(it.fontSize, it.fontWeight, it.color) }.toSet().size)
+        assertEquals(androidx.compose.ui.text.font.FontWeight.SemiBold, styles.first().fontWeight)
     }
 }
