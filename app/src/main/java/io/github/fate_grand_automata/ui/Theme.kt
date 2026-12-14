@@ -20,6 +20,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import io.github.fate_grand_automata.ui.prefs.LocalPreferenceContainerColor
 
 val md_theme_light_primary = Color(0xFF3755A3)
 val md_theme_light_onPrimary = Color(0xFFFFFFFF)
@@ -183,8 +184,9 @@ internal val DarkColors = darkColorScheme(
 )
 
 @Composable
-fun FGAListItemColors(containerColor: Color = MaterialTheme.colorScheme.surfaceVariant) = ListItemDefaults.colors(
-    containerColor = containerColor,
+fun FGAListItemColors() = ListItemDefaults.colors(
+    containerColor = LocalPreferenceContainerColor.current.takeIf { it != Color.Unspecified }
+        ?: MaterialTheme.colorScheme.surfaceVariant,
 )
 
 @Composable

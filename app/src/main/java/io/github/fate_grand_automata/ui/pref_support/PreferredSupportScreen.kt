@@ -14,6 +14,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,12 +40,13 @@ import io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.OnResume
+import io.github.fate_grand_automata.ui.battle_config_item.EditorGroupHeader
 import io.github.fate_grand_automata.ui.dialog.FaceThumbnails
 import io.github.fate_grand_automata.ui.dialog.ImageDelete
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.ListPreference
+import io.github.fate_grand_automata.ui.prefs.LocalPreferenceContainerColor
 import io.github.fate_grand_automata.ui.prefs.Preference
-import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
 import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.StorageProvider
@@ -133,6 +135,19 @@ internal fun PreferredSupport(
     captureAvailable: Boolean = true,
     heading: String = stringResource(R.string.p_support_mode_preferred),
 ) {
+    CompositionLocalProvider(LocalPreferenceContainerColor provides Color.Transparent) {
+        PreferredSupportContent(config, vm, filter, captureAvailable, heading)
+    }
+}
+
+@Composable
+private fun PreferredSupportContent(
+    config: SupportPrefsCore,
+    vm: SupportViewModel,
+    filter: SupportListFilterUi? = null,
+    captureAvailable: Boolean = true,
+    heading: String = stringResource(R.string.p_support_mode_preferred),
+) {
     @Composable
     fun scope(applied: Boolean) {
         if (filter != null) FilterScopeLabel(applied)
@@ -191,7 +206,7 @@ internal fun PreferredSupport(
                     Card(
                         modifier = Modifier.padding(16.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                     ) {
@@ -205,7 +220,7 @@ internal fun PreferredSupport(
                     modifier = Modifier
                         .padding(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 ) {
@@ -213,7 +228,7 @@ internal fun PreferredSupport(
                         modifier = Modifier
                             .padding(bottom = 16.dp),
                     ) {
-                        PreferenceGroupHeader(
+                        EditorGroupHeader(
                             title = stringResource(R.string.p_battle_config_support_pref_servants),
                         )
 
@@ -332,7 +347,7 @@ internal fun PreferredSupport(
                     modifier = Modifier
                         .padding(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 ) {
@@ -340,7 +355,7 @@ internal fun PreferredSupport(
                         modifier = Modifier
                             .padding(bottom = 16.dp),
                     ) {
-                        PreferenceGroupHeader(
+                        EditorGroupHeader(
                             title = stringResource(R.string.p_battle_config_support_pref_ces),
                         )
 
@@ -410,12 +425,12 @@ internal fun PreferredSupport(
                     modifier = Modifier
                         .padding(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 ) {
                     Column {
-                        PreferenceGroupHeader(
+                        EditorGroupHeader(
                             title = stringResource(R.string.p_support_mode_friend),
                         )
 

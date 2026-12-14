@@ -110,9 +110,7 @@ fun Preference(
     StatusWrapper(enabled) {
         ListItem(
             supportingContent = summary,
-            colors = LocalPreferenceContainerColor.current.let {
-                if (it == Color.Unspecified) FGAListItemColors() else FGAListItemColors(it)
-            },
+            colors = FGAListItemColors(),
             leadingContent = icon?.let {
                 {
                     DimmedIcon(

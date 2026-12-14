@@ -81,7 +81,7 @@ class EditorCardStyleTest {
         assertThat(colors.surfaceContainer.toArgb()).isNotEqualTo(colors.surfaceVariant.toArgb())
         val cards = composeRule.onAllNodesWithTag(EDITOR_CARD_TAG)
         val count = cards.fetchSemanticsNodes().size
-        assertThat(count).isGreaterThan(5)
+        assertThat(count).isGreaterThan(6)
         for (i in 0 until count) {
             val bounds = cards[i].fetchSemanticsNode().boundsInRoot
             val actual = Integer.toHexString(pixelInside(cards[i])) + " #$i $bounds"
