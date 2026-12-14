@@ -175,13 +175,27 @@ fun rememberCaptureMain(
 val captureStopBackground = Color(0xFFFFD54F)
 val captureStopForeground = Color(0xFF1B1B1B)
 
+internal data class CaptureButtonColors(val container: Color, val content: Color)
+
+@Composable
+internal fun captureButtonColors(running: Boolean): CaptureButtonColors =
+    if (captureButtonState(running) == CaptureButtonState.Stop) {
+        CaptureButtonColors(captureStopBackground, captureStopForeground)
+    } else {
+        CaptureButtonColors(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+    }
+
 @Composable
 fun CaptureMainButton(running: Boolean, onClick: () -> Unit) {
     val collecting = captureButtonState(running) == CaptureButtonState.Stop
+    val colors = captureButtonColors(running)
     ExtendedFloatingActionButton(
         onClick = onClick,
-        containerColor = if (collecting) captureStopBackground else MaterialTheme.colorScheme.primary,
-        contentColor = if (collecting) captureStopForeground else MaterialTheme.colorScheme.onPrimary,
+        containerColor = colors.container,
+        contentColor = colors.content,
     ) {
         Icon(Icons.Default.VpnKey, contentDescription = null)
         Spacer(Modifier.width(12.dp))

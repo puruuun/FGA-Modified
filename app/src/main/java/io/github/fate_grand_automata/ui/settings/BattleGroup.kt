@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.TouchApp
@@ -31,11 +32,12 @@ import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.ui.Stepper
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.ListPreference
+import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.stringRes
 
-fun LazyListScope.battleGroup(prefs: PrefsCore) {
+fun LazyListScope.battleGroup(prefs: PrefsCore, goToWeeklySettings: () -> Unit = {}) {
     item {
         prefs.gameServerRaw.ListPreference(
             title = stringResource(R.string.p_game_server),
@@ -145,6 +147,13 @@ fun LazyListScope.battleGroup(prefs: PrefsCore) {
         prefs.questItemControl.enabled.SwitchPreference(
             title = stringResource(R.string.p_enable_quest_item_control),
             icon = icon(R.drawable.ic_gift),
+        )
+    }
+    item {
+        Preference(
+            title = stringResource(R.string.weekly_route_settings),
+            icon = icon(Icons.Default.EventRepeat),
+            onClick = goToWeeklySettings,
         )
     }
 }

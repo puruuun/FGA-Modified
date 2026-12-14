@@ -219,7 +219,7 @@ Below the account cards the blocks are **Running events**, **Recent runs**, **Mo
 
 The **Tools** tab lists **Event walkthrough → Search and save support images → Import original FGA data → Export Chaldea file → Log collection → Friend manager → Support list filter**, each shown under the same conditions as before. The **Options** tab is the former **More options**. The **Additional features** group is gone, and **Game area (experimental)** has moved to the top of the **Advanced** tab.
 
-At the top of the **Advanced** tab is **Game area (experimental)**, followed by **Check for updates**, beta-only **Save support score diagnostics**, and **Weekly quest tracking settings**. At the bottom of the **Battle** tab are **Use weekly mission automation**, **Enable bond tracking**, and **Enable Teapot/Storm Pod control**.
+At the top of the **Advanced** tab is **Game area (experimental)**, followed by **Check for updates** and beta-only **Save support score diagnostics**, with **Home screen settings** just above License. At the bottom of the **Battle** tab are **Use weekly mission automation**, **Enable bond tracking**, **Enable Teapot/Storm Pod control**, and, last, **Weekly quest tracking settings**.
 
 Tapping **Options → Advanced → Disable battery optimization** (directly below Auto-start service) opens the system battery optimization list; select FGA and set it to **Not optimized / Unrestricted**.
 

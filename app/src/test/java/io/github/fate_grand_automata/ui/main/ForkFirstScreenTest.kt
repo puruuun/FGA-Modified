@@ -91,7 +91,7 @@ class ForkFirstScreenTest {
 
     @Test
     @Config(qualifiers = "en-w840dp-h800dp-hdpi")
-    fun theHeaderHasTheAppNameWithTheBuildBadgeAndAccessibilityStatusToItsRight() {
+    fun theBuildLabelFollowsTheAppNameAndTheAccessibilityStatusStaysOnTheRight() {
         home()
         compose.onNodeWithTag(HOME_TITLE_TAG).assertIsDisplayed()
             .assertTextEquals(context.getString(R.string.app_name).uppercase())
@@ -99,13 +99,13 @@ class ForkFirstScreenTest {
         val badge = bounds("buildBadge")
         val status = bounds("accessibilityStatus")
         val bounds = "title=$title badge=$badge status=$status"
-        assertTrue(bounds, title.right <= badge.left)
+        assertEquals(bounds, 8 * density(), badge.left - title.right, 1f)
         assertTrue(bounds, badge.right <= status.left)
         assertTrue(bounds, badge.top < title.bottom && title.top < badge.bottom)
         assertTrue(bounds, status.top < title.bottom && title.top < status.bottom)
     }
 
-    @Test fun onANarrowPhoneTheBadgeAndStatusWrapUnderTheAppName() {
+    @Test fun onANarrowPhoneTheBuildLabelStaysBesideTheNameAndTheStatusWrapsBelow() {
         home()
         compose.onNodeWithTag(HOME_TITLE_TAG).assertIsDisplayed()
             .assertTextEquals(context.getString(R.string.app_name))
@@ -113,10 +113,38 @@ class ForkFirstScreenTest {
         val badge = bounds("buildBadge")
         val status = bounds("accessibilityStatus")
         val bounds = "title=$title badge=$badge status=$status"
-        assertTrue(bounds, title.bottom <= badge.top)
+        assertEquals(bounds, 8 * density(), badge.left - title.right, 1f)
         assertTrue(bounds, title.bottom <= status.top)
-        assertTrue(bounds, badge.right <= status.left)
+        assertTrue(bounds, badge.bottom <= status.top)
         assertTrue(bounds, status.right <= compose.onRoot().fetchSemanticsNode().boundsInRoot.right)
+    }
+
+    private fun textStyle(tag: String): androidx.compose.ui.text.TextStyle {
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        val node = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+        val target = if (node.config.contains(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)) {
+            node
+        } else {
+            node.children.first()
+        }
+        target.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        return results.single().layoutInput.style
+    }
+
+    @Test fun theBuildLabelUsesTheSameTextStyleAsTheAppNameAndHasNoBox() {
+        home()
+        val title = textStyle(HOME_TITLE_TAG)
+        val build = textStyle("buildBadge")
+        assertEquals(title.fontSize, build.fontSize)
+        assertEquals(title.fontWeight, build.fontWeight)
+        assertEquals(title.color, build.color)
+        assertEquals(title.fontFamily, build.fontFamily)
+        val label = bounds("buildBadge")
+        assertEquals(
+            compose.onNodeWithTag("buildBadge").fetchSemanticsNode().children.first().boundsInRoot.width,
+            label.width,
+            1f,
+        )
     }
 
     @Test fun theHomeHasNoMenuCardChecklistOrScriptGuide() {

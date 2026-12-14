@@ -25,7 +25,6 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.captureFeaturesAvailable
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.ui.CappedWidth
-import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.Tabbed
 import io.github.fate_grand_automata.ui.settings.SettingsViewModel
 import io.github.fate_grand_automata.ui.settings.StorageGroup
@@ -94,10 +93,8 @@ internal fun MoreOptionsContent(
     val captureAvailable = captureFeaturesAvailable(captureEnabled, android.os.Build.VERSION.SDK_INT)
     CappedWidth {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().padding(top = 8.dp),
         ) {
-            Heading(stringResource(R.string.nav_options))
-
             Tabbed(
                 items = MoreSettingsGroup.entries.toList(),
                 heading = { Text(stringResource(it.stringRes)) },
@@ -116,7 +113,7 @@ internal fun MoreOptionsContent(
                         ) {
                             when (it) {
                                 MoreSettingsGroup.Battle -> {
-                                    battleGroup(prefs)
+                                    battleGroup(prefs, goToWeeklySettings = goToWeeklySettings)
                                 }
 
                                 MoreSettingsGroup.Storage -> {
@@ -141,7 +138,6 @@ internal fun MoreOptionsContent(
                                         goToAddedFeatureTuning = goToAddedFeatureTuning,
                                         goToHomeSettings = goToHomeSettings,
                                         goToLicense = goToLicense,
-                                        goToWeeklySettings = goToWeeklySettings,
                                         goToWidgetSettings = goToWidgetSettings,
                                     )
                                 }
