@@ -780,7 +780,7 @@ abstract class CheckRustKeepRules : DefaultTask() {
                 "byte[] diagnose(long,java.lang.String,long)",
                 "byte[] roster(long,java.lang.String,boolean,boolean,long)",
                 "byte[] writeRoster(long)",
-                "byte[] merge(long,java.lang.String,boolean,boolean,boolean,long)",
+                "byte[] merge(long,java.lang.String,boolean,boolean,boolean,long,boolean)",
                 "byte[] run(long,java.lang.String,long)",
                 "byte[] outside(long,java.lang.String,java.lang.String[],long,java.lang.String)",
                 "byte[] effect(int)",

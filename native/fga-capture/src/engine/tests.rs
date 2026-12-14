@@ -2948,3 +2948,94 @@ fn the_exact_switch_builds_keeps_and_uses_no_row_index() {
 fn turning_the_exact_switch_on_drops_a_held_row_index_and_off_builds_it_again() {
     row_index_flow("row-index-flip", &|step| step == 3 || step == 6);
 }
+
+#[test]
+fn an_exact_merge_that_fails_still_drops_that_accounts_row_index_and_no_other() {
+    let (engine, root) = open_engine(
+        "row-index-exact-failure",
+        Limits {
+            account: 1024 * 1024,
+            ..Limits::default()
+        },
+    );
+    for (n, id) in ["70001", "70002"].into_iter().enumerate() {
+        let t = 1_800_000_010 + 10 * n as i64;
+        let (handle, _) = apply(&engine, "login/top", &big_login(id, 1000, 1), id, t);
+        json(engine.release(handle));
+        let (handle, merged) = apply(
+            &engine,
+            "battle/result",
+            &svt_update(id, &[(5, 2)]),
+            id,
+            t + 1,
+        );
+        json(engine.release(handle));
+        assert_eq!(merged.at("result"), "changed");
+        assert!(engine.resident_rows(id).is_some());
+    }
+    let before = engine.resident("70001").unwrap();
+    let huge = format!(
+        r#"{{"cache":{{"updated":{{"userSvt":[{{"userId":"70001","id":7,"svtId":1,"lv":1,"pad":"{}"}}]}}}}}}"#,
+        "x".repeat(2 * 1024 * 1024)
+    );
+    let handle = parse(&engine, "battle/result", huge.as_bytes());
+    let merged = json(with_disk(&engine, |e| {
+        e.merge_with(handle, "70001", true, true, true, 1_800_000_100, true)
+    }));
+    json(engine.release(handle));
+    assert_eq!(merged.at("result"), "tooLarge");
+    let after = engine.resident("70001").unwrap();
+    assert!(Arc::ptr_eq(&after.state, &before.state));
+    assert_eq!(after.generation, before.generation);
+    assert!(engine.resident_rows("70001").is_none());
+    assert!(engine.resident_rows("70002").is_some());
+    drop(engine);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_late_attach_does_not_hang_an_old_row_index_on_a_newer_state() {
+    let (engine, root) = open_engine("row-index-late-attach", Limits::default());
+    let id = "70001";
+    let t = 1_800_000_010;
+    let (handle, _) = apply(&engine, "login/top", &big_login(id, 1000, 1), id, t);
+    json(engine.release(handle));
+    let (handle, merged) = apply(
+        &engine,
+        "battle/result",
+        &svt_update(id, &[(5, 2)]),
+        id,
+        t + 1,
+    );
+    json(engine.release(handle));
+    assert_eq!(merged.at("result"), "changed");
+    let held = engine.resident(id).unwrap().state;
+    assert!(engine.resident_rows(id).is_some());
+    let item = item_use(id, 3);
+    let parsed = crate::parse_response("item/use", &item, None).unwrap();
+    let Merge::Changed(newer) = merge::merge(Some(&held), &parsed, "item/use", t + 2, 0).result
+    else {
+        panic!("the item update changed nothing");
+    };
+    let committed = newer.clone();
+    engine.stop_in(
+        "attach",
+        Box::new(move |e| {
+            let pending = e.reserve("70001").unwrap();
+            e.commit(pending, committed.clone(), None).unwrap();
+        }),
+    );
+    let (handle, merged) = apply(
+        &engine,
+        "battle/result",
+        &svt_update(id, &[(5, 2)]),
+        id,
+        t + 3,
+    );
+    json(engine.release(handle));
+    assert_eq!(merged.at("result"), "unchanged");
+    assert!(Arc::ptr_eq(&engine.resident(id).unwrap().state, &newer));
+    assert!(engine.resident_rows(id).is_none());
+    drop(engine);
+    std::fs::remove_dir_all(root).unwrap();
+}

@@ -531,6 +531,7 @@ impl Engine {
     }
 
     fn attach(&self, id: &str, state: &Arc<AccountState>, rows: Option<Arc<StateIndex>>) {
+        self.hook("attach");
         let mut table = lock(&self.table);
         if let Some(resident) = table.states.get_mut(id)
             && Arc::ptr_eq(&resident.state, state)
@@ -539,6 +540,13 @@ impl Engine {
             drop(table);
             drop(old);
         }
+    }
+
+    fn drop_rows(&self, id: &str) {
+        let mut table = lock(&self.table);
+        let old = table.states.get_mut(id).and_then(|r| r.rows.take());
+        drop(table);
+        drop(old);
     }
 
     #[cfg(test)]
@@ -940,6 +948,9 @@ impl Engine {
     ) -> Reply {
         self.with_session("merge", |e, s| {
             checked_id(id)?;
+            if exact {
+                e.drop_rows(id);
+            }
             let parked = e.step(s, handle)?.parked.clone();
             let (previous, unreadable) = if load_previous {
                 match e.state_of(s, id, in_index, current)? {
@@ -949,11 +960,7 @@ impl Engine {
             } else {
                 (e.resident(id).map(|r| r.state), false)
             };
-            let known = previous.as_ref().and_then(|previous| {
-                e.resident(id)
-                    .filter(|r| Arc::ptr_eq(&r.state, previous))
-                    .and_then(|r| r.rows)
-            });
+            let known = e.resident(id).and_then(|r| r.rows);
             let indexing = if exact {
                 Indexing::Off
             } else {
