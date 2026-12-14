@@ -1264,8 +1264,13 @@
 - **색인이 있을 때의 `merge`**: 행 목록을 시작 자리에서 바로 만들고(`canon::items`로 훑지 않음), 들어온 키의 꼬리표와 같은 꼬리표의 행에만 `row_key`를 부릅니다. 꼬리표가 같아도 실제 키 바이트를 견줘 확인하므로 해시 충돌은 결과를 바꾸지 않습니다. 반영 단계와 `join`, `fits_read`, 새 상태, 상한(C2.8), `TooLarge`는 바꾸지 않았습니다.
 - **결과가 같은 까닭**: 색인은 그 텍스트(바뀌지 않는 `Arc` 바이트)를 나눈 행과 그 행의 키에서만 만들어지므로, 색인에서 꺼낸 행은 `canon::items`의 행과 같고, 꼬리표가 다른 행은 들어온 키와 키가 같을 수 없습니다. 첫 자리 규칙(`!first.contains_key`, 앞 행이 갱신을 받음)은 행 차례대로 훑어 그대로입니다.
 - **실패가 같은 까닭**: 색인은 모든 행이 오류 없이 나뉘고 키가 만들어진 텍스트에만 생기므로, 그 행들을 건너뛰어도 숨는 `Malformed`가 없습니다. 들어온 행은 지금처럼 모두 나누고 키를 만듭니다.
-- **할당**: 입력 크기에 따른 새 할당은 모두 `try_reserve`를 거칩니다. 색인에서 행 목록 만들기(`try_reserve_exact`, 실패하면 `OutOfMemory`), 찾는 꼬리표 집합(`try_reserve`, 실패하면 `OutOfMemory`), 색인의 시작 자리와 꼬리표(`try_reserve_exact`, 실패하면 색인만 없고 `merge` 결과는 그대로)입니다. 색인이 있는 길의 키 지도 `first`는 들어온 행 수만큼 예약합니다(지도에 들어가는 키는 모두 들어온 키이므로 넘치지 않음). 바꾸기 전 길은 있던 행 수 + 들어온 행 수를 예약했습니다. 그래서 **할당기가 실패할 때만** `OutOfMemory`가 나는 자리가 바꾸기 전과 다를 수 있습니다(색인 길이 덜 청하므로 바꾸기 전이 실패한 자리에서 성공해 같은 결과를 낼 수 있고, 행 목록은 바꾸기 전에는 실패하지 않는 할당이었습니다). 성공한 결과는 다르지 않습니다.
-- **스위치가 필요 없다고 본 까닭**: 출력을 만드는 코드(반영, `join`, 새 상태)는 하나이고, 색인은 그 코드에 줄 행과 첫 자리를 찾는 방법만 바꿉니다. 모든 입력에서 돌려주는 값, 실패, 파일 바이트가 같습니다(아래 8). 색인이 없거나 맞지 않으면 바꾸기 전 길이 그대로 돕니다(로그인 뒤 첫 `merge`는 늘 그 길). `CaptureEngine.exact`는 Rust까지 닿지 않는 Kotlin 쪽 스위치라 이 바꿈을 끄지 못합니다. 바꾸기 전 함수(5라운드의 `merge_updated_rows`)는 테스트 안에 기준 구현(`updated_rows_before`)으로 남겨 견줍니다. planner가 이것을 "정확한 길 옆의 새 길"로 본다면 스위치를 더해야 합니다.
+- **할당**: 규칙은 입력 크기에 따른 할당이 모두 실패할 수 있는 할당(`try_reserve`)이고, 실패하면 그 응답 하나를 거절한다는 것입니다(planner 판정, PR #1029). 색인 길의 입력 크기 할당은 다음과 같습니다.
+  - 색인의 시작 자리와 꼬리표(만들 때, 덧붙은 행, 합칠 때 모두 `try_reserve_exact`), `StateIndex`의 표 목록(`try_reserve`), 한 `merge` 안에서 만든 색인 목록(`try_reserve`): 실패하면 색인만 없고 응답은 그대로입니다.
+  - 키 지도 `first`, 들어온 키 집합 `wanted`, 찾는 꼬리표 집합(`try_reserve`), 색인에서 만드는 행 목록(`try_reserve_exact`), 덧붙는 행을 위한 행 목록 늘리기(`try_reserve`): 실패하면 `OutOfMemory`로 그 응답을 거절합니다.
+  - 색인 길의 `first`는 들어온 행 수만큼 예약합니다(지도에 들어가는 키는 모두 들어온 키). 바꾸기 전 길은 있던 행 수 + 들어온 행 수를 예약했습니다. 그래서 **할당기가 실패할 때 `OutOfMemory`가 나는 자리는 5라운드와 같지 않습니다.** planner가 이것을 받아들였습니다(같은 자리를 맞추려고 약 1 MB를 더 예약하지 않음). 성공한 결과는 다르지 않습니다.
+  - 들어온 행의 목록, 키 복사본, 색인 없는 길의 행 목록 만들기는 5라운드와 같습니다.
+- **스위치**(planner 판정: 설계 0027 C2.7 2단계, 빠른 길은 정확한 길 옆에 있고 스위치 하나가 모든 빠른 길을 끔): `CaptureEngine.exact`가 이제 엔진 `merge`까지 닿습니다(`CaptureEngineNative.merge`와 JNI `merge`의 `exact` 인자, `Engine::merge_with`). 켜면 `merge`가 `Indexing::Off`로 돌아 색인을 만들지도, 쓰지도, 두지도 않고, 그 계정이 들고 있던 색인은 그 `merge`의 `commit` 또는 `attach`에서 버려집니다. 끄면(운영 기본) 위의 색인 길입니다. `merge::merge`와 `merge_capped`(테스트와 다른 부르는 곳)는 늘 `Indexing::Off`입니다. 바꾸기 전 함수(5라운드의 `merge_updated_rows`)는 테스트 안에 기준 구현(`updated_rows_before`)으로 남겨 견줍니다.
+  - 프로브는 `exact`를 켜지 않으므로 프로브의 엔진 모드는 실행 3과 같은 길입니다(바뀐 것은 인자 하나). 그래서 스위치 뒤에 태블릿 실행을 더 하지 않았습니다.
 
 ### 7. PC와 태블릿 결과
 
@@ -1304,7 +1309,12 @@
 - **같음**
   - Rust 단위 테스트(`merge.rs`): 바꾸기 전 함수 `updated_rows_before`와의 차등 테스트 `the_updated_rows_merge_matches_the_whole_table_key_map_on_random_tables`가 이제 색인 없음, 색인 만들기, 색인 쓰기의 세 길을 모두 견줍니다(세 번째 라운드마다 모든 꼬리표가 충돌하도록 강제). 새 테스트 `a_carried_row_index_merges_every_response_as_the_plain_merge_does`(60개 흐름 × 14단계, 색인을 이어 쓴 결과가 매번 색인 없는 `merge`와 같고, 색인의 행과 꼬리표가 `canon::items`와 `row_key`의 값과 같고, 크기가 1/8 이하), `an_index_of_another_text_is_never_used`, `a_table_of_short_rows_gets_no_index_and_a_long_one_stays_within_its_share`. 엔진(`engine/tests.rs`): `a_resident_row_index_serves_the_next_merges_and_the_state_matches_the_plain_merge`(상주 상태가 매 단계 색인 없는 `merge` 사슬과 같고, 색인이 그대로인 `merge`에 붙고, 바뀐 `merge`에 이어지고, `login/top`이 표를 바꾸면 버려짐).
   - C2 corpus와 golden(바이트 비교, `cargo test --workspace`, 테스트 바이너리 51개 통과): `c2_merge`, `c2_steps`, `c2_engine`(어댑터 재생), `c2_battles`, `c2_friends`, `c2_outside`, `c2_cap`, `c2_read_paths`, `c2_old_files`, `c2_response`, `c2_calc`, `corpus`, `differential`. 녹화 표본을 쓰는 테스트는 `FGA_CAPTURE_SAMPLES`를 두지 않아 건너뜀입니다(`build/captures/`, `build/c2-goldens/`, `build/c2-steps/`는 열지 않음).
-  - 합성 16흐름(`CaptureEngineEqualityTest`, 호스트 `fga_ffi.dll` = `e4dfe2072`): 스위치 끔과 켬 모두 `differences=0 switchDifferences=0`(responses 97, switches 318). 녹화 흐름 테스트 둘은 샘플이 없어 건너뜀.
+  - 합성 흐름(`CaptureEngineEqualityTest`, 호스트 `fga_ffi.dll` = 이 PR의 head에서 빌드):
+    - 16흐름, Kotlin 대 엔진: 스위치 끔과 켬 모두 `differences=0 switchDifferences=0`(responses 97, switches 318).
+    - 16흐름에는 64 KiB 이상의 표가 없어 색인이 생기지 않습니다. 그래서 큰 `userSvt` 표(1,200행, 약 180 KB)로 전투, 덧붙음, 겹친 키, 지움, 같은 응답의 되풀이, 표를 바꾸는 로그인을 지나는 흐름 `largeServantTableThroughBattlesAndALogin`을 `SyntheticFlows.largeServantTable`로 더했습니다(`all`에 넣지 않아 기존 golden과 단계 파일은 그대로). Kotlin 대 엔진, 스위치 끔과 켬 모두 `differences=0 switchDifferences=0`(responses 22, switches 62).
+    - 색인 대 정확(`everySyntheticFlowGivesTheSameFilesAndStateWithAndWithoutTheRowIndex`): 같은 엔진을 스위치 끔(색인)과 켬(정확)으로 17흐름 끝까지 돌려 견줌, `differences=0 switchDifferences=0`(responses 108, switches 349).
+    - 녹화 흐름 테스트 둘은 샘플이 없어 건너뜀.
+  - 스위치 테스트: `the_exact_switch_builds_keeps_and_uses_no_row_index`(매 단계 색인 없음, 상태는 색인 없는 `merge` 사슬과 같음), `turning_the_exact_switch_on_drops_a_held_row_index_and_off_builds_it_again`(그대로인 `merge`의 `attach`와 바뀐 `merge`의 `commit`에서 버려지고, 끈 뒤 그 표를 합치는 `merge`에서 다시 생김), `a_merge_with_the_index_off_builds_none_and_matches_the_merge_with_it_on`(`merge.rs`), Kotlin `theExactSwitchReachesTheEngineMergeOnEveryCall`(`CaptureEngine.exact`가 `merge` 호출마다 그대로 넘어감).
   - 보호 줄을 끄고 테스트가 실패하는지 확인했습니다(끈 뒤 되돌림):
     - `StateIndex::get`의 `Arc::ptr_eq`(같은 텍스트만): 이어 쓰기, 다른 텍스트, 엔진 테스트가 실패.
     - `StateIndex::get`의 표 이름 비교: `an_index_of_another_text_is_never_used`가 실패.
@@ -1313,6 +1323,10 @@
     - 꼬리표 마스크 미리 거르기(틀린 비트): 같은 네 테스트가 실패.
     - 엔진이 바뀐 `merge`의 색인을 `commit`에 넘기기, 그대로인 `merge`에 `attach`하기: 엔진 테스트가 각각 실패.
     - 색인 크기 1/8 한도: `a_table_of_short_rows_gets_no_index_and_a_long_one_stays_within_its_share`가 실패.
+    - 엔진의 `if exact { Indexing::Off }`(늘 색인 길로): 두 스위치 엔진 테스트가 실패.
+    - `reduce`의 `indexing &&`(끈 길에서도 색인을 만듦): `merge.rs`의 끈 길 테스트와 두 스위치 엔진 테스트가 실패.
+    - `CaptureEngine.merge`가 `exact` 대신 `false`를 넘김: `theExactSwitchReachesTheEngineMergeOnEveryCall`이 실패.
+    - JNI 내보내기의 `flag(exact)`는 이를 끄면 실패하는 테스트가 없습니다. 색인은 답과 파일을 바꾸지 않아 호스트 테스트에서 보이지 않기 때문입니다(검토로 확인).
 
 ### 9. 완료 기준 5와 멈춤 조건
 
@@ -1322,6 +1336,8 @@
 - 저장(2)과 시작·끝(3): 이번 라운드에 바꾸지 않았습니다. 4라운드 9의 판정 그대로입니다.
 
 멈춤 조건(C2.7): **닿지 않았습니다.** 이번 라운드의 이득은 태블릿 `battle/result` 응답 전체 약 73~80%, PC 약 63~92%로 5%를 넘습니다.
+
+owner 규칙(2026-12-15, PR #1030: 이득은 일을 줄여서 나와야 하고 PC와 태블릿에서 같은 쪽으로 보여야 하며, 코어와 클록은 Android에 맡기고, 작은 코어와 큰 코어 배치로만 설명되는 태블릿 차이는 잡음)으로 판정하면 이 이득은 셉니다. 응답마다 4.9 MB 표를 훑는 일을 없앤 것이고, PC와 태블릿 모두 줄었으며, 뒤의 태블릿 `merge`도 작은 코어의 556~748 MHz에서 돌았으므로 코어 배치에서 온 이득이 아닙니다. 위 4의 데운 벤치는 까닭을 찾는 진단이었고 이득 판정에 쓰지 않았습니다.
 
 응답마다 남은 것(실행 3, ms)과 그 종류:
 
