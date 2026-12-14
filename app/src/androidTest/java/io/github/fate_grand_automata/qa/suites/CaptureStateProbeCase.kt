@@ -12,6 +12,7 @@ import io.github.fate_grand_automata.capture.CaptureAccounts
 import io.github.fate_grand_automata.capture.CaptureCore
 import io.github.fate_grand_automata.capture.CaptureEngine
 import io.github.fate_grand_automata.capture.CaptureTracker
+import io.github.fate_grand_automata.capture.DiskRunner
 import io.github.fate_grand_automata.capture.EngineTimer
 import io.github.fate_grand_automata.capture.OutsideLogRepository
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
@@ -56,6 +57,7 @@ internal fun runCaptureStateProbe(
         runCatching { CaptureTracker.delete() }
         runCatching { OutsideLogRepository.clear() }
     }
+    ProbeTrace.install()
     try {
         val rustOk = CaptureTracker.rustParser.available()
         engine.available()
@@ -100,6 +102,7 @@ internal fun runCaptureStateProbe(
             CaptureTracker.init(context)
             initialisedHere = true
             val temperature = batteryTemperature(base)
+            val interactive = (base.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
             val mode = try {
                 stateMode(name, parser, root, File(own, "p$position-$name-save"))
             } catch (error: Throwable) {
@@ -111,11 +114,13 @@ internal fun runCaptureStateProbe(
                 throw error
             }
             mode.put("pass", position).put("passes", order.size).put("batteryTempC", temperature ?: JSONObject.NULL)
+                .put("interactive", interactive)
             logChunks("$test: pass $position/${order.size} mode $name", mode.toString())
             modes.put(mode)
         }
     } finally {
         engine.timer = null
+        ProbeTrace.uninstall()
         if (initialisedHere) {
             teardown()
             runCatching { engine.clearAccounts() }
@@ -315,9 +320,9 @@ private fun sizes(root: File): JSONArray = JSONArray().also { out ->
     }
 }
 
-private class CpuPoint(val cpu: Int?, val freqKHz: Long?)
+internal class CpuPoint(val cpu: Int?, val freqKHz: Long?)
 
-private fun cpuPoint(): CpuPoint = runCatching {
+internal fun cpuPoint(): CpuPoint = runCatching {
     val stat = listOf("/proc/thread-self/stat", "/proc/self/task/${android.os.Process.myTid()}/stat")
         .firstNotNullOfOrNull { path -> runCatching { File(path).readText() }.getOrNull() }
     val cpu = stat?.let { text ->
@@ -408,10 +413,51 @@ private class ProbeTimer : EngineTimer {
         stages.getOrPut(name) { Stage() }.wait += waitNanos
     }
 
+    override fun callOf(name: String, label: String, jniNanos: Long, decodeNanos: Long) {
+        call(name, jniNanos, decodeNanos)
+        val stage = synchronized(this) { labels.getOrPut(label) { Stage() } }
+        synchronized(this) {
+            stage.calls += 1
+            stage.jni += jniNanos
+            stage.decode += decodeNanos
+        }
+        ProbeTrace.recordWith(
+            "call",
+            label,
+            name,
+            SystemClock.elapsedRealtimeNanos() - jniNanos - decodeNanos,
+            jniNanos / 1_000_000.0,
+            decodeNanos / 1_000_000.0,
+        )
+    }
+
+    override fun diskWaitOf(name: String, label: String, waitNanos: Long) {
+        diskWait(name, waitNanos)
+        synchronized(this) { labels.getOrPut(label) { Stage() }.wait += waitNanos }
+        ProbeTrace.recordWith("diskWait", label, name, SystemClock.elapsedRealtimeNanos(), waitNanos / 1_000_000.0)
+    }
+
+    override fun read(path: String) {
+        synchronized(this) { reads[path] = (reads[path] ?: 0) + 1 }
+        ProbeTrace.record("read", path, SystemClock.elapsedRealtimeNanos())
+    }
+
+    private var labels = LinkedHashMap<String, Stage>()
+    private var reads = LinkedHashMap<String, Int>()
+
+    @Synchronized fun takeLabels(): Map<String, Stage> = labels.also { labels = LinkedHashMap() }
+
+    @Synchronized fun takeReads(): Map<String, Int> = reads.also { reads = LinkedHashMap() }
+
     @Synchronized fun take(): Map<String, Stage> = stages.also { stages = LinkedHashMap() }
 }
 
-private class EngineSample(val totals: List<Double>, val rounds: List<Map<String, ProbeTimer.Stage>>) {
+private class EngineSample(
+    val totals: List<Double>,
+    val rounds: List<Map<String, ProbeTimer.Stage>>,
+    val labelRounds: List<Map<String, ProbeTimer.Stage>> = emptyList(),
+    val readRounds: List<Map<String, Int>> = emptyList(),
+) {
     private fun per(name: String, pick: (ProbeTimer.Stage) -> Double) = median(
         rounds.map { round ->
             round[name]?.let(pick)
@@ -447,15 +493,45 @@ private class EngineSample(val totals: List<Double>, val rounds: List<Map<String
         )
         return out
     }
+
+    fun calls(): JSONObject {
+        val out = JSONObject()
+        for (label in labelRounds.flatMap { it.keys }.distinct()) {
+            fun each(pick: (ProbeTimer.Stage) -> Double) = JSONArray(labelRounds.map { it[label]?.let(pick) ?: 0.0 })
+            out.put(
+                label,
+                JSONObject().put("calls", each { it.calls.toDouble() }).put("jniMs", each { it.jni / 1_000_000.0 })
+                    .put("decodeMs", each { it.decode / 1_000_000.0 })
+                    .put("diskWaitMs", each { it.wait / 1_000_000.0 }),
+            )
+        }
+        return out
+    }
+
+    fun reads(): JSONObject {
+        val out = JSONObject()
+        for (path in readRounds.flatMap { it.keys }.distinct()) {
+            out.put(path, JSONArray(readRounds.map { it[path] ?: 0 }))
+        }
+        return out
+    }
 }
 
 private class StageRecorder(private val timer: ProbeTimer) {
     val totals = ArrayList<Double>()
     val rounds = ArrayList<Map<String, ProbeTimer.Stage>>()
+    val labelRounds = ArrayList<Map<String, ProbeTimer.Stage>>()
+    val readRounds = ArrayList<Map<String, Int>>()
+    var last: Double = 0.0
+        private set
+    var lastRest: Double = 0.0
+        private set
 
     fun time(keep: Boolean, block: () -> Unit): Double {
         val engine = CaptureTracker.captureEngine
         timer.take()
+        timer.takeLabels()
+        timer.takeReads()
         engine.timer = timer
         val started = nowNanos()
         try {
@@ -465,14 +541,20 @@ private class StageRecorder(private val timer: ProbeTimer) {
         }
         val millis = (nowNanos() - started) / 1_000_000.0
         val stages = timer.take()
+        val labels = timer.takeLabels()
+        val reads = timer.takeReads()
+        last = millis
+        lastRest = millis - stages.values.sumOf { (it.jni + it.decode + it.wait) / 1_000_000.0 }
         if (keep) {
             totals += millis
             rounds += stages
+            labelRounds += labels
+            readRounds += reads
         }
         return millis
     }
 
-    fun sample() = EngineSample(totals, rounds)
+    fun sample() = EngineSample(totals, rounds, labelRounds, readRounds)
 }
 
 private fun engineMeasured(
@@ -502,6 +584,7 @@ private fun putEngineStage(into: JSONObject, name: String, sample: EngineSample)
         "${name}EngineStages",
         sample.stages(),
     ).put("${name}KotlinRestMs", JSONArray(rest)).put("${name}KotlinRestMedianMs", median(rest))
+    into.put("${name}EngineCalls", sample.calls()).put("${name}EngineReads", sample.reads())
 }
 
 private fun memory(): JSONObject {
@@ -747,13 +830,19 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
     } else {
         emptyMap()
     }
-    fun step(name: String, keep: Boolean, block: () -> Unit): Double {
-        recorders[name]?.let { return it.time(keep, block) }
-        val started = nowNanos()
-        block()
-        return (nowNanos() - started) / 1_000_000.0
+    val iterationLog = IterationLog()
+    fun step(name: String, keep: Boolean, block: () -> Unit): Double = iterationLog.step(name) {
+        val recorder = recorders[name]
+        if (recorder != null) {
+            recorder.time(keep, block)
+        } else {
+            val started = nowNanos()
+            block()
+            (nowNanos() - started) / 1_000_000.0
+        }
     }
     for (round in 0..ROUNDS) {
+        iterationLog.start(round)
         val body = nextOutside()
         CaptureTracker.onGameResponse(body.target, body.payload, body.encoding)
         processed("script item/use")
@@ -761,9 +850,15 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
         val keep = round > 0
         val scriptStartMs = step("outsideScriptStart", keep) { CaptureTracker.outsideScriptStart(true, "KR") }
         val startRunMs = step("startRun", keep) { CaptureTracker.startRun("KR") }
+        ProbeTrace.phase("battle")
         CaptureTracker.onGameResponse(battle.target, battle.payload, battle.encoding)
         processed("script battle/result")
         val finishMs = step("finishRun", keep) { CaptureTracker.finishRun() }
+        iterationLog.finish(
+            keep,
+            mapOf("outsideScriptStart" to scriptStartMs, "startRun" to startRunMs, "finishRun" to finishMs),
+            recorders.mapValues { it.value.lastRest },
+        )
         if (keep) {
             start += scriptStartMs
             startRun += startRunMs
@@ -775,6 +870,7 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
     stat(startRun, "startRun", script)
     stat(finish, "finishRun", script)
     recorders.forEach { (name, recorder) -> putEngineStage(script, name, recorder.sample()) }
+    script.put("iterations", iterationLog.iterations)
     mode.put("script", script)
 
     mode.put("memory", JSONObject().put("atStart", memoryAtStart).put("afterRun", memory()))
@@ -788,14 +884,31 @@ private fun stateMode(name: String, parser: ICaptureParser?, root: File, saveFol
             saveProbe(parser, saveFolder)
         },
     )
+    val diskFolder = File(saveFolder.path + "-disk")
+    try {
+        mode.put(
+            "saveOnDiskThread",
+            if (parser == null) {
+                saveProbeEngine(diskFolder, File(root, "capture"), TrackerDisk)
+            } else {
+                saveProbe(parser, diskFolder, TrackerDisk)
+            },
+        )
+    } finally {
+        if (diskFolder.exists()) check(deleteOwned(diskFolder)) { "cannot clear $diskFolder" }
+    }
     mode.put("fileSizes", sizeReports)
     settle(root)
     return mode
 }
 
-private fun saveProbe(parser: ICaptureParser, folder: File): JSONObject {
+private object TrackerDisk : DiskRunner {
+    override fun <T> run(block: () -> T): T = CaptureTracker.diskRunner.run(block)
+}
+
+private fun saveProbe(parser: ICaptureParser, folder: File, disk: DiskRunner = DiskRunner.Direct): JSONObject {
     check(folder.mkdirs()) { "cannot create the save probe folder $folder" }
-    val store = CaptureAccounts()
+    val store = CaptureAccounts(disk = disk)
     store.load(folder)
     val login = Body("login-top-5mb", "login/top", login(26_500), "deflate")
     val parsed =
@@ -810,7 +923,9 @@ private fun saveProbe(parser: ICaptureParser, folder: File): JSONObject {
         checkNotNull(store.stateOf("7001")) { "the save probe has no state for the synthetic account after the login" }
     val text = measured({}) { ByteArrayOutputStream().also { state.writeTo(it) } }
     val saves = ArrayList<Double>()
+    val log = IterationLog()
     for (round in 0..ROUNDS) {
+        log.start(round)
         val body = Body("outside-item-update", "item/use", outsideItems(), "deflate")
         val update =
             checkNotNull(parser.parse(body.target, body.payload, body.encoding)) {
@@ -824,23 +939,27 @@ private fun saveProbe(parser: ICaptureParser, folder: File): JSONObject {
                 now + round,
             )
         }
-        val started = nowNanos()
-        store.save("7001")
-        val millis = (nowNanos() - started) / 1_000_000.0
+        val millis = log.step("save") {
+            val started = nowNanos()
+            store.save("7001")
+            (nowNanos() - started) / 1_000_000.0
+        }
+        log.finish(round > 0, mapOf("save" to millis), emptyMap())
         if (round > 0) saves += millis
     }
     val out = JSONObject()
     stat(saves, "save", out)
+    out.put("iterations", log.iterations)
     stat(text, "stateText", out)
     out.put("stateBytes", ByteArrayOutputStream().also { state.writeTo(it) }.size())
     out.put("files", sizes(folder))
     return out
 }
 
-private fun saveProbeEngine(folder: File, capture: File): JSONObject {
+private fun saveProbeEngine(folder: File, capture: File, disk: DiskRunner = DiskRunner.Direct): JSONObject {
     check(folder.mkdirs()) { "cannot create the save probe folder $folder" }
     val engine = CaptureTracker.captureEngine
-    val store = CaptureAccounts()
+    val store = CaptureAccounts(disk = disk)
     store.engine = engine
     try {
         store.load(folder)
@@ -862,19 +981,24 @@ private fun saveProbeEngine(folder: File, capture: File): JSONObject {
         applied(login, now)
         val recorder = StageRecorder(ProbeTimer())
         val saves = ArrayList<Double>()
+        val log = IterationLog()
         for (round in 0..ROUNDS) {
+            log.start(round)
             applied(Body("outside-item-update", "item/use", outsideItems(), "deflate"), now + round)
-            val millis = recorder.time(round > 0) { store.save("7001") }
+            val millis = log.step("save") { recorder.time(round > 0) { store.save("7001") } }
+            log.finish(round > 0, mapOf("save" to millis), mapOf("save" to recorder.lastRest))
             if (round > 0) saves += millis
         }
         val out = JSONObject()
         stat(saves, "save", out)
+        out.put("iterations", log.iterations)
         val sample = recorder.sample()
         val rest = sample.restMs()
         out.put(
             "engineStages",
             sample.stages(),
         ).put("kotlinRestMs", JSONArray(rest)).put("kotlinRestMedianMs", median(rest))
+        out.put("engineCalls", sample.calls()).put("engineReads", sample.reads())
         out.put("files", sizes(folder))
         return out
     } finally {

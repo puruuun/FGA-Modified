@@ -558,7 +558,9 @@ object CaptureTracker {
                         stored.save(effect.account)
                     }
 
-                    is EngineEffect.Write, is EngineEffect.Delete -> engine.effect(k)
+                    is EngineEffect.Write -> engine.effect(k, "effectWrite")
+
+                    is EngineEffect.Delete -> engine.effect(k, "effectDelete")
 
                     is EngineEffect.HandOver -> OutsideLogRepository.add(entryOf(effect.entry))
 

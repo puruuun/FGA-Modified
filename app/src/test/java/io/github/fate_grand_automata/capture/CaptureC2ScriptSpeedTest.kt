@@ -69,6 +69,7 @@ class CaptureC2ScriptSpeedTest {
 
     private class Stages : EngineTimer {
         val nanos = LinkedHashMap<String, Long>()
+        val details = LinkedHashMap<String, Long>()
         override fun call(name: String, jniNanos: Long, decodeNanos: Long) {
             nanos.merge("$name jni", jniNanos, Long::plus)
             nanos.merge("$name decode", decodeNanos, Long::plus)
@@ -76,10 +77,19 @@ class CaptureC2ScriptSpeedTest {
         override fun diskWait(name: String, waitNanos: Long) {
             nanos.merge("$name wait", waitNanos, Long::plus)
         }
+        override fun callOf(name: String, label: String, jniNanos: Long, decodeNanos: Long) {
+            call(name, jniNanos, decodeNanos)
+            details.merge("call $label jni", jniNanos, Long::plus)
+            details.merge("call $label decode", decodeNanos, Long::plus)
+        }
+        override fun read(path: String) {
+            details.merge("read $path count", 1_000_000L, Long::plus)
+        }
         fun take(): Map<String, Long> = LinkedHashMap(nanos).also { nanos.clear() }
+        fun takeDetails(): Map<String, Long> = LinkedHashMap(details).also { details.clear() }
     }
 
-    private class Round(val total: Double, val stages: Map<String, Long>)
+    private class Round(val total: Double, val stages: Map<String, Long>, val details: Map<String, Long>)
 
     private fun onePass(engineCore: Boolean, exact: Boolean, root: File): Map<String, List<Round>> {
         val engine = CaptureEngine(true, HostEngine.native, DiskRunner.Direct)
@@ -119,10 +129,12 @@ class CaptureC2ScriptSpeedTest {
         settle()
         assertTrue(File(root, "capture/accounts/7001/account-state.json").length() > 4_000_000)
         val stages = Stages()
+        captureWriteTimer = CaptureWriteTimer { name, nanos -> stages.details.merge("write $name", nanos, Long::plus) }
         val results = calls.associateWith { ArrayList<Round>() }
         fun step(name: String, keep: Boolean, block: () -> Unit) {
             if (engineCore) engine.timer = stages
             stages.take()
+            stages.takeDetails()
             val start = System.nanoTime()
             try {
                 block()
@@ -130,7 +142,7 @@ class CaptureC2ScriptSpeedTest {
                 engine.timer = null
             }
             val millis = (System.nanoTime() - start) / 1e6
-            val round = Round(millis, stages.take())
+            val round = Round(millis, stages.take(), stages.takeDetails())
             if (keep) results.getValue(name) += round
         }
         var counter = 0L
@@ -189,6 +201,16 @@ class CaptureC2ScriptSpeedTest {
                     ),
                 )
             }
+            for (name in list.flatMap { it.details.keys }.toSortedSet()) {
+                println(
+                    "C2-5s-3 PC SCRIPT %-12s %-20s %-34s median %.4f ms".format(
+                        pass,
+                        call,
+                        name,
+                        median(list.map { (it.details[name] ?: 0L) / 1e6 }),
+                    ),
+                )
+            }
             val rest = list.map { it.total - it.stages.values.sum() / 1e6 }
             println("C2-5s-1 PC SCRIPT %-12s %-20s kotlin rest median %.4f ms".format(pass, call, median(rest)))
         }
@@ -213,6 +235,7 @@ class CaptureC2ScriptSpeedTest {
             }
             println("C2-5s-1 PC SCRIPT warm-up=$warmUp rounds=$rounds servants=$servants dropRows=$dropRows")
         } finally {
+            captureWriteTimer = null
             OutsideLogRepository.resetForTest()
             CaptureTracker.restartForTest()
             CaptureTracker.scheduler = previousScheduler

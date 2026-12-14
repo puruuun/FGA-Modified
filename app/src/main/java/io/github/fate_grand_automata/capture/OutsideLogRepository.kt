@@ -108,7 +108,21 @@ internal class OutsideLogStore(
     }
 }
 
-internal fun writeCaptureFile(file: File, text: String) {
+internal fun interface CaptureWriteTimer {
+    fun wrote(name: String, nanos: Long)
+}
+
+@Volatile internal var captureWriteTimer: CaptureWriteTimer? = null
+
+internal inline fun <T> timedWrite(name: String, block: () -> T): T {
+    val timer = captureWriteTimer ?: return block()
+    val start = System.nanoTime()
+    val out = block()
+    timer.wrote(name, System.nanoTime() - start)
+    return out
+}
+
+internal fun writeCaptureFile(file: File, text: String) = timedWrite(file.name) {
     check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
     val temp = File(file.parentFile, file.name + ".tmp")
     temp.outputStream().use {
@@ -119,7 +133,7 @@ internal fun writeCaptureFile(file: File, text: String) {
 }
 
 // #258
-internal fun writeCaptureStream(file: File, write: (java.io.OutputStream) -> Unit) {
+internal fun writeCaptureStream(file: File, write: (java.io.OutputStream) -> Unit) = timedWrite(file.name) {
     check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
     val temp = File(file.parentFile, file.name + ".tmp")
     temp.outputStream().buffered().use {

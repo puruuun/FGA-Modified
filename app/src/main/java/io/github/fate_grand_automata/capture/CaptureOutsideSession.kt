@@ -200,7 +200,7 @@ internal class CaptureOutsideSession(
     }
 
     fun delete(id: String) {
-        file(id)?.let { check(!it.exists() || it.delete()) }
+        file(id)?.let { timedWrite("outside-period.json delete") { check(!it.exists() || it.delete()) } }
         periods.remove(id)
         publish()
     }

@@ -39,6 +39,7 @@
   - `combined.engine.script`에 `...KotlinRestMs`, `combined.engine.saveStages.saveKotlinRestMs`로 두 차례를 모은 값이 있습니다.
 - 재는 스레드의 CPU(C2-5s-0, 모드 전부, `login-top-5mb`와 `friend-top-13mb`의 `cpuSamples`): 재는 라운드마다 호출 직전과 직후에 `/proc/thread-self/stat` 39번째 필드(`processor`; 없으면 `/proc/self/task/<tid>/stat`)와 그 CPU의 `scaling_cur_freq`(kHz)를 `cpuBefore`, `cpuAfter`, `freqKHzBefore`, `freqKHzAfter`에 적습니다. 못 읽으면 `null`입니다. 읽기만 하고 고정하거나 바꾸지 않으며, 읽는 일은 재는 구간 밖입니다.
 - 메모리(`modes[].memory.atStart`, `afterRun`): 모드마다 시작 때와 주회·스크립트까지 끝난 뒤(저장 프로브 앞)에, `gc()` 요청 후 300 ms 쉬고 세 번 읽습니다. `javaHeapBytes`(`totalMemory - freeMemory`), `pssKb`(`Debug.getPss()`), `nativeHeapBytes`(`Debug.getNativeHeapAllocatedSize()`, Rust 힙을 포함). 중앙값과 세 번의 폭(`...Spread`)을 함께 적습니다. 자바 힙은 `gc()`가 요청일 뿐이라 흔들리고(폭을 보세요), 앞 모드의 찌꺼기가 뒤 모드에 남을 수 있어 `atStart`와의 차이로 읽습니다. 별도 의존성은 없습니다.
+- 호출 이름별 엔진 단계, 답을 읽은 길, 회차별 기록(스레드, CPU, 실행 대기, GC, 쓰기, `disk.run`), `saveOnDiskThread`(C2-5s-3, 모드 전부): 아래 "C2-5s 라운드 3"의 2.
 
 ## 기준값 (C2-0, 2026-12-09)
 
@@ -663,15 +664,124 @@
 - 같음(호스트 라이브러리, `FGA_CAPTURE_SAMPLES` 없음): `CaptureEngineEqualityTest` 합성 16흐름이 스위치 끔과 켬 모두 `differences=0 switchDifferences=0`(steps 283, responses 97, switches 318). 녹화 흐름 테스트 둘은 샘플이 없어 건너뜀, planner가 돌립니다.
 - 알고 있는 차이(빠른 길 켬): `runFinishPart`는 쓰지 않는 `RunGains` 벌의 크기만 세고 그 버퍼를 잡지 않습니다(`measured`, `room` 없음). 그래서 전체 답이 쓰지 않는 벌의 메모리를 잡다가 `OutOfMemory`로 실패하는 경우, 한 벌 답은 성공하거나 뒤의 `TooLarge`로 끝날 수 있습니다. 실패 길이 같은 것은 `TooLarge`까지이고, 쓰지 않는 벌의 할당 실패는 같지 않습니다. 64 MiB 안의 `try_reserve`가 실패할 때만 생기는 일입니다. 스위치를 켜면 전체 답(`runFinish`)이라 지금과 같습니다.
 - 스크립트 시작의 짝 목록은 엔진이 받는 목록만 한 번에 넘깁니다. 개수, 합, 문자열 길이 한도를 넘거나 짝이 없는 서로게이트가 있는 문자열(Rust `text_of`가 `Bad`로 거부)이 있으면 `outsideAccounts`를 부르는 예전 길로 갑니다.
+- 알고 있는 차이(빠른 길 켬): 빠른 스크립트 시작은 색인의 모든 계정과 서버 짝을 넘기므로, 열린 기간이 있는 계정만 넘기는 정확한 길보다 서버 목록이 깁니다. 그래서 Rust가 그 목록을 읽는 동안(`fetch_list`, `text_of`, `servers_of`의 `try_reserve`) `OutOfMemory`가 나는 경우가 정확한 길은 성공하는 곳에서도 생길 수 있습니다. 목록은 합 `1 << 18`(2^18) 단위로 묶여 있어, 메모리가 다 떨어졌을 때만 생기는 일입니다. 스위치를 켜면 정확한 길이라 지금과 같습니다.
 - `CaptureEngineBytesTest`: 엔진이 쓴 `RunGains`(C2 주회 golden의 `finish`와 `stored` 84개, 어댑터 답의 `RunGains`, `startHoldings`와 `Long`/`Int` 끝값을 담은 Kotlin 인코딩)를 바이트 읽기와 kotlinx가 같은 값과 같은 순서로 읽는지, 엔진 모양이 아닌 것을 모두 kotlinx에 넘기는지 확인합니다.
 - `CaptureEngineFastReplyTest`: 어댑터 답 묶음의 모든 게임 밖 답을 바이트 읽기와 정확한 길이 같게 읽고, 엔진 모양이 아닌 답은 바이트 읽기가 넘기며 두 길의 결과가 같음, 빠른 길은 `runFinishPart`를, 정확한 길은 `runFinish`를 부름, 스크립트 시작에서 `outsideAccounts`는 정확한 길에서만 부름, 목록 한도와 상수가 Rust와 같음.
 - Rust: `adapter-replies.json`에 `runFinishPart.finished`와 `runFinishPart.gains`를 더했습니다. 한 벌 답이 전체 답에서 다른 벌을 뺀 것과 바이트로 같음, 모든 크기 한도에서 실패가 전체 답과 같음, `needsDisk`와 고장 표시가 `runFinish`와 같음을 테스트합니다.
 
-### 6. 태블릿 (planner가 채움)
+### 6. 태블릿 (planner가 잼, 2026-12-14)
+
+태블릿 HA29GCWH, `b89143750`. ABBA, 차례마다 5회, `nativeProbe` 3/3 통과, 23.1~24.1 °C. 시작 때 태블릿은 잠든 상태(화면 꺼짐)였습니다. 중앙값(ms), `kotlin / rust / engine`. 괄호는 1라운드(`2804af138`)의 값입니다.
 
 | 호출 | kotlin | rust | engine |
 |---|---|---|---|
-| `outsideScriptStart` | | | |
-| `startRun` | | | |
-| `finishRun` | | | |
-| save | | | |
+| `outsideScriptStart` | 6.78 (7.15) | 6.85 (6.71) | **11.13** (8.07) |
+| `startRun` | 0.31 (0.33) | 0.33 (0.32) | **0.63** (0.39) |
+| `finishRun` | 0.22 (0.18) | 0.18 (0.17) | **0.62** (0.70) |
+| save | 4.77 (4.82) | 4.78 (4.74) | **6.84** (3.76) |
+
+엔진 차례의 회차별 값(ms):
+
+| 차례 | `outsideScriptStart` | 그 Kotlin 쪽 나머지 | `startRun` | `finishRun` | save |
+|---|---|---|---|---|---|
+| 1라운드, 차례 3 | 12.35, 7.59, 12.58, 7.86, 12.8 | 8.24, 5.09, 8.0, 5.35, 8.15 | 0.57, 0.22, 0.59, 0.22, 0.58 | 0.96, 0.68, 0.74, 0.88, 0.83 | 9.69, 5.77, 5.68, 3.29, 3.5 |
+| 1라운드, 차례 4 | 7.4, 7.33, 8.07, 11.13, 7.14 | 4.99, 4.79, 5.21, 6.81, 5.01 | 0.2, 0.2, 0.39, 0.52, 0.2 | 0.48, 0.41, 0.68, 0.7, 0.52 | 8.73, 3.54, 3.76, 3.16, 2.95 |
+| 2라운드, 차례 3 | 10.99, 11.13, 6.98, 11.86, 8.67 | 7.18, 6.93, 4.83, 7.88, 5.38 | 0.66, 0.63, 0.31, 0.64, 0.53 | 0.91, 0.76, 0.47, 0.52, 0.7 | 9.58, 8.48, 6.16, 5.99, 5.42 |
+| 2라운드, 차례 4 | 12.63, 11.15, 6.85, 7.26, 12.6 | 9.07, 7.5, 4.91, 4.99, 8.58 | 0.63, 0.64, 0.31, 0.27, 0.64 | 0.77, 0.62, 0.41, 0.44, 0.6 | 9.27, 8.22, 6.84, 5.66, 5.51 |
+
+- `kotlin`과 `rust` 차례는 고릅니다: `outsideScriptStart` 5.6~8.0, `startRun` 0.26~0.46, `finishRun` 0.12~0.36(한 번 1.26), save 4.6~6.2.
+- 엔진 차례는 두 갈래입니다. `outsideScriptStart`가 약 7 ms(Kotlin과 같음)이거나 11~12.8 ms이고, `startRun`이 0.2~0.3이거나 0.52~0.66입니다. 느린 회차는 둘이 함께 느립니다. 1라운드 차례 3에서는 번갈아 나왔습니다. 뛴 시간의 대부분은 JNI가 아니라 Kotlin 쪽 나머지(약 5 → 7~9 ms)입니다. 중앙값은 5회 중 3회를 차지한 갈래를 따르므로 실행마다 흔들립니다.
+- `effect`(Rust의 기간 파일 지우기)는 2라운드에서 2.7~2.9 ms, 1라운드에서 1.5~2.9 ms입니다.
+- `finishRun`의 `decode`는 0.42~0.52 ms로 1라운드(0.33~0.57)와 비슷하고, JNI는 0.16 ms입니다.
+- 엔진 save는 1라운드 3~3.8 ms에서 2라운드 5.4~9.6 ms가 되었습니다. 2라운드는 저장을 바꾸지 않았고, `saveState` JNI가 5.4~6.2 ms입니다.
+- 엔진은 아직 스크립트 시작, 주회 시작, 주회 끝, 저장에서 Kotlin보다 느립니다(완료 기준 5). 3라운드가 원인을 찾습니다.
+
+## C2-5s 라운드 3 (2026-12-14)
+
+설계 0027 C2.7의 세 번째 라운드입니다. 2라운드 태블릿 표(위 6)에서 엔진이 아직 느린 네 곳의 원인을 태블릿에서 찾는 라운드입니다. 기준 커밋은 `rust` `b89143750`입니다.
+
+### 1. 기기 실행
+
+- 태블릿 HA29GCWH(TB322FC)를 배정받았지만 **프로브를 한 번도 돌리지 못했습니다.** planner 규칙(실행 전마다 `dumpsys window`의 `mCurrentFocus`가 런처이거나 화면이 꺼져 앱 포커스가 없고, `pidof io.github.fate_grand_automata.beta com.netmarble.fgok com.aniplex.fategrandorder`가 아무것도 내지 않아야 함)에 따라 건너뛰었습니다.
+- 두 번 확인했습니다(작업 시작 때, 첫 실행 직전). 두 번 모두 `mCurrentFocus=Window{684b599 u0 NotificationShade}`, `mWakefulness=Asleep`, `pidof`가 `21178 26924 30521`(FGA 베타 30521, KR 게임 26924, JP 게임 21178)을 냈습니다.
+- 그래서 이 라운드의 태블릿 숫자는 없습니다. 아래 4의 질문은 태블릿 숫자로 답하지 못했고, 속도를 고친 것도 없습니다(아래 5). planner의 다음 실행이 아래 2의 새 기록으로 답합니다.
+
+### 2. 프로브 변경 (측정만)
+
+세 모드(`kotlin`, `rust`, `engine`)를 같은 방법으로 잽니다. 기존 필드는 뜻이 그대로이고, 반복 수(5)와 ABBA 차례도 그대로입니다.
+
+- **엔진 호출 이름별 단계.** `EngineTimer.callOf(stage, label, …)`와 `diskWaitOf`가 단계(`other`, `effect` 등) 옆에 호출 이름(`outsideScriptStart`, `outsideScriptEnd`, `runFinishPart`, `runStart`, `outsideAccounts`, `retain`, `load` 등, 네이티브 함수 이름)을 넘깁니다. 효과는 `effectWrite`와 `effectDelete`로 나뉩니다(단계는 그대로 `effect`). 결과: `script.<호출>EngineCalls`, `save.engineCalls`(호출 이름마다 회차별 `calls`, `jniMs`, `decodeMs`, `diskWaitMs`).
+- **답을 읽은 길.** `EngineTimer.read(path)`: `runFinish`는 `gainsBytes`(바이트 읽기가 받음), `gainsStream`(kotlinx로 넘김), `finishTree`(훑기 실패, 트리), `finishFull`(스위치 켬). 게임 밖 답은 `outcomeBytes`, `outcomeWire`, `outcomeTree`. 결과: `script.<호출>EngineReads`(회차별 횟수). 운영 로그나 운영 타이머는 없습니다. 이음매는 기존 `CaptureEngine.timer`(운영에서 `null`)입니다.
+- **회차별 기록** `script.iterations[]`와 `save.iterations[]`, `saveOnDiskThread.iterations[]`. 단계(`outsideScriptStart`, `startRun`, `finishRun`, `save`)마다:
+  - `totalMs`, 엔진이면 `kotlinRestMs`;
+  - 재는 스레드의 `cpu`, `freqKHz`(전, 뒤), `/proc/thread-self/schedstat`의 `runMs`, `runqueueMs`(CPU를 기다린 시간), `slices`;
+  - `gcCount`, `gcMs`, `blockingGcCount`, `blockingGcMs`(`Debug.getRuntimeStat("art.gc.*")`의 전후 차이);
+  - `/proc/meminfo`의 `dirtyKb`, `writebackKb`(전, 뒤);
+  - `events`: 그 단계 동안의 사건. `diskRun`(`disk.run` 하나: `totalMs`, 넘기고 시작까지 `queueMs`, 디스크 스레드 안 `blockMs`, 끝나고 돌아오기까지 `returnMs`, 부른 스레드), `diskBlock`(디스크 스레드 쪽), `write`(`outside-log.json` 쓰기와 `fsync`, Kotlin의 `outside-period.json` 쓰기, `outside-period.json delete`), `call`, `diskWait`, `read`. 사건마다 `atMs`(회차 시작부터), 스레드 이름, `tid`, `lastCpu`, `lastFreqKHz`.
+  - 단계 밖의 사건도 남깁니다: `prelude`(회차 앞의 `item/use` 응답과 `settle`, 예약 저장 포함), `battle`(주회 중 `battle/result`), `between`.
+- **이음매.** `disk.run`은 기존 `CaptureTracker.diskRunner`를 프로브가 감쌉니다. Kotlin 쪽 쓰기는 새 `captureWriteTimer`(운영에서 `null`)가 `writeCaptureFile`, `writeCaptureStream`, `CaptureOutsideSession.delete`에서 잽니다. 두 핵심이 같은 함수를 지나므로 같은 방법입니다.
+- **측정 구간 안에 더한 것**은 사건마다 `nanoTime` 몇 번과 동기화된 목록 추가뿐이고, 세 모드가 같습니다. `/proc` 읽기(CPU, 주파수, `schedstat`, `meminfo`, 스레드별 `lastCpu`)는 모두 재는 구간 밖입니다. `lastCpu`는 단계가 끝난 뒤 그 스레드가 마지막으로 돈 CPU입니다.
+- **화면 상태**: 모드마다 `interactive`(`PowerManager.isInteractive`). 실행 전 `dumpsys power`의 `mWakefulness`도 보고에 적습니다.
+- **저장 프로브의 측정 차이(측정 보정).** 기존 `save`는 두 핵심을 같은 스레드에서 재지 않습니다.
+  - Kotlin 핵심: 프로브의 `CaptureAccounts()`가 `DiskRunner.Direct`라 5 MB 상태 쓰기가 재는 스레드(보통 우선순위)에서 돕니다.
+  - 엔진 핵심: `saveState`가 엔진의 `disk`(트래커의 `capture-disk`, `THREAD_PRIORITY_BACKGROUND`)에서 돕니다. 계정 파일은 재는 스레드입니다.
+  - 운영은 두 핵심 모두 트래커의 `disk`(`capture-disk`)를 씁니다.
+  - 기존 `save`는 이전 라운드와 견주려고 그대로 두고, `saveOnDiskThread`를 더했습니다: 같은 순서로, 저장소가 트래커의 `disk`를 써서 두 핵심의 파일 일이 운영처럼 모두 `capture-disk`에서 돕니다. 속도 이득이 아니라 측정 보정입니다.
+
+### 3. PC에서 본 것 (`b89143750` + 위 이음매, JIT)
+
+`CaptureC2ScriptSpeedTest`(20회 데운 뒤 30회 중앙값, `kotlin, exact, fast, fast, exact, kotlin`)에 호출 이름, 읽은 길, Kotlin 쪽 쓰기를 더해 찍었습니다. ms.
+
+| 항목 | Kotlin #1 | exact #2 | fast #3 | fast #4 | exact #5 | Kotlin #6 |
+|---|---|---|---|---|---|---|
+| `outsideScriptStart` 전체 | 7.49 | 6.34 | 6.27 | 6.21 | 6.17 | 6.27 |
+| ㄴ `outside-log.json` 쓰기(`fsync`) | 3.99 | 3.26 | 3.25 | 3.31 | 3.20 | 3.28 |
+| ㄴ 기간 파일 지우기 | 0.62 (Kotlin) | 0.42 (`effectDelete` JNI) | 0.43 | 0.42 | 0.42 | 0.58 (Kotlin) |
+| ㄴ 게임 밖 답 읽은 길 | - | `outcomeTree` | `outcomeBytes` | `outcomeBytes` | `outcomeTree` | - |
+| `startRun` 전체 | 0.080 | 0.098 | 0.099 | 0.089 | 0.083 | 0.064 |
+| `finishRun` 전체 | 0.165 | 0.207 | 0.120 | 0.100 | 0.179 | 0.142 |
+| ㄴ `runFinishPart` 풀기 | - | - | 0.058 | 0.044 | - | - |
+| ㄴ `outsideScriptEnd` 풀기 | - | 0.001 | 0.0003 | 0.0003 | 0.001 | - |
+| ㄴ `RunGains` 읽은 길 | - | `finishFull` | `gainsBytes` | `gainsBytes` | `finishFull` | - |
+
+- `finishRun`의 `other` 단계의 풀기는 거의 모두 `runFinishPart`입니다. `outsideScriptEnd`의 답은 `{"schema":1}`이라 지름길이 풀지 않고 같은 객체를 씁니다.
+- `GainsBytes`는 30회 모두 답을 받았습니다(`gainsBytes`). 답은 같은 Rust 코드가 쓰고, 기기 프로브의 `battle/result`도 같은 모양(드롭 60행)이라 기기에서도 같은 길일 것으로 보지만, 태블릿에서는 `finishRunEngineReads`로 확인해야 합니다.
+- PC에서는 두 갈래가 보이지 않습니다. 엔진 길과 Kotlin 길의 파일 일은 같은 순서(현재 계정 파일 `disk.run` → `outside-log.json` 쓰기와 `fsync` → 기간 파일 지우기)로 같은 스레드에서 돕니다.
+
+### 4. 네 질문에 대한 지금 답
+
+1. **엔진 차례에만 있는 느린 갈래**: 태블릿 숫자로 답하지 못했습니다. 코드로 보면 엔진 길에만, 또는 회차마다 번갈아 도는 쓰기는 찾지 못했습니다. 회차마다 `item/use`가 기간을 열고 예약 저장(2초 뒤)이 `settle` 안에서 끝나며, 스크립트 시작은 두 길 모두 저장할 상태가 없어 현재 계정 파일만 씁니다. 남은 후보(디스크 스레드 깨우기, CPU 옮김과 주파수, 실행 대기, GC, 쓰기 되돌림)는 새 기록의 `queueMs`, `cpu`·`lastCpu`, `runqueueMs`, `gcCount`, `dirtyKb`·`writebackKb`가 가릅니다.
+2. **Kotlin 길의 기간 파일 지우기**: PC에서 Kotlin 0.58~0.62 ms, Rust `effect` 0.42~0.43 ms입니다. 두 길이 보는 파일 상태는 같습니다. 둘 다 2.3~3초 전에 부르는 스레드가 `fsync` 없이 쓴 파일(Kotlin `writeCaptureStream`, Rust `write_period_file`)을 부르는 스레드에서 지웁니다. 태블릿 값은 새 기록의 `write` 사건 `outside-period.json delete`(Kotlin)와 `call` 사건 `effectDelete`(엔진)입니다.
+3. **`finishRun`의 풀기**: PC에서는 `runFinishPart`가 갖고, `GainsBytes`가 답을 받습니다. 태블릿 값은 `finishRunEngineCalls`와 `finishRunEngineReads`입니다.
+4. **엔진 save가 1라운드와 2라운드 사이에 바뀐 까닭**: 태블릿 숫자로 답하지 못했습니다. 2라운드는 저장을 바꾸지 않았고, 엔진의 `saveState`는 우선순위가 낮은 `capture-disk`에서 돕니다. 그 스레드가 어느 CPU와 주파수에서 돌았는지(`save.iterations[].save.events`의 `diskBlock`과 `lastCpu`, `lastFreqKHz`)로 기기 상태 차이인지 가릴 수 있습니다. 위 2의 측정 차이 때문에 기존 `save`의 Kotlin 값과 엔진 값은 같은 스레드의 값이 아닙니다. `saveOnDiskThread`가 같은 조건의 비교입니다.
+
+### 5. 고친 것
+
+- 속도를 고친 것은 없습니다. 태블릿에서 원인을 보이지 못해 아무것도 조정하지 않았습니다.
+- 운영 코드의 변경은 측정 이음매뿐입니다(`EngineTimer`의 기본 구현이 있는 메서드 셋, 호출 이름 문자열, `captureWriteTimer`). 이음매가 `null`인 운영에서는 `null` 확인 외에 하는 일이 없습니다.
+
+### 6. 쓰기와 스레드 (바꾸기 전과 뒤가 같음)
+
+| 쓰기 | Kotlin 길 | 엔진 길 |
+|---|---|---|
+| 현재 계정 파일 | `disk.run`(`capture-disk`), `CaptureAccounts.save` | 같음 |
+| `outside-log.json` | 부르는 스레드, `OutsideLogRepository.add` | 같음(`HandOver` 효과) |
+| `outside-period.json` 쓰기 | 부르는 스레드, `CaptureOutsideSession.persist` | 부르는 스레드, Rust `effect(k)`(`effectWrite`) |
+| `outside-period.json` 지우기 | 부르는 스레드, `CaptureOutsideSession.delete` | 부르는 스레드, Rust `effect(k)`(`effectDelete`) |
+| 예약 저장의 상태 파일 | `capture-save`에서 `disk.run`(`capture-disk`) | `capture-save`에서 `saveState`(`capture-disk`) |
+
+### 7. 스위치, 같음
+
+- 스위치 `CaptureEngine.exact`는 바뀌지 않았습니다. 새 빠른 길은 없습니다.
+- 같음(호스트 라이브러리, `FGA_CAPTURE_SAMPLES` 없음): `CaptureEngineEqualityTest` 합성 16흐름이 스위치 끔과 켬 모두 `differences=0 switchDifferences=0`(responses 97, switches 318). 녹화 흐름 테스트 둘은 샘플이 없어 건너뜀.
+- `CaptureEngineTimerTest`: 호출 이름과 단계, 읽은 길(`gainsBytes`, `outcomeBytes`, `finishFull`, `outcomeTree`), 쓰기 이음매(`outside-log.json`, `outside-period.json delete`), 운영에서 쓰기 이음매가 `null`임을 확인합니다.
+
+### 8. 태블릿 표
+
+이 라운드에서는 잰 값이 없습니다(위 1). planner가 이 PR의 프로브로 잽니다.
+
+- 명령: `py -3 -I tools/device-qa/run.py --serial HA29GCWH --build --native --ocr-model <PP-OCRv6_rec_small.onnx> --ocr-model-kr <korean_PP-OCRv5_rec_mobile.onnx> --suite nativeProbe --cases docs/reference-images/cases/captureProbe.json`
+
+| 실행 | 커밋 | 화면(`mWakefulness`) | 온도 | `outsideScriptStart` k / r / e | `startRun` | `finishRun` | save | `saveOnDiskThread` |
+|---|---|---|---|---|---|---|---|---|
+| planner 확인 실행 | | | | | | | | |
