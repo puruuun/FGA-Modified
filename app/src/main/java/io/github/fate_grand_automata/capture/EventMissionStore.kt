@@ -102,6 +102,7 @@ internal class EventMissionStore(
         const val EVENT_LIST_LIMIT = 16L * 1024 * 1024
         const val EVENT_LIMIT = 8L * 1024 * 1024
         const val QUEST_LIMIT = 2L * 1024 * 1024
+        const val WAR_EXPORT_LIMIT = 96L * 1024 * 1024
         const val MAX_QUEST_FILES = 500
         const val EVENT_KEEP_SECONDS = 14L * 24 * 3600
 
@@ -183,6 +184,78 @@ internal class EventMissionStore(
         } catch (e: EventMissionDownloadAborted) {
             return EventMissionObtained(cached, blocked = true)
         } catch (e: IOException) {
+            return EventMissionObtained(cached, failed = true)
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private inner class GuardedStream(private val input: InputStream, private val limit: Long) : InputStream() {
+        var aborted = false
+        var tooLarge = false
+        private var total = 0L
+
+        private fun check() {
+            if (!allowDownload()) {
+                aborted = true
+                throw EventMissionDownloadAborted()
+            }
+        }
+
+        private fun count(n: Int) {
+            if (n <= 0) return
+            total += n
+            if (total > limit) {
+                tooLarge = true
+                throw IOException("response too large")
+            }
+        }
+
+        override fun read(): Int {
+            check()
+            return input.read().also { if (it >= 0) count(1) }
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            check()
+            return input.read(b, off, len).also { count(it) }
+        }
+
+        override fun close() = input.close()
+    }
+
+    fun obtainDerived(
+        path: String,
+        storedPath: String,
+        limit: Long,
+        valid: (String) -> Boolean,
+        derive: (InputStream) -> String?,
+        refreshNeeded: (text: String, modifiedMs: Long) -> Boolean,
+    ): EventMissionObtained {
+        val file = File(dir, fileName(storedPath))
+        val cached = runCatching { file.readText().takeIf(valid) }.getOrNull()
+        if (cached != null && !refreshNeeded(cached, file.lastModified())) return EventMissionObtained(cached)
+        if (!allowDownload()) return EventMissionObtained(cached, blocked = true)
+        val temp = File(dir, file.name + ".tmp")
+        var guarded: GuardedStream? = null
+        try {
+            val stream = source.open(path) ?: return EventMissionObtained(cached, notFound = true)
+            val text = GuardedStream(stream, limit).also { guarded = it }.use(derive)
+            if (guarded?.aborted == true) return EventMissionObtained(cached, blocked = true)
+            if (text == null || guarded?.tooLarge == true || !valid(text)) {
+                return EventMissionObtained(cached, failed = true)
+            }
+            runCatching {
+                dir.mkdirs()
+                temp.writeText(text)
+                temp.setLastModified(nowMs())
+                replaceFile(temp, file)
+            }
+            return EventMissionObtained(text)
+        } catch (e: Exception) {
+            if (e is EventMissionDownloadAborted || guarded?.aborted == true) {
+                return EventMissionObtained(cached, blocked = true)
+            }
             return EventMissionObtained(cached, failed = true)
         } finally {
             temp.delete()

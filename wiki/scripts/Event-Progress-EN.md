@@ -24,10 +24,17 @@
 
 The account dashboard (KR and JP accounts that have event records in the collected log data) has a **Past events** tab.
 
-- The list shows the events the account joined, newest ended first. Names come from the account's own server and do not depend on the app language. Events without event quests (campaigns such as AP discounts or download celebrations) are left out. Each row shows the event period and the date the game recorded the account's entry; the date is hidden when it falls after the event ended. The event type (mission, point, roulette) is shown only when that event's information has already been downloaded.
+- The list shows the events the account joined, newest ended first. Names come from the account's own server and do not depend on the app language. Events without event quests (campaigns such as AP discounts or download celebrations) are left out. The event type (mission, point, roulette) is shown only when that event's information has already been downloaded.
+- Whether the account joined is decided from its play records. An event is listed when the account has any of these:
+  - a point record of that event;
+  - a mission record of that event;
+  - a clear of a quest in that event's wars, made during the event. When several events use the same war (a rerun, for example), a clear counts only for the events whose period holds the quest record's time.
+- To match quest records to events, opening the list downloads Atlas's war list (`nice_war.json`, about 1.5 MB with compressed transfer) and keeps only the quest numbers of event wars. The original file is not kept, and it is downloaded again on the same schedule as the event list. When it cannot be downloaded, the list is built from point and mission records only, with the "only saved data is used" notice.
+- Old events for which the game kept no record (no quest, point or mission record) may be missing from the list even if the account joined them.
+- Each row shows the event period and a **Recorded** date: the earliest point or mission record time inside the event period, or else the quest record time. When no record time falls inside the period, no date is shown.
 - Events that are running now leave the list, and one row, **Running events: N · open walkthrough**, takes their place. Tapping it opens the walkthrough screen.
 - Records that are not in the event list (campaigns and the like) are not shown.
-- Tapping a row opens the event's details. Only that event's information file and its war files are downloaded then. Opening the list downloads nothing. An opened event stays in memory while the app is running.
+- Tapping a row opens the event's details. Only that event's information file and its war files are downloaded then. Opening the list downloads only the event list and the war list. An opened event stays in memory while the app is running.
   - Missions: completed missions / total missions. **Show missions** lists each mission as "Reward received" (with the date), "Achieved, reward not received" (with the date) or "Not done". The date of a received reward is the date of the last change, so it can be the day the reward was received rather than the day the mission was achieved.
   - Points: the final points and the reached reward steps.
   - Raid: the total damage and the number of days recorded.

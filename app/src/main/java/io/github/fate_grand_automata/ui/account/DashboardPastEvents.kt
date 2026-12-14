@@ -157,9 +157,9 @@ internal fun PastEventRowCard(row: PastEventRow, onOpen: (Int) -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (row.joinedAt <= row.endedAt) {
+            row.joinedAt?.takeIf { it <= row.endedAt }?.let { recorded ->
                 Text(
-                    stringResource(R.string.past_events_recorded, dateOf(row.joinedAt)),
+                    stringResource(R.string.past_events_recorded, dateOf(recorded)),
                     Modifier.testTag(pastEventRecordedTag(row.eventId)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
