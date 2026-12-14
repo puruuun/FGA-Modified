@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import io.github.fate_grand_automata.ui.battle_config_item.editorCardTag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -34,6 +33,7 @@ import io.github.fate_grand_automata.scripts.models.battle.ChainPriorityItem
 import io.github.fate_grand_automata.scripts.modules.ChainPriorityAvailability
 import io.github.fate_grand_automata.ui.FGAListItemColors
 import io.github.fate_grand_automata.ui.FGASwitchColors
+import io.github.fate_grand_automata.ui.battle_config_item.editorCardTag
 import io.github.fate_grand_automata.ui.drag_sort.DragSort
 import io.github.fate_grand_automata.ui.drag_sort.DragSortItemStyle
 import io.github.fate_grand_automata.ui.prefs.listDialog

@@ -686,8 +686,9 @@ private fun CardPrioritySummary(profile: ExecutionProfileCore) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Card(
+                            modifier = Modifier.testTag(CARD_PRIORITY_CHIP_TAG),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                containerColor = Color.Transparent,
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         ) {

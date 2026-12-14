@@ -10,6 +10,7 @@ import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
 
 internal const val EDITOR_CARD_TAG = "editor_card"
 internal const val EDITOR_TITLE_TAG = "editor_title"
+internal const val CARD_PRIORITY_CHIP_TAG = "card_priority_chip"
 
 internal fun Modifier.editorCardTag(): Modifier = testTag(EDITOR_CARD_TAG)
 
