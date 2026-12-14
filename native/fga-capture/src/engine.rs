@@ -460,6 +460,7 @@ impl Engine {
 
     fn put_back(&self, session: Box<Session>) {
         self.hook("putBack");
+        let held = session.step.as_ref().map(|step| step.handle);
         let refused = {
             let mut slot = lock(&self.slot);
             if self.released.load(std::sync::atomic::Ordering::SeqCst) {
@@ -470,6 +471,16 @@ impl Engine {
             }
         };
         drop(refused);
+        let Some(handle) = held else {
+            return;
+        };
+        let released = !lock(&self.table).handles.contains_key(&handle);
+        if released {
+            let step = lock(&self.slot)
+                .as_mut()
+                .and_then(|s| s.step.take_if(|step| step.handle == handle));
+            drop(step);
+        }
     }
 
     fn accounts(&self) -> Option<PathBuf> {

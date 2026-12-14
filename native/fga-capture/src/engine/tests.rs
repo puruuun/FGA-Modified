@@ -2575,6 +2575,37 @@ fn a_session_put_back_after_the_engine_stopped_is_dropped() {
 }
 
 #[test]
+fn a_handle_released_while_another_call_holds_the_session_leaves_no_step_held() {
+    let (engine, root) = open_engine("release-held-step", Limits::default());
+    let (handle, merged) = apply(
+        &engine,
+        "login/top",
+        &login("70001", ""),
+        "70001",
+        1_800_000_010,
+    );
+    assert_eq!(merged.at("result"), "changed");
+    assert_eq!(
+        lock(&engine.slot)
+            .as_ref()
+            .and_then(|s| s.step.as_ref())
+            .map(|step| step.handle),
+        Some(handle)
+    );
+    engine.stop_in(
+        "putBack",
+        Box::new(move |e| {
+            assert!(lock(&e.slot).is_none());
+            json(e.release(handle));
+        }),
+    );
+    json(engine.outside_script_end());
+    assert!(lock(&engine.slot).as_ref().unwrap().step.is_none());
+    assert_eq!(json(engine.status()).at("handles"), 0);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn a_parse_handle_inserted_after_the_engine_stopped_is_dropped() {
     let (engine, root) = open_engine("stop-parse", Limits::default());
     engine.stop_in("parse", Box::new(Engine::release_held));
