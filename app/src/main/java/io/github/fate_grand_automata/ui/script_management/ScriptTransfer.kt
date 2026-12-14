@@ -22,7 +22,10 @@ open class ScriptTransfer @Inject constructor(private val prefs: IPreferences) {
 
     open fun allConfigs(): List<IBattleConfig> = prefs.battleConfigs
 
-    open fun configsById(ids: Collection<String>): List<IBattleConfig> = ids.map { prefs.forBattleConfig(it) }
+    open fun configsById(ids: Collection<String>): List<IBattleConfig> {
+        val known = prefs.battleConfigs.map { it.id }.toSet()
+        return ids.filter { it in known }.map { prefs.forBattleConfig(it) }
+    }
 
     open suspend fun exportAsync(dirUri: Uri, context: Context, configs: List<IBattleConfig>): ImportExportResult =
         withContext(Dispatchers.IO) {

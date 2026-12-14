@@ -11,6 +11,6 @@
 ## Export
 
 - **Export all**: saves every script to the folder you pick as `name.fga` and reports how many failed.
-- **Export selected scripts**: opens a picker with every script. Narrow it with the server chips (All / KR / JP), check scripts under their folder headers, or use **Select all** to check or clear every script currently shown. Tap **Export N**, pick a folder, and only the checked scripts are saved. The button is disabled while nothing is checked. Checks stay when you change chips, and the count on the button is the total number checked.
+- **Export selected scripts**: opens a picker with every script. Narrow it with the server chips (All / KR / JP), check scripts under their folder headers, or use **Select all** to check or clear every script currently shown. Tap **Export N**, pick a folder, and only the checked scripts are saved. The picker starts empty each time you open it, with the chip on All. The button is disabled while nothing is checked. Checks stay when you change chips, and the count on the button is the total number checked.
 
 For notes on moving files exported here into the original FGA, see the last section of [Import Original FGA Data](Original-FGA-Import-EN.md).

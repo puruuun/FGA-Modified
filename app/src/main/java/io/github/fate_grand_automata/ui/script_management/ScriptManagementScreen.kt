@@ -156,7 +156,10 @@ fun ScriptManagementScreen(vm: ScriptManagementViewModel, settings: SettingsView
                 onImportImages = { importImages.launch(Uri.EMPTY) },
                 onOverwrite = settings::overwriteImportedImages,
                 onExportAll = { exportAll.launch(Uri.EMPTY) },
-                onExportPicked = { picking = true },
+                onExportPicked = {
+                    vm.openPicker()
+                    picking = true
+                },
             )
         }
         SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
@@ -172,7 +175,7 @@ private fun runOriginalImport(settings: SettingsViewModel, selection: ImportSele
 }
 
 private fun resetOriginalImport(settings: SettingsViewModel, overwrite: Boolean) {
-    settings.openOriginalImport()
+    settings.clearOriginalImport()
     settings.overwriteImportedImages(overwrite)
 }
 

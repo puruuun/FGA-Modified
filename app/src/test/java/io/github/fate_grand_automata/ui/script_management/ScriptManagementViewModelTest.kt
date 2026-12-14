@@ -98,14 +98,36 @@ class ScriptManagementViewModelTest {
     }
 
     @Test
-    fun `reset clears the checks and the chip`() {
+    fun `opening the picker clears the checks and the chip`() {
         val vm = ScriptManagementViewModel(prefsCore, RecordingTransfer(prefs))
         vm.toggleChecked("a")
         vm.setChip("kr")
 
-        vm.resetPicker()
+        vm.openPicker()
 
         assertThat(vm.checked.value).isEmpty()
         assertThat(vm.chip.value).isNull()
+    }
+
+    @Test
+    fun `checks survive a chip change`() {
+        val vm = ScriptManagementViewModel(prefsCore, RecordingTransfer(prefs))
+        vm.toggleChecked("a")
+        vm.toggleChecked("c")
+
+        vm.setChip("kr")
+        vm.setChip(null)
+
+        assertThat(vm.checked.value).isEqualTo(setOf("a", "c"))
+    }
+
+    @Test
+    fun `a stale id is never exported as a default config`() {
+        val transfer = ScriptTransfer(prefs)
+
+        val configs = transfer.configsById(listOf("a", "gone", "c"))
+
+        assertThat(configs.map { it.id }).containsExactly("a", "c")
+        assertThat(prefs.battleConfigs.map { it.id }.toSet()).isEqualTo(setOf("a", "b", "c"))
     }
 }

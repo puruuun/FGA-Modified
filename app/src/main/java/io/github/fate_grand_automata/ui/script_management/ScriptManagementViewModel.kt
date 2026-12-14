@@ -62,7 +62,7 @@ class ScriptManagementViewModel @Inject constructor(
         _checked.value = toggleVisible(_checked.value, visibleIds)
     }
 
-    fun resetPicker() {
+    fun openPicker() {
         _checked.value = emptySet()
         _chip.value = null
     }

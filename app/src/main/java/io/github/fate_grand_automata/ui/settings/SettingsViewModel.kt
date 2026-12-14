@@ -45,11 +45,8 @@ class SettingsViewModel @Inject constructor(
 
     val portraitController = PortraitImportController(storageProvider, portraitImporter, viewModelScope)
     fun openPortraitImport() = portraitController.openPortraitImport()
-    fun openOriginalImport() {
-        _originalImport.value = OriginalImportState(open = true)
-    }
-    fun closeOriginalImport() {
-        if (!_originalImport.value.busy) _originalImport.update { it.copy(open = false) }
+    fun clearOriginalImport() {
+        _originalImport.value = OriginalImportState()
     }
     fun selectImportMode(selection: ImportSelection) {
         if (!_originalImport.value.busy) _originalImport.update { it.copy(selection = selection, error = false) }
@@ -110,7 +107,6 @@ class SettingsViewModel @Inject constructor(
 }
 
 data class OriginalImportState(
-    val open: Boolean = false,
     val selection: ImportSelection = ImportSelection.Both,
     val scripts: Uri? = null,
     val images: Uri? = null,
