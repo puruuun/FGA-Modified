@@ -8,11 +8,16 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class DailySummaryTest {
@@ -284,6 +289,9 @@ class DailySummaryTest {
             "userSvt" to
                 """[{"id":1,"svtId":10,"lv":90,"treasureDeviceLv1":3},{"id":2,"svtId":10,"lv":80,"treasureDeviceLv1":5},
                 {"id":3,"svtId":13,"lv":80,"treasureDeviceLv1":2}]""",
+            "userSvtAppendPassiveSkillLv" to
+                """[{"userSvtId":1,"appendPassiveSkillNums":[100,101],"appendPassiveSkillLvs":[10,9]}]""",
+            "userSvtCommandCode" to """[{"svtId":10,"userCommandCodeIds":[5,0,0,0,0]}]""",
         )
         val values = dailySummaryValues(state, names)
         assertEquals(dailySummaryValues(dashboardData(state, names)), values)
@@ -299,12 +307,27 @@ class DailySummaryTest {
     @Test fun summaryNamesPreferKrRowsAndAddJpOnlyRows() {
         val kr = mapOf(1L to AtlasBasic(1, "KR", "normal", rarity = 5), 2L to AtlasBasic(2, "KR2", "normal"))
         val jp = mapOf(1L to AtlasBasic(1, "JP", "normal", rarity = 4), 3L to AtlasBasic(3, "JP3", "normal"))
-        val names = dailySummaryNames { list, server ->
+        val names = DailySummaryNames { list, server ->
             if (list == "basic_servant") if (server == "KR") kr else jp else emptyMap()
-        }
+        }.get()
         assertEquals(setOf(1L, 2L, 3L), names.servantData.keys)
         assertEquals("KR", names.servantData.getValue(1L).name)
         assertTrue(names.itemData.isEmpty())
+    }
+
+    @Test fun summaryNamesAreMergedAgainOnlyWhenASourceListChanges() {
+        var kr = mapOf(1L to AtlasBasic(1, "KR", "normal"))
+        val jp = mapOf(3L to AtlasBasic(3, "JP3", "normal"))
+        val cache = DailySummaryNames { list, server ->
+            if (list == "basic_servant") if (server == "KR") kr else jp else emptyMap()
+        }
+        val first = cache.get()
+        assertSame(first, cache.get())
+        kr = mapOf(1L to AtlasBasic(1, "KR new", "normal"))
+        val second = cache.get()
+        assertNotSame(first, second)
+        assertEquals("KR new", second.servantData.getValue(1L).name)
+        assertSame(second, cache.get())
     }
 
     @Test fun gameDatesConvertToEpochDaysAndBack() {
@@ -314,5 +337,189 @@ class DailySummaryTest {
         assertEquals(epochDay - 1, GameDate.epochDay("2026-12-13"))
         assertNull(GameDate.epochDay("2026-02-30"))
         assertNull(GameDate.epochDay("garbage"))
+    }
+
+    private class Posting : DiskRunner {
+        val executor: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor()
+        override fun <T> run(block: () -> T): T = block()
+        override fun post(block: () -> Unit) {
+            executor.execute(block)
+        }
+        override fun <T> afterPosted(block: () -> T): T =
+            executor.submit(java.util.concurrent.Callable { block() }).get()
+        fun drain() {
+            executor.submit {}.get()
+        }
+    }
+
+    @Test fun saveReturnsWhileTheSummaryWriterIsStillRunning() {
+        val runner = Posting()
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val store = CaptureAccounts(
+            disk = runner,
+            daily = DailySummaryWriter { _, _ ->
+                started.countDown()
+                release.await(10, TimeUnit.SECONDS)
+                finished.countDown()
+            },
+        ).apply { load(directory) }
+        store.apply(kr("login/top"), login(7001, 3), kst0400)
+        try {
+            assertEquals(listOf("7001"), store.save())
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            assertEquals(1L, finished.count)
+            assertTrue(File(accounts, "7001/account-state.json").isFile)
+        } finally {
+            release.countDown()
+            runner.drain()
+            runner.executor.shutdown()
+        }
+        assertEquals(0L, finished.count)
+    }
+
+    private fun pendingWriteThen(action: (CaptureAccounts) -> Unit) {
+        val runner = Posting()
+        val release = CountDownLatch(1)
+        val real = dailySummaryWriter { GameNameMap() }
+        val store = CaptureAccounts(
+            disk = runner,
+            daily = DailySummaryWriter { file, state ->
+                release.await(10, TimeUnit.SECONDS)
+                real.write(file, state)
+            },
+        ).apply { load(directory) }
+        store.apply(kr("login/top"), login(7001, 3), kst0400)
+        store.save()
+        val thread = Thread { action(store) }.apply { start() }
+        Thread.sleep(200)
+        release.countDown()
+        thread.join(5000)
+        runner.drain()
+        runner.executor.shutdown()
+        assertFalse(thread.isAlive)
+    }
+
+    @Test fun aPendingSummaryWriteDoesNotRecreateTheFileOfADeletedAccount() {
+        pendingWriteThen { it.delete("7001") }
+        assertFalse(summaryFile("7001").exists())
+        assertFalse(File(accounts, "7001").exists())
+    }
+
+    @Test fun aPendingSummaryWriteDoesNotRecreateTheFileAfterClear() {
+        pendingWriteThen { it.clear() }
+        assertFalse(summaryFile("7001").exists())
+        assertFalse(accounts.exists())
+    }
+
+    @Test fun aStateWithoutAnUpdateTimeWritesNoSummary() {
+        val store = store()
+        store.apply(kr("login/top"), login(7001, 3), 0)
+        store.save()
+        assertTrue(File(accounts, "7001/account-state.json").isFile)
+        assertFalse(summaryFile("7001").exists())
+    }
+
+    @Test fun aFutureRowDoesNotMakeRetentionDropTheRowJustWritten() {
+        accounts.mkdirs()
+        val file = summaryFile("7001")
+        val future = row("2099-01-01", 99)
+        file.writeText(Json.encodeToString(DailySummaryFile.serializer(), DailySummaryFile(1, listOf(future))))
+        val today = GameDate.of(kst0400)
+        assertTrue(DailySummaryStore.write(file, row(today, 5)))
+        assertEquals(listOf(today, "2099-01-01"), DailySummaryStore.rows(file).map { it.date })
+    }
+
+    @Test fun datesAreWrittenWithAsciiDigitsUnderAnArabicLocale() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale("ar", "EG"))
+            assertEquals("2026-12-14", GameDate.of(kst0400))
+            val store = store()
+            store.apply(kr("login/top"), login(7001, 3), kst0400)
+            store.save()
+            assertEquals(listOf("2026-12-14"), rows("7001").map { it.date })
+            val changes = dailyRecentChanges(rows("7001"), 7, kst0400 + day)
+            assertEquals(1, changes.days)
+            assertEquals(DailyChange("100", 3, 0), changes.fruits.first())
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
+    @Test fun looseDatesMakeTheFileUnreadableAndKept() {
+        accounts.mkdirs()
+        for (date in listOf(
+            "2026-12-14-bad",
+            "-2026-12-14",
+            "2026-1-5",
+            "\u0662\u0660\u0662\u0666-12-14",
+            "2026-12-14 ",
+        )) {
+            val text = """{"version":1,"rows":[{"date":"$date","savedAt":1,"resources":{},"fruits":{}}]}"""
+            val file = summaryFile("7001").apply { writeText(text) }
+            assertEquals(DailySummaryRead.Unreadable, DailySummaryStore.read(file), date)
+            assertFalse(DailySummaryStore.write(file, row("2026-12-14", 1)), date)
+            assertEquals(text, file.readText(), date)
+        }
+        assertNull(GameDate.epochDay("2026-1-5"))
+        assertNull(GameDate.epochDay("+2026-12-14"))
+    }
+
+    @Test fun aFileWithoutAVersionIsKeptAndNotOverwritten() {
+        accounts.mkdirs()
+        val text = """{"rows":[{"date":"2026-12-13","savedAt":1,"resources":{},"fruits":{}}]}"""
+        val file = summaryFile("7001").apply { writeText(text) }
+        assertEquals(DailySummaryRead.Unreadable, DailySummaryStore.read(file))
+        assertFalse(DailySummaryStore.write(file, row("2026-12-14", 1)))
+        assertEquals(text, file.readText())
+    }
+
+    @Test fun onlyTodaysRowGivesASpanOfZeroDaysAgainstThatRow() {
+        val today = GameDate.of(kst0400)
+        val changes = dailyChanges(row(today, 10).values, listOf(row(today, 7)), 7, kst0400)
+        assertEquals(0, changes.days)
+        assertEquals(today, changes.baseDate)
+        assertEquals(DailyChange("100", 10, 3), changes.fruits.single())
+    }
+
+    @Test fun deletingAnAccountRemovesTheSummaryTemporaryFile() {
+        val store = store()
+        store.apply(kr("login/top"), login(7001, 3), kst0400)
+        store.save()
+        val temp = File(accounts, "7001.daily-summary.json.tmp").apply { writeText("partial") }
+        store.delete("7001")
+        assertFalse(temp.exists())
+        assertFalse(summaryFile("7001").exists())
+    }
+
+    @Test fun theReadApiReturnsTheStoredRowsOfAKnownAccount() {
+        val store = store()
+        store.apply(kr("login/top"), login(7001, 3), kst0400 - day)
+        store.save()
+        store.apply(kr("item/use"), golden(7001, 8), kst0400)
+        store.save()
+        val file = assertNotNull(store.dailySummaryFile("7001"))
+        assertEquals(listOf(dateBefore(1), GameDate.of(kst0400)), store.readDailySummary(file).map { it.date })
+        assertEquals(listOf(3L, 8L), store.readDailySummary(file).map { it.fruits["100"] })
+    }
+
+    @Test fun recentChangesUseTheNewestRowUpToTodayAsTheCurrentValue() {
+        val rows = listOf(row(dateBefore(7), 2), row(GameDate.of(kst0400), 6), row("2099-01-01", 50))
+        assertEquals(GameDate.of(kst0400), currentSummaryRow(rows, kst0400)?.date)
+        val changes = dailyRecentChanges(rows, 7, kst0400)
+        assertEquals(DailyChange("100", 6, 4), changes.fruits.single())
+        assertEquals(7, changes.days)
+    }
+
+    @Test fun recentChangesNormalizeThePeriodAndPreferAGivenCurrentValue() {
+        val rows = listOf(row(dateBefore(7), 2), row(GameDate.of(kst0400), 6))
+        val changes = dailyRecentChanges(rows, 3, kst0400, current = row("", 9).values)
+        assertEquals(7, changes.days)
+        assertEquals(DailyChange("100", 9, 7), changes.fruits.single())
+        val none = dailyRecentChanges(emptyList(), 30, kst0400)
+        assertEquals(30, none.days)
+        assertTrue(none.fruits.isEmpty())
     }
 }

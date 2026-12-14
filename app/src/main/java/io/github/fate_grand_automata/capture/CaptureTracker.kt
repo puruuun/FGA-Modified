@@ -5,7 +5,6 @@ import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import io.github.fate_grand_automata.prefs.core.LogRetentionPrefsCore
-import io.github.fate_grand_automata.prefs.core.RecentChangePrefsCore
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
@@ -109,6 +108,7 @@ object CaptureTracker {
 
     // #258
     private val diskExecutor = Executors.newSingleThreadExecutor(lowPriority("capture-disk"))
+    private val summaryExecutor = Executors.newSingleThreadExecutor(lowPriority("capture-summary"))
     private val onDiskThread = ThreadLocal<Boolean>()
     private val disk = object : DiskRunner {
         override fun <T> run(block: () -> T): T {
@@ -124,6 +124,16 @@ object CaptureTracker {
                 throw e.cause ?: e
             }
         }
+
+        override fun post(block: () -> Unit) {
+            summaryExecutor.execute(block)
+        }
+
+        override fun <T> afterPosted(block: () -> T): T = try {
+            summaryExecutor.submit(Callable { block() }).get()
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
     }
     private val pendingSaves = mutableMapOf<String, ScheduledFuture<*>>()
     private var initialized = false
@@ -131,9 +141,10 @@ object CaptureTracker {
     private val lock = Any()
 
     @Volatile private var summaryNames: GameNames? = null
-    private val dailySummary = dailySummaryWriter {
-        summaryNames?.let { dailySummaryNames(it::cachedRows) } ?: GameNameMap()
+    private val summaryNameCache = DailySummaryNames { list, server ->
+        summaryNames?.cachedRows(list, server).orEmpty()
     }
+    private val dailySummary = dailySummaryWriter(summaryNameCache::get)
     private val stored = CaptureAccounts({ Timber.w("Capture: %s", it) }, disk, dailySummary)
     private val runSession = CaptureRunSession()
     private val outside = CaptureOutsideSession(
@@ -200,9 +211,11 @@ object CaptureTracker {
         if (summaryNames == null) summaryNames = GameNames(File(context.applicationContext.filesDir, "capture/names"))
     }
 
+    internal fun dailySummaryFile(userId: String) = synchronized(lock) { stored.dailySummaryFile(userId) }
+
     fun dailySummaryRows(userId: String): List<DailySummaryRow> {
-        val file = synchronized(lock) { stored.dailySummaryFile(userId) } ?: return emptyList()
-        return runCatching { disk.run { DailySummaryStore.rows(file) } }.getOrDefault(emptyList())
+        val file = dailySummaryFile(userId) ?: return emptyList()
+        return runCatching { stored.readDailySummary(file) }.getOrDefault(emptyList())
     }
 
     fun recentChanges(
@@ -210,10 +223,7 @@ object CaptureTracker {
         period: Int,
         now: Long = clockSeconds(),
         current: DailySummaryValues? = null,
-    ): DailyChanges {
-        val rows = dailySummaryRows(userId)
-        return dailyChanges(current ?: rows.lastOrNull()?.values, rows, RecentChangePrefsCore.normalize(period), now)
-    }
+    ): DailyChanges = dailyRecentChanges(dailySummaryRows(userId), period, now, current)
 
     fun summary(now: Long = System.currentTimeMillis() / 1000): AccountSummary? = synchronized(lock) {
         stored.currentId?.let { id -> stored.summary(id, now)?.copy(masterName = stored.displayName(id)!!) }

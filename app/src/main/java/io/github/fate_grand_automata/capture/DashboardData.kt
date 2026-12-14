@@ -379,8 +379,14 @@ internal fun dashboardTeapots(held: Map<Long, Long>, items: Map<Long, Long>?, na
             )
         }
 
-internal fun dashboardServants(tables: DashboardStateTables, names: GameNameMap): List<DashboardServant>? {
+internal fun dashboardServants(
+    tables: DashboardStateTables,
+    names: GameNameMap,
+    details: Boolean = true,
+): List<DashboardServant>? {
     fun rows(table: String) = tables.rows(table)
+    if (names.servantData.isEmpty()) return null
+    val collectionRows = rows("userSvtCollection") ?: return null
     val svts = rows("userSvt")
     val owned = svts.orEmpty().groupBy { it.number("svtId") }.mapValues { (_, copies) ->
         copies.maxWith(
@@ -391,15 +397,18 @@ internal fun dashboardServants(tables: DashboardStateTables, names: GameNameMap)
             ),
         )
     }
-    val appendRows = rows("userSvtAppendPassiveSkillLv").orEmpty().groupBy { it.number("userSvtId") }
-    val collectionRows = rows("userSvtCollection")
-    val codeSlots = projectServantCodes(rows("userSvtCommandCode"))
-    val cardBoosts = projectCardBoosts(rows("userSvtCommandCard"))
-    return collectionRows?.takeIf { names.servantData.isNotEmpty() }?.filter {
+    val appendRows = if (details) {
+        rows("userSvtAppendPassiveSkillLv").orEmpty().groupBy { it.number("userSvtId") }
+    } else {
+        emptyMap()
+    }
+    val codeSlots = if (details) projectServantCodes(rows("userSvtCommandCode")) else emptyMap()
+    val cardBoosts = if (details) projectCardBoosts(rows("userSvtCommandCard")) else emptyMap()
+    return collectionRows.filter {
         it.number(
             "status",
         ) == 2L
-    }?.mapNotNull { row ->
+    }.mapNotNull { row ->
         val id = row.number("svtId") ?: return@mapNotNull null
         if (names.servantData[id]?.type !in PLAYABLE_SERVANT_TYPES) return@mapNotNull null
         val copy = owned[id]

@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.prefs.core.RecentChangePrefsCore
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.GameDay
 import io.github.fate_grand_automata.scripts.capture.gameDay
@@ -11,7 +12,6 @@ import io.github.fate_grand_automata.ui.account.servantSummary
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
@@ -69,33 +69,49 @@ internal fun dailySummaryValues(state: AccountState, names: GameNameMap): DailyS
     val resources = dashboardResources(tables.rows("userGame")?.firstOrNull(), items)
     return dailySummaryValues(
         overviewResources(resources, teapots, itemsCaptured = items != null),
-        dashboardServants(tables, names),
+        dashboardServants(tables, names, details = false),
     )
 }
 
-internal fun dailySummaryNames(rows: (list: String, server: String) -> Map<Long, AtlasBasic>): GameNameMap =
-    GameNameMap(
-        servantData = rows("basic_servant", "JP") + rows("basic_servant", "KR"),
-        itemData = rows("nice_item", "JP") + rows("nice_item", "KR"),
-    )
+internal class DailySummaryNames(private val rows: (list: String, server: String) -> Map<Long, AtlasBasic>) {
+    private var sources: List<Map<Long, AtlasBasic>>? = null
+    private var merged = GameNameMap()
+
+    @Synchronized
+    fun get(): GameNameMap {
+        val next = listOf(
+            rows("basic_servant", "JP"),
+            rows("basic_servant", "KR"),
+            rows("nice_item", "JP"),
+            rows("nice_item", "KR"),
+        )
+        val previous = sources
+        if (previous == null || next.indices.any { previous[it] !== next[it] }) {
+            merged = GameNameMap(servantData = next[0] + next[1], itemData = next[2] + next[3])
+            sources = next
+        }
+        return merged
+    }
+}
 
 internal fun dailySummaryWriter(names: () -> GameNameMap) = DailySummaryWriter { file, state ->
-    DailySummaryStore.write(file, DailySummaryStore.row(state, names()))
+    if (state.lastUpdateTime > 0) DailySummaryStore.write(file, DailySummaryStore.row(state, names()))
 }
 
 internal object GameDate {
     private val utc = TimeZone.getTimeZone("UTC")
+    private val pattern = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
     fun of(epochSeconds: Long): String = gameDay(epochSeconds * 1000).text()
 
+    fun dayOf(epochSeconds: Long): Long = gameDay(epochSeconds * 1000).let {
+        checkNotNull(dayNumber(it.year, it.month, it.day))
+    }
+
     fun epochDay(date: String): Long? {
-        val parts = date.split('-').mapNotNull { it.toIntOrNull() }
-        if (parts.size != 3) return null
-        val calendar = GregorianCalendar(utc)
-        calendar.clear()
-        calendar.isLenient = false
-        calendar.set(parts[0], parts[1] - 1, parts[2])
-        return runCatching { Math.floorDiv(calendar.timeInMillis, DAY_MS) }.getOrNull()
+        if (!pattern.matches(date)) return null
+        val parts = date.split('-').map { it.toInt() }
+        return dayNumber(parts[0], parts[1], parts[2])
     }
 
     fun ofEpochDay(day: Long): String {
@@ -104,7 +120,16 @@ internal object GameDate {
         return GameDay(calendar[Calendar.YEAR], calendar[Calendar.MONTH] + 1, calendar[Calendar.DAY_OF_MONTH]).text()
     }
 
-    private fun GameDay.text() = "%04d-%02d-%02d".format(year, month, day)
+    private fun dayNumber(year: Int, month: Int, day: Int): Long? {
+        val calendar = GregorianCalendar(utc)
+        calendar.clear()
+        calendar.isLenient = false
+        calendar.set(year, month - 1, day)
+        return runCatching { Math.floorDiv(calendar.timeInMillis, DAY_MS) }.getOrNull()
+    }
+
+    private fun GameDay.text() = year.toString().padStart(4, '0') + "-" + month.toString().padStart(2, '0') + "-" +
+        day.toString().padStart(2, '0')
 
     private const val DAY_MS = 24L * 60 * 60 * 1000
 }
@@ -132,7 +157,7 @@ internal object DailySummaryStore {
 
                 version > VERSION -> DailySummaryRead.Newer
 
-                else -> json.decodeFromJsonElement(DailySummaryFile.serializer(), tree as JsonObject).rows
+                else -> json.decodeFromJsonElement(DailySummaryFile.serializer(), tree).rows
                     .takeIf { rows -> rows.all { GameDate.epochDay(it.date) != null } }
                     ?.let { rows -> DailySummaryRead.Rows(rows.sortedBy { GameDate.epochDay(it.date) }) }
                     ?: DailySummaryRead.Unreadable
@@ -147,16 +172,17 @@ internal object DailySummaryStore {
     fun rows(file: File): List<DailySummaryRow> = (read(file) as? DailySummaryRead.Rows)?.rows.orEmpty()
 
     fun write(file: File, row: DailySummaryRow): Boolean {
+        val day = GameDate.epochDay(row.date) ?: return false
         val rows = when (val read = read(file)) {
             DailySummaryRead.Missing -> emptyList()
             is DailySummaryRead.Rows -> read.rows
             DailySummaryRead.Unreadable, DailySummaryRead.Newer -> return false
         }
-        checkNotNull(GameDate.epochDay(row.date))
-        val merged = rows.filter { it.date != row.date } + row
-        val newest = merged.maxOf { GameDate.epochDay(it.date)!! }
-        val kept = merged.filter { GameDate.epochDay(it.date)!! >= newest - KEEP_DAYS }
-            .sortedBy { GameDate.epochDay(it.date) }
+        val kept = (rows.filter { it.date != row.date } + row)
+            .mapNotNull { kept -> GameDate.epochDay(kept.date)?.let { it to kept } }
+            .filter { it.first >= day - KEEP_DAYS }
+            .sortedBy { it.first }
+            .map { it.second }
         writeCaptureFile(file, json.encodeToString(DailySummaryFile.serializer(), DailySummaryFile(VERSION, kept)))
         return true
     }
@@ -193,7 +219,7 @@ internal fun dailyChanges(
     period: Int,
     now: Long,
 ): DailyChanges {
-    val today = GameDate.epochDay(GameDate.of(now))!!
+    val today = GameDate.dayOf(now)
     val dated = rows.mapNotNull { row -> GameDate.epochDay(row.date)?.takeIf { it <= today }?.let { it to row } }
     val target = today - period
     val earlier = dated.filter { it.first <= target }.maxByOrNull { it.first }
@@ -223,3 +249,21 @@ internal fun dailyChanges(
         ),
     )
 }
+
+internal fun currentSummaryRow(rows: List<DailySummaryRow>, now: Long): DailySummaryRow? {
+    val today = GameDate.dayOf(now)
+    return rows.mapNotNull { row -> GameDate.epochDay(row.date)?.takeIf { it <= today }?.let { it to row } }
+        .maxByOrNull { it.first }?.second
+}
+
+internal fun dailyRecentChanges(
+    rows: List<DailySummaryRow>,
+    period: Int,
+    now: Long,
+    current: DailySummaryValues? = null,
+): DailyChanges = dailyChanges(
+    current ?: currentSummaryRow(rows, now)?.values,
+    rows,
+    RecentChangePrefsCore.normalize(period),
+    now,
+)

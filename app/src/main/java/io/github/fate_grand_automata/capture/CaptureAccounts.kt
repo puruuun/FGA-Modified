@@ -38,6 +38,10 @@ data class CaptureAccount(
 internal interface DiskRunner {
     fun <T> run(block: () -> T): T
 
+    fun post(block: () -> Unit) = block()
+
+    fun <T> afterPosted(block: () -> T): T = block()
+
     object Direct : DiskRunner {
         override fun <T> run(block: () -> T): T = block()
     }
@@ -442,8 +446,10 @@ internal class CaptureAccounts(
     fun delete(id: String) {
         if (id !in index) return
         directory?.let {
-            check(File(it, id).deleteRecursively())
-            DailySummaryStore.delete(it, id)
+            disk.afterPosted {
+                check(File(it, id).deleteRecursively())
+                DailySummaryStore.delete(it, id)
+            }
         }
         index.remove(id)
         resident.remove(id)
@@ -456,7 +462,7 @@ internal class CaptureAccounts(
     }
 
     fun clear() {
-        directory?.let { check(it.deleteRecursively()) }
+        directory?.let { disk.afterPosted { check(it.deleteRecursively()) } }
         index.clear()
         resident.clear()
         dirty.clear()
@@ -519,9 +525,13 @@ internal class CaptureAccounts(
 
     private fun writeDailySummary(root: File, id: String, state: AccountState) {
         val writer = daily ?: return
-        runCatching { disk.run { writer.write(DailySummaryStore.file(root, id), state) } }
-            .onFailure { warn("writing the daily summary failed") }
+        val file = DailySummaryStore.file(root, id)
+        disk.post {
+            runCatching { writer.write(file, state) }.onFailure { warn("writing the daily summary failed") }
+        }
     }
+
+    fun readDailySummary(file: File): List<DailySummaryRow> = disk.afterPosted { DailySummaryStore.rows(file) }
 
     fun dailySummaryFile(id: String): File? =
         directory?.takeIf { id in index && safeId(id) }?.let { DailySummaryStore.file(it, id) }
