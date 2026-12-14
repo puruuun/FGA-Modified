@@ -91,7 +91,6 @@ class BattleConfigListViewModel @Inject constructor(
                 .map { key -> prefsCore.forBattleConfig(key) }
                 .sortedWith(
                     compareBy<BattleConfigCore, Int?>((nullsFirst())) {
-                        // sort by null, NA, JP, CN, TW, KR
                         it.server.get().asGameServer()?.let { server ->
                             GameServers.values.indexOf(server)
                         }

@@ -9,7 +9,6 @@ import kotlinx.serialization.Serializable
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 
-/** Persisted snapshots, independent of preferences and of exit reason implementation classes. */
 @Serializable
 data class BattleLogEntry(
     val id: String,
@@ -41,7 +40,6 @@ data class BattleLogEntry(
         timesRan = timesRan, runLimit = runLimit,
         timesRefilled = timesRefilled, refillLimit = refillLimit,
         ceDropCount = ceDropCount,
-        // Unknown future/removed material names must not make an old record unreadable.
         materials = materials.orEmpty().mapNotNull { (name, count) ->
             MaterialEnum.entries.find { it.name == name }?.let { it to count }
         }.toMap(),
@@ -114,7 +112,6 @@ enum class BattleLogSource { BattleExit, WeeklyRouteFinished, PausedStatus }
 fun shouldRecordBattleLog(source: BattleLogSource, reason: AutoBattle.ExitReason, timesRan: Int): Boolean =
     source != BattleLogSource.PausedStatus && reason != AutoBattle.ExitReason.Paused && timesRan >= 1
 
-/** These are storage keys: keep existing values even if the script classes are renamed. */
 fun AutoBattle.ExitReason.battleLogKey(): String = when (this) {
     AutoBattle.ExitReason.Abort -> "abort"
     is AutoBattle.ExitReason.Unexpected -> "unexpected"

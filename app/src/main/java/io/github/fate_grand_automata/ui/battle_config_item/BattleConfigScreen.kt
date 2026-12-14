@@ -275,7 +275,6 @@ internal fun BattleConfigContent(
 
             Box(modifier = Modifier.weight(1f)) {
                 if (twoColumns) {
-                    // Two independent column groups; the staggered grid lays them side by side.
                     LazyVerticalStaggeredGrid(
                         columns = StaggeredGridCells.Fixed(2),
                         modifier = Modifier.fillMaxSize(),
@@ -289,7 +288,6 @@ internal fun BattleConfigContent(
                         }
 
                         item {
-                            // The first card of the left column carries 16 dp of top padding of its own.
                             Column(modifier = Modifier.padding(top = 16.dp)) {
                                 SupportGroup(
                                     config = config.support,
@@ -601,15 +599,10 @@ private fun profileInput(profile: ExecutionProfileCore): FaceCardCheckPolicy.Pro
         legacyServantPriority = legacyServantPriority,
         servantPriorities = servantPriorities,
         braveChains = FaceCardCheckPolicy.braveChainsForCheck(braveChains, ChainPriorityAvailability.SHOWN),
-        // Same as the battle: a stored "on" counts as off while Chain Priority is hidden.
         chainPriorities = if (ChainPriorityAvailability.SHOWN) chainPriorities else emptyList(),
     )
 }
 
-/**
- * Read-only result of the automatic servant face-card check. It uses the same policy as the battle
- * and observes the prefs, so it updates when the settings change.
- */
 @Composable
 private fun FaceCardCheckLine(config: BattleConfigCore) {
     val startMode by config.commandStartMode.remember()
@@ -657,11 +650,6 @@ private val CardScore.color: Color
 
 internal const val CHAIN_SUMMARY_TAG = "chainSummary"
 
-/**
- * One row per wave or turn entry. Each row shows the list that matches the entry's own style,
- * and a marker when the entry has servant priority on. It observes the prefs, so it updates when
- * the card priority screen is left.
- */
 @Composable
 private fun CardPrioritySummary(profile: ExecutionProfileCore) {
     val cardPriority by profile.cardPriority.remember()
@@ -771,7 +759,6 @@ private fun CardPrioritySummary(profile: ExecutionProfileCore) {
                         }
                     }
 
-                    // Own line under the card list: beside it, a phone-width row left this text one character wide.
                     if (chainPriorityOn) {
                         val order = chainOrder.enabledAtWave(wave).map { stringResource(it.stringRes) }
                         Text(
