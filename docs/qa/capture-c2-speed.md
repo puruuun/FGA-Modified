@@ -39,7 +39,7 @@
   - `combined.engine.script`에 `...KotlinRestMs`, `combined.engine.saveStages.saveKotlinRestMs`로 두 차례를 모은 값이 있습니다.
 - 재는 스레드의 CPU(C2-5s-0, 모드 전부, `login-top-5mb`와 `friend-top-13mb`의 `cpuSamples`): 재는 라운드마다 호출 직전과 직후에 `/proc/thread-self/stat` 39번째 필드(`processor`; 없으면 `/proc/self/task/<tid>/stat`)와 그 CPU의 `scaling_cur_freq`(kHz)를 `cpuBefore`, `cpuAfter`, `freqKHzBefore`, `freqKHzAfter`에 적습니다. 못 읽으면 `null`입니다. 읽기만 하고 고정하거나 바꾸지 않으며, 읽는 일은 재는 구간 밖입니다.
 - 메모리(`modes[].memory.atStart`, `afterRun`): 모드마다 시작 때와 주회·스크립트까지 끝난 뒤(저장 프로브 앞)에, `gc()` 요청 후 300 ms 쉬고 세 번 읽습니다. `javaHeapBytes`(`totalMemory - freeMemory`), `pssKb`(`Debug.getPss()`), `nativeHeapBytes`(`Debug.getNativeHeapAllocatedSize()`, Rust 힙을 포함). 중앙값과 세 번의 폭(`...Spread`)을 함께 적습니다. 자바 힙은 `gc()`가 요청일 뿐이라 흔들리고(폭을 보세요), 앞 모드의 찌꺼기가 뒤 모드에 남을 수 있어 `atStart`와의 차이로 읽습니다. 별도 의존성은 없습니다.
-- 호출 이름별 엔진 단계, 답을 읽은 길, 회차별 기록(스레드, CPU, 실행 대기, GC, 쓰기, `disk.run`), `saveOnDiskThread`(C2-5s-3, 모드 전부): 아래 "C2-5s 라운드 3"의 2.
+- 호출 이름별 엔진 단계, 답을 읽은 길, 회차별 기록(스레드, CPU, 실행 대기, GC, 쓰기, `disk.run`), `saveOnDiskThread`, 같은 CPU 데우기 뒤의 `scriptWarm`과 `saveOnDiskThreadWarm`(C2-5s-3, 모드 전부): 아래 "C2-5s 라운드 3"의 2.
 
 ## 기준값 (C2-0, 2026-12-09)
 
@@ -694,17 +694,25 @@
 - `effect`(Rust의 기간 파일 지우기)는 2라운드에서 2.7~2.9 ms, 1라운드에서 1.5~2.9 ms입니다.
 - `finishRun`의 `decode`는 0.42~0.52 ms로 1라운드(0.33~0.57)와 비슷하고, JNI는 0.16 ms입니다.
 - 엔진 save는 1라운드 3~3.8 ms에서 2라운드 5.4~9.6 ms가 되었습니다. 2라운드는 저장을 바꾸지 않았고, `saveState` JNI가 5.4~6.2 ms입니다.
-- 엔진은 아직 스크립트 시작, 주회 시작, 주회 끝, 저장에서 Kotlin보다 느립니다(완료 기준 5). 3라운드가 원인을 찾습니다.
+- 엔진은 아직 스크립트 시작, 주회 시작, 주회 끝, 저장에서 Kotlin보다 느립니다(완료 기준 5). 원인은 아래 "C2-5s 라운드 3"의 5입니다.
 
 ## C2-5s 라운드 3 (2026-12-14)
 
-설계 0027 C2.7의 세 번째 라운드입니다. 2라운드 태블릿 표(위 6)에서 엔진이 아직 느린 네 곳의 원인을 태블릿에서 찾는 라운드입니다. 기준 커밋은 `rust` `b89143750`입니다.
+설계 0027 C2.7의 세 번째 라운드입니다. 2라운드 태블릿 표(위 6)에서 엔진이 아직 느린 네 곳의 원인을 태블릿에서 찾는 라운드입니다. 기준 커밋은 `rust` `b89143750`(planner의 2라운드 실행)입니다.
 
 ### 1. 기기 실행
 
-- 태블릿 HA29GCWH(TB322FC)를 배정받았지만 **프로브를 한 번도 돌리지 못했습니다.** planner 규칙(실행 전마다 `dumpsys window`의 `mCurrentFocus`가 런처이거나 화면이 꺼져 앱 포커스가 없고, `pidof io.github.fate_grand_automata.beta com.netmarble.fgok com.aniplex.fategrandorder`가 아무것도 내지 않아야 함)에 따라 건너뛰었습니다.
-- 두 번 확인했습니다(작업 시작 때, 첫 실행 직전). 두 번 모두 `mCurrentFocus=Window{684b599 u0 NotificationShade}`, `mWakefulness=Asleep`, `pidof`가 `21178 26924 30521`(FGA 베타 30521, KR 게임 26924, JP 게임 21178)을 냈습니다.
-- 그래서 이 라운드의 태블릿 숫자는 없습니다. 아래 4의 질문은 태블릿 숫자로 답하지 못했고, 속도를 고친 것도 없습니다(아래 5). planner의 다음 실행이 아래 2의 새 기록으로 답합니다.
+태블릿 HA29GCWH(TB322FC, SM8750P). cpu0~5가 한 주파수 묶음(384~3532.8 MHz, capacity 792)이고 cpu6~7이 프라임 묶음(1017.6~4320 MHz, capacity 1024)입니다. 실행 전마다 `dumpsys power`의 `mWakefulness`와 `dumpsys window`의 `mCurrentFocus`를 확인했습니다(owner 규칙 2026-12-14: 화면이 꺼져 있고 앞 창이 런처, 잠금 화면, `NotificationShade`면 실행. 뒤에 남은 FGA 베타와 게임 프로세스는 건드리지 않음).
+
+| 실행 | 폴더 (`build/device-qa/`) | 커밋 | 실행 전 화면 | 앞 창 | 온도(실행 전 / 차례) | 결과 |
+|---|---|---|---|---|---|---|
+| - | - | `36e533bee` | Asleep | `NotificationShade` | - | 이전 규칙(게임과 FGA 베타 프로세스가 없어야 함)으로 건너뜀(두 번 확인, `pidof`가 FGA 베타와 KR, JP 게임을 냄) |
+| 1 | `20261214-125910` | `36e533bee` | Asleep | `NotificationShade` | 23.7 / 24.3~24.5 °C | 통과 3/3 |
+| 2 | `20261214-131810` | `12ed36f9a` | Asleep | `NotificationShade` | 24.5 / - | 돌지 않음: `instrumentation report exceeds 256KB`(아래 2, 보고 크기) |
+| 3 | `20261214-134254` | `920ff4a38`과 같은 작업 트리(커밋 전) | Asleep | `NotificationShade` | 25.1 / 25.5 °C | 통과 3/3 |
+| 4 | `20261214-140124` | `920ff4a38` | Asleep | `NotificationShade` | 26.3 / 25.9~26.3 °C | 통과 3/3 |
+
+모든 차례에서 `interactive=false`였습니다. 프로브 실행은 여덟 번 중 네 번을 썼습니다.
 
 ### 2. 프로브 변경 (측정만)
 
@@ -727,6 +735,11 @@
   - 엔진 핵심: `saveState`가 엔진의 `disk`(트래커의 `capture-disk`, `THREAD_PRIORITY_BACKGROUND`)에서 돕니다. 계정 파일은 재는 스레드입니다.
   - 운영은 두 핵심 모두 트래커의 `disk`(`capture-disk`)를 씁니다.
   - 기존 `save`는 이전 라운드와 견주려고 그대로 두고, `saveOnDiskThread`를 더했습니다: 같은 순서로, 저장소가 트래커의 `disk`를 써서 두 핵심의 파일 일이 운영처럼 모두 `capture-disk`에서 돕니다. 속도 이득이 아니라 측정 보정입니다.
+- **같은 CPU 데우기 뒤의 두 번째 측정(측정 보정).** 아래 4의 원인 때문에 모든 모드를 같은 CPU 상태에서 한 번 더 잽니다. 재기 바로 전에 코어 수만큼의 스레드(부르는 스레드 포함)가 200 ms 동안 계산만 하고 끝납니다(`warmCpus`, `WARM_MS = 200`). 데우기는 재는 구간 밖이고, 세 모드가 같습니다.
+  - `scriptWarm`: `script`와 같은 순서와 회차로, `outsideScriptStart`, `startRun`, `finishRun` 앞마다 데웁니다. 회차 앞의 `prelude` 사건은 `script`에 이미 있으므로 남기지 않습니다.
+  - `saveOnDiskThreadWarm`: `saveOnDiskThread`와 같고, 저장 앞마다 데웁니다(폴더 `saveFolder-disk-warm`, 끝나면 지움).
+  - 기존 `script`, `save`, `saveOnDiskThread`는 그대로 남겨 이전 라운드와 견줍니다.
+- **보고 크기.** `run.py`는 계측 보고가 256 KB를 넘으면 멈춥니다(`instrumentation report exceeds 256KB`). 사건은 짧은 행 `[kind, name, stage, atMs, thread, lastCpu, lastFreqMHz, 값…]`이 되고(값: `diskRun`은 `totalMs, queueMs, blockMs, returnMs`, `diskBlock`·`write`는 `ms`, `call`은 `jniMs, decodeMs`), `diskWait` 사건은 빠집니다(`engineCalls`의 `diskWaitMs`에 있음). 시간은 µs로 반올림합니다. 재는 구간 밖의 일입니다.
 
 ### 3. PC에서 본 것 (`b89143750` + 위 이음매, JIT)
 
@@ -748,19 +761,69 @@
 - `GainsBytes`는 30회 모두 답을 받았습니다(`gainsBytes`). 답은 같은 Rust 코드가 쓰고, 기기 프로브의 `battle/result`도 같은 모양(드롭 60행)이라 기기에서도 같은 길일 것으로 보지만, 태블릿에서는 `finishRunEngineReads`로 확인해야 합니다.
 - PC에서는 두 갈래가 보이지 않습니다. 엔진 길과 Kotlin 길의 파일 일은 같은 순서(현재 계정 파일 `disk.run` → `outside-log.json` 쓰기와 `fsync` → 기간 파일 지우기)로 같은 스레드에서 돕니다.
 
-### 4. 네 질문에 대한 지금 답
+### 4. 태블릿 결과
 
-1. **엔진 차례에만 있는 느린 갈래**: 태블릿 숫자로 답하지 못했습니다. 코드로 보면 엔진 길에만, 또는 회차마다 번갈아 도는 쓰기는 찾지 못했습니다. 회차마다 `item/use`가 기간을 열고 예약 저장(2초 뒤)이 `settle` 안에서 끝나며, 스크립트 시작은 두 길 모두 저장할 상태가 없어 현재 계정 파일만 씁니다. 남은 후보(디스크 스레드 깨우기, CPU 옮김과 주파수, 실행 대기, GC, 쓰기 되돌림)는 새 기록의 `queueMs`, `cpu`·`lastCpu`, `runqueueMs`, `gcCount`, `dirtyKb`·`writebackKb`가 가릅니다.
-2. **Kotlin 길의 기간 파일 지우기**: PC에서 Kotlin 0.58~0.62 ms, Rust `effect` 0.42~0.43 ms입니다. 두 길이 보는 파일 상태는 같습니다. 둘 다 2.3~3초 전에 부르는 스레드가 `fsync` 없이 쓴 파일(Kotlin `writeCaptureStream`, Rust `write_period_file`)을 부르는 스레드에서 지웁니다. 태블릿 값은 새 기록의 `write` 사건 `outside-period.json delete`(Kotlin)와 `call` 사건 `effectDelete`(엔진)입니다.
-3. **`finishRun`의 풀기**: PC에서는 `runFinishPart`가 갖고, `GainsBytes`가 답을 받습니다. 태블릿 값은 `finishRunEngineCalls`와 `finishRunEngineReads`입니다.
-4. **엔진 save가 1라운드와 2라운드 사이에 바뀐 까닭**: 태블릿 숫자로 답하지 못했습니다. 2라운드는 저장을 바꾸지 않았고, 엔진의 `saveState`는 우선순위가 낮은 `capture-disk`에서 돕니다. 그 스레드가 어느 CPU와 주파수에서 돌았는지(`save.iterations[].save.events`의 `diskBlock`과 `lastCpu`, `lastFreqKHz`)로 기기 상태 차이인지 가릴 수 있습니다. 위 2의 측정 차이 때문에 기존 `save`의 Kotlin 값과 엔진 값은 같은 스레드의 값이 아닙니다. `saveOnDiskThread`가 같은 조건의 비교입니다.
+중앙값(ms), 차례 순서 `kotlin, rust, engine, engine, rust, kotlin`, 차례마다 5회. 실행 3 / 실행 4.
 
-### 5. 고친 것
+**데우지 않은 측정(기존 필드).** 2라운드와 같은 두 갈래가 다시 나옵니다.
 
-- 속도를 고친 것은 없습니다. 태블릿에서 원인을 보이지 못해 아무것도 조정하지 않았습니다.
-- 운영 코드의 변경은 측정 이음매뿐입니다(`EngineTimer`의 기본 구현이 있는 메서드 셋, 호출 이름 문자열, `captureWriteTimer`). 이음매가 `null`인 운영에서는 `null` 확인 외에 하는 일이 없습니다.
+| 호출 | kotlin #1 | rust #2 | engine #3 | engine #4 | rust #5 | kotlin #6 |
+|---|---|---|---|---|---|---|
+| `outsideScriptStart` | 6.40 / 7.01 | 6.46 / 6.62 | **11.23 / 7.31** | **9.19 / 10.56** | 6.28 / 6.82 | 6.42 / 6.35 |
+| `startRun` | 0.28 / 0.28 | 0.31 / 0.32 | **0.60 / 0.26** | **0.55 / 0.57** | 0.32 / 0.32 | 0.24 / 0.29 |
+| `finishRun` | 0.17 / 0.17 | 0.13 / 0.21 | **0.70 / 0.63** | **0.50 / 0.60** | 0.12 / 0.11 | 0.11 / 0.11 |
+| `save` | 4.83 / 4.84 | 4.71 / 4.72 | 5.67 / 5.59 | 5.76 / 2.92 | 4.65 / 4.72 | 4.89 / 4.76 |
+| `saveOnDiskThread` | 9.42 / 9.56 | 8.90 / 8.89 | 6.21 / 5.47 | 5.71 / 3.96 | 8.54 / 8.57 | 8.67 / 8.90 |
 
-### 6. 쓰기와 스레드 (바꾸기 전과 뒤가 같음)
+실행 1(`36e533bee`, 데운 측정 없음)도 같습니다: `outsideScriptStart` 6.90, 6.62, **11.14, 8.67**, 6.58, 6.25, `saveOnDiskThread` 8.93, 8.80, 6.84, 6.09, 8.64, 8.55.
+
+**같은 CPU 데우기 뒤의 측정(`scriptWarm`, `saveOnDiskThreadWarm`).** 모든 모드에서 재는 스레드가 프라임 코어(cpu6~7, 4320 MHz)에서 돕니다.
+
+| 호출 | kotlin #1 | rust #2 | engine #3 | engine #4 | rust #5 | kotlin #6 |
+|---|---|---|---|---|---|---|
+| `outsideScriptStart` | 3.52 / 3.56 | 3.41 / 3.83 | 4.19 / 3.94 | 3.78 / 3.49 | 3.43 / 3.65 | 3.92 / 3.68 |
+| `startRun` | 0.15 / 0.15 | 0.15 / 0.16 | **0.13 / 0.13** | **0.11 / 0.13** | 0.15 / 0.16 | 0.14 / 0.14 |
+| `finishRun` | 0.21 / 0.22 | 0.18 / 0.18 | 0.28 / 0.28 | 0.22 / 0.22 | 0.17 / 0.17 | 0.17 / 0.18 |
+| `saveOnDiskThreadWarm` | 8.75 / 8.53 | 9.07 / 8.48 | **3.18 / 3.02** | **3.20 / 2.84** | 9.08 / 9.12 | 8.46 / 8.39 |
+
+엔진 호출별(데운 측정, 실행 3과 4의 회차 범위, ms):
+
+| 호출 | JNI | 풀기 | 비교 |
+|---|---|---|---|
+| `outsideScriptStart` 답 | 0.04~0.08 | 0.10~0.16 (`outcomeBytes` 20/20) | Kotlin 길에는 없음 |
+| `effectDelete` | 0.51~0.89 | 0 | Kotlin `outside-period.json delete` 0.46~0.72 |
+| `outside-log.json` 쓰기(`fsync`, 두 길 같음) | - | - | Kotlin 1.97~2.53, 엔진 1.81~3.98 |
+| `runStart` | 0.03~0.04 | 0.02~0.06 | |
+| `runFinishPart` | 0.06~0.07 | 0.12~0.21 (`gainsBytes` 20/20) | |
+| `saveState`(`capture-disk`) | 2.01~2.97 | 0.01~0.03 | Kotlin과 Rust 파서의 저장 전체 5.3~9.8 |
+
+### 5. 네 질문에 대한 답
+
+1. **엔진 차례에만 있는 느린 갈래는 쓰기가 아니라 CPU 주파수입니다.**
+   - `kotlin`과 `rust` 차례에서 재는 스레드는 `outsideScriptStart`와 `startRun`을 cpu0~1에서 2400 MHz로, `finishRun`을 cpu6~7에서 4320 MHz로 돕니다.
+   - 엔진 차례에서는 재는 스레드가 cpu0~5 묶음에 있고, 묶음이 748.8 MHz에 머뭅니다. 호출 앞뒤 모두 748.8 MHz인 회차는 `outsideScriptStart` 9.2~12.4 ms, `startRun` 0.55~0.66 ms입니다. `finishRun`은 1363~3072 MHz에서 0.37~0.93 ms입니다.
+   - 같은 엔진 차례에서도 `outsideScriptStart` 중에 묶음이 2400 MHz로 올라간 회차(앞 748.8, 뒤 2400)는 `outsideScriptStart` 6.5~7.3 ms, 이어지는 `startRun` 0.17~0.26 ms로 Kotlin과 같습니다(실행 3 차례 3 회차 1, 차례 4 회차 2~3, 실행 4 차례 3 회차 1, 4, 5, 차례 4 회차 3).
+   - 실행 대기(`runqueueMs` 0~0.18)와 GC(0회)는 없었습니다.
+   - 까닭: 회차 사이의 예약 저장이 Kotlin 핵심은 약 22~33 ms(2400 MHz), 엔진은 약 8~10 ms(748 MHz)입니다(실행 1의 `prelude`). 엔진 차례는 CPU 일이 적어 주파수 관리자가 묶음을 내린 채로 두고, 그다음 가벼운 호출이 낮은 주파수에서 돕니다.
+   - 같은 데우기 뒤에는 두 갈래가 사라집니다(위 표). 운영에서는 게임과 화면 읽기가 CPU를 계속 쓰므로, 잠든 태블릿의 가벼운 차례에서 생기는 이 상태는 측정 조건입니다.
+2. **기간 파일 지우기.** 데운 측정에서 Kotlin 0.46~0.72 ms, 엔진 `effectDelete` 0.51~0.89 ms로 같습니다. 데우지 않은 측정의 엔진 값 1.0~3.3 ms는 위 1의 낮은 주파수 회차입니다(Kotlin 0.74~1.72 ms, 2400 MHz). PC는 Kotlin 0.58~0.62, Rust 0.42~0.43입니다.
+3. **`finishRun`의 풀기.** `runFinishPart`가 갖습니다(`outsideScriptEnd`의 풀기는 약 0). `GainsBytes`가 모든 답을 받았습니다(`gainsBytes`, 네 실행의 엔진 차례 모두 5/5). 데운 측정에서 0.12~0.21 ms, 데우지 않은 측정에서 0.26~0.70 ms(주파수를 따름)입니다.
+4. **엔진 save가 1라운드와 2라운드 사이에 바뀐 까닭.**
+   - 엔진의 `saveState`는 `capture-disk`(cpu0~5 묶음)에서 돕니다. 그 시간은 묶음 주파수를 따릅니다: 748~1152 MHz에서 5.2~8.6 ms, 1363 MHz에서 5.2~7.3 ms, 3532 MHz에서 2.0~3.0 ms. 두 라운드의 차이는 저장 때 묶음 주파수의 차이입니다(2라운드는 첫 회차들이 낮은 주파수였음).
+   - 기존 `save`는 두 핵심을 같은 스레드에서 재지 않습니다(위 2). Kotlin 핵심의 상태 쓰기는 `DiskRunner.Direct`라 재는 스레드, 곧 프라임 코어(4320 MHz)에서 4.5~5.6 ms입니다. 엔진은 운영처럼 `capture-disk`에서 돕니다.
+   - 운영처럼 두 핵심 모두 `capture-disk`(3532 MHz)에서 재면 Kotlin 핵심 5.3~9.8 ms, 엔진 2.4~3.5 ms입니다(`saveOnDiskThreadWarm` 중앙값 8.39~9.12 대 2.84~3.20). 중앙값으로 엔진 저장이 약 2.8배 빠릅니다.
+
+### 6. 고친 것
+
+- **가장 큰 원인은 프로브의 측정 조건이었고, 프로브를 고쳤습니다(측정 보정, 속도 이득 아님).**
+  - `saveOnDiskThread`(두 핵심의 파일 일을 운영처럼 `capture-disk`에서)와 `scriptWarm`, `saveOnDiskThreadWarm`(모든 모드를 같은 CPU 데우기 뒤에)을 더했습니다. 기존 필드는 이전 라운드와 견주려고 그대로입니다.
+  - 운영 코드와 Rust는 측정 이음매 외에 바꾸지 않았습니다. 엔진을 빠르게 보이려고 조정한 것은 없습니다.
+- **같은 조건에서 엔진이 아직 느린 곳(다음 라운드 후보).** 같은 데우기 뒤의 중앙값 기준입니다.
+  - `finishRun`: 엔진 0.22~0.28 대 Kotlin 0.17~0.22. 차이 약 0.05 ms는 `runFinishPart`의 풀기(0.12~0.21 ms)입니다. `fastFinish`는 `GainsBytes` 외에 `schema`, `failure`, `accountId`, `hadRun`, `unreadable` 다섯 값을 따로 `parseToJsonElement`로 읽습니다. 이 중 어디에 시간이 드는지는 아직 나누지 않았습니다.
+  - `outsideScriptStart`: 엔진 3.49~4.19 대 Kotlin 3.52~3.92, Rust 3.41~3.83. 엔진만의 몫은 답 JNI와 풀기 0.14~0.24 ms이고, 나머지(`outside-log.json` 쓰기와 `fsync`, 기간 파일 지우기, 현재 계정 파일)는 두 길이 같습니다. 차이는 회차 흔들림과 같은 크기입니다.
+  - `startRun`(엔진 0.11~0.13 대 0.14~0.16)과 저장(위 5의 4)은 엔진이 빠릅니다.
+
+### 7. 쓰기와 스레드 (바꾸기 전과 뒤가 같음)
 
 | 쓰기 | Kotlin 길 | 엔진 길 |
 |---|---|---|
@@ -770,18 +833,8 @@
 | `outside-period.json` 지우기 | 부르는 스레드, `CaptureOutsideSession.delete` | 부르는 스레드, Rust `effect(k)`(`effectDelete`) |
 | 예약 저장의 상태 파일 | `capture-save`에서 `disk.run`(`capture-disk`) | `capture-save`에서 `saveState`(`capture-disk`) |
 
-### 7. 스위치, 같음
+### 8. 스위치, 같음
 
 - 스위치 `CaptureEngine.exact`는 바뀌지 않았습니다. 새 빠른 길은 없습니다.
 - 같음(호스트 라이브러리, `FGA_CAPTURE_SAMPLES` 없음): `CaptureEngineEqualityTest` 합성 16흐름이 스위치 끔과 켬 모두 `differences=0 switchDifferences=0`(responses 97, switches 318). 녹화 흐름 테스트 둘은 샘플이 없어 건너뜀.
 - `CaptureEngineTimerTest`: 호출 이름과 단계, 읽은 길(`gainsBytes`, `outcomeBytes`, `finishFull`, `outcomeTree`), 쓰기 이음매(`outside-log.json`, `outside-period.json delete`), 운영에서 쓰기 이음매가 `null`임을 확인합니다.
-
-### 8. 태블릿 표
-
-이 라운드에서는 잰 값이 없습니다(위 1). planner가 이 PR의 프로브로 잽니다.
-
-- 명령: `py -3 -I tools/device-qa/run.py --serial HA29GCWH --build --native --ocr-model <PP-OCRv6_rec_small.onnx> --ocr-model-kr <korean_PP-OCRv5_rec_mobile.onnx> --suite nativeProbe --cases docs/reference-images/cases/captureProbe.json`
-
-| 실행 | 커밋 | 화면(`mWakefulness`) | 온도 | `outsideScriptStart` k / r / e | `startRun` | `finishRun` | save | `saveOnDiskThread` |
-|---|---|---|---|---|---|---|---|---|
-| planner 확인 실행 | | | | | | | | |
