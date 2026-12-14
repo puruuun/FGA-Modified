@@ -322,7 +322,7 @@ def on_files(files, config):
             continue
         kept.append(f)
 
-    files._files = kept  # filter in place while preserving MkDocs Files container
+    files._files = kept
     if hasattr(files, "_src_uris"):
         files._src_uris = {f.src_uri: f for f in kept}
 
