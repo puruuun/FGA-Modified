@@ -8,6 +8,7 @@ import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import io.github.fate_grand_automata.battlelog.BattleLogRepository
 import io.github.fate_grand_automata.prefs.BattleConfigFile
 import io.github.fate_grand_automata.prefs.PreferencesImpl
 import io.github.fate_grand_automata.prefs.core.CompletedRunsHolder
@@ -24,6 +25,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
@@ -41,8 +43,12 @@ class BattleConfigListViewModelTest {
         realPrefs = PreferencesImpl(prefsCore, CompletedRunsHolder())
     }
 
-    private fun viewModel(prefs: IPreferences = realPrefs) =
-        BattleConfigListViewModel(prefsCore = prefsCore, prefs = prefs)
+    private fun viewModel(prefs: IPreferences = realPrefs) = BattleConfigListViewModel(
+        prefsCore = prefsCore,
+        prefs = prefs,
+        battleLog = BattleLogRepository(File(context.cacheDir, "vm-battle-log")),
+        listState = AutoSkillListState(context),
+    )
 
     private fun registerImportJson(uri: Uri, content: String) {
         shadowOf(context.contentResolver).registerInputStream(

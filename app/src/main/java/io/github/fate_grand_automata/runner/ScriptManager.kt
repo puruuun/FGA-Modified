@@ -233,6 +233,7 @@ class ScriptManager @Inject constructor(
                 BattleLogEntry.snapshot(
                     exception = exception,
                     configName = preferences.selectedBattleConfig.name,
+                    configId = preferences.selectedBattleConfig.id,
                     reasonText = exception.reason.displayText(context),
                     refillEnabled = preferences.selectedServerConfigPref.resources.isNotEmpty(),
                 ),

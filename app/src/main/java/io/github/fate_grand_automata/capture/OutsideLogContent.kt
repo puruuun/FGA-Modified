@@ -82,6 +82,7 @@ internal fun OutsideLogCard(
     onClick: () -> Unit,
     inProgress: Boolean = false,
     checked: Boolean? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val sources = entry.period.sources.map { sourceName(it.source) }.joinToString(" · ")
     LogCardFrame(
@@ -89,6 +90,7 @@ internal fun OutsideLogCard(
         periodTime(entry),
         (if (inProgress) stringResource(R.string.capture_log_in_progress) + " · " else "") + sources,
         selected, onClick, outside = true, checked = checked,
+        onLongClick = onLongClick,
     )
 }
 

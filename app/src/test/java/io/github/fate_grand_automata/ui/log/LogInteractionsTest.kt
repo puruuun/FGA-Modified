@@ -67,10 +67,9 @@ class LogInteractionsTest {
             }
         }
         rule.onNodeWithText("Delete all").assertDoesNotExist()
-        rule.onAllNodesWithContentDescription("Delete").assertCountEquals(1)
-        rule.onNodeWithText("Delete").performClick()
-        rule.onNodeWithText("Delete selected").assertIsNotEnabled()
-        rule.onNodeWithTag("log-card:battle").performClick()
+        rule.onAllNodesWithContentDescription("Delete").assertCountEquals(0)
+        rule.longPressCard("log-card:battle")
+        rule.onNodeWithText("Delete selected").assertIsEnabled()
         rule.onNodeWithTag("log-card:outside:${live.id}").performClick()
         rule.onNodeWithText("Delete selected").performClick()
         assertTrue(deleted.isEmpty())
@@ -79,11 +78,11 @@ class LogInteractionsTest {
         rule.onNodeWithText("Delete selected").performClick()
         rule.onNodeWithText("Delete").performClick()
         assertEquals(setOf("battle", "outside:${live.id}"), deleted.toSet())
-        rule.onNodeWithText("Delete").performClick()
-        rule.onNodeWithTag("log-card:battle").performClick()
-        rule.onNodeWithText("Cancel").performClick()
+        rule.longPressCard("log-card:battle")
+        rule.onNodeWithTag("log-delete-cancel").performClick()
         rule.onNodeWithText("Delete selected").assertDoesNotExist()
-        rule.onNodeWithText("Delete").performClick()
+        rule.longPressCard("log-card:battle")
+        rule.onNodeWithTag("log-card:battle").performClick()
         rule.onNodeWithText("Delete selected").assertIsNotEnabled()
         rule.onNodeWithText("Delete all").performClick()
         assertEquals(0, clears)
@@ -105,13 +104,12 @@ class LogInteractionsTest {
         rule.onNodeWithText("Today").performScrollTo().performClick()
         rule.onNodeWithText("Apply").performClick()
         restoration.emulateSavedInstanceStateRestore()
-        rule.onNode(hasText("Today") and hasAnyAncestor(hasTestTag("log-filter-summary"))).assertIsDisplayed()
         rule.onNodeWithText("No records match the active filters.").assertIsDisplayed()
         rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("log-filter-button").performClick()
         rule.onNodeWithTag("log-filter-reset").performClick()
         rule.onNodeWithText("Apply").performClick()
-        rule.onNodeWithTag("log-filter-summary").assertDoesNotExist()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun currencyFallbackKeepsAccessibilityAndTapOrLongPressShowsNoPopup() {
@@ -142,14 +140,14 @@ class LogInteractionsTest {
         restoration.setContent {
             FGATheme(darkTheme = false) { LogScreenContent(listOf(battle), {}, {}, openOutsideEntries = listOf(live)) }
         }
-        rule.onNodeWithText("Delete").performClick()
-        rule.onNodeWithTag("log-card:outside:${live.id}").performClick()
+        rule.longPressCard("log-card:outside:${live.id}")
         restoration.emulateSavedInstanceStateRestore()
         rule.onNodeWithTag("log-card:outside:${live.id}").assertIsSelected()
         rule.onNodeWithTag("log-card:battle").assertIsNotSelected()
         rule.onNodeWithText("Delete selected").assertIsEnabled()
-        rule.onNodeWithText("Cancel").performClick()
-        rule.onNodeWithText("Delete").performClick()
+        rule.onNodeWithTag("log-delete-cancel").performClick()
+        rule.longPressCard("log-card:battle")
+        rule.onNodeWithTag("log-card:battle").performClick()
         rule.onNodeWithText("Delete selected").assertIsNotEnabled()
     }
 

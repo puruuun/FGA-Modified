@@ -79,7 +79,7 @@ class LogProfileUiTest {
         rule.onNodeWithText("Apply").performClick()
         rule.runOnIdle { loaded = false }
         restoration.emulateSavedInstanceStateRestore()
-        rule.onNodeWithTag("log-filter-summary").assertDoesNotExist()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithTag("log-filter-button").performClick()
         rule.onNodeWithTag("log-filter-profile:all").assertIsSelected()
         rule.runOnIdle { loaded = true }
@@ -122,7 +122,7 @@ class LogProfileUiTest {
         rule.runOnIdle { battles = listOf(other, legacy) }
         rule.onNodeWithTag("log-card:other").assertExists()
         rule.onNodeWithTag("log-card:legacy").assertExists()
-        rule.onNodeWithTag("log-filter-summary").assertDoesNotExist()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithTag("log-filter-button").performClick()
         rule.onNodeWithTag("log-filter-profile:all").assertIsSelected()
     }
@@ -161,7 +161,7 @@ class LogProfileUiTest {
         rule.onNodeWithTag("log-card:outside:${old.id}").assertDoesNotExist()
     }
 
-    @Test fun noProfileChipAppearsOnlyWithAnIdlessLogAndFiltersAndSummarizes() {
+    @Test fun noProfileChipAppearsOnlyWithAnIdlessLogAndFilters() {
         var battles by mutableStateOf(listOf(battle, other))
         rule.setContent { FGATheme(false) { LogScreenContent(battles, {}, {}) } }
         rule.onNodeWithTag("log-filter-button").performClick()
@@ -175,10 +175,9 @@ class LogProfileUiTest {
         rule.onNodeWithTag("log-card:legacy").assertExists()
         rule.onNodeWithTag("log-card:battle").assertDoesNotExist()
         rule.onNodeWithTag("log-card:other").assertDoesNotExist()
-        rule.onNodeWithTag("log-filter-summary").assertExists()
-        rule.onNodeWithText("No profile").assertExists()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertExists()
         rule.runOnIdle { battles = listOf(battle, other) }
         rule.onNodeWithTag("log-card:battle").assertExists()
-        rule.onNodeWithTag("log-filter-summary").assertDoesNotExist()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertDoesNotExist()
     }
 }

@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.battlelog.BattleLogEntry
+import io.github.fate_grand_automata.battlelog.BattleLogRepository
 import io.github.fate_grand_automata.prefs.BattleConfigFile
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
 import io.github.fate_grand_automata.prefs.core.PrefsCore
@@ -16,6 +18,7 @@ import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.util.toggle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -27,13 +30,31 @@ import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
-class BattleConfigListViewModel @Inject constructor(private val prefsCore: PrefsCore, val prefs: IPreferences) :
-    ViewModel() {
-    /** Normalised names of the expanded folders. Kept only for the lifetime of the screen. */
+class BattleConfigListViewModel @Inject constructor(
+    private val prefsCore: PrefsCore,
+    val prefs: IPreferences,
+    battleLog: BattleLogRepository,
+    private val listState: AutoSkillListState,
+) : ViewModel() {
+    val battleLogEntries: Flow<List<BattleLogEntry>> = battleLog.entries
+
+    val selectedId: StateFlow<String?> get() = listState.selectedId
+    val serverChip: StateFlow<String?> get() = listState.serverChip
+    internal val sort: StateFlow<ConfigSort> get() = listState.sort
+
+    fun select(id: String?) = listState.select(id)
+
+    internal fun setServerChip(key: String?) = listState.setServerChip(key)
+
+    internal fun setSort(sort: ConfigSort) = listState.setSort(sort)
+
+    fun touch() {
+        _folderRevision.value++
+    }
+
     private val _expandedFolders = MutableStateFlow(emptySet<String>())
     val expandedFolders: StateFlow<Set<String>> = _expandedFolders
 
-    /** Bumped when a folder changes, since folder values are not part of the config list flow. */
     private val _folderRevision = MutableStateFlow(0)
     val folderRevision: StateFlow<Int> = _folderRevision
 
@@ -41,7 +62,6 @@ class BattleConfigListViewModel @Inject constructor(private val prefsCore: Prefs
         _expandedFolders.value = _expandedFolders.value.toggle(key)
     }
 
-    /** Files every selected config under [folder] ("" removes them from their folder). */
     fun moveSelectedToFolder(folder: String) {
         selectedConfigs.value.forEach {
             prefsCore.forBattleConfig(it).folder.set(folder)
@@ -62,7 +82,6 @@ class BattleConfigListViewModel @Inject constructor(private val prefsCore: Prefs
                 .map { key -> prefsCore.forBattleConfig(key) }
                 .sortedWith(
                     compareBy<BattleConfigCore, Int?>((nullsFirst())) {
-                        // sort by null, NA, JP, CN, TW, KR
                         it.server.get().asGameServer()?.let { server ->
                             GameServers.values.indexOf(server)
                         }

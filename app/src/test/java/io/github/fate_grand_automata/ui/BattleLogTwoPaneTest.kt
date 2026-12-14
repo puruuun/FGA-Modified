@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.battleLogFixture
 import io.github.fate_grand_automata.ui.log.LogScreenContent
+import io.github.fate_grand_automata.ui.log.longPressCard
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,7 +42,7 @@ class BattleLogTwoPaneTest {
     @Test
     fun wideShowsListAndNewestDetailTogether() {
         composeRule.setContent { FGATheme(darkTheme = false) { LogScreenContent(listOf(old, recent), {}, {}) } }
-        composeRule.onNodeWithText(context.getString(R.string.battle_log_delete)).assertIsDisplayed()
+        composeRule.onNodeWithTag("log-filter-button").assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.battle_log_delete_all)).assertDoesNotExist()
         composeRule.onAllNodesWithText(old.configName)[0].assertIsDisplayed()
         composeRule.onNodeWithText(bondTotals).assertIsDisplayed()
@@ -68,15 +69,13 @@ class BattleLogTwoPaneTest {
             }
         }
         composeRule.onAllNodesWithText(old.configName)[0].performClick()
-        composeRule.onNodeWithText(context.getString(R.string.battle_log_delete)).performClick()
-        composeRule.onNodeWithTag("log-card:old").performClick()
+        composeRule.longPressCard("log-card:old")
         composeRule.onNodeWithText(context.getString(R.string.capture_log_delete_selected)).performClick()
         composeRule.onNode(hasText(context.getString(R.string.battle_log_delete)) and hasClickAction()).performClick()
         composeRule.onNodeWithText(bondTotals).assertIsDisplayed()
         composeRule.onAllNodesWithText(old.configName).assertCountEquals(0)
 
-        composeRule.onNodeWithText(context.getString(R.string.battle_log_delete)).performClick()
-        composeRule.onNodeWithTag("log-card:new").performClick()
+        composeRule.longPressCard("log-card:new")
         composeRule.onNodeWithText(context.getString(R.string.capture_log_delete_selected)).performClick()
         composeRule.onNode(hasText(context.getString(R.string.battle_log_delete)) and hasClickAction()).performClick()
         composeRule.onNodeWithText(context.getString(R.string.battle_log_empty)).assertIsDisplayed()

@@ -41,7 +41,6 @@ import io.github.fate_grand_automata.ui.battle_config_item.SupportClassPicker
 import io.github.fate_grand_automata.ui.battle_config_list.BattleConfigListAction
 import io.github.fate_grand_automata.ui.battle_config_list.BattleConfigListContent
 import io.github.fate_grand_automata.ui.battle_config_list.CONFIG_CHECKBOX_TAG_PREFIX
-import io.github.fate_grand_automata.ui.battle_config_list.SERVER_HEADER_TAG_PREFIX
 import io.github.fate_grand_automata.ui.card_priority.CardPriorityScreen
 import io.github.fate_grand_automata.ui.card_priority.CardPriorityViewModel
 import io.github.fate_grand_automata.ui.card_priority.WAVE_ADD_TAG
@@ -352,7 +351,7 @@ class StandardButtonsTest {
     }
 
     @Test
-    fun `selection mode checkbox toggles that config and the server header keeps its tag`() {
+    fun `selection mode checkbox toggles that config`() {
         val configs = listOf(
             "Alpha" to GameServer.Jp.Original,
             "Beta" to GameServer.Jp.Original,
@@ -377,7 +376,6 @@ class StandardButtonsTest {
             }
         }
 
-        compose.onNodeWithTag("${SERVER_HEADER_TAG_PREFIX}${GameServer.Jp.Original.serialize()}").assertExists()
         compose.onNodeWithTag("${CONFIG_CHECKBOX_TAG_PREFIX}Alpha").assertRole(Role.Checkbox).assertTouchTarget(48.dp)
         compose.onNodeWithTag("${CONFIG_CHECKBOX_TAG_PREFIX}Beta").performClick()
 

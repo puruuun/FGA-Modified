@@ -19,6 +19,7 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.battleLogFixture
 import io.github.fate_grand_automata.ui.log.BattleLogDetail
 import io.github.fate_grand_automata.ui.log.LogScreenContent
+import io.github.fate_grand_automata.ui.log.longPressCard
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -53,7 +54,7 @@ class BattleLogScreenTest {
         composeRule.onNodeWithText(context.getString(R.string.bond_totals)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("x12").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription(context.getString(R.string.navigate_back)).performClick()
-        composeRule.onNodeWithText(context.getString(R.string.p_logs)).assertIsDisplayed()
+        composeRule.onNodeWithTag("log-filter-button").assertIsDisplayed()
     }
 
     @Test
@@ -104,8 +105,7 @@ class BattleLogScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText(context.getString(R.string.battle_log_delete)).performClick()
-        composeRule.onNodeWithTag("log-card:sample").performClick()
+        composeRule.longPressCard("log-card:sample")
         composeRule.onNodeWithText(context.getString(R.string.capture_log_delete_selected)).performClick()
         assertEquals(0, deletes)
         composeRule.onAllNodesWithText(context.getString(android.R.string.cancel)).onLast().performClick()
@@ -115,7 +115,7 @@ class BattleLogScreenTest {
         assertEquals(1, deletes)
         composeRule.onNodeWithText(context.getString(R.string.battle_log_empty)).assertIsDisplayed()
         composeRule.runOnIdle { entries = listOf(battleLogFixture()) }
-        composeRule.onNodeWithText(context.getString(R.string.battle_log_delete)).performClick()
+        composeRule.longPressCard("log-card:sample")
         composeRule.onNodeWithText(context.getString(R.string.battle_log_delete_all)).performClick()
         assertEquals(0, clears)
         composeRule.onAllNodesWithText(context.getString(android.R.string.cancel)).onLast().performClick()

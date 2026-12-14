@@ -26,6 +26,7 @@ import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.log.LogScreenContent
+import io.github.fate_grand_automata.ui.log.longPressCard
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -145,15 +146,13 @@ class OutsideLogUiTest {
                 }, {}, outsideEntries = outside)
             }
         }
-        composeRule.onNodeWithText("Delete").performClick()
-        composeRule.onNodeWithTag("log-card:outside:outside").performClick()
+        composeRule.longPressCard("log-card:outside:outside")
         composeRule.onNodeWithText("Delete selected").performClick()
         composeRule.onNodeWithText("Delete 1 selected records?").assertIsDisplayed()
         composeRule.onNode(hasText("Delete") and hasClickAction()).performClick()
         composeRule.onNodeWithText("Changes outside scripts").assertDoesNotExist()
         composeRule.onNodeWithText("Daily quests").assertIsDisplayed()
-        composeRule.onNodeWithText("Delete").performClick()
-        composeRule.onNodeWithTag("log-card:battle").performClick()
+        composeRule.longPressCard("log-card:battle")
         composeRule.onNodeWithText("Delete selected").performClick()
         composeRule.onNode(hasText("Delete") and hasClickAction()).performClick()
         assertEquals(listOf("outside:outside", "battle"), deleted)
@@ -171,7 +170,7 @@ class OutsideLogUiTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Delete").performClick()
+        composeRule.longPressCard("log-card:sample")
         composeRule.onNodeWithText("Delete all").performClick()
         composeRule.onNodeWithText("Delete all records?").assertIsDisplayed()
         composeRule.onNode(hasText("Delete") and hasClickAction()).performClick()

@@ -9,7 +9,6 @@ import kotlinx.serialization.Serializable
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 
-/** Persisted snapshots, independent of preferences and of exit reason implementation classes. */
 @Serializable
 data class BattleLogEntry(
     val id: String,
@@ -35,12 +34,12 @@ data class BattleLogEntry(
     val gains: RunGains? = null,
     val accountId: String? = null,
     val accountName: String? = null,
+    val configId: String? = null,
 ) {
     fun exitState() = AutoBattle.ExitState(
         timesRan = timesRan, runLimit = runLimit,
         timesRefilled = timesRefilled, refillLimit = refillLimit,
         ceDropCount = ceDropCount,
-        // Unknown future/removed material names must not make an old record unreadable.
         materials = materials.orEmpty().mapNotNull { (name, count) ->
             MaterialEnum.entries.find { it.name == name }?.let { it to count }
         }.toMap(),
@@ -59,6 +58,7 @@ data class BattleLogEntry(
             endedAt: Long = System.currentTimeMillis(),
             id: String = UUID.randomUUID().toString(),
             gains: RunGains? = null,
+            configId: String? = null,
         ): BattleLogEntry = with(exception.state) {
             BattleLogEntry(
                 id = id, endedAt = endedAt, configName = configName,
@@ -83,6 +83,7 @@ data class BattleLogEntry(
                 },
                 refillEnabled = refillEnabled,
                 gains = gains?.withRunCount(timesRan),
+                configId = configId,
             )
         }
     }
@@ -111,7 +112,6 @@ enum class BattleLogSource { BattleExit, WeeklyRouteFinished, PausedStatus }
 fun shouldRecordBattleLog(source: BattleLogSource, reason: AutoBattle.ExitReason, timesRan: Int): Boolean =
     source != BattleLogSource.PausedStatus && reason != AutoBattle.ExitReason.Paused && timesRan >= 1
 
-/** These are storage keys: keep existing values even if the script classes are renamed. */
 fun AutoBattle.ExitReason.battleLogKey(): String = when (this) {
     AutoBattle.ExitReason.Abort -> "abort"
     is AutoBattle.ExitReason.Unexpected -> "unexpected"

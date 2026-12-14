@@ -1056,6 +1056,14 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="battle_config_folder_selected_count">"%d개 선택"</string>
     <string name="battle_config_folder_error_blank">"폴더 이름을 입력하세요"</string>
     <string name="battle_config_folder_error_too_long">"30자까지 입력할 수 있습니다"</string>
+    <string name="battle_config_folder_unfiled">"폴더 없음"</string>
+    <string name="battle_config_list_chip_all">"전체 %d"</string>
+    <string name="battle_config_list_sort_name">"이름순"</string>
+    <string name="battle_config_list_sort_recent">"최근 사용순"</string>
+    <string name="battle_config_list_sort_frequent">"자주 쓰는 순"</string>
+    <string name="battle_config_item_edit_name_notes">"이름·메모 수정"</string>
+    <string name="battle_config_pane_usage">"최근 실행 %1$s · %2$s · 최근 100번 중 %3$d번"</string>
+    <string name="battle_config_pane_no_record">"아직 실행 기록 없음"</string>
     <string name="capture_title">"로그 수집"</string>
     <string name="capture_enable">"로그 수집 사용"</string>
     <string name="capture_cert_header">"KR 서버"</string>
@@ -1666,6 +1674,9 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="capture_log_day_no_changes">기록된 변동이 없습니다</string>
     <string name="capture_log_day_no_scripts">이 날 기록된 스크립트 실행이 없습니다</string>
     <string name="capture_log_day_zone_note">한국·일본 시간 04:00 기준</string>
+    <string name="capture_log_filter_on">로그 필터 (필터 켜짐)</string>
+    <string name="capture_log_selected_count">%1$d개 선택</string>
+    <string name="capture_log_select_to_delete">삭제할 기록 선택</string>
     <!-- 대시보드: 진행 중 블록, 로그인 일수, 파티, 서번트 커맨드 코드 (#615) -->
     <string name="dashboard_overview_progress">진행 중</string>
     <string name="dashboard_progress_weekly">주간 미션 · %1$s ~ %2$s · %3$d / %4$d 완료</string>

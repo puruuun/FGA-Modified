@@ -32,7 +32,11 @@ internal fun gainsFixture(missing: Boolean = false): RunGains {
     ).withRunCount(8)
 }
 
-internal fun battleLogFixture(id: String = "sample", extras: Boolean = false): BattleLogEntry = BattleLogEntry.snapshot(
+internal fun battleLogFixture(
+    id: String = "sample",
+    extras: Boolean = false,
+    configId: String? = null,
+): BattleLogEntry = BattleLogEntry.snapshot(
     exception = AutoBattle.ExitException(
         AutoBattle.ExitReason.LimitRuns(8),
         AutoBattle.ExitState(
@@ -60,4 +64,5 @@ internal fun battleLogFixture(id: String = "sample", extras: Boolean = false): B
     refillEnabled = true,
     endedAt = 1_793_750_400_000,
     id = id,
+    configId = configId,
 )
