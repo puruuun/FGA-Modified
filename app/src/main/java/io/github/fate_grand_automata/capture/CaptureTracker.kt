@@ -517,6 +517,8 @@ object CaptureTracker {
         }
     }.toMap()
 
+    private fun indexServers(): Map<String, String>? = serversOf(stored.ids.toList()).takeIf(CaptureEngine::fitsList)
+
     private fun runFailure(failure: String): Throwable = when (failure) {
         "tooLarge" -> CaptureEngineTooLarge()
         "outOfMemory" -> RustCaptureOutOfMemory()
@@ -603,7 +605,7 @@ object CaptureTracker {
     }
 
     private fun scriptStart(engine: CaptureEngine, battle: Boolean, server: String) {
-        val servers = serversOf(engine.outsideAccounts())
+        val servers = indexServers().takeUnless { engine.exact } ?: serversOf(engine.outsideAccounts())
         execute(engine, engine.outsideScriptStart(battle, server, servers, clockSeconds()))
     }
 

@@ -1,6 +1,6 @@
 use crate::captured::CapturedBattle;
 use crate::engine::{ENGINE_SCHEMA, EngineError, Reply};
-use crate::gains::{BattleFailure, Gained, RunGains};
+use crate::gains::{BattleFailure, Gained, OUTPUT_LIMIT, RunGains};
 use crate::legacy::{DropReason, FolderAccount};
 use crate::merge::{Merge, MergeFailure};
 use crate::outside::{Effect, OpenEntry, Outcome, OutsideFailure, OutsideSession, Restore};
@@ -543,20 +543,108 @@ pub(crate) fn run_call(call: &RunReply<'_>) -> Reply {
     })
 }
 
-struct Finished {
-    finished: Vec<u8>,
-    gains: Vec<u8>,
-    stored: Vec<u8>,
-    detail: Vec<u8>,
+pub(crate) struct Finished {
+    pub(crate) finished: Vec<u8>,
+    pub(crate) gains: Vec<u8>,
+    pub(crate) stored: Vec<u8>,
+    pub(crate) detail: Vec<u8>,
 }
 
 fn finish_texts(run: &RunGains, times_ran: i32) -> Gained<Finished> {
+    finish_texts_within(run, times_ran, OUTPUT_LIMIT)
+}
+
+pub(crate) fn finish_texts_within(
+    run: &RunGains,
+    times_ran: i32,
+    limit: usize,
+) -> Gained<Finished> {
     let counted = run.with_run_count(times_ran)?;
     Ok(Finished {
-        finished: run.to_kotlin_json()?,
-        gains: counted.to_kotlin_json()?,
-        stored: counted.summarized()?.to_kotlin_json()?,
-        detail: run.detail_json()?,
+        finished: run.to_kotlin_json_within(limit)?,
+        gains: counted.to_kotlin_json_within(limit)?,
+        stored: counted.summarized()?.to_kotlin_json_within(limit)?,
+        detail: run.detail_json_within(limit)?,
+    })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FinishPart {
+    Finished,
+    Gains,
+}
+
+fn finish_part_text(run: &RunGains, times_ran: i32, part: FinishPart) -> Gained<Vec<u8>> {
+    finish_part_text_within(run, times_ran, part, OUTPUT_LIMIT)
+}
+
+pub(crate) fn finish_part_text_within(
+    run: &RunGains,
+    times_ran: i32,
+    part: FinishPart,
+    limit: usize,
+) -> Gained<Vec<u8>> {
+    let counted = run.with_run_count(times_ran)?;
+    let text = match part {
+        FinishPart::Finished => {
+            let text = run.to_kotlin_json_within(limit)?;
+            counted.kotlin_json_fits_within(limit)?;
+            text
+        }
+        FinishPart::Gains => {
+            run.kotlin_json_fits_within(limit)?;
+            counted.to_kotlin_json_within(limit)?
+        }
+    };
+    counted.summarized()?.kotlin_json_fits_within(limit)?;
+    Ok(text)
+}
+
+type FinishOutcome<T> = (Option<BattleFailure>, bool, Option<T>);
+
+fn finish_outcome<T>(
+    finished: Gained<Option<RunGains>>,
+    times_ran: Option<i32>,
+    texts: impl FnOnce(&RunGains, i32) -> Gained<T>,
+) -> FinishOutcome<T> {
+    match finished {
+        Err(failure) => (Some(failure), false, None),
+        Ok(None) => (None, false, None),
+        Ok(Some(run)) => match times_ran {
+            None => (None, true, None),
+            Some(times) => match texts(&run, times) {
+                Ok(texts) => (None, true, Some(texts)),
+                Err(failure) => (Some(failure), true, None),
+            },
+        },
+    }
+}
+
+pub(crate) fn finished_part(
+    account: Option<&str>,
+    finished: Gained<Option<RunGains>>,
+    times_ran: Option<i32>,
+    unreadable: usize,
+    part: FinishPart,
+) -> Reply {
+    let (failure, had_run, text) = finish_outcome(finished, times_ran, |run, times| {
+        finish_part_text(run, times, part)
+    });
+    encode(|out| {
+        let mut f = open(out);
+        opt_string(f.key("failure"), failure.map(battle_failure));
+        opt_string(f.key("accountId"), account);
+        boolean(f.key("hadRun"), had_run);
+        let name = match part {
+            FinishPart::Finished => "finished",
+            FinishPart::Gains => "gains",
+        };
+        match &text {
+            Some(text) => f.key(name).put(text),
+            None => null(f.key(name)),
+        }
+        size(f.key("unreadable"), unreadable);
+        f.close();
     })
 }
 
@@ -566,17 +654,7 @@ pub(crate) fn finished(
     times_ran: Option<i32>,
     unreadable: usize,
 ) -> Reply {
-    let (failure, had_run, texts) = match finished {
-        Err(failure) => (Some(failure), false, None),
-        Ok(None) => (None, false, None),
-        Ok(Some(run)) => match times_ran {
-            None => (None, true, None),
-            Some(times) => match finish_texts(&run, times) {
-                Ok(texts) => (None, true, Some(texts)),
-                Err(failure) => (Some(failure), true, None),
-            },
-        },
-    };
+    let (failure, had_run, texts) = finish_outcome(finished, times_ran, finish_texts);
     encode(|out| {
         let mut f = open(out);
         opt_string(f.key("failure"), failure.map(battle_failure));

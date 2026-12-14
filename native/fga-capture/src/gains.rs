@@ -77,13 +77,17 @@ impl BattleGains {
     }
 }
 
-pub(crate) fn bounded<W: Writer>(limit: usize, writer: &W) -> Gained<Vec<u8>> {
+pub(crate) fn measured<W: Writer>(limit: usize, writer: &W) -> Gained<usize> {
     let mut count = Count(0);
     writer.write(&mut count);
     if count.0 > limit as u64 {
         return Err(BattleFailure::TooLarge);
     }
-    let size = usize::try_from(count.0).map_err(|_| BattleFailure::TooLarge)?;
+    usize::try_from(count.0).map_err(|_| BattleFailure::TooLarge)
+}
+
+pub(crate) fn bounded<W: Writer>(limit: usize, writer: &W) -> Gained<Vec<u8>> {
+    let size = measured(limit, writer)?;
     let mut out = room(size)?;
     writer.write(&mut out);
     Ok(out)
@@ -794,6 +798,10 @@ impl RunGains {
 
     pub fn detail_json_within(&self, limit: usize) -> Gained<Vec<u8>> {
         bounded(limit, &Detail(&self.battles))
+    }
+
+    pub fn kotlin_json_fits_within(&self, limit: usize) -> Gained<()> {
+        measured(limit, self).map(|_| ())
     }
 }
 

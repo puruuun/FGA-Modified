@@ -13,6 +13,7 @@ use crate::capture_jni::{
 use crate::guard::catch_panic;
 use fga_capture::engine::{Engine, IndexView, Reply};
 use fga_capture::outside::Servers;
+use fga_capture::reply::FinishPart;
 use fga_capture::wtf8::Wtf8;
 
 pub const MAX_TEXT_UNITS: usize = MAX_TEXT_BYTES;
@@ -150,6 +151,7 @@ pub type RestoreArgs = (usize, i64, bool);
 pub type ScriptStartArgs = (bool, String, Servers, i64);
 pub type RunStartArgs = (bool, String, IndexView);
 pub type RunFinishArgs = (IndexView, Option<i32>);
+pub type RunFinishPartArgs = (IndexView, Option<i32>, FinishPart);
 pub type ReadStateArgs = (String, Option<u64>, bool);
 
 pub fn open_entry_with<F: FnOnce() -> Result<String, ArgumentError>>(
@@ -353,6 +355,23 @@ pub fn run_finish_entry_with<F: FnOnce() -> Result<RunFinishArgs, ArgumentError>
     fetch: F,
 ) -> Vec<u8> {
     entry_with(fetch, |(view, times_ran)| e.run_finish(&view, times_ran))
+}
+
+pub fn finish_part_of(value: jint) -> Result<FinishPart, ArgumentError> {
+    match value {
+        0 => Ok(FinishPart::Finished),
+        1 => Ok(FinishPart::Gains),
+        _ => Err(ArgumentError::Bad),
+    }
+}
+
+pub fn run_finish_part_entry_with<F: FnOnce() -> Result<RunFinishPartArgs, ArgumentError>>(
+    e: &Engine,
+    fetch: F,
+) -> Vec<u8> {
+    entry_with(fetch, |(view, times_ran, part)| {
+        e.run_finish_part(&view, times_ran, part)
+    })
 }
 
 pub fn run_discard_entry_with<F: FnOnce() -> Result<(), ArgumentError>>(
@@ -978,6 +997,31 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
             Ok((
                 fetch_view(&mut env, &ids, &current, &server_current)?,
                 flag(has_times).then_some(times_ran),
+            ))
+        })
+    });
+    deliver(&mut env, reply)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureEngine_runFinishPart<
+    'l,
+>(
+    mut env: JNIEnv<'l>,
+    _this: JObject<'l>,
+    ids: JObjectArray<'l>,
+    current: JObjectArray<'l>,
+    server_current: JObjectArray<'l>,
+    has_times: jboolean,
+    times_ran: jint,
+    part: jint,
+) -> jbyteArray {
+    let reply = with_engine(engine, |e| {
+        run_finish_part_entry_with(e, || {
+            Ok((
+                fetch_view(&mut env, &ids, &current, &server_current)?,
+                flag(has_times).then_some(times_ran),
+                finish_part_of(part)?,
             ))
         })
     });

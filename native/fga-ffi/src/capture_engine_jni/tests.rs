@@ -133,6 +133,12 @@ fn entries() -> Vec<(&'static str, Entry)> {
             "runFinish",
             Box::new(|e, f| run_finish_entry_with(e, || f().map(|()| (view(), Some(1))))),
         ),
+        (
+            "runFinishPart",
+            Box::new(|e, f| {
+                run_finish_part_entry_with(e, || f().map(|()| (view(), Some(1), FinishPart::Gains)))
+            }),
+        ),
         ("runDiscard", Box::new(|e, f| run_discard_entry_with(e, f))),
         (
             "adoptFolder",
@@ -217,7 +223,7 @@ fn the_engine_codes_are_the_ffi_codes() {
 fn every_entry_answers_a_bad_argument_with_101_and_does_not_call() {
     let engine = Engine::new();
     let all = entries();
-    assert_eq!(all.len(), 38);
+    assert_eq!(all.len(), 39);
     for (name, entry) in &all {
         assert_eq!(
             entry(&engine, &|| Err(ArgumentError::Bad)),
@@ -463,6 +469,12 @@ fn run_flow(engine: &Engine, root: &Path) {
     assert_eq!(finished["hadRun"], true);
     assert!(finished["gains"].is_object() && finished["stored"].is_object());
     assert!(finished["detail"].is_array());
+    let part = json(&run_finish_part_entry_with(engine, || {
+        Ok((view.clone(), Some(1), FinishPart::Finished))
+    }));
+    assert_eq!(part["hadRun"], false);
+    assert_eq!(part["finished"], Value::Null);
+    assert!(part.get("gains").is_none() && part.get("stored").is_none());
     json(&run_discard_entry_with(engine, || Ok(())));
     let prefetched = json(&prefetch_entry_with(engine, || Ok("70001".to_owned())));
     assert_eq!(prefetched["loaded"], true);
@@ -857,4 +869,13 @@ fn a_merge_that_needs_a_saved_state_asks_and_the_load_entry_reads_it() {
     assert_eq!(merge()["result"], "changed");
     assert_eq!(load_entry_with(&engine, || Ok(())), vec![CODE_BAD_ARGUMENT]);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_finish_part_is_0_or_1() {
+    assert_eq!(finish_part_of(0), Ok(FinishPart::Finished));
+    assert_eq!(finish_part_of(1), Ok(FinishPart::Gains));
+    for bad in [-1, 2, jint::MAX] {
+        assert_eq!(finish_part_of(bad), Err(ArgumentError::Bad));
+    }
 }

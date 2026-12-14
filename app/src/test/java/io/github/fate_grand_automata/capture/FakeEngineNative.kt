@@ -107,6 +107,23 @@ internal class FakeEngineNative(private val disk: RecordingDisk? = null) : Captu
         hasTimes: Boolean,
         timesRan: Int,
     ) = next("runFinish", "runFinish.gains", ids, current, serverCurrent, hasTimes, timesRan)
+    override fun runFinishPart(
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+        hasTimes: Boolean,
+        timesRan: Int,
+        part: Int,
+    ) = next(
+        "runFinishPart",
+        if (part == 0) "runFinishPart.finished" else "runFinishPart.gains",
+        ids,
+        current,
+        serverCurrent,
+        hasTimes,
+        timesRan,
+        part,
+    )
     override fun runDiscard() = next("runDiscard", "runDiscard")
     override fun adoptFolder(name: String, now: Long) = next("adoptFolder", "adoptFolder.listed", name)
     override fun load() = next("load", "load")

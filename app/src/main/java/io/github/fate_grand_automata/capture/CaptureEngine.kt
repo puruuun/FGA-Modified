@@ -106,7 +106,7 @@ internal class EngineOutcome(
 
 internal class EngineIndexed(val summary: AccountSummary, val gameName: String?)
 
-internal enum class FinishPart { Finished, Gains }
+internal enum class FinishPart(val code: Int) { Finished(0), Gains(1) }
 
 private val ABSENT: JsonElement = JsonPrimitive("absent")
 
@@ -367,7 +367,7 @@ internal class CaptureEngine(
     }
 
     private inline fun call(name: String = OTHER, block: () -> ByteArray?): JsonObject = callAs(name, block) {
-        decode(it)
+        if (!exact && it.contentEquals(DONE)) DONE_REPLY else decode(it)
     }
 
     private inline fun outcomeOf(name: String = OTHER, block: () -> ByteArray?): EngineOutcome =
@@ -579,12 +579,13 @@ internal class CaptureEngine(
         var loads = 0
         while (true) {
             val finished = callAs(OTHER, {
-                native.runFinish(
+                native.runFinishPart(
                     view.idArray,
                     view.currentArray,
                     view.serverCurrentArray,
                     timesRan != null,
                     timesRan ?: 0,
+                    part.code,
                 )
             }) { reply -> finishOf(reply, part) }
             if (finished !== ASKED) return finished
@@ -628,10 +629,11 @@ internal class CaptureEngine(
             val hadRun = bool(element("hadRun"), "hadRun")
             val name = if (part == FinishPart.Finished) "finished" else "gains"
             val gains = spans[name]?.let { span ->
-                ByteArrayInputStream(reply, span.first, span.last - span.first + 1).use {
-                    @OptIn(ExperimentalSerializationApi::class)
-                    json.decodeFromStream(RunGains.serializer().nullable, it)
-                }
+                GainsBytes(reply, span.first, span.last + 1).read()
+                    ?: ByteArrayInputStream(reply, span.first, span.last - span.first + 1).use {
+                        @OptIn(ExperimentalSerializationApi::class)
+                        json.decodeFromStream(RunGains.serializer().nullable, it)
+                    }
             }
             val unreadable = long(element("unreadable"), "unreadable").toInt()
             when (part) {
@@ -645,6 +647,7 @@ internal class CaptureEngine(
 
     private fun fastOutcome(reply: ByteArray): EngineOutcome? {
         if (exact || reply.isEmpty() || reply[0] != '{'.code.toByte()) return null
+        OutcomeBytes(reply) { json.decodeFromString(OutsidePeriod.serializer(), it) }.read()?.let { return it }
         return try {
             val wire = json.decodeFromString(OutcomeWire.serializer(), String(reply, Charsets.UTF_8))
             if (!schemaOf(wire.schema)) return null
@@ -873,11 +876,27 @@ internal class CaptureEngine(
         const val CODE_WAITING = 103
         const val CODE_IO = 104
         val REFUSED = 2..10
+        const val MAX_LIST = 4096
+        const val MAX_LIST_UNITS = 1 shl 18
+        const val MAX_TEXT_UNITS = 64 * 1024
+
+        fun fitsList(servers: Map<String, String>): Boolean {
+            if (servers.size > MAX_LIST / 2) return false
+            var units = 0L
+            for ((account, server) in servers) {
+                if (account.length > MAX_TEXT_UNITS || server.length > MAX_TEXT_UNITS) return false
+                units += account.length + server.length
+            }
+            return units <= MAX_LIST_UNITS
+        }
 
         @OptIn(ExperimentalSerializationApi::class)
         private val json = Json { maxNestingDepth = 401 }
 
         private val ASKED = EngineFinished(null, null, false, null, null, 0)
+
+        private val DONE = "{\"schema\":$SCHEMA}".toByteArray(Charsets.US_ASCII)
+        private val DONE_REPLY = JsonObject(mapOf("schema" to JsonPrimitive(SCHEMA)))
 
         private fun present(value: JsonElement): JsonElement? = value.takeUnless { it === ABSENT }
 

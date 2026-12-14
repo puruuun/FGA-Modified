@@ -1,13 +1,16 @@
 package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
+import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -21,7 +24,10 @@ class CaptureEngineFastReplyTest {
 
     private fun engine(exact: Boolean, vararg replies: Pair<String, ByteArray>): Pair<FakeEngineNative, CaptureEngine> {
         val native = FakeEngineNative()
-        replies.forEach { (method, reply) -> native.queue(method, reply) }
+        replies.forEach { (method, reply) ->
+            native.queue(method, reply)
+            if (method == "runFinish") native.queue("runFinishPart", reply)
+        }
         return native to CaptureEngine(true, native, DiskRunner.Direct).also { it.exact = exact }
     }
 
@@ -53,7 +59,8 @@ class CaptureEngineFastReplyTest {
         val finished = engine.runFinish(view, 3, part)
         val finishedPart = finished.finished.takeIf { part == FinishPart.Finished }
         val gainsPart = finished.gains.takeIf { part == FinishPart.Gains }
-        "${finished.failure} ${finished.accountId} ${finished.hadRun} $finishedPart $gainsPart ${finished.unreadable} ${native.names()}"
+        val names = native.names().map { if (it == "runFinishPart") "runFinish" else it }
+        "${finished.failure} ${finished.accountId} ${finished.hadRun} $finishedPart $gainsPart ${finished.unreadable} $names"
     } catch (failure: Exception) {
         "${failure.javaClass.simpleName}: ${failure.message}"
     }
@@ -127,26 +134,56 @@ class CaptureEngineFastReplyTest {
 
     @Test fun aRunFinishThatNeedsTheDiskLoadsAndAsksAgainOnTheFastPath() {
         val asked = EngineReplies["runStart.needsDisk"]
-        val (native, engine) = engine(false, "runFinish" to asked)
+        val native = FakeEngineNative().apply { queue("runFinishPart", asked) }
+        val engine = CaptureEngine(true, native, DiskRunner.Direct)
         val finished = engine.runFinish(view, 3, FinishPart.Gains)
-        assertEquals(listOf("runFinish", "load", "runFinish"), native.names())
+        assertEquals(listOf("runFinishPart", "load", "runFinishPart"), native.names())
         assertEquals(1100L, finished.gains!!.qp)
-        val (bounded, boundedEngine) = engine(false)
-        bounded.queue("runFinish", asked, asked, asked)
+        val bounded = FakeEngineNative().apply { queue("runFinishPart", asked, asked, asked) }
+        val boundedEngine = CaptureEngine(true, bounded, DiskRunner.Direct)
         assertFailsWith<RustCaptureFailure> { boundedEngine.runFinish(view, 3, FinishPart.Gains) }
-        assertEquals(listOf("runFinish", "load", "runFinish", "load", "runFinish"), bounded.names())
+        assertEquals(listOf("runFinishPart", "load", "runFinishPart", "load", "runFinishPart"), bounded.names())
     }
 
-    @Test fun thePartTheCallerDoesNotUseIsNotReadOnTheFastPathOnly() {
-        val reply = EngineReplies["runFinish.gains"].toString(Charsets.UTF_8)
-            .replace("\"finished\":{", "\"finished\":{\"unknownField\":1,").toByteArray(Charsets.UTF_8)
-        val fast = engine(false, "runFinish" to reply).second.runFinish(view, 3, FinishPart.Gains)
-        assertEquals(1100L, fast.gains!!.qp)
-        assertFailsWith<SerializationException> {
-            engine(true, "runFinish" to reply).second.runFinish(view, 3, FinishPart.Gains)
+    @Test fun theFastPathAsksTheEngineForThePartAndTheExactPathForAllFour() {
+        for (part in FinishPart.entries) {
+            val fast = FakeEngineNative()
+            CaptureEngine(true, fast, DiskRunner.Direct).runFinish(view, 3, part)
+            assertEquals(listOf("runFinishPart"), fast.names(), "$part")
+            assertEquals(part.code, fast.calls.single().args.last(), "$part")
+            val exact = FakeEngineNative()
+            CaptureEngine(true, exact, DiskRunner.Direct).also { it.exact = true }.runFinish(view, 3, part)
+            assertEquals(listOf("runFinish"), exact.names(), "$part")
         }
-        assertFailsWith<SerializationException> {
-            engine(false, "runFinish" to reply).second.runFinish(view, 3, FinishPart.Finished)
+        val whole = FakeEngineNative()
+        CaptureEngine(true, whole, DiskRunner.Direct).runFinish(view, 3, null)
+        assertEquals(listOf("runFinish"), whole.names())
+    }
+
+    @Test fun thePartReplyOfTheEngineReadsAsTheSameRunAsItsFullReplyOnTheExactPath() {
+        for (part in FinishPart.entries) {
+            val exact = engine(true).second.runFinish(view, 3, part)
+            val fast = engine(false).second.runFinish(view, 3, part)
+            assertEquals(exact.failure, fast.failure, "$part")
+            assertEquals(exact.accountId, fast.accountId, "$part")
+            assertEquals(exact.hadRun, fast.hadRun, "$part")
+            assertEquals(exact.unreadable, fast.unreadable, "$part")
+            when (part) {
+                FinishPart.Finished -> assertEquals(exact.finished, fast.finished)
+                FinishPart.Gains -> assertEquals(exact.gains, fast.gains)
+            }
+        }
+    }
+
+    @Test fun anUnknownKeyInsideTheAskedPartFailsOnBothPaths() {
+        for ((part, key) in listOf(FinishPart.Finished to "finished", FinishPart.Gains to "gains")) {
+            val reply = EngineReplies["runFinish.gains"].toString(Charsets.UTF_8)
+                .replace("\"$key\":{", "\"$key\":{\"unknownField\":1,").toByteArray(Charsets.UTF_8)
+            for (exact in listOf(true, false)) {
+                assertFailsWith<SerializationException>("$part $exact") {
+                    engine(exact, "runFinish" to reply).second.runFinish(view, 3, part)
+                }
+            }
         }
     }
 
@@ -202,9 +239,11 @@ class CaptureEngineFastReplyTest {
         OutsideLogRepository.resetForTest()
     }
 
-    private fun trackerOn(exact: Boolean): CaptureEngine {
+    private fun trackerOn(exact: Boolean): CaptureEngine = trackerWith(exact).second
+
+    private fun trackerWith(exact: Boolean): Pair<FakeEngineNative, CaptureEngine> {
         trackerSet = true
-        val (_, engine) = engine(exact)
+        val (native, engine) = engine(exact)
         OutsideLogRepository.resetForTest()
         CaptureTracker.restartForTest()
         CaptureTracker.diskRunner = DiskRunner.Direct
@@ -214,7 +253,7 @@ class CaptureEngineFastReplyTest {
         }
         CaptureTracker.core = CaptureCore.Engine(engine)
         CaptureTracker.initAt(directory, directory) { 100 }
-        return engine
+        return native to engine
     }
 
     @Test fun theTrackerTakesTheFinishedRunWithoutAnEntryAndTheGainsWithOne() {
@@ -223,6 +262,119 @@ class CaptureEngineFastReplyTest {
             trackerOn(exact)
             assertEquals(expected.finished, CaptureTracker.finishRun(), "exact=$exact")
             assertEquals(expected.gains, CaptureTracker.finishRun(battleEntry(3)).gains, "exact=$exact")
+        }
+    }
+
+    @Test fun aScriptStartReadsTheOpenPeriodsOnlyOnTheExactPath() {
+        for (exact in listOf(false, true)) {
+            val (native, _) = trackerWith(exact)
+            native.calls.clear()
+            CaptureTracker.outsideScriptStart(true, "KR")
+            val expected = if (exact) listOf("outsideAccounts", "outsideScriptStart") else listOf("outsideScriptStart")
+            assertEquals(expected, native.names().filter { it.startsWith("outside") }, "exact=$exact")
+            restoreTracker()
+        }
+    }
+
+    @Test fun theServersOfTheIndexGoInOneCallOnlyWithinTheEngineListBounds() {
+        fun accounts(count: Int, length: Int = 5) = (1..count).associate { it.toString().padStart(length, '0') to "KR" }
+        assertTrue(CaptureEngine.fitsList(emptyMap()))
+        assertTrue(CaptureEngine.fitsList(accounts(2048)))
+        assertFalse(CaptureEngine.fitsList(accounts(2049)))
+        assertTrue(CaptureEngine.fitsList(mapOf("7".repeat(65536) to "KR")))
+        assertFalse(CaptureEngine.fitsList(mapOf("7".repeat(65537) to "KR")))
+        assertTrue(CaptureEngine.fitsList(accounts(4, 65534)))
+        assertFalse(CaptureEngine.fitsList(accounts(5, 65534)))
+    }
+
+    @Test fun theListBoundsAreTheOnesTheEngineChecks() {
+        val source = File(System.getProperty("fga.captureC2Engine"), "../../../../fga-ffi/src/capture_engine_jni.rs")
+            .readText()
+        assertTrue("pub const MAX_LIST: usize = ${CaptureEngine.MAX_LIST};" in source)
+        assertTrue("pub const MAX_LIST_UNITS: usize = 1 << 18;" in source)
+        assertEquals(1 shl 18, CaptureEngine.MAX_LIST_UNITS)
+        assertTrue("pub const MAX_TEXT_UNITS: usize = MAX_TEXT_BYTES;" in source)
+        val text = File(System.getProperty("fga.captureC2Engine"), "../../../../fga-ffi/src/capture_jni.rs").readText()
+        assertTrue("pub const MAX_TEXT_BYTES: usize = 64 * 1024;" in text)
+        assertEquals(64 * 1024, CaptureEngine.MAX_TEXT_UNITS)
+    }
+
+    private val periodJson = Json { maxNestingDepth = 401 }
+
+    private fun bytesOf(reply: ByteArray): EngineOutcome? =
+        OutcomeBytes(reply) { periodJson.decodeFromString(OutsidePeriod.serializer(), it) }.read()
+
+    @Test fun theByteReaderReadsEveryOutcomeTheEngineWritesAsTheExactPathDoes() {
+        var read = 0
+        var handOvers = 0
+        var entries = 0
+        for ((name, reply) in EngineReplies.all) {
+            val outcome = bytesOf(reply) ?: continue
+            read++
+            assertEquals(outcomeOn(true, reply), describe(outcome), name)
+            handOvers += outcome.effects.count { it is EngineEffect.HandOver }
+            entries += outcome.effects.filterIsInstance<EngineEffect.Publish>().sumOf { it.entries.size }
+        }
+        val outcomes = EngineReplies.all.filterValues {
+            val text = it.toString(Charsets.UTF_8)
+            "\"effects\":" in text && "\"restores\":" !in text
+        }
+        assertEquals(outcomes.size, read)
+        assertTrue(handOvers > 0 && entries > 0, "handOvers=$handOvers entries=$entries")
+    }
+
+    @Test fun aReplyOffTheEngineLayoutIsLeftToTheOtherReadersAndReadsLikeTheExactPath() {
+        val (name, base) = EngineReplies.all.entries.first { (_, reply) ->
+            bytesOf(reply)?.effects?.any { it is EngineEffect.HandOver } == true
+        }
+        val text = base.toString(Charsets.UTF_8)
+        val entryId = Regex("\"handOver\":\\{\"id\":\"([^\"]+)\"").find(text)!!.groupValues[1]
+        val started = Regex("\"startedAt\":(-?[0-9]+)").find(text)!!.groupValues[1]
+        val variants = listOf(
+            text.replaceFirst("{", "{ "),
+            "$text ",
+            text.replaceFirst("\"id\":\"$entryId\"", "\"id\":\"$entryId\\u0041\""),
+            text.replaceFirst("\"id\":\"$entryId\"", "\"id\":\"$entryId\\\"\""),
+            text.replaceFirst("\"id\":\"$entryId\"", "\"id\":\"${entryId}한\""),
+            text.replaceFirst("\"startedAt\":$started", "\"startedAt\":0$started"),
+            text.replaceFirst("\"startedAt\":$started", "\"startedAt\":\"$started\""),
+            text.replaceFirst("\"startedAt\":$started", "\"startedAt\":$started.0"),
+            text.replaceFirst("\"startedAt\":$started", "\"startedAt\":99999999999999999999"),
+            text.replaceFirst("\"schema\":1", "\"schema\":2"),
+            text.replaceFirst("\"failure\":null", "\"failure\":1"),
+            text.replaceFirst("\"periodIdUsed\":", "\"extra\":1,\"periodIdUsed\":"),
+            text.replaceFirst("{\"handOver\":", "{\"extra\":1,\"handOver\":"),
+            text.replaceFirst(",\"period\":{", ",\"period\":{\"unknown\":1,"),
+            text.replaceFirst(",\"period\":", ",\"other\":1,\"period\":"),
+        )
+        for (variant in variants) {
+            assertNotEquals(text, variant)
+            val reply = variant.toByteArray(Charsets.UTF_8)
+            assertNull(bytesOf(reply), "$name: $variant")
+            assertEquals(outcomeOn(true, reply), outcomeOn(false, reply), "$name: $variant")
+        }
+    }
+
+    @Test fun aReplyWithOnlyTheSchemaReadsTheSameOnBothPaths() {
+        fun statusOn(exact: Boolean, reply: String): String = try {
+            engine(exact, "status" to reply.toByteArray()).second.status().toString()
+        } catch (failure: Exception) {
+            "${failure.javaClass.simpleName}: ${failure.message}"
+        }
+        for (reply in listOf(
+            "{\"schema\":1}",
+            "{\"schema\":1} ",
+            "{\"schema\":2}",
+            "{\"schema\":\"1\"}",
+            "{\"schema\":1,\"x\":1}",
+        )) {
+            assertEquals(statusOn(true, reply), statusOn(false, reply), reply)
+        }
+        assertEquals("{\"schema\":1}", statusOn(false, "{\"schema\":1}"))
+        for (exact in listOf(false, true)) {
+            val (native, engine) = engine(exact, "effect" to "{\"schema\":1}".toByteArray())
+            engine.effect(0)
+            assertEquals(listOf("effect"), native.names())
         }
     }
 }

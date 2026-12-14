@@ -4,7 +4,9 @@ use crate::legacy::{self, LegacyFolder};
 use crate::merge::{self, Merge, MergeFailure};
 use crate::outside::{Collect, Effect, Outcome, OutsideSession, Restore, Servers};
 use crate::period_file::{Pending, delete_period_file, write_period_file};
-use crate::reply::{self, Diagnosed, Folder, Merged, Restored, RosterReply, RunReply, StateRead};
+use crate::reply::{
+    self, Diagnosed, FinishPart, Folder, Merged, Restored, RosterReply, RunReply, StateRead,
+};
 use crate::response::ParsedResponse;
 use crate::roster::{self, FriendRoster, ROSTER_FILE, ReadRoster, RosterUpdate};
 use crate::run::RunSession;
@@ -1220,6 +1222,24 @@ impl Engine {
     }
 
     pub fn run_finish(&self, view: &IndexView, times_ran: Option<i32>) -> Reply {
+        self.finish_run(view, times_ran, None)
+    }
+
+    pub fn run_finish_part(
+        &self,
+        view: &IndexView,
+        times_ran: Option<i32>,
+        part: FinishPart,
+    ) -> Reply {
+        self.finish_run(view, times_ran, Some(part))
+    }
+
+    fn finish_run(
+        &self,
+        view: &IndexView,
+        times_ran: Option<i32>,
+        part: Option<FinishPart>,
+    ) -> Reply {
         self.with_session("runFinish", |e, s| {
             let Some((state, unreadable)) = e.run_state(s, view)? else {
                 return Engine::asked(s);
@@ -1227,7 +1247,12 @@ impl Engine {
             let account = s.run.account_id().map(owned).transpose()?;
             let finished = s.run.finish(state.as_ref());
             e.hook("runFinish");
-            reply::finished(account.as_deref(), finished, times_ran, unreadable)
+            match part {
+                None => reply::finished(account.as_deref(), finished, times_ran, unreadable),
+                Some(part) => {
+                    reply::finished_part(account.as_deref(), finished, times_ran, unreadable, part)
+                }
+            }
         })
     }
 

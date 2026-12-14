@@ -52,6 +52,14 @@ object RustCaptureEngine {
         hasTimes: Boolean,
         timesRan: Int,
     ): ByteArray?
+    external fun runFinishPart(
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+        hasTimes: Boolean,
+        timesRan: Int,
+        part: Int,
+    ): ByteArray?
     external fun runDiscard(): ByteArray?
     external fun adoptFolder(name: String, now: Long): ByteArray?
     external fun load(): ByteArray?
@@ -117,6 +125,14 @@ interface CaptureEngineNative {
         serverCurrent: Array<String>,
         hasTimes: Boolean,
         timesRan: Int,
+    ): ByteArray?
+    fun runFinishPart(
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+        hasTimes: Boolean,
+        timesRan: Int,
+        part: Int,
     ): ByteArray?
     fun runDiscard(): ByteArray?
     fun adoptFolder(name: String, now: Long): ByteArray?
@@ -184,6 +200,14 @@ object RustCaptureEngineNative : CaptureEngineNative {
         hasTimes: Boolean,
         timesRan: Int,
     ) = RustCaptureEngine.runFinish(ids, current, serverCurrent, hasTimes, timesRan)
+    override fun runFinishPart(
+        ids: Array<String>,
+        current: Array<String>,
+        serverCurrent: Array<String>,
+        hasTimes: Boolean,
+        timesRan: Int,
+        part: Int,
+    ) = RustCaptureEngine.runFinishPart(ids, current, serverCurrent, hasTimes, timesRan, part)
     override fun runDiscard() = RustCaptureEngine.runDiscard()
     override fun adoptFolder(name: String, now: Long) = RustCaptureEngine.adoptFolder(name, now)
     override fun load() = RustCaptureEngine.load()

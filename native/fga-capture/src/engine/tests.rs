@@ -2416,6 +2416,19 @@ fn adapter_replies() -> std::collections::BTreeMap<String, String> {
     );
     let _ = std::fs::remove_dir_all(root);
 
+    for (name, part) in [
+        ("runFinishPart.finished", FinishPart::Finished),
+        ("runFinishPart.gains", FinishPart::Gains),
+    ] {
+        let (engine, root) = ran("fixture-run-part");
+        keep_reply(
+            &mut f,
+            name,
+            engine.run_finish_part(&view("70001"), Some(3), part),
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     let (engine, root) = open_engine(
         "fixture-run-fails",
         Limits {
@@ -2605,4 +2618,229 @@ fn a_folder_read_stored_after_the_engine_stopped_is_dropped() {
     assert_eq!(engine.load_folder("70001"), Err(EngineError::Unavailable));
     assert!(lock(&engine.folder).is_none());
     let _ = std::fs::remove_dir_all(root);
+}
+
+fn ran(label: &str) -> (Engine, PathBuf) {
+    let t = 1_800_000_010;
+    let (engine, root) = open_engine(label, Limits::default());
+    apply(&engine, "login/top", &login("70001", ""), "70001", t);
+    json(engine.run_start(true, KR, &view("70001")));
+    let (setup, _) = apply(&engine, "battle/setup", BATTLE_SETUP, "70001", t + 40);
+    json(engine.run(setup, Some(KR), t + 40));
+    json(engine.release(setup));
+    let (result, _) = apply(&engine, "battle/result", BATTLE_RESULT, "70001", t + 50);
+    json(engine.run(result, Some(KR), t + 50));
+    json(engine.release(result));
+    (engine, root)
+}
+
+fn without_other_parts(full: &[u8], part: FinishPart) -> Vec<u8> {
+    let text = std::str::from_utf8(full).unwrap();
+    let at = |key: &str| text.find(&format!(",\"{key}\":")).unwrap();
+    let [finished, gains, stored, _, unreadable] =
+        ["finished", "gains", "stored", "detail", "unreadable"].map(at);
+    let (from, to) = match part {
+        FinishPart::Finished => (finished, gains),
+        FinishPart::Gains => (gains, stored),
+    };
+    let mut out = text.get(..finished).unwrap().to_owned();
+    out.push_str(text.get(from..to).unwrap());
+    out.push_str(text.get(unreadable..).unwrap());
+    out.into_bytes()
+}
+
+#[test]
+fn a_part_finish_reply_is_the_full_reply_without_the_other_run_gains() {
+    for part in [FinishPart::Finished, FinishPart::Gains] {
+        for times in [Some(3), Some(0), None] {
+            let (full, full_root) = ran("finish-full");
+            let (one, one_root) = ran("finish-part");
+            let whole = full.run_finish(&view("70001"), times).unwrap();
+            let asked = one.run_finish_part(&view("70001"), times, part).unwrap();
+            assert_eq!(
+                asked,
+                without_other_parts(&whole, part),
+                "{part:?} {times:?}"
+            );
+            assert_eq!(json(Ok(asked)).at("hadRun"), true);
+            for again in [Some(1), None] {
+                let whole = full.run_finish(&view("70001"), again).unwrap();
+                let asked = one.run_finish_part(&view("70001"), again, part).unwrap();
+                assert_eq!(
+                    asked,
+                    without_other_parts(&whole, part),
+                    "{part:?} {again:?}"
+                );
+                assert_eq!(json(Ok(asked)).at("hadRun"), false);
+            }
+            let _ = std::fs::remove_dir_all(full_root);
+            let _ = std::fs::remove_dir_all(one_root);
+        }
+    }
+}
+
+#[test]
+fn a_part_finish_asks_for_the_disk_like_the_full_finish_and_loads_the_same() {
+    for part in [FinishPart::Finished, FinishPart::Gains] {
+        let (full, full_root) = ran("finish-disk-full");
+        let (one, one_root) = ran("finish-disk-part");
+        for e in [&full, &one] {
+            json(e.save_state("70001"));
+            json(e.retain(&[]));
+        }
+        let none = IndexView {
+            ids: vec!["70001".into()],
+            current: Vec::new(),
+            server_current: Vec::new(),
+        };
+        let whole = full.run_finish(&none, Some(2));
+        let asked = one.run_finish_part(&none, Some(2), part);
+        assert!(needs_disk(&whole) && needs_disk(&asked), "{part:?}");
+        assert_eq!(asked, whole, "{part:?}");
+        json(full.load());
+        json(one.load());
+        let whole = full.run_finish(&none, Some(2)).unwrap();
+        let asked = one.run_finish_part(&none, Some(2), part).unwrap();
+        assert_eq!(asked, without_other_parts(&whole, part), "{part:?}");
+        let _ = std::fs::remove_dir_all(full_root);
+        let _ = std::fs::remove_dir_all(one_root);
+    }
+}
+
+#[test]
+fn a_part_text_fails_where_the_full_texts_fail_at_every_limit() {
+    let (engine, root) = ran("finish-limits");
+    let run = session(&engine, |_, s| s.run.run().unwrap().try_clone().unwrap());
+    let mut longer_store = run.try_clone().unwrap();
+    longer_store.battles = vec![crate::gains::BattleGains {
+        time: 0,
+        quest_id: Some(i64::MAX),
+        items: Vec::new(),
+        qp: None,
+        master_exp: None,
+        bond: Vec::new(),
+        bond_max: Vec::new(),
+    }];
+    longer_store.last_quest_id = None;
+    longer_store.stored_battle_count = 0;
+    let mut missing = run.try_clone().unwrap();
+    missing.missing_battles = i32::MAX;
+    let mut stored_over_gains = 0;
+    let mut finished_over_gains = 0;
+    for (run, times) in [&run, &longer_store, &missing]
+        .into_iter()
+        .flat_map(|run| [0, 1, 3].map(|times| (run, times)))
+    {
+        let all = crate::reply::finish_texts_within(run, times, usize::MAX).unwrap();
+        assert!(all.detail.len() <= all.finished.len().min(all.gains.len()));
+        if all.stored.len() > all.gains.len().max(all.finished.len()) {
+            stored_over_gains += 1;
+        }
+        if all.finished.len() > all.gains.len() {
+            finished_over_gains += 1;
+        }
+        let largest = [&all.finished, &all.gains, &all.stored, &all.detail]
+            .iter()
+            .map(|t| t.len())
+            .max()
+            .unwrap();
+        let mut failures = 0;
+        for limit in 0..=largest + 1 {
+            let texts = crate::reply::finish_texts_within(run, times, limit);
+            for part in [FinishPart::Finished, FinishPart::Gains] {
+                let one = crate::reply::finish_part_text_within(run, times, part, limit);
+                match (&texts, one) {
+                    (Ok(texts), Ok(one)) => {
+                        let expected = match part {
+                            FinishPart::Finished => &texts.finished,
+                            FinishPart::Gains => &texts.gains,
+                        };
+                        assert_eq!(&one, expected, "{limit} {part:?}");
+                    }
+                    (Err(full), Err(one)) => {
+                        assert_eq!(*full, one, "{limit} {part:?}");
+                        failures += 1;
+                    }
+                    (full, one) => panic!(
+                        "{limit} {part:?} full {:?} part {:?}",
+                        full.as_ref().err(),
+                        one.err()
+                    ),
+                }
+            }
+        }
+        assert!(failures > 0);
+    }
+    assert!(stored_over_gains > 0 && finished_over_gains > 0);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_part_finish_after_the_mark_is_unavailable_and_a_panic_in_it_marks_runfinish() {
+    let (engine, root) = ran("finish-part-mark");
+    *lock(&engine.broken) = Some("merge");
+    for part in [FinishPart::Finished, FinishPart::Gains] {
+        assert_eq!(
+            engine.run_finish_part(&view("70001"), Some(1), part),
+            Err(EngineError::Unavailable)
+        );
+    }
+    let _ = std::fs::remove_dir_all(root);
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    for part in [FinishPart::Finished, FinishPart::Gains] {
+        let (engine, root) = ran("finish-part-panic");
+        engine.panic_in(Some("runFinish"));
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
+            engine.run_finish_part(&view("70001"), Some(1), part)
+        }));
+        assert!(outcome.is_err());
+        engine.panic_in(None);
+        assert_eq!(engine.unavailable(), Some("runFinish"));
+        assert_eq!(
+            engine.run_finish_part(&view("70001"), Some(1), part),
+            Err(EngineError::Unavailable)
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+    std::panic::set_hook(hook);
+}
+
+#[test]
+fn a_script_start_with_the_servers_of_every_indexed_account_closes_what_the_open_period_map_closes()
+{
+    let t = 1_800_000_010;
+    for (battle, server) in [(true, KR), (true, "JP"), (false, KR)] {
+        let mut replies = Vec::new();
+        for (n, map) in [
+            vec![("70001", KR), ("60001", "JP")],
+            vec![
+                ("90001", "JP"),
+                ("70001", KR),
+                ("60001", "JP"),
+                ("80001", KR),
+            ],
+        ]
+        .iter()
+        .enumerate()
+        {
+            let (engine, root) = open_engine(&format!("script-index-{n}"), Limits::default());
+            for id in ["70001", "60001", "50001"] {
+                let (login_handle, _) = apply(&engine, "login/top", &login(id, ""), id, t);
+                json(engine.release(login_handle));
+                open_period(&engine, id, t + 60, 9, &format!("p{id}"));
+            }
+            assert_eq!(
+                json(engine.outside_accounts()).at("accounts"),
+                &serde_json::json!(["70001", "60001", "50001"])
+            );
+            let started = engine
+                .outside_script_start(battle, server, &servers(map), t + 100)
+                .unwrap();
+            replies.push((started, json(engine.outside_accounts())));
+            let _ = std::fs::remove_dir_all(root);
+        }
+        assert_eq!(replies.first(), replies.get(1), "{battle} {server}");
+        assert_eq!(replies.len(), 2);
+    }
 }
