@@ -96,11 +96,21 @@ import io.github.fate_grand_automata.util.stringRes
 import java.text.DateFormat
 import java.util.Date
 
+internal class PaneCallbacks(
+    val onCopied: (String) -> Unit,
+    val onDeleted: () -> Unit,
+    val onNameNotesEdited: () -> Unit,
+    val onServerChanged: () -> Unit,
+)
+
 @Composable
-fun BattleConfigListScreen(
+internal fun BattleConfigListScreen(
     vm: BattleConfigListViewModel = viewModel(),
     navigate: (String) -> Unit,
     navigateEditor: (String, BattleConfigDestination) -> Unit,
+    pane: @Composable (id: String, subtitle: String, callbacks: PaneCallbacks) -> Unit = { id, subtitle, callbacks ->
+        DefaultPane(id, subtitle, callbacks, navigateEditor)
+    },
 ) {
     val selectionMode by vm.selectionMode.collectAsState()
     val selectedConfigs by vm.selectedConfigs.collectAsState()
@@ -222,17 +232,15 @@ fun BattleConfigListScreen(
                     EmptyEditor(onNew = { vm.select(vm.newConfig().id) })
                 } else {
                     key(id) {
-                        val itemVm = hiltViewModel<BattleConfigScreenViewModel, BattleConfigScreenViewModel.Factory>(
-                            key = "pane:$id",
-                            creationCallback = { it.create(id) },
-                        )
-                        BattleConfigPane(
-                            vm = itemVm,
-                            onCopied = { copyId -> vm.select(copyId) },
-                            onDeleted = { vm.select(selectionAfterDelete(order, id)) },
-                            onNameNotesEdited = { vm.touch() },
-                            paneSubtitle = usageText(usage[id]),
-                            navigate = { navigateEditor(id, it) },
+                        pane(
+                            id,
+                            usageText(usage[id]),
+                            PaneCallbacks(
+                                onCopied = { copyId -> vm.select(copyId) },
+                                onDeleted = { vm.select(selectionAfterDelete(order, id)) },
+                                onNameNotesEdited = { vm.touch() },
+                                onServerChanged = { vm.touch() },
+                            ),
                         )
                     }
                 }
@@ -457,6 +465,28 @@ private fun ActionRow(selectionMode: Boolean, action: (BattleConfigListAction) -
             ) { action(BattleConfigListAction.Import) }
         }
     }
+}
+
+@Composable
+private fun DefaultPane(
+    id: String,
+    subtitle: String,
+    callbacks: PaneCallbacks,
+    navigateEditor: (String, BattleConfigDestination) -> Unit,
+) {
+    val itemVm = hiltViewModel<BattleConfigScreenViewModel, BattleConfigScreenViewModel.Factory>(
+        key = "pane:$id",
+        creationCallback = { it.create(id) },
+    )
+    BattleConfigPane(
+        vm = itemVm,
+        onCopied = callbacks.onCopied,
+        onDeleted = callbacks.onDeleted,
+        onNameNotesEdited = callbacks.onNameNotesEdited,
+        onServerChanged = callbacks.onServerChanged,
+        paneSubtitle = subtitle,
+        navigate = { navigateEditor(id, it) },
+    )
 }
 
 @Composable

@@ -32,10 +32,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +79,7 @@ import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.stringRes
 import io.github.fate_grand_automata.util.toSp
+import kotlinx.coroutines.flow.drop
 
 @Composable
 fun BattleConfigScreen(vm: BattleConfigScreenViewModel, navigate: (BattleConfigDestination) -> Unit) {
@@ -106,15 +109,26 @@ fun BattleConfigScreen(vm: BattleConfigScreenViewModel, navigate: (BattleConfigD
 }
 
 @Composable
+internal fun ServerChangeEffect(config: BattleConfigCore, onChanged: () -> Unit) {
+    val current by rememberUpdatedState(onChanged)
+    LaunchedEffect(config) {
+        config.server.asFlow().drop(1).collect { current() }
+    }
+}
+
+@Composable
 fun BattleConfigPane(
     vm: BattleConfigScreenViewModel,
     onCopied: (String) -> Unit,
     onDeleted: () -> Unit,
     onNameNotesEdited: () -> Unit,
+    onServerChanged: () -> Unit,
     paneSubtitle: String?,
     navigate: (BattleConfigDestination) -> Unit,
 ) {
     val context = LocalContext.current
+
+    ServerChangeEffect(vm.battleConfigCore, onServerChanged)
 
     val battleConfigExport =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -351,27 +365,30 @@ private fun PaneHeader(
         ) {
             val name by config.name.remember()
 
-            Text(
-                name,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .testTag(PANE_TITLE_TAG),
-            )
-
-            IconButton(
-                onClick = onEditNameNotes,
-                modifier = Modifier.testTag(PANE_EDIT_NAME_TAG),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
             ) {
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = stringResource(R.string.battle_config_item_edit_name_notes),
+                Text(
+                    name,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .testTag(PANE_TITLE_TAG),
                 )
-            }
 
-            Spacer(Modifier.weight(1f))
+                IconButton(
+                    onClick = onEditNameNotes,
+                    modifier = Modifier.testTag(PANE_EDIT_NAME_TAG),
+                ) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.battle_config_item_edit_name_notes),
+                    )
+                }
+            }
 
             actions()
         }

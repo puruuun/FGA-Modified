@@ -52,15 +52,6 @@ class BattleConfigListViewModel @Inject constructor(
         _folderRevision.value++
     }
 
-    fun setFolder(id: String, folder: String) {
-        prefsCore.forBattleConfig(id).folder.set(folder)
-        val key = ConfigFolders.key(folder)
-        if (key.isNotEmpty()) {
-            _expandedFolders.value = _expandedFolders.value + key
-        }
-        touch()
-    }
-
     private val _expandedFolders = MutableStateFlow(emptySet<String>())
     val expandedFolders: StateFlow<Set<String>> = _expandedFolders
 

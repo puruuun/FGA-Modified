@@ -4,14 +4,19 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isLessThan
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.battleLogFixture
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
@@ -70,6 +75,16 @@ class BattleConfigPaneTest {
         composeRule.onNodeWithTag(PANE_TITLE_TAG).assertIsDisplayed()
         composeRule.onNodeWithText("Farm AP20").assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.battle_config_edit)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the menu button sits at the right edge of the pane even with a short name`() {
+        renderPane(config("Hi"))
+
+        val root = composeRule.onRoot().getBoundsInRoot()
+        val menu = composeRule.onNodeWithContentDescription(str(R.string.p_more_options)).getBoundsInRoot()
+
+        assertThat(root.right - menu.right).isLessThan(8.1.dp)
     }
 
     @Test

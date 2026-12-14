@@ -31,22 +31,33 @@ internal data class ConfigUsage(
     val windowNewest: Long,
 )
 
-internal fun matchConfigId(entry: BattleLogEntry, configs: List<ConfigRef>): String? {
-    val id = entry.configId
-    if (id != null) return configs.firstOrNull { it.id == id }?.id
-    return configs.filter { it.name == entry.configName }.singleOrNull()?.id
+internal class ConfigMatcher(configs: List<ConfigRef>) {
+    private val ids = configs.mapTo(HashSet()) { it.id }
+    private val idByUniqueName = configs.groupBy { it.name }
+        .filterValues { it.size == 1 }
+        .mapValues { it.value.single().id }
+
+    fun match(entry: BattleLogEntry): String? {
+        val id = entry.configId
+        if (id != null) return id.takeIf { it in ids }
+        return idByUniqueName[entry.configName]
+    }
 }
 
+internal fun matchConfigId(entry: BattleLogEntry, configs: List<ConfigRef>): String? =
+    ConfigMatcher(configs).match(entry)
+
 internal fun configUsage(entries: List<BattleLogEntry>, configs: List<ConfigRef>): Map<String, ConfigUsage> {
+    val matcher = ConfigMatcher(configs)
     val sorted = entries.sortedByDescending { it.endedAt }
     val lastRun = HashMap<String, BattleLogEntry>()
     sorted.forEach { entry ->
-        val id = matchConfigId(entry, configs) ?: return@forEach
+        val id = matcher.match(entry) ?: return@forEach
         lastRun.putIfAbsent(id, entry)
     }
     val windowed = HashMap<String, MutableList<BattleLogEntry>>()
     sorted.take(USAGE_WINDOW).forEach { entry ->
-        val id = matchConfigId(entry, configs) ?: return@forEach
+        val id = matcher.match(entry) ?: return@forEach
         windowed.getOrPut(id) { mutableListOf() }.add(entry)
     }
     return configs.associate { config ->
