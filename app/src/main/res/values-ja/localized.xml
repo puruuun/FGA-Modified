@@ -1672,7 +1672,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="event_progress_roulette_no_account">アカウントデータがないため、所持コインは表示しません。</string>
     <string name="event_progress_box_pending">ボックス進行: 確認後に表示</string>
     <string name="past_events_empty">過去のイベントはありません。</string>
-    <string name="past_events_joined">初参加 %1$s</string>
+    <string name="past_events_recorded">記録 %1$s</string>
     <string name="past_events_running">開催中のイベント %1$d件 · イベント進行を開く</string>
     <string name="past_events_no_mission_records">ミッションの記録が残っていません。</string>
     <string name="past_events_mission_received">報酬受け取り済み · %1$s</string>
