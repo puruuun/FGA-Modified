@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,8 +17,10 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -26,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
@@ -99,6 +105,40 @@ fun BattleConfigScreen(vm: BattleConfigScreenViewModel, navigate: (BattleConfigD
     )
 }
 
+@Composable
+fun BattleConfigPane(
+    vm: BattleConfigScreenViewModel,
+    onCopied: (String) -> Unit,
+    onDeleted: () -> Unit,
+    onNameNotesEdited: () -> Unit,
+    paneSubtitle: String?,
+    navigate: (BattleConfigDestination) -> Unit,
+) {
+    val context = LocalContext.current
+
+    val battleConfigExport =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            vm.export(context, uri)
+        }
+
+    val maxSkillText by vm.maxSkillText.collectAsState("")
+
+    BattleConfigContent(
+        config = vm.battleConfigCore,
+        maxSkillText = maxSkillText,
+        onExport = { battleConfigExport.launch("${vm.battleConfig.name}.fga") },
+        onCopy = { onCopied(vm.createCopyAndReturnId(context)) },
+        onDelete = {
+            vm.delete()
+            onDeleted()
+        },
+        navigate = navigate,
+        paneMode = true,
+        onNameNotesEdited = onNameNotesEdited,
+        paneSubtitle = paneSubtitle,
+    )
+}
+
 sealed class BattleConfigDestination {
     data class SkillMaker(val profileIndex: Int = 0) : BattleConfigDestination()
     data class CardPriority(val profileIndex: Int = 0) : BattleConfigDestination()
@@ -116,13 +156,17 @@ internal fun BattleConfigContent(
     onCopy: () -> Unit,
     onDelete: () -> Unit,
     navigate: (BattleConfigDestination) -> Unit,
+    paneMode: Boolean = false,
+    onNameNotesEdited: () -> Unit = {},
+    paneSubtitle: String? = null,
 ) {
     val startMode by config.commandStartMode.remember()
     val secondEnabled by config.secondaryStartEnabled.remember()
     val cardCountMode = startMode == CommandStartMode.CardCount
     val showSecond = cardCountMode && secondEnabled
 
-    AdaptiveColumns { twoColumns ->
+    AdaptiveColumns { adaptiveTwoColumns ->
+        val twoColumns = adaptiveTwoColumns && !paneMode
         Column(
             modifier = Modifier
                 .fillMaxSize(),
@@ -139,63 +183,95 @@ internal fun BattleConfigContent(
             }
 
             var actionsExpanded by remember { mutableStateOf(false) }
+            var nameNotesOpen by remember { mutableStateOf(false) }
 
-            Heading(
-                text = stringResource(R.string.battle_config_edit),
-                trailing = {
-                    Box {
-                        IconButton(onClick = { actionsExpanded = true }) {
-                            Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.p_more_options),
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = actionsExpanded,
-                            onDismissRequest = { actionsExpanded = false },
+            if (nameNotesOpen) {
+                AlertDialog(
+                    onDismissRequest = {
+                        nameNotesOpen = false
+                        onNameNotesEdited()
+                    },
+                    text = { NameCard(config) },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                nameNotesOpen = false
+                                onNameNotesEdited()
+                            },
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.battle_config_item_export)) },
-                                leadingIcon = { Icon(Icons.Default.FileDownload, contentDescription = null) },
-                                onClick = {
-                                    actionsExpanded = false
-                                    onExport()
-                                },
-                            )
-
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.battle_config_item_copy)) },
-                                leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
-                                onClick = {
-                                    actionsExpanded = false
-                                    onCopy()
-                                },
-                            )
-
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        stringResource(R.string.battle_config_item_delete),
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Delete,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
-                                },
-                                onClick = {
-                                    actionsExpanded = false
-                                    deleteConfirmDialog.show()
-                                },
-                            )
+                            Text(stringResource(android.R.string.ok))
                         }
+                    },
+                )
+            }
+
+            val actionsMenu: @Composable () -> Unit = {
+                Box {
+                    IconButton(onClick = { actionsExpanded = true }) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.p_more_options),
+                        )
                     }
-                },
-            )
+
+                    DropdownMenu(
+                        expanded = actionsExpanded,
+                        onDismissRequest = { actionsExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.battle_config_item_export)) },
+                            leadingIcon = { Icon(Icons.Default.FileDownload, contentDescription = null) },
+                            onClick = {
+                                actionsExpanded = false
+                                onExport()
+                            },
+                        )
+
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.battle_config_item_copy)) },
+                            leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                            onClick = {
+                                actionsExpanded = false
+                                onCopy()
+                            },
+                        )
+
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(R.string.battle_config_item_delete),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            onClick = {
+                                actionsExpanded = false
+                                deleteConfirmDialog.show()
+                            },
+                        )
+                    }
+                }
+            }
+
+            if (paneMode) {
+                PaneHeader(
+                    config = config,
+                    subtitle = paneSubtitle,
+                    onEditNameNotes = { nameNotesOpen = true },
+                    actions = actionsMenu,
+                )
+            } else {
+                Heading(
+                    text = stringResource(R.string.battle_config_edit),
+                    trailing = actionsMenu,
+                )
+            }
 
             Box(modifier = Modifier.weight(1f)) {
                 if (twoColumns) {
@@ -229,7 +305,11 @@ internal fun BattleConfigContent(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        item { NameCard(config) }
+                        if (paneMode) {
+                            item { Spacer(Modifier.height(16.dp)) }
+                        } else {
+                            item { NameCard(config) }
+                        }
 
                         item { CommandsCard(config, cardCountMode, showSecond, navigate) }
 
@@ -249,6 +329,64 @@ internal fun BattleConfigContent(
                     }
                 }
             }
+        }
+    }
+}
+
+internal const val PANE_TITLE_TAG = "pane_title"
+internal const val PANE_SUBTITLE_TAG = "pane_subtitle"
+internal const val PANE_EDIT_NAME_TAG = "pane_edit_name"
+
+@Composable
+private fun PaneHeader(
+    config: BattleConfigCore,
+    subtitle: String?,
+    onEditNameNotes: () -> Unit,
+    actions: @Composable () -> Unit,
+) {
+    Column(modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 4.dp),
+        ) {
+            val name by config.name.remember()
+
+            Text(
+                name,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .testTag(PANE_TITLE_TAG),
+            )
+
+            IconButton(
+                onClick = onEditNameNotes,
+                modifier = Modifier.testTag(PANE_EDIT_NAME_TAG),
+            ) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = stringResource(R.string.battle_config_item_edit_name_notes),
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            actions()
+        }
+
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .testTag(PANE_SUBTITLE_TAG),
+            )
         }
     }
 }

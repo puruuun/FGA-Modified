@@ -1,11 +1,8 @@
 package io.github.fate_grand_automata.ui.battle_config_list
 
-/** A battle config as the folder grouping sees it. [folder] is "" when the config is not filed. */
 data class FolderItem(val id: String, val name: String, val folder: String)
 
-/** One folder with its configs, or one config that is in no folder. */
 sealed class ConfigEntry {
-    /** [key] is the normalised folder name (trimmed, lower case); [displayName] keeps the original spelling. */
     data class Folder(val key: String, val displayName: String, val items: List<FolderItem>) : ConfigEntry()
     data class Unfiled(val item: FolderItem) : ConfigEntry()
 }
@@ -23,27 +20,24 @@ object ConfigFolders {
 
     private val byName = compareBy<FolderItem, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
 
-    /**
-     * Folders first, sorted by folder name; each holds its configs sorted by name.
-     * Unfiled configs follow, sorted by name.
-     */
-    fun group(items: List<FolderItem>): List<ConfigEntry> {
+    fun group(items: List<FolderItem>): List<ConfigEntry> = group(items, byName)
+
+    internal fun group(items: List<FolderItem>, memberOrder: Comparator<FolderItem>): List<ConfigEntry> {
         val sorted = items.sortedWith(byName)
         val folders = sorted
             .filter { key(it.folder).isNotEmpty() }
             .groupBy { key(it.folder) }
             .map { (key, members) ->
-                // the first config in name order decides the displayed spelling
-                ConfigEntry.Folder(key, members.first().folder.trim(), members)
+                ConfigEntry.Folder(key, members.first().folder.trim(), members.sortedWith(memberOrder))
             }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.displayName })
         val unfiled = sorted
             .filter { key(it.folder).isEmpty() }
+            .sortedWith(memberOrder)
             .map { ConfigEntry.Unfiled(it) }
         return folders + unfiled
     }
 
-    /** Validates a user-entered folder name; an existing folder with the same name (any case) wins. */
     fun normalizeName(input: String, existing: Collection<String>): FolderNameResult {
         val trimmed = input.trim()
         if (trimmed.isEmpty()) return FolderNameResult.Blank

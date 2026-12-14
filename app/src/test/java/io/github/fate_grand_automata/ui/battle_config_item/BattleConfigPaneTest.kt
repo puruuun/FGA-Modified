@@ -1,0 +1,169 @@
+package io.github.fate_grand_automata.ui.battle_config_item
+
+import android.app.Application
+import android.content.Context
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import assertk.assertThat
+import assertk.assertions.isEqualTo
+import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.battlelog.battleLogFixture
+import io.github.fate_grand_automata.prefs.core.BattleConfigCore
+import io.github.fate_grand_automata.ui.FGATheme
+import io.github.fate_grand_automata.ui.battle_config_list.ConfigRef
+import io.github.fate_grand_automata.ui.battle_config_list.configUsage
+import io.github.fate_grand_automata.ui.battle_config_list.usageText
+import io.github.fate_grand_automata.ui.screenshotRules
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class, sdk = [32], qualifiers = "w700dp-h800dp")
+class BattleConfigPaneTest {
+    private val composeRule = createComposeRule()
+
+    @get:Rule
+    val rules = screenshotRules(composeRule)
+
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    private fun config(name: String = "Pane config") = BattleConfigCore("pane_test", context).apply {
+        this.name.set(name)
+    }
+
+    private fun renderPane(config: BattleConfigCore, subtitle: String? = null, edited: () -> Unit = {}) {
+        composeRule.setContent {
+            FGATheme {
+                BattleConfigContent(
+                    config = config,
+                    maxSkillText = "",
+                    onExport = {},
+                    onCopy = {},
+                    onDelete = {},
+                    navigate = {},
+                    paneMode = true,
+                    onNameNotesEdited = edited,
+                    paneSubtitle = subtitle,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun str(id: Int) = context.getString(id)
+
+    @Test
+    fun `the pane title is the config name and the heading is gone`() {
+        renderPane(config("Farm AP20"))
+
+        composeRule.onNodeWithTag(PANE_TITLE_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText("Farm AP20").assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.battle_config_edit)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the pane has no name card`() {
+        renderPane(config())
+
+        composeRule.onNodeWithText(str(R.string.p_battle_config_notes)).assertDoesNotExist()
+        composeRule.onNodeWithText(str(R.string.battle_config_notes_hint)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the pencil opens the name and notes dialog`() {
+        val edited = mutableListOf<Unit>()
+        renderPane(config(), edited = { edited += Unit })
+
+        composeRule.onNodeWithTag(PANE_EDIT_NAME_TAG).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(str(R.string.p_battle_config_notes)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(android.R.string.ok)).performClick()
+        composeRule.waitForIdle()
+
+        assertThat(edited.size).isEqualTo(1)
+        composeRule.onNodeWithText(str(R.string.p_battle_config_notes)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the menu holds export copy and delete and nothing else`() {
+        renderPane(config())
+
+        composeRule.onNodeWithContentDescription(str(R.string.p_more_options)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(str(R.string.battle_config_item_export)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.battle_config_item_copy)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.battle_config_item_delete)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.battle_config_item_edit_name_notes)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the subtitle shows the usage text`() {
+        renderPane(config(), subtitle = "usage line")
+
+        composeRule.onNodeWithTag(PANE_SUBTITLE_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText("usage line").assertIsDisplayed()
+    }
+
+    @Test
+    fun `usage text says there is no record or shows the last run and the window count`() {
+        val configs = listOf(ConfigRef("x", "Farm"))
+        val usage = configUsage(
+            listOf(
+                battleLogFixture(
+                    "r1",
+                ).copy(configId = "x", endedAt = 1_793_750_400_000, reasonText = "8 runs completed"),
+                battleLogFixture("r2").copy(configId = "x", endedAt = 1_793_750_300_000),
+            ),
+            configs,
+        )
+
+        composeRule.setContent {
+            FGATheme {
+                Text(usageText(null))
+                Text(usageText(usage["x"]))
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(str(R.string.battle_config_pane_no_record)).assertIsDisplayed()
+        composeRule.onNodeWithText("8 runs completed", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("2 of the last 100", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun `the narrow editor keeps the heading and the name card`() {
+        val config = config("Narrow config")
+        composeRule.setContent {
+            FGATheme {
+                BattleConfigContent(
+                    config = config,
+                    maxSkillText = "",
+                    onExport = {},
+                    onCopy = {},
+                    onDelete = {},
+                    navigate = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(str(R.string.battle_config_edit)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.p_battle_config_notes)).assertIsDisplayed()
+        composeRule.onNodeWithText("Narrow config").assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.battle_config_item_edit_name_notes)).assertDoesNotExist()
+    }
+}

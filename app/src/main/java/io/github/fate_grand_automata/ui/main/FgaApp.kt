@@ -231,6 +231,28 @@ private fun FgaNavDisplay(
                 BattleConfigListScreen(
                     vm = hiltViewModel(),
                     navigate = { backStack.add(Route.BattleConfigItem(it)) },
+                    navigateEditor = { id, destination ->
+                        when (destination) {
+                            is BattleConfigDestination.CardPriority ->
+                                backStack.add(Route.CardPriority(id, destination.profileIndex))
+
+                            BattleConfigDestination.PreferredSupport ->
+                                backStack.add(Route.PreferredSupport(id))
+
+                            is BattleConfigDestination.SkillMaker -> {
+                                val intent = Intent(context, SkillMakerActivity::class.java).apply {
+                                    putExtra(Route.BattleConfig.ID_ARG, id)
+                                    putExtra(Route.BattleConfig.PROFILE_ARG, destination.profileIndex)
+                                }
+
+                                context.startActivity(intent)
+                            }
+
+                            BattleConfigDestination.Spam -> backStack.add(Route.Spam(id))
+
+                            BattleConfigDestination.Back, is BattleConfigDestination.Other -> Unit
+                        }
+                    },
                 )
             }
             entry<Route.Logs>(metadata = tabTransitions) {

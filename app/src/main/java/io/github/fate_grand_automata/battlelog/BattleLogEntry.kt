@@ -35,6 +35,7 @@ data class BattleLogEntry(
     val gains: RunGains? = null,
     val accountId: String? = null,
     val accountName: String? = null,
+    val configId: String? = null,
 ) {
     fun exitState() = AutoBattle.ExitState(
         timesRan = timesRan, runLimit = runLimit,
@@ -59,6 +60,7 @@ data class BattleLogEntry(
             endedAt: Long = System.currentTimeMillis(),
             id: String = UUID.randomUUID().toString(),
             gains: RunGains? = null,
+            configId: String? = null,
         ): BattleLogEntry = with(exception.state) {
             BattleLogEntry(
                 id = id, endedAt = endedAt, configName = configName,
@@ -83,6 +85,7 @@ data class BattleLogEntry(
                 },
                 refillEnabled = refillEnabled,
                 gains = gains?.withRunCount(timesRan),
+                configId = configId,
             )
         }
     }
