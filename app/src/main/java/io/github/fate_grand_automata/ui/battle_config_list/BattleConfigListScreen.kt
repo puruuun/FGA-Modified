@@ -11,6 +11,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,30 +24,33 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -69,6 +74,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -259,6 +265,8 @@ internal const val SORT_TAG_PREFIX = "sort:"
 internal const val LIST_PANE_TAG = "list_pane"
 internal const val EDITOR_PANE_TAG = "editor_pane"
 internal const val NEW_CONFIG_TAG = "new_config"
+internal const val SORT_BUTTON_TAG = "sort_button"
+internal const val UNFILED_HEADER_TAG = "unfiled_header"
 internal const val ACTION_EXPORT_TAG = "action_export"
 internal const val ACTION_IMPORT_TAG = "action_import"
 internal const val ACTION_MOVE_TAG = "action_move"
@@ -266,7 +274,7 @@ internal const val ACTION_DELETE_TAG = "action_delete"
 const val CONFIG_CHECKBOX_TAG_PREFIX = "configCheckbox:"
 
 private val ListPaneWidth = 320.dp
-private val RowShape = RoundedCornerShape(12.dp)
+private val RowShape = RoundedCornerShape(8.dp)
 
 @Composable
 internal fun BattleConfigListContent(
@@ -499,25 +507,25 @@ private fun ListPane(
                 .padding(start = 16.dp, end = 4.dp, top = 8.dp),
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier
                     .weight(1f)
                     .horizontalScroll(rememberScrollState()),
             ) {
                 if (chips.isNotEmpty()) {
-                    FilterChip(
+                    ServerChip(
+                        label = stringResource(R.string.battle_config_list_chip_all, totalCount),
                         selected = chip == null,
+                        tag = "$CHIP_TAG_PREFIX$CHIP_ALL_KEY",
                         onClick = { action(BattleConfigListAction.SetServerChip(null)) },
-                        label = { Text(stringResource(R.string.battle_config_list_chip_all, totalCount)) },
-                        modifier = Modifier.testTag("$CHIP_TAG_PREFIX$CHIP_ALL_KEY"),
                     )
                     chips.forEach { entry ->
                         val key = entry.server.serialize()
-                        FilterChip(
+                        ServerChip(
+                            label = stringResource(entry.server.stringRes) + " " + entry.count,
                             selected = chip == key,
+                            tag = "$CHIP_TAG_PREFIX$key",
                             onClick = { action(BattleConfigListAction.SetServerChip(key)) },
-                            label = { Text(stringResource(entry.server.stringRes) + " " + entry.count) },
-                            modifier = Modifier.testTag("$CHIP_TAG_PREFIX$key"),
                         )
                     }
                 }
@@ -525,32 +533,7 @@ private fun ListPane(
             ActionRow(selectionMode, action)
         }
 
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-        ) {
-            val options = listOf(
-                ConfigSort.Name to R.string.battle_config_list_sort_name,
-                ConfigSort.Recent to R.string.battle_config_list_sort_recent,
-                ConfigSort.Frequent to R.string.battle_config_list_sort_frequent,
-            )
-            options.forEachIndexed { index, (option, label) ->
-                SegmentedButton(
-                    selected = sort == option,
-                    onClick = { action(BattleConfigListAction.SetSort(option)) },
-                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                    modifier = Modifier.testTag("$SORT_TAG_PREFIX${option.key}"),
-                ) {
-                    Text(
-                        stringResource(label),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-            }
-        }
+        SortButton(sort, action)
 
         LazyColumn(
             modifier = Modifier
@@ -569,6 +552,11 @@ private fun ListPane(
                 }
             }
 
+            val hasFolders = grouped.any { it is ConfigEntry.Folder }
+            val unfiled = grouped.filterIsInstance<ConfigEntry.Unfiled>()
+            val firstUnfiled = unfiled.firstOrNull()
+            val unfiledCount = unfiled.size
+
             grouped.forEach { entry ->
                 when (entry) {
                     is ConfigEntry.Folder -> item(key = "folder:${entry.key}") {
@@ -584,7 +572,7 @@ private fun ListPane(
                                 .testTag("$FOLDER_BOX_TAG_PREFIX${entry.key}"),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            FolderRow(
+                            FolderHeader(
                                 name = entry.displayName,
                                 count = entry.items.size,
                                 expanded = expanded,
@@ -600,8 +588,23 @@ private fun ListPane(
                     }
 
                     is ConfigEntry.Unfiled -> item(key = entry.item.id) {
-                        byId[entry.item.id]?.let {
-                            ConfigRow(it, wide, selectionMode, selectedConfigs, selectedId, action)
+                        if (hasFolders && entry === firstUnfiled) {
+                            Column(modifier = Modifier.testTag(UNFILED_HEADER_TAG)) {
+                                FolderHeader(
+                                    name = stringResource(R.string.battle_config_folder_unfiled),
+                                    count = unfiledCount,
+                                    expanded = null,
+                                    selectedCount = 0,
+                                    onClick = null,
+                                )
+                                byId[entry.item.id]?.let {
+                                    ConfigRow(it, wide, selectionMode, selectedConfigs, selectedId, action)
+                                }
+                            }
+                        } else {
+                            byId[entry.item.id]?.let {
+                                ConfigRow(it, wide, selectionMode, selectedConfigs, selectedId, action)
+                            }
                         }
                     }
                 }
@@ -657,11 +660,11 @@ private fun ConfigRow(
             .fillMaxWidth()
             .testTag("$CONFIG_ROW_TAG_PREFIX${core.id}")
             .clip(RowShape)
-            .background(
+            .then(
                 if (highlighted) {
-                    MaterialTheme.colorScheme.secondaryContainer
+                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant
+                    Modifier
                 },
             )
             .combinedClickable(
@@ -690,7 +693,7 @@ private fun ConfigRow(
             color = if (highlighted) {
                 MaterialTheme.colorScheme.onSecondaryContainer
             } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+                MaterialTheme.colorScheme.onSurface
             },
         )
 
@@ -705,11 +708,97 @@ private fun ServerBadge(server: GameServer) {
     Text(
         stringResource(server.simpleStringRes),
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .padding(start = 8.dp)
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+            .padding(horizontal = 6.dp, vertical = 1.dp),
     )
+}
+
+@Composable
+private fun ServerChip(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .height(28.dp)
+            .clip(shape)
+            .then(
+                if (selected) {
+                    Modifier.background(MaterialTheme.colorScheme.primary)
+                } else {
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                },
+            )
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .padding(horizontal = 10.dp)
+            .testTag(tag),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun SortButton(sort: ConfigSort, action: (BattleConfigListAction) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val options = listOf(
+        ConfigSort.Name to R.string.battle_config_list_sort_name,
+        ConfigSort.Recent to R.string.battle_config_list_sort_recent,
+        ConfigSort.Frequent to R.string.battle_config_list_sort_frequent,
+    )
+    val current = options.first { it.first == sort }.second
+
+    Box(modifier = Modifier.padding(start = 12.dp, top = 4.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { expanded = true }
+                .padding(horizontal = 4.dp, vertical = 6.dp)
+                .testTag(SORT_BUTTON_TAG),
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.Sort,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                stringResource(current),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            Icon(
+                Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (option, label) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    trailingIcon = if (option == sort) {
+                        { Icon(Icons.Default.Check, contentDescription = null) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        expanded = false
+                        action(BattleConfigListAction.SetSort(option))
+                    },
+                    modifier = Modifier.testTag("$SORT_TAG_PREFIX${option.key}"),
+                )
+            }
+        }
+    }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
@@ -234,7 +235,7 @@ class BattleConfigListScreenTest {
     }
 
     @Test
-    fun `the default sort is by name and the switch changes the order`() {
+    fun `the default sort is by name and the dropdown changes the order`() {
         val configs = listOf(makeConfig("c", "Charlie"), makeConfig("a", "Alpha"), makeConfig("b", "Bravo"))
         val usage = configUsage(
             listOf(
@@ -244,16 +245,53 @@ class BattleConfigListScreenTest {
         )
         val harness = render(configs, usage = usage)
 
-        composeRule.onNodeWithTag("$SORT_TAG_PREFIX${ConfigSort.Name.key}").assertIsSelected()
+        composeRule.onNodeWithTag(SORT_BUTTON_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.battle_config_list_sort_name)).assertIsDisplayed()
         assertThat(rowTop("a")).isLessThan(rowTop("b"))
         assertThat(rowTop("b")).isLessThan(rowTop("c"))
 
+        composeRule.onNodeWithTag(SORT_BUTTON_TAG).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("$SORT_TAG_PREFIX${ConfigSort.Frequent.key}").assertIsDisplayed()
         composeRule.onNodeWithTag("$SORT_TAG_PREFIX${ConfigSort.Recent.key}").performClick()
         composeRule.waitForIdle()
 
         assertThat(harness.sort).isEqualTo(ConfigSort.Recent)
         assertThat(rowTop("c")).isLessThan(rowTop("a"))
         assertThat(rowTop("a")).isLessThan(rowTop("b"))
+        composeRule.onNodeWithText(context.getString(R.string.battle_config_list_sort_recent)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the selected chip is marked selected and the others are not`() {
+        render(
+            listOf(makeConfig("k1", "KrOne", server = GameServer.Kr)),
+            Harness().apply {
+                chip =
+                    GameServer.Kr.serialize()
+            },
+        )
+
+        composeRule.onNodeWithTag("$CHIP_TAG_PREFIX${GameServer.Kr.serialize()}").assertIsSelected()
+        composeRule.onNodeWithTag("$CHIP_TAG_PREFIX$CHIP_ALL_KEY").assertIsNotSelected()
+    }
+
+    @Test
+    fun `a folder header reads name and count and the unfiled header appears only with folders`() {
+        render(listOf(makeConfig("f1", "InFolder", folder = "Farm"), makeConfig("u1", "Loose")))
+
+        composeRule.onNodeWithText("Farm · 1").assertIsDisplayed()
+        composeRule.onNodeWithTag(UNFILED_HEADER_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.getString(R.string.battle_config_folder_unfiled) + " · 1",
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `no unfiled header without folders`() {
+        render(listOf(makeConfig("u1", "Loose"), makeConfig("u2", "Other")))
+
+        composeRule.onAllNodesWithTag(UNFILED_HEADER_TAG).assertCountEquals(0)
     }
 
     @Test
@@ -263,11 +301,11 @@ class BattleConfigListScreenTest {
         composeRule.onNodeWithText("FolderConfig").assertDoesNotExist()
         composeRule.onNodeWithTag("${FOLDER_BOX_TAG_PREFIX}farm").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Farm").performClick()
+        composeRule.onNodeWithText("Farm", substring = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("FolderConfig").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Farm").performClick()
+        composeRule.onNodeWithText("Farm", substring = true).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("FolderConfig").assertDoesNotExist()
     }

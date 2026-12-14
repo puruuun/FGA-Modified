@@ -3,12 +3,15 @@ package io.github.fate_grand_automata.ui.battle_config_list
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,37 +31,47 @@ import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 
 @Composable
-internal fun FolderRow(name: String, count: Int, expanded: Boolean, selectedCount: Int, onClick: () -> Unit) {
+internal fun FolderHeader(name: String, count: Int, expanded: Boolean?, selectedCount: Int, onClick: (() -> Unit)?) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 4.dp, vertical = 8.dp),
     ) {
         Icon(
-            if (expanded) Icons.Default.FolderOpen else Icons.Default.Folder,
+            if (expanded == true) Icons.Default.FolderOpen else Icons.Default.Folder,
             contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
-                .padding(end = 8.dp)
-                .size(24.dp),
+                .padding(end = 6.dp)
+                .size(16.dp),
         )
         Text(
-            name,
-            style = MaterialTheme.typography.titleMedium,
+            "$name · $count",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = false),
         )
         if (selectedCount > 0) {
             Text(
                 stringResource(R.string.battle_config_folder_selected_count, selectedCount),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.padding(end = 12.dp),
+                modifier = Modifier.padding(start = 8.dp),
             )
         }
-        Text(count.toString(), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.weight(1f))
+        if (expanded != null) {
+            Icon(
+                if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }
 

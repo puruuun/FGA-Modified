@@ -1056,6 +1056,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="battle_config_folder_selected_count">"%d개 선택"</string>
     <string name="battle_config_folder_error_blank">"폴더 이름을 입력하세요"</string>
     <string name="battle_config_folder_error_too_long">"30자까지 입력할 수 있습니다"</string>
+    <string name="battle_config_folder_unfiled">"폴더 없음"</string>
     <string name="battle_config_list_chip_all">"전체 %d"</string>
     <string name="battle_config_list_sort_name">"이름순"</string>
     <string name="battle_config_list_sort_recent">"최근 사용순"</string>
