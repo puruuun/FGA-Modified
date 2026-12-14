@@ -89,10 +89,6 @@ fun FgaApp(vm: MainScreenViewModel, supportVm: SupportViewModel) {
         }
     }
 
-    /*
-     * Screens opened from a tab can be popped, so their Heading gets a back arrow; the tabs and
-     * Onboarding get none.
-     */
     val navigateBack: (() -> Unit)? =
         if (backStack.size > 1 && currentTab == null) {
             { backStack.removeLastOrNull() }
@@ -220,7 +216,6 @@ private fun FgaNavDisplay(
                 OnboardingScreen(
                     vm = hiltViewModel(),
                     navigateToHome = {
-                        // disables going back to onboarding from home screen
                         backStack.clear()
                         backStack.add(Route.Home)
                     },
@@ -321,8 +316,6 @@ private fun FgaNavDisplay(
                                 backStack.add(Route.CardPriority(id, it.profileIndex))
 
                             is BattleConfigDestination.Other -> {
-                                // replaces the current battle config screen with another one,
-                                // discarding any of its child screens (Card Priority, etc.)
                                 val listIndex =
                                     backStack.indexOfLast { it is Route.BattleConfigList }
                                 check(listIndex >= 0) {
@@ -402,7 +395,6 @@ internal fun WidgetNavigationEffects(
     }
 }
 
-/** Switching tabs fades instead of sliding like opening a screen does. */
 private val tabTransitions =
     NavDisplay.transitionSpec { fadeIn() togetherWith fadeOut() } +
         NavDisplay.popTransitionSpec { fadeIn() togetherWith fadeOut() } +
