@@ -73,7 +73,7 @@ class RecentChangesUiTest {
     fun theBlockIsHiddenWithoutCaptureAccounts() {
         show(emptyList()) { changes(1000) }
         composeRule.onNodeWithTag(CHANGES_BLOCK_TAG).assertDoesNotExist()
-        composeRule.onNodeWithText("Changes in the last 7 days").assertDoesNotExist()
+        composeRule.onNodeWithText("Recent changes").assertDoesNotExist()
     }
 
     @Test
@@ -83,31 +83,24 @@ class RecentChangesUiTest {
     }
 
     @Test
-    fun withoutRowsTheBlockShowsTheTitleAndTheNotice() {
+    fun withoutRowsTheBlockShowsOnlyTheTitle() {
         show(accounts.take(1)) { empty }
-        composeRule.onNodeWithText("Changes in the last 7 days").assertIsDisplayed()
-        composeRule.onNodeWithTag(CHANGES_NOTICE_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText("Recent changes").assertIsDisplayed()
         composeRule.onNodeWithText("Records are building up. Changes will appear from the next game day.")
-            .assertIsDisplayed()
+            .assertDoesNotExist()
     }
 
     @Test
-    fun withRowsThereIsNoNotice() {
+    fun withRowsTheTitleIsRecentChanges() {
         show(accounts.take(1)) { changes(1000) }
-        composeRule.onNodeWithTag(CHANGES_NOTICE_TAG).assertDoesNotExist()
-        composeRule.onNodeWithText("Changes in the last 7 days").assertIsDisplayed()
+        composeRule.onNodeWithText("Recent changes").assertIsDisplayed()
     }
 
     @Test
-    fun theTitleShowsTheRecordedDaysWhenTheOlderRowIsMissing() {
+    fun theTitleCarriesNoDayCount() {
         show(accounts.take(1), period = 30) { changes(1000).copy(days = 9) }
-        composeRule.onNodeWithText("Changes in the last 9 days").assertIsDisplayed()
-    }
-
-    @Test
-    fun aSingleDayTitleIsSingular() {
-        show(accounts.take(1), period = 1) { changes(1000).copy(days = 1) }
-        composeRule.onNodeWithText("Changes in the last 1 day").assertIsDisplayed()
+        composeRule.onNodeWithText("Recent changes").assertIsDisplayed()
+        composeRule.onNodeWithText("Changes in the last 9 days").assertDoesNotExist()
     }
 
     @Test

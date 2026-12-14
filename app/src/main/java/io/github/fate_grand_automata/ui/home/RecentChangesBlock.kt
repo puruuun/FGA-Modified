@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,7 +44,6 @@ import io.github.fate_grand_automata.ui.log.resourceName
 import io.github.fate_grand_automata.util.grouped
 import kotlin.math.abs
 
-internal const val CHANGES_NOTICE_TAG = "home-changes-notice"
 internal const val CHANGES_BLOCK_TAG = "home-recent-changes"
 
 internal fun changesAccountTag(id: String) = "home-changes-account:$id"
@@ -100,7 +98,7 @@ internal fun RecentChangesBlockContent(
     if (accounts.isEmpty() || changes == null) return
     val view = recentChangesView(period, changes)
     HomeSection(
-        pluralStringResource(R.plurals.home_changes_title, view.titleDays, view.titleDays),
+        stringResource(R.string.home_changes_title),
         modifier.testTag(CHANGES_BLOCK_TAG),
     ) {
         if (accounts.size >= 2) {
@@ -114,14 +112,6 @@ internal fun RecentChangesBlockContent(
                     )
                 }
             }
-        }
-        if (view.collecting) {
-            Text(
-                stringResource(R.string.home_changes_collecting),
-                Modifier.testTag(CHANGES_NOTICE_TAG),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         if (view.hasValues()) {
             ChangesBody(view.changes, names)
