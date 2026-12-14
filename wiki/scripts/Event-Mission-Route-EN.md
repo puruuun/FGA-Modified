@@ -26,6 +26,7 @@ A numbered chart from the start of the event to the end. Every account gets the 
 - After the story: quests and counts that finish all remaining missions, then an EX step with the quest to farm and the high difficulty quest.
 - Notes: party needed, training missions open, check yourself, and **Check the unlock condition** for quests whose release condition the app cannot judge.
 - The EX step also names the missions that open the high difficulty quest ("Mission N" when a name is missing).
+- Raid quests (quests with the raid flag) are neither free quests nor high difficulty quests, so they are left out of the calculation; the EX step only says how many were left out. A single bonus scenario that opens after the final epilogue is shown as an extra quest after the story, not as the last chapter. Without account data, a "not cleared" condition on a quest outside the event counts as open and gets no mark.
 - If the calculation cannot continue, the step says where it stopped, for example "Calculation stopped here: before the quest, missions left: ...", and the chart stops. With too many quests a notice replaces the full chart.
 
 ### Current step (KR and JP)
@@ -35,7 +36,7 @@ Starts from the account progress and the current time and shows only up to the n
 - **Next story**: the story to clear now, the quests and counts for the missions that gate the next story, or the opening time if only a date blocks it.
 - **Remaining missions**: the quests and counts for the remaining open missions afterwards (higher efficiency on top, 90++ first).
 - When the story is finished it shows the **After the story** result and EX.
-- A free quest whose release condition the app cannot judge, used while the account has not cleared it, is marked **Check the unlock condition**. Check in the game that the quest is open.
+- A free quest whose release condition the app cannot judge, used while the account has not cleared it, is marked **Check the unlock condition**. Check in the game that the quest is open. When the event's shared release-condition files are downloaded, the app judges them itself, so free quests that open and close with story sections and the encore (as in the Lilim Harlot rerun) get no mark. If a file could not be downloaded, or the condition is one the app does not know, the mark stays.
 
 ### Missions column
 

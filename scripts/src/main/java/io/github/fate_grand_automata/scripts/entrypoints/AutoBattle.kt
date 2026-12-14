@@ -24,6 +24,7 @@ import io.github.fate_grand_automata.scripts.modules.MissionPopupClear
 import io.github.fate_grand_automata.scripts.modules.QuestLaunch
 import io.github.fate_grand_automata.scripts.modules.Refill
 import io.github.fate_grand_automata.scripts.modules.ScreenshotDrops
+import io.github.fate_grand_automata.scripts.modules.ServantTracker
 import io.github.fate_grand_automata.scripts.modules.Support
 import io.github.fate_grand_automata.scripts.modules.TurnLimitRetreat
 import io.github.fate_grand_automata.scripts.modules.Withdraw
@@ -69,6 +70,7 @@ class AutoBattle @Inject constructor(
     private val ceDropsTracker: CEDropsTracker,
     private val bonds: BondTracker,
     private val turnLimitRetreat: TurnLimitRetreat,
+    private val servantTracker: ServantTracker,
     private val capture: CaptureBattleTracker? = null,
     private val missionPopupClear: MissionPopupClear = MissionPopupClear(api),
     private val commandCodeReward: CommandCodeReward = CommandCodeReward(api),
@@ -203,6 +205,9 @@ class AutoBattle @Inject constructor(
                 perServerConfigPref.shouldLimitRuns = false
             }
         }
+
+        servantTracker.close()
+        state.close()
     }
 
     override fun pausedStatus() = ExitException(ExitReason.Paused, makeExitState())

@@ -8,6 +8,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.accessibility.AccessibilityGestures
+import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.FgoAutomataApi
 import io.github.fate_grand_automata.scripts.FgoGameAreaManager
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
@@ -33,6 +34,7 @@ import io.github.fate_grand_automata.sensing.skillLevelEngineFor
 import io.github.fate_grand_automata.sensing.supportNpLevelEngineFor
 import io.github.fate_grand_automata.sensing.supportScoreEngine
 import io.github.fate_grand_automata.sensing.weeklyEngineFor
+import io.github.fate_grand_automata.shizuku.ShizukuGestures
 import io.github.fate_grand_automata.util.StorageReaderDiagnostics
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.GameAreaManager
@@ -40,6 +42,7 @@ import io.github.lib_automata.GestureService
 import io.github.lib_automata.PlatformImpl
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Named
+import javax.inject.Provider
 
 @Module
 @InstallIn(ScriptComponent::class)
@@ -57,16 +60,14 @@ abstract class ScriptsModule {
             offset = { platformImpl.windowRegion.location },
         )
 
-        /** Whether this build packages the Rust engine; a parameter of the engine provider so a test can pass either value (#774). */
+        // #774
         const val NATIVE_READER = "nativeReader"
 
         @Provides
         @Named(NATIVE_READER)
         fun provideNativeReader(): Boolean = BuildConfig.NATIVE_READER
 
-        // Issue #568: one engine per run, unloaded by ScriptManager when the run's component ends.
-        // exitManager is this component's scoped instance, the one the run's EntryPoint.stop() exits;
-        // isExitRequested, unlike checkExitRequested, does not wait while the run is paused.
+        // #568
         @ScriptScope
         @Provides
         fun provideSupportScoreEngine(
@@ -75,48 +76,46 @@ abstract class ScriptsModule {
             @Named(NATIVE_READER) nativeReader: Boolean,
         ): SupportScoreEngine = supportScoreEngine(context, nativeReader) { exitManager.isExitRequested }
 
-        // The NP level read shares the score engine's model and lifecycle: the same object when the
-        // engine can read it, so RunEngines' close of the score engine closes both.
         @ScriptScope
         @Provides
         fun provideSupportNpLevelEngine(scoreEngine: SupportScoreEngine): SupportNpLevelEngine =
             supportNpLevelEngineFor(scoreEngine)
 
-        // The skill level reads share the same model and lifecycle the same way.
         @ScriptScope
         @Provides
         fun provideSkillLevelEngine(scoreEngine: SupportScoreEngine): SkillLevelEngine =
             skillLevelEngineFor(scoreEngine)
 
-        // So does the NP type change banner's turns read.
         @ScriptScope
         @Provides
         fun provideNpTurnsEngine(scoreEngine: SupportScoreEngine): NpTurnsEngine = npTurnsEngineFor(scoreEngine)
 
-        // So do the bond reads.
         @ScriptScope
         @Provides
         fun provideBondEngine(scoreEngine: SupportScoreEngine): BondEngine = bondEngineFor(scoreEngine)
 
-        // So do the weekly route reads. The route spends AP, so a lost engine ends its run (issue #811).
+        // #811
         @ScriptScope
         @Provides
         fun provideWeeklyEngine(scoreEngine: SupportScoreEngine): WeeklyEngine =
             RunEndingWeeklyEngine(weeklyEngineFor(scoreEngine))
 
-        // So do the gift box count reads.
         @ScriptScope
         @Provides
         fun provideGiftCountEngine(scoreEngine: SupportScoreEngine): GiftCountEngine = giftCountEngineFor(scoreEngine)
+
+        @ScriptScope
+        @Provides
+        fun provideGestures(
+            prefsCore: PrefsCore,
+            accessibilityGestures: Provider<AccessibilityGestures>,
+            shizukuGestures: Provider<ShizukuGestures>,
+        ): GestureService = if (prefsCore.useShizuku.get()) shizukuGestures.get() else accessibilityGestures.get()
     }
 
     @ScriptScope
     @Binds
     abstract fun api(api: FgoAutomataApi): IFgoAutomataApi
-
-    @ScriptScope
-    @Binds
-    abstract fun gestures(gestures: AccessibilityGestures): GestureService
 
     @ScriptScope
     @Binds
@@ -142,7 +141,7 @@ abstract class ScriptsModule {
     @Binds
     abstract fun bindReaderDiagnostics(diagnostics: StorageReaderDiagnostics): IReaderDiagnostics
 
-    // Issue #811 step 3a: the selection reads scores with the engine alone.
+    // #811
     @ScriptScope
     @Binds
     abstract fun bindSupportScoreReader(reader: EngineSupportScoreReader): ISupportScoreReader

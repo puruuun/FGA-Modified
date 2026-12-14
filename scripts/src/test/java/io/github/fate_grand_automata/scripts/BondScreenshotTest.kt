@@ -65,7 +65,7 @@ class BondScreenshotTest {
                 mockk(relaxed = true), api, state, mockk(relaxed = true), mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), drops, mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), tracker,
-                mockk(relaxed = true),
+                mockk(relaxed = true), mockk(relaxed = true),
             )
         }
 

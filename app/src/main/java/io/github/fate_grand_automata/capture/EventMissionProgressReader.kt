@@ -15,7 +15,7 @@ internal data class UserEventMissionDetailRow(
 )
 
 @Serializable
-internal data class UserQuestClearRow(val questId: Long = 0, val clearNum: Long = 0)
+internal data class UserQuestClearRow(val questId: Long = 0, val clearNum: Long = 0, val questPhase: Long = 0)
 
 internal class EventMissionRawTables(
     val missions: String,
@@ -54,11 +54,13 @@ internal fun eventMissionAccount(raw: EventMissionRawTables?, wantedQuestIds: Se
         }
     }
     val clears = HashMap<Int, Int>()
+    val phases = HashMap<Int, Int>()
     raw.quests?.byteInputStream()?.use { s ->
         readTable(s, UserQuestClearRow.serializer()) { it.questId.toInt() in wantedQuestIds }.rows.forEach {
             val id = it.questId.toInt()
             clears[id] = maxOf(clears[id] ?: 0, it.clearNum.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
+            phases[id] = maxOf(phases[id] ?: 0, it.questPhase.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
         }
     }
-    return EventMissionAccount(EventMissionProgress(states, details, clears), raw.snapshotTime)
+    return EventMissionAccount(EventMissionProgress(states, details, clears, phases), raw.snapshotTime)
 }

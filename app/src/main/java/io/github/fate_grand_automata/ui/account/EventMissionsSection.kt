@@ -836,6 +836,14 @@ private fun StepBody(key: String, step: WalkthroughStep, unverified: Set<Int>, n
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
+            if (step.raidCount > 0) {
+                Text(
+                    stringResource(R.string.walkthrough_ex_raids, step.raidCount),
+                    Modifier.testTag("walkthrough-ex-raids:$key"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         is WalkthroughStep.Stopped -> {
