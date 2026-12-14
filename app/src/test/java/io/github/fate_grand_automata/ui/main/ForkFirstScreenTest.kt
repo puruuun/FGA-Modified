@@ -24,9 +24,16 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.battlelog.battleLogFixture
 import io.github.fate_grand_automata.capture.CaptureMainState
 import io.github.fate_grand_automata.capture.mainProfiles
+import io.github.fate_grand_automata.scripts.event.BasicEvent
 import io.github.fate_grand_automata.ui.FGATheme
+import io.github.fate_grand_automata.ui.home.EventColumn
+import io.github.fate_grand_automata.ui.home.HomeEventsState
+import io.github.fate_grand_automata.ui.home.RecentRunsBlockContent
+import io.github.fate_grand_automata.ui.home.RunningEventsBlockContent
+import io.github.fate_grand_automata.ui.home.recentRunsState
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -235,5 +242,25 @@ class ForkFirstScreenTest {
         assertTrue(order, account.bottom <= bounds("events").top)
         assertTrue(order, bounds("events").bottom <= bounds("recent-runs").top)
         assertTrue(order, bounds("recent-runs").bottom <= bounds("recent-changes").top)
+    }
+
+    @Test fun theRealEventsBlockComesBeforeTheRecentRunsBlock() {
+        val event = BasicEvent(1, "Event", "eventQuest", 0, 200_000, listOf(1))
+        home(
+            CaptureMainState(profiles = mainProfiles(1)),
+            events = {
+                RunningEventsBlockContent(HomeEventsState(listOf(EventColumn("KR", listOf(event), null)), 100_000), {
+                        _,
+                        _,
+                    ->
+                })
+            },
+            recentRuns = { RecentRunsBlockContent(recentRunsState(listOf(battleLogFixture("a")))) },
+        )
+        val account = compose.onNodeWithText("마스터 1").fetchSemanticsNode().boundsInRoot
+        val events = bounds("home-events-column:KR")
+        val runs = bounds("home-recent-runs")
+        assertTrue(account.bottom <= events.top)
+        assertTrue(events.bottom <= runs.top)
     }
 }

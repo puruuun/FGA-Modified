@@ -43,6 +43,9 @@ import io.github.fate_grand_automata.ui.card_priority.CardPriorityScreen
 import io.github.fate_grand_automata.ui.card_priority.CardPriorityViewModel
 import io.github.fate_grand_automata.ui.fine_tune.AddedFeatureTuningScreen
 import io.github.fate_grand_automata.ui.fine_tune.FineTuneScreen
+import io.github.fate_grand_automata.ui.home.HomeBlocksViewModel
+import io.github.fate_grand_automata.ui.home.HomeRecentRunsBlock
+import io.github.fate_grand_automata.ui.home.HomeRunningEventsBlock
 import io.github.fate_grand_automata.ui.log.LogScreen
 import io.github.fate_grand_automata.ui.more.LicenseScreen
 import io.github.fate_grand_automata.ui.more.MoreOptionsScreen
@@ -179,8 +182,11 @@ private fun FgaNavDisplay(
         predictivePopTransitionSpec = { sharedAxisX(-motionDistance) },
         entryProvider = entryProvider {
             entry<Route.Home> {
+                val homeBlocks: HomeBlocksViewModel = hiltViewModel()
                 MainScreen(
                     vm = vm,
+                    events = { HomeRunningEventsBlock(vm = homeBlocks) },
+                    recentRuns = { HomeRecentRunsBlock(vm = homeBlocks) },
                     navigate = {
                         when (it) {
                             MainScreenDestinations.AccessibilitySettings -> {
