@@ -53,34 +53,41 @@ class AutoSkillScreenshotTest {
         )
     }
 
-    private fun shot(widthDp: Int, heightDp: Int) = composeRule.shoot("auto_skill_screen", "tab", widthDp, heightDp) {
-        BattleConfigListContent(
-            configs = configs,
-            selectionMode = false,
-            selectedConfigs = emptySet(),
-            expandedFolders = setOf("events"),
-            folderRevision = 0,
-            usage = usage,
-            selectedId = configs[0].id,
-            action = {},
-            editor = { id, _ ->
-                BattleConfigContent(
-                    config = configs.first { it.id == id },
-                    maxSkillText = "",
-                    onExport = {},
-                    onCopy = {},
-                    onDelete = {},
-                    navigate = {},
-                    paneMode = true,
-                    paneSubtitle = "Last run 12/14/26, 9:00 AM · 8 runs completed · 2 of the last 100",
-                )
-            },
-        )
-    }
+    private fun shot(widthDp: Int, heightDp: Int, dark: Boolean = false) =
+        composeRule.shoot("auto_skill_screen", "tab", widthDp, heightDp, dark = dark) {
+            BattleConfigListContent(
+                configs = configs,
+                selectionMode = false,
+                selectedConfigs = emptySet(),
+                expandedFolders = setOf("events"),
+                folderRevision = 0,
+                usage = usage,
+                selectedId = configs[0].id,
+                action = {},
+                editor = { id, _ ->
+                    BattleConfigContent(
+                        config = configs.first { it.id == id },
+                        maxSkillText = "",
+                        onExport = {},
+                        onCopy = {},
+                        onDelete = {},
+                        navigate = {},
+                        paneMode = true,
+                        paneSubtitle = "Last run 12/14/26, 9:00 AM · 8 runs completed · 2 of the last 100",
+                    )
+                },
+            )
+        }
 
     @Test
     fun phone() = shot(360, 800)
 
     @Test
     fun tablet1020() = shot(1020, 700)
+
+    @Test
+    fun phoneDark() = shot(360, 800, dark = true)
+
+    @Test
+    fun tablet1020Dark() = shot(1020, 700, dark = true)
 }

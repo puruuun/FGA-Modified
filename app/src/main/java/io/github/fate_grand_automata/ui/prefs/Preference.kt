@@ -11,10 +11,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
@@ -108,7 +110,9 @@ fun Preference(
     StatusWrapper(enabled) {
         ListItem(
             supportingContent = summary,
-            colors = FGAListItemColors(),
+            colors = LocalPreferenceContainerColor.current.let {
+                if (it == Color.Unspecified) FGAListItemColors() else FGAListItemColors(it)
+            },
             leadingContent = icon?.let {
                 {
                     DimmedIcon(
@@ -144,3 +148,5 @@ fun StatusWrapper(enabled: Boolean, content: @Composable () -> Unit) {
         content()
     }
 }
+
+val LocalPreferenceContainerColor = compositionLocalOf { Color.Unspecified }

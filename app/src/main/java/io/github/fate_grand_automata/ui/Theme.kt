@@ -188,8 +188,8 @@ internal val DarkColors = darkColorScheme(
 )
 
 @Composable
-fun FGAListItemColors() = ListItemDefaults.colors(
-    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+fun FGAListItemColors(containerColor: Color = MaterialTheme.colorScheme.surfaceVariant) = ListItemDefaults.colors(
+    containerColor = containerColor,
 )
 
 /**
