@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -49,7 +50,7 @@ class PastEventsUiTest {
         show(PastEventsFixture.sourceOf(PastEventsFixture.loader(tmp.newFolder(), fake)))
         waitFor(pastEventTag(5))
         compose.onNodeWithTag(pastEventTag(5)).assertIsDisplayed()
-        assertEquals(listOf(PastEventsFixture.LIST_PATH), fake.requests.toList())
+        assertEquals(PastEventsFixture.LIST_PATHS, fake.requests.toList())
     }
 
     private fun showRow(joinedAt: Long) {
@@ -78,7 +79,7 @@ class PastEventsUiTest {
         waitFor(pastEventTag(5))
         compose.onNodeWithTag(pastEventTag(5)).performClick()
         waitFor("past-missions-count")
-        assertEquals(listOf(PastEventsFixture.LIST_PATH) + PastEventsFixture.DETAIL_PATHS, fake.requests.toList())
+        assertEquals(PastEventsFixture.LIST_PATHS + PastEventsFixture.DETAIL_PATHS, fake.requests.toList())
     }
 
     @Test
@@ -95,7 +96,7 @@ class PastEventsUiTest {
         }
         compose.onNodeWithTag(PAST_EVENTS_RETRY_TAG).performClick()
         waitFor(pastEventTag(5))
-        assertEquals(listOf(PastEventsFixture.LIST_PATH), fake.requests.toList())
+        assertEquals(PastEventsFixture.LIST_PATHS, fake.requests.toList())
     }
 
     @Test
@@ -190,5 +191,38 @@ class PastEventsUiTest {
         show(source)
         waitFor(PAST_EVENTS_RUNNING_TAG)
         assertTrue(compose.onAllNodesWithTag(pastEventTag(5)).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun aRowWithoutARecordTimeInsideThePeriodShowsNoDate() {
+        show(PastEventsFixture.sourceOf(PastEventsFixture.loader(tmp.newFolder(), PastEventsFixture.source())))
+        waitFor(pastEventTag(5))
+        compose.onNodeWithTag(pastEventTag(5)).assertIsDisplayed()
+        compose.onNodeWithTag(pastEventRecordedTag(5), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aRowWithAPointTimeInsideThePeriodShowsTheRecordedDate() {
+        val raw = PastEventsFixture.raw()
+        val dated = EventInfoRawTables(
+            raw.events,
+            """[{"eventId":5,"groupId":0,"value":150,"createdAt":1500,"updatedAt":1900}]""",
+            null,
+            raw.missions,
+            raw.quests,
+            null,
+            1,
+        )
+        val source = pastEventsSource(
+            PastEventsFixture.loader(tmp.newFolder(), PastEventsFixture.source()),
+            flowOf(RecordsKey(1, "JP")),
+            { dated },
+            { 3000 },
+        )
+        show(source)
+        waitFor(pastEventTag(5))
+        compose.onNodeWithTag(pastEventRecordedTag(5), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(pastEventRecordedTag(5), useUnmergedTree = true)
+            .assertTextContains("기록", substring = true)
     }
 }

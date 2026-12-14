@@ -6,31 +6,61 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PastEventsTest {
+    private fun event(id: Int, start: Long, end: Long, wars: List<Int>, type: String = "eventQuest") =
+        BasicEvent(id, "event $id", type, start, end, wars)
+
+    private val original = event(100, 1000, 2000, listOf(10))
+    private val second = event(200, 3000, 4000, listOf(20))
+    private val revival = event(300, 5000, 6000, listOf(10))
+    private val campaign = event(400, 1000, 2000, listOf(40), type = "questCampaign")
+    private val noWars = event(500, 1000, 2000, emptyList())
+    private val running = event(600, 7000, 9000, listOf(60))
+    private val events = listOf(original, second, revival, campaign, noWars, running)
+    private val now = 8000L
+
+    private val index = WarQuestIndex(
+        mapOf(
+            10 to listOf(1001),
+            20 to listOf(2001),
+            40 to listOf(4001),
+            60 to listOf(6001),
+        ),
+    )
+
+    private fun list(records: PastEventRecords, index: WarQuestIndex? = this.index) =
+        PastEvents.list(events, records, index, now) { null }
+
+    @Test
+    fun aPointRecordAloneAddsItsEvent() {
+        val rows = list(PastEventRecords(points = listOf(PointRecord(200, 3500, 3600))))
+        assertEquals(listOf(200), rows.map { it.eventId })
+        assertEquals(3500L, rows.single().joinedAt)
+    }
+
+    @Test
+    fun aMissionRecordAloneAddsTheEventOfItsIdDividedByAThousand() {
+        val rows = list(PastEventRecords(missions = listOf(MissionRecord(200_017, 3700, 3800))))
+        assertEquals(listOf(200), rows.map { it.eventId })
+        assertEquals(3700L, rows.single().joinedAt)
+    }
+
+    @Test
+    fun aClearedQuestAloneAddsTheEventThatListsItsWar() {
+        val rows = list(PastEventRecords(quests = listOf(QuestRecord(2001, 3, 3100, 3900))))
+        assertEquals(listOf(200), rows.map { it.eventId })
+        assertEquals(3100L, rows.single().joinedAt)
+    }
+
     private val jp = EventInfoFixtures.list("JP")
-    private val after = 1797184800L
-    private val during80639 = 1795143600L
-
-    private fun joined(vararg ids: Int) = EventAccountData(events = ids.map { UserEventEntry(it, 1000L + it) })
-
-    @Test
-    fun rowsAreNewestEndFirst() {
-        val rows = PastEvents.list(jp, joined(80586, 80608, 80639), after) { null }
-        val expected = listOf(80639, 80586, 80608).sortedByDescending { id -> jp.first { it.id == id }.endedAt }
-        assertEquals(expected, rows.map { it.eventId })
-        assertEquals(rows.map { it.endedAt }.sortedDescending(), rows.map { it.endedAt })
-    }
-
-    @Test
-    fun theRunningEventIsDropped() {
-        val rows = PastEvents.list(jp, joined(80639, 80608), during80639) { null }
-        assertEquals(listOf(80608), rows.map { it.eventId })
-    }
+    private val jpAfter = 1797184800L
 
     @Test
     fun aCampaignWithoutWarIdsIsLeftOut() {
         val campaign = BasicEvent(9001, "campaign", "event", 100L, 200L, emptyList())
         val real = jp.first { it.id == 80608 }
-        val rows = PastEvents.list(listOf(campaign, real), joined(9001, 80608), after) { null }
+        val records =
+            PastEventRecords(events = listOf(UserEventEntry(9001, 150), UserEventEntry(80608, real.startedAt)))
+        val rows = PastEvents.list(listOf(campaign, real), records, null, jpAfter) { null }
         assertEquals(listOf(80608), rows.map { it.eventId })
     }
 
@@ -38,39 +68,156 @@ class PastEventsTest {
     fun anEventWithWarIdsIsKept() {
         val real = jp.first { it.id == 80608 }
         assertTrue(real.warIds.isNotEmpty())
-        val rows = PastEvents.list(listOf(real), joined(80608), after) { null }
+        val records = PastEventRecords(events = listOf(UserEventEntry(80608, real.startedAt)))
+        val rows = PastEvents.list(listOf(real), records, null, jpAfter) { null }
         assertEquals(listOf(80608), rows.map { it.eventId })
     }
 
     @Test
-    fun idsNotInTheListAreDropped() {
-        val rows = PastEvents.list(jp, joined(80608, 1), after) { null }
-        assertEquals(listOf(80608), rows.map { it.eventId })
+    fun aQuestWithoutAClearAddsNothing() {
+        assertTrue(list(PastEventRecords(quests = listOf(QuestRecord(2001, 0, 3100, 3900)))).isEmpty())
     }
 
     @Test
-    fun rowsCarryNamePeriodAndFirstJoinedDate() {
-        val row = PastEvents.list(jp, joined(80608), after) { null }.single()
-        val event = jp.first { it.id == 80608 }
-        assertEquals(event.name, row.name)
-        assertEquals(event.startedAt, row.startedAt)
-        assertEquals(event.endedAt, row.endedAt)
-        assertEquals(1000L + 80608, row.joinedAt)
+    fun aQuestOutsideTheIndexAddsNothing() {
+        assertTrue(list(PastEventRecords(quests = listOf(QuestRecord(9999, 5, 3100, 3900)))).isEmpty())
     }
 
     @Test
-    fun theEarliestCreatedAtWinsForDuplicateRows() {
-        val account = EventAccountData(events = listOf(UserEventEntry(80608, 500), UserEventEntry(80608, 300)))
-        assertEquals(300L, PastEvents.list(jp, account, after) { null }.single().joinedAt)
+    fun negativeIdsCampaignsAndEventsWithoutWarsAddNothingFromUserEvent() {
+        val records = PastEventRecords(
+            events = listOf(UserEventEntry(-100, 1500), UserEventEntry(400, 1500), UserEventEntry(500, 1500)),
+        )
+        assertTrue(list(records).isEmpty())
+    }
+
+    @Test
+    fun campaignAndWarlessEventsAreNotAddedByOtherRecordsEither() {
+        val records = PastEventRecords(
+            points = listOf(PointRecord(400, 1500, 1500), PointRecord(500, 1500, 1500)),
+            quests = listOf(QuestRecord(4001, 1, 1500, 1500)),
+        )
+        assertTrue(list(records).isEmpty())
+    }
+
+    @Test
+    fun aQualifyingUserEventRowStillAddsItsEventWithoutADate() {
+        val rows = list(PastEventRecords(events = listOf(UserEventEntry(200, 3500))))
+        assertEquals(listOf(200), rows.map { it.eventId })
+        assertNull(rows.single().joinedAt)
+    }
+
+    @Test
+    fun aClearInTheOriginalPeriodDoesNotAddTheRevival() {
+        val rows = list(PastEventRecords(quests = listOf(QuestRecord(1001, 2, 1500, 1600))))
+        assertEquals(listOf(100), rows.map { it.eventId })
+    }
+
+    @Test
+    fun aClearOnlyInTheRevivalPeriodAddsOnlyTheRevival() {
+        val rows = list(PastEventRecords(quests = listOf(QuestRecord(1001, 2, 5200, 5300))))
+        assertEquals(listOf(300), rows.map { it.eventId })
+        assertEquals(5200L, rows.single().joinedAt)
+    }
+
+    @Test
+    fun aClearCreatedInTheOriginalAndUpdatedInTheRevivalAddsBoth() {
+        val rows = list(PastEventRecords(quests = listOf(QuestRecord(1001, 9, 1500, 5500))))
+        assertEquals(listOf(300, 100), rows.map { it.eventId })
+        assertEquals(5500L, rows.first { it.eventId == 300 }.joinedAt)
+        assertEquals(1500L, rows.first { it.eventId == 100 }.joinedAt)
+    }
+
+    @Test
+    fun aClearOutsideEveryPeriodAddsNothing() {
+        assertTrue(list(PastEventRecords(quests = listOf(QuestRecord(1001, 2, 2500, 2600)))).isEmpty())
+    }
+
+    @Test
+    fun aClearWithoutTimesIsGivenToEveryEventThatListsTheWar() {
+        val rows = list(PastEventRecords(quests = listOf(QuestRecord(1001, 2, 0, 0))))
+        assertEquals(listOf(300, 100), rows.map { it.eventId })
+        assertTrue(rows.all { it.joinedAt == null })
+    }
+
+    @Test
+    fun withoutTheIndexOnlyPointsMissionsAndUserEventAddEvents() {
+        val records = PastEventRecords(
+            points = listOf(PointRecord(200, 3500, 3600)),
+            missions = listOf(MissionRecord(100_001, 1100, 1200)),
+            quests = listOf(QuestRecord(1001, 2, 5200, 5300)),
+        )
+        assertEquals(listOf(200, 100), list(records, index = null).map { it.eventId })
+        assertEquals(listOf(300, 200, 100), list(records).map { it.eventId })
+    }
+
+    @Test
+    fun rowsAreLatestEndFirst() {
+        val records = PastEventRecords(
+            missions = listOf(MissionRecord(100_001, 1100, 1200)),
+            points = listOf(PointRecord(200, 3100, 3100), PointRecord(300, 5100, 5100)),
+        )
+        assertEquals(listOf(300, 200, 100), list(records).map { it.eventId })
+    }
+
+    @Test
+    fun theRunningEventIsLeftOut() {
+        val records = PastEventRecords(
+            points = listOf(PointRecord(600, 7100, 7100), PointRecord(200, 3100, 3100)),
+            quests = listOf(QuestRecord(6001, 1, 7200, 7200)),
+            events = listOf(UserEventEntry(600, 7000)),
+        )
+        assertEquals(listOf(200), list(records).map { it.eventId })
+    }
+
+    @Test
+    fun idsNotInTheListAreLeftOut() {
+        val records =
+            PastEventRecords(points = listOf(PointRecord(777, 3100, 3100)), events = listOf(UserEventEntry(1, 1)))
+        assertTrue(list(records).isEmpty())
+    }
+
+    @Test
+    fun rowsCarryNameAndPeriodOfTheListing() {
+        val row = list(PastEventRecords(points = listOf(PointRecord(200, 3500, 3500)))).single()
+        assertEquals(second.name, row.name)
+        assertEquals(second.startedAt, row.startedAt)
+        assertEquals(second.endedAt, row.endedAt)
+    }
+
+    @Test
+    fun theDateIsTheEarliestPointOrMissionTimeInsideThePeriod() {
+        val records = PastEventRecords(
+            points = listOf(PointRecord(200, 2900, 3600)),
+            missions = listOf(MissionRecord(200_001, 3400, 4500)),
+            quests = listOf(QuestRecord(2001, 1, 3050, 3050)),
+        )
+        assertEquals(3400L, list(records).single().joinedAt)
+    }
+
+    @Test
+    fun theQuestTimeIsUsedOnlyWhenNoPointOrMissionTimeFallsInThePeriod() {
+        val records = PastEventRecords(
+            points = listOf(PointRecord(200, 2900, 4100)),
+            quests = listOf(QuestRecord(2001, 1, 2950, 3300)),
+        )
+        assertEquals(3300L, list(records).single().joinedAt)
+    }
+
+    @Test
+    fun thereIsNoDateWhenNoRecordTimeFallsInThePeriod() {
+        val records = PastEventRecords(points = listOf(PointRecord(200, 2900, 4100)))
+        assertNull(list(records).single().joinedAt)
     }
 
     @Test
     fun kindsComeOnlyFromTheCachedDetail() {
-        val rows = PastEvents.list(jp, joined(80608, 80586), after) { id ->
-            if (id == 80608) listOf(EventKind.Mission) else null
+        val records = PastEventRecords(points = listOf(PointRecord(200, 3100, 3100), PointRecord(100, 1100, 1100)))
+        val rows = PastEvents.list(events, records, index, now) { id ->
+            if (id == 200) listOf(EventKind.Mission) else null
         }
-        assertEquals(listOf(EventKind.Mission), rows.first { it.eventId == 80608 }.kinds)
-        assertNull(rows.first { it.eventId == 80586 }.kinds)
+        assertEquals(listOf(EventKind.Mission), rows.first { it.eventId == 200 }.kinds)
+        assertNull(rows.first { it.eventId == 100 }.kinds)
     }
 
     private val mission = EventInfoFixtures.detail(80608)
