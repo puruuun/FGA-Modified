@@ -10,7 +10,6 @@ interface ISupportPreferences {
     val mlb: Boolean
     val preferredCEs: List<String>
 
-    /** Noble Phantasm name images (0006). Empty means no NP condition. */
     val preferredNoblePhantasms: List<String>
     val friendsOnly: Boolean
     val autoFriendRequest: Boolean
@@ -34,4 +33,5 @@ interface ISupportPreferences {
     val grandServant: Boolean
     val bondCEEffect: BondCEEffectEnum
     val requireBothNormalAndRewardMatch: Boolean
+    val requiredCE: String
 }

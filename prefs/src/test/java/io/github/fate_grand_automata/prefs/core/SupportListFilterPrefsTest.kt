@@ -38,6 +38,7 @@ class SupportListFilterPrefsTest {
         source.bondCEEffect.set(BondCEEffectEnum.NP)
         source.grandScore16Check.set(true)
         source.requireBothNormalAndRewardMatch.set(true)
+        source.requiredCE.set("Black Grail.png")
 
         val (_, target) = core()
         target.copyConditionsFrom(source)
@@ -59,6 +60,40 @@ class SupportListFilterPrefsTest {
         assertThat(target.bondCEEffect.get()).isEqualTo(BondCEEffectEnum.NP)
         assertThat(target.grandScore16Check.get()).isTrue()
         assertThat(target.requireBothNormalAndRewardMatch.get()).isTrue()
+        assertThat(target.requiredCE.get()).isEqualTo("Black Grail.png")
+    }
+
+    @Test
+    fun `the required CE is empty by default and follows the preferred CE list`() {
+        val (_, support) = core()
+        assertThat(support.requiredCE.get()).isEqualTo("")
+        support.preferredCEs.set(setOf("A", "B", "C"))
+        support.requiredCE.set("B")
+        support.preferredCEs.set(setOf("A", "B"))
+        assertThat(support.requiredCE.get()).isEqualTo("B")
+        support.preferredCEs.set(setOf("A", "C"))
+        assertThat(support.requiredCE.get()).isEqualTo("")
+    }
+
+    @Test
+    fun `clearing the preferred CE list clears the required CE`() {
+        val (_, support) = core()
+        support.preferredCEs.set(setOf("A", "B"))
+        support.requiredCE.set("A")
+        support.preferredCEs.resetToDefault()
+        assertThat(support.requiredCE.get()).isEqualTo("")
+    }
+
+    @Test
+    fun `a required CE survives a profile save and load`() {
+        val (_, config) = core()
+        config.preferredCEs.set(setOf("A", "B"))
+        config.requiredCE.set("B")
+        val profileFile = InMemorySharedPreferences()
+        SupportFilterProfileCore("p", profileFile).support.copyConditionsFrom(config)
+        val (_, active) = core()
+        active.copyConditionsFrom(SupportFilterProfileCore("p", profileFile).support)
+        assertThat(active.requiredCE.get()).isEqualTo("B")
     }
 
     @Test

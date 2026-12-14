@@ -39,6 +39,7 @@ private fun supportPrefs(minimum: Int = 2) = properties<ISupportPreferences> {
         "getAppendSkillsMax" -> listOf(false, true, false, false, false)
         "getPreferredServants" -> listOf("device-test")
         "getBondCEEffect" -> BondCEEffectEnum.Ignore
+        "getRequiredCE" -> ""
         else -> false
     }
 }
@@ -287,6 +288,7 @@ private fun FixtureApi.verifySupportCe(): JSONObject {
                     "getRequireBothNormalAndRewardMatch" -> case.getBoolean("bothSlots")
                     "getGrandServant" -> true
                     "getBondCEEffect" -> effect
+                    "getRequiredCE" -> ""
                     else -> error("Unexpected CE preference $it")
                 }
             }

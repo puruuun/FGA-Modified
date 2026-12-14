@@ -30,6 +30,7 @@ data class SupportListCriteria(
     val grandScore16: Boolean = false, // #704
     val bondCeEffect: BondCEEffectEnum = BondCEEffectEnum.Ignore,
     val bothCeSlots: Boolean = false,
+    val requiredCeId: Long? = null,
 ) {
     val hasConditions: Boolean
         get() = servantIds.isNotEmpty() || ceIds.isNotEmpty() || maxAscended || displayedAscensions.isNotEmpty() ||
@@ -398,20 +399,25 @@ object SupportListFilter {
         if (criteria.ceIds.isNotEmpty()) {
             if (!grand && (criteria.bothCeSlots || criteria.bondCeEffect != BondCEEffectEnum.Ignore)) return false
             val ceKeys = if (grand) listOf("equipTarget1", "equipTarget3") else listOf("equipTarget1", "equipTarget2")
-            var matchedSlots = 0
-            for (key in ceKeys) {
-                val ce = ceId(row, key)
-                if (ce == UNKNOWN_CE) return null
-                if (ce == null || ce !in criteria.ceIds) continue
-                if (!criteria.ceMlb) {
-                    matchedSlots++
-                    continue
+            val requiredCe = criteria.requiredCeId
+            if (grand && criteria.bothCeSlots && requiredCe != null) {
+                if (!requiredCePair(row, criteria, requiredCe).let { it ?: return null }) return false
+            } else {
+                var matchedSlots = 0
+                for (key in ceKeys) {
+                    val ce = ceId(row, key)
+                    if (ce == UNKNOWN_CE) return null
+                    if (ce == null || ce !in criteria.ceIds) continue
+                    if (!criteria.ceMlb) {
+                        matchedSlots++
+                        continue
+                    }
+                    val limit = (row[key] as JsonObject).long("limitCount") ?: return null
+                    if (limit == 4L) matchedSlots++
                 }
-                val limit = (row[key] as JsonObject).long("limitCount") ?: return null
-                if (limit == 4L) matchedSlots++
+                val required = if (grand && criteria.bothCeSlots) ceKeys.size else 1
+                if (matchedSlots < required) return false
             }
-            val required = if (grand && criteria.bothCeSlots) ceKeys.size else 1
-            if (matchedSlots < required) return false
             if (grand && criteria.bondCeEffect != BondCEEffectEnum.Ignore) {
                 val shown = bondEffect(row) ?: return null
                 if (shown != criteria.bondCeEffect) return false
@@ -468,6 +474,28 @@ object SupportListFilter {
             }
         }
         return true
+    }
+
+    private fun requiredCePair(row: JsonObject, criteria: SupportListCriteria, requiredCe: Long): Boolean? {
+        val first = ceId(row, "equipTarget1")
+        val third = ceId(row, "equipTarget3")
+        if (first == UNKNOWN_CE || third == UNKNOWN_CE) return null
+        fun accepted(key: String, ce: Long?, ids: Set<Long>): Boolean? {
+            if (ce == null || ce !in ids) return false
+            if (!criteria.ceMlb) return true
+            val limit = (row[key] as JsonObject).long("limitCount") ?: return null
+            return limit == 4L
+        }
+        val others = criteria.ceIds - requiredCe
+        val required = setOf(requiredCe)
+        val firstRequired = accepted("equipTarget1", first, required)
+        val thirdRequired = accepted("equipTarget3", third, required)
+        val firstOther = accepted("equipTarget1", first, others)
+        val thirdOther = accepted("equipTarget3", third, others)
+        if (firstRequired == true && thirdOther == true) return true
+        if (thirdRequired == true && firstOther == true) return true
+        if (listOf(firstRequired, thirdRequired, firstOther, thirdOther).any { it == null }) return null
+        return false
     }
 
     private fun bondEffect(row: JsonObject): BondCEEffectEnum? {
