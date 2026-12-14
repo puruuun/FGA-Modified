@@ -29,14 +29,12 @@ data class CaptureAccount(
     val summary: AccountSummary,
     val lastUpdateTime: Long,
     val server: String = "KR",
-    /** Null while the account has no friend roster. The roster itself stays on disk (issue #258). */
+    // #258
     val friendCount: Int? = null,
     val friendUpdatedAt: Long = 0,
-    /** In-memory monotonic change counter so same-second updates are never dropped. */
     val revision: Long = 0,
 )
 
-/** Runs file work. The app version moves it to one low-priority thread; tests run it inline. */
 internal interface DiskRunner {
     fun <T> run(block: () -> T): T
 
@@ -45,26 +43,19 @@ internal interface DiskRunner {
     }
 }
 
-/**
- * App-private account storage. All calls are serialized by CaptureTracker, including disk writes.
- *
- * Issue #258: only the current account's [AccountState] (and each server's current account) stays resident, plus states
- * that still wait to be saved. Every account keeps a small index entry (metadata, [AccountSummary], friend count),
- * which is also persisted as `summary.json` so that starting up and the AP widget never parse an account state. Other
- * states and all friend rosters are read from disk when needed and dropped afterwards. Without a directory (tests)
- * everything stays resident.
- *
- * Note: storage folders are keyed by `userId` only (`accounts/<userId>/`), so if two accounts on different servers ever
- * shared the exact same numeric `userId`, they would share one folder.
- */
+internal fun interface DailySummaryWriter {
+    fun write(file: File, state: AccountState)
+}
+
+// #258
 internal class CaptureAccounts(
     private val warn: (String) -> Unit = {},
     private val disk: DiskRunner = DiskRunner.Direct,
+    private val daily: DailySummaryWriter? = null,
 ) {
     @Serializable
     private data class Metadata(val customName: String? = null, val server: String = "KR")
 
-    /** The persisted `summary.json`. [summary] was computed when it was written; use [AccountSummary.atTime]. */
     @Serializable
     private data class Stored(
         val userId: String,
@@ -88,13 +79,10 @@ internal class CaptureAccounts(
         private set
     private var directory: File? = null
 
-    /** The current account's state, read from disk the first time it is needed. */
     val state: AccountState? get() = currentId?.let(::stateOf)
 
-    /** The last current account of [server], if it exists and is still labelled with [server]. */
     fun currentId(server: String): String? = currentByServer[server]?.takeIf { index[it]?.metadata?.server == server }
 
-    /** The state of [server]'s current account, read from disk the first time it is needed. */
     fun state(server: String): AccountState? = currentId(server)?.let(::stateOf)
 
     fun serverOf(id: String): String? = index[id]?.metadata?.server
@@ -108,10 +96,6 @@ internal class CaptureAccounts(
 
     data class Response(val id: String, val previous: AccountState?, val next: AccountState?)
 
-    /**
-     * Reads the account index. With [migrateLegacy] false (widget refresh) nothing but small files is read, and
-     * accounts that have no `summary.json` yet are skipped until the app starts normally.
-     */
     fun load(captureDirectory: File, migrateLegacy: Boolean = true) {
         val first = directory == null
         directory = File(captureDirectory, "accounts")
@@ -145,7 +129,6 @@ internal class CaptureAccounts(
         }
     }
 
-    /** One-time upgrade of a folder written before summary.json existed. */
     private fun migrateFolder(folder: File, metadata: Metadata) {
         val (saved, hadOthers) = readStateChecked(File(folder, STATE_FILE)) ?: error("unreadable")
         check(snapshotId(saved) == folder.name)
@@ -154,7 +137,6 @@ internal class CaptureAccounts(
         }.getOrNull()
         index[folder.name] = Entry(metadata, storedFor(folder.name, saved, 0, roster))
         sideDirty += folder.name
-        // A state saved before other players' tables were dropped is rewritten without them.
         if (hadOthers) {
             resident[folder.name] = saved
             dirty += folder.name
@@ -172,7 +154,6 @@ internal class CaptureAccounts(
         )
     }
 
-    /** The saved state of [id], without keeping it. */
     fun readState(id: String): AccountState? =
         directory?.let { readStateChecked(File(File(it, id), STATE_FILE))?.first }
 
@@ -180,7 +161,6 @@ internal class CaptureAccounts(
         disk.run { file.inputStream().buffered().use(AccountState::fromStreamChecked) }
     }.onFailure { warn("saved account state is unreadable") }.getOrNull()
 
-    /** Resident state, or a transient copy from disk (kept only for current accounts). */
     fun stateOf(id: String): AccountState? {
         resident[id]?.let { return it }
         if (id !in index) return null
@@ -191,7 +171,6 @@ internal class CaptureAccounts(
 
     fun residentState(id: String): AccountState? = resident[id]
 
-    /** Rosters of a store without a directory (unit tests); a real store keeps none in memory. */
     private val memoryRosters = mutableMapOf<String, FriendRoster>()
 
     fun roster(id: String): FriendRoster? {
@@ -205,7 +184,6 @@ internal class CaptureAccounts(
         disk.run { atomicWriteStream(File(File(root, id), ROSTER_FILE)) { roster.writeTo(it) } }
     }
 
-    /** Local schema diagnostics only. Never copies a row value, except numeric Grand flag and bond-effect counts. */
     fun recordFriendFields(target: String, body: JsonObject, now: Long) {
         val root = directory?.parentFile ?: return
         val server = CaptureNames.server(target) ?: return
@@ -239,7 +217,6 @@ internal class CaptureAccounts(
             val grandScript = grandRows.firstOrNull()?.get("script") as? JsonObject
             val bondCounts = grandRows.groupingBy { row ->
                 val script = row["script"] as? JsonObject
-                // Only numeric states are permitted. Unreadable text must never enter the diagnostic.
                 (script?.get("equipTarget2SkillChange") as? JsonPrimitive)?.longOrNull?.toString() ?: "none"
             }.eachCount()
             val counts = linkedMapOf("0" to 0, "1" to 0)
@@ -273,10 +250,7 @@ internal class CaptureAccounts(
         }.onFailure { warn("writing friend field diagnostics failed") }
     }
 
-    /**
-     * Local shape diagnostics of a support list response (issue #669), built from the original response tree. Types,
-     * lengths and small counts only; see [SupportListShape]. Any failure is swallowed so capture never depends on it.
-     */
+    // #669
     fun recordSupportListShape(target: String, body: JsonObject, now: Long) {
         if (CaptureNames.path(target) != SupportListFilter.PATH) return
         val root = directory?.parentFile ?: return
@@ -291,7 +265,6 @@ internal class CaptureAccounts(
         }.onFailure { warn("writing support list shape diagnostics failed") }
     }
 
-    /** Feeds a friend list or support list response for [id]; returns true when the roster changed. */
     fun applyFriends(id: String, target: String, body: JsonObject, now: Long): Boolean {
         val server = CaptureNames.server(target) ?: return false
         val entry = index[id] ?: return false
@@ -324,7 +297,6 @@ internal class CaptureAccounts(
             }
             currentByServer.entries.removeAll { it.key != server && it.value == id }
         }
-        // A support list can only change a roster that exists, and only when it names a friend.
         if (path != "friend/top" &&
             (entry.stored.friendCount == null || !FriendRoster.hasFollowerInfo(body))
         ) {
@@ -333,7 +305,7 @@ internal class CaptureAccounts(
         val previous = if (entry.stored.friendCount == null) null else roster(id)
         val next = FriendRoster.update(previous, path, body, now, allowNew = ownId != null)
         if (next == null || next == previous) return false
-        if (id in dirty) save(id) // the folder must hold its state before it holds a roster
+        if (id in dirty) save(id)
         writeRoster(id, next)
         entry.stored = entry.stored.copy(friendCount = next.friends.size, friendUpdatedAt = next.updatedAt)
         entry.revision = nextRevision()
@@ -341,7 +313,6 @@ internal class CaptureAccounts(
         return true
     }
 
-    /** Roster routing never changes the current account, including a non-current friend/top owner. */
     fun friendTarget(target: String, body: JsonObject): String? {
         val server = CaptureNames.server(target) ?: return null
         return when (CaptureNames.path(target)) {
@@ -357,10 +328,6 @@ internal class CaptureAccounts(
         }
     }
 
-    /**
-     * [reduce] defaults to the normal reducer. A streamed login/top supplies its own and passes
-     * [loadPrevious] false: a login replaces the account, so nothing is read from disk for it.
-     */
     fun apply(
         target: String,
         body: JsonObject,
@@ -368,8 +335,6 @@ internal class CaptureAccounts(
         loadPrevious: Boolean = true,
         reduce: (AccountState?) -> AccountState? = { AccountState.reduce(it, target, body, now) },
     ): Response? {
-        // A friend list can belong to a saved, non-current account. It must not move the marker
-        // or reduce an unverified response into the current account's state.
         if (CaptureNames.path(target) == "friend/top") return null
         val server = CaptureNames.server(target) ?: return null
         val ownId = AccountRouting.bodyUserId(target, body)
@@ -390,7 +355,6 @@ internal class CaptureAccounts(
             dirty += id
             touch(id, next, now, server.takeIf { ownId != null })
         }
-        // Only a response that identifies the account by id may set or correct its server label.
         if (next != null && ownId != null) {
             val entry = index[id]!!
             if (entry.metadata.server != server) {
@@ -411,7 +375,6 @@ internal class CaptureAccounts(
         return Response(id, previous, next)
     }
 
-    /** Refreshes the index entry after the state of [id] changed. */
     private fun touch(id: String, state: AccountState, now: Long, server: String? = null) {
         val old = index[id]
         val keep = old?.stored
@@ -459,12 +422,10 @@ internal class CaptureAccounts(
         sideDirty += id
     }
 
-    /** Recover the resource baseline atomically checkpointed with an open outside period. */
     fun restoreResourceBaseline(id: String, tables: Map<String, String>, time: Long) {
         val entry = index[id] ?: return
         if (entry.stored.summary.lastUpdateTime > time) return
         val state = stateOf(id) ?: return
-        // Old checkpoints contain no card tables. Keep their saved account baseline intact.
         val resources = setOf("userGame", "tblUserGame", "userItem") + (tables.keys intersect outsideResourceTables)
         val next = state.withRawTables(
             state.rawTables.filterKeys {
@@ -480,8 +441,10 @@ internal class CaptureAccounts(
 
     fun delete(id: String) {
         if (id !in index) return
-        // Only ids validated on routing/load can enter the index; never resolve an arbitrary UI path.
-        directory?.let { check(File(it, id).deleteRecursively()) }
+        directory?.let {
+            check(File(it, id).deleteRecursively())
+            DailySummaryStore.delete(it, id)
+        }
         index.remove(id)
         resident.remove(id)
         dirty.remove(id)
@@ -503,17 +466,18 @@ internal class CaptureAccounts(
         currentId = null
     }
 
-    /** @return the accounts whose state file was written by this call (not those that only had metadata written) */
     fun save(userId: String? = null): List<String> {
         val root = directory ?: return emptyList()
         val written = mutableListOf<String>()
         for (id in (dirty + sideDirty).filter { userId == null || userId == it }) {
             val entry = index[id] ?: continue
             val folder = File(root, id)
+            var savedState: AccountState? = null
             if (id in dirty) {
                 val state = resident[id] ?: continue
                 disk.run { atomicWriteStream(File(folder, STATE_FILE)) { state.writeTo(it) } }
                 written += id
+                savedState = state
             }
             disk.run {
                 atomicWriteStream(File(folder, "account.json")) {
@@ -525,8 +489,8 @@ internal class CaptureAccounts(
             }
             dirty.remove(id)
             sideDirty.remove(id)
+            savedState?.let { writeDailySummary(root, id, it) }
         }
-        // A current marker must never point to a snapshot that is still waiting to be written.
         disk.run {
             currentId?.let {
                 if (it !in
@@ -553,7 +517,15 @@ internal class CaptureAccounts(
         return written
     }
 
-    /** Only the current accounts and states that still wait for a save stay resident. */
+    private fun writeDailySummary(root: File, id: String, state: AccountState) {
+        val writer = daily ?: return
+        runCatching { disk.run { writer.write(DailySummaryStore.file(root, id), state) } }
+            .onFailure { warn("writing the daily summary failed") }
+    }
+
+    fun dailySummaryFile(id: String): File? =
+        directory?.takeIf { id in index && safeId(id) }?.let { DailySummaryStore.file(it, id) }
+
     private fun trim() {
         if (directory == null) return
         resident.keys.retainAll { isCurrent(it) || it in dirty }
@@ -578,7 +550,6 @@ internal class CaptureAccounts(
             touch(id, old, old.lastUpdateTime)
         }
         currentId = id
-        // Publish both the snapshot and marker before removing the legacy file; retry is idempotent.
         save()
         check(legacy.delete())
     }

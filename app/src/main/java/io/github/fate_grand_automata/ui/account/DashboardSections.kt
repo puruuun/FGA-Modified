@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.account
 import io.github.fate_grand_automata.capture.DashboardData
+import io.github.fate_grand_automata.capture.DashboardTeapots
 import io.github.fate_grand_automata.capture.STORM_POD_ID
 import io.github.fate_grand_automata.capture.SUMMON_TICKET_ID
 
@@ -50,29 +51,33 @@ internal fun sectionOfBlock(blockId: Int): DashboardSection = when (blockId) {
 
 internal fun isBlockAddressable(blockId: Int) = sectionOfBlock(blockId) != DashboardSection.Overview
 
-private val FRUIT_ORDER = listOf(100L, 101L, 104L, 102L)
+internal val FRUIT_ORDER = listOf(100L, 101L, 104L, 102L)
 
 internal const val TEAPOT_ROW = "teapots"
 
-private val RESOURCE_ORDER: List<String> = listOf(2L, 16L, SUMMON_TICKET_ID).map { it.toString() } + TEAPOT_ROW +
+internal val RESOURCE_ORDER: List<String> = listOf(2L, 16L, SUMMON_TICKET_ID).map { it.toString() } + TEAPOT_ROW +
     listOf(STORM_POD_ID, 3L, 18L, 103L, 1L).map { it.toString() }
 
 internal data class OverviewResource(val key: String, val id: Long?, val iconId: Long?, val count: Long)
 
 internal data class OverviewResources(val fruits: List<Pair<Long, Long>>, val resources: List<OverviewResource>)
 
-internal fun overviewResources(data: DashboardData) = OverviewResources(
-    fruits = FRUIT_ORDER.mapNotNull { id -> data.resources[id]?.let { id to it } },
-    resources = RESOURCE_ORDER.mapNotNull { key ->
-        if (key == TEAPOT_ROW) {
-            data.teapots?.let { OverviewResource(key, null, it.iconId, it.total) }
-        } else {
-            key.toLong().let { id ->
-                (data.resources[id] ?: 0L.takeIf { data.itemsCaptured })?.let { OverviewResource(key, id, id, it) }
+internal fun overviewResources(data: DashboardData) =
+    overviewResources(data.resources, data.teapots, data.itemsCaptured)
+
+internal fun overviewResources(resources: Map<Long, Long>, teapots: DashboardTeapots?, itemsCaptured: Boolean) =
+    OverviewResources(
+        fruits = FRUIT_ORDER.mapNotNull { id -> resources[id]?.let { id to it } },
+        resources = RESOURCE_ORDER.mapNotNull { key ->
+            if (key == TEAPOT_ROW) {
+                teapots?.let { OverviewResource(key, null, it.iconId, it.total) }
+            } else {
+                key.toLong().let { id ->
+                    (resources[id] ?: 0L.takeIf { itemsCaptured })?.let { OverviewResource(key, id, id, it) }
+                }
             }
-        }
-    },
-)
+        },
+    )
 
 internal enum class AgeUnit { JustNow, Minutes, Hours, Days }
 

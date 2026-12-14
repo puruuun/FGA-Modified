@@ -161,6 +161,19 @@
 - 저장 형식, 파일 위치, 원자적 쓰기는 `OutsideLogRepository`의 방식(임시 파일 후 교체, 읽지 못한 파일은 보존)을 따릅니다.
 - 이 저장은 위험 변경(저장 데이터 형식)이라 검증자 2명이 확인합니다.
 
+**구현 메모** (하루 요약 PR에서 정한 것)
+
+- 파일: `capture/accounts/<계정 id>.daily-summary.json`. 계정 폴더(`accounts/<계정 id>/`)와 같은 폴더에 나란히 둡니다. 계정 삭제는 이 파일과 임시 파일(`.tmp`)도 지우고, 전체 삭제는 `accounts/`째 지웁니다.
+- 형식: `{"version":1,"rows":[{"date":"2026-12-14","savedAt":1797188400,"resources":{...},"fruits":{...},"servants":{"owned":..,"star5Np":..,"allNp":..}}]}`.
+  - `date`는 게임 날짜(04:00 경계)이고, 기존 `scripts/capture/GameDay.kt`의 `gameDay`로 셉니다. KR과 JP는 같은 UTC+9 경계입니다.
+  - `savedAt`과 날짜는 저장 시각이 아니라 계정 상태의 마지막 갱신 시각(`AccountState.lastUpdateTime`, Unix 초)에서 나옵니다.
+  - `resources`의 키는 `RESOURCE_ORDER`의 키(`"2"`, `"16"`, `"4001"`, `"teapots"`, `"49"`, `"3"`, `"18"`, `"103"`, `"1"`), `fruits`의 키는 `FRUIT_ORDER`의 id 문자열입니다. 대시보드에 보이지 않는 항목은 키가 없습니다.
+  - Atlas 목록 캐시가 없어 서번트를 셀 수 없으면 `servants`가 없습니다. 이때 변화량은 "없음"입니다.
+- 보관: 가장 새 행의 날짜에서 35일 전까지의 행을 남깁니다(35일 전 행은 남고 36일 전 행은 지웁니다).
+- 이름 자료: 쓰기는 내려받지 않고 캐시된 `basic_servant`, `nice_item` 목록(KR 우선, JP에만 있는 행을 더함)만 씁니다.
+- 대체 규칙의 M: 가장 오래된 행이 오늘 게임 날짜의 행이면 M은 0입니다. 오늘보다 뒤 날짜의 행(기기 시계가 돌아간 경우)은 기준으로 쓰지 않습니다. 제목에 0일을 어떻게 보일지는 홈 블록 PR이 정합니다.
+- 지금 값: 읽기 API(`CaptureTracker.recentChanges`)는 호출자가 지금 값을 주지 않으면 가장 새 행을 지금 값으로 씁니다.
+
 ### D-8 구현 순서와 본가 병합
 
 - 본가 v3094 병합 브랜치에서, 본가의 `TopLevelDestination`, `MainNavigationBar`, `MainNavigationRail`, `FgaApp` 레이아웃을 뼈대로 받습니다. 탭 목록과 홈 내용을 이 설계로 바꿉니다. 다음 동기화 때 충돌을 줄이기 위해서입니다.

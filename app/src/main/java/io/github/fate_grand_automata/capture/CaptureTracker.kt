@@ -5,6 +5,7 @@ import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import io.github.fate_grand_automata.prefs.core.LogRetentionPrefsCore
+import io.github.fate_grand_automata.prefs.core.RecentChangePrefsCore
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
+import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -127,7 +129,12 @@ object CaptureTracker {
     private var initialized = false
     private var widgetContext: Context? = null
     private val lock = Any()
-    private val stored = CaptureAccounts({ Timber.w("Capture: %s", it) }, disk)
+
+    @Volatile private var summaryNames: GameNames? = null
+    private val dailySummary = dailySummaryWriter {
+        summaryNames?.let { dailySummaryNames(it::cachedRows) } ?: GameNameMap()
+    }
+    private val stored = CaptureAccounts({ Timber.w("Capture: %s", it) }, disk, dailySummary)
     private val runSession = CaptureRunSession()
     private val outside = CaptureOutsideSession(
         stored,
@@ -155,6 +162,7 @@ object CaptureTracker {
     // #258
     fun initSummaries(context: Context) = synchronized(lock) {
         widgetContext = context.applicationContext
+        initSummaryNames(context)
         if (indexLoaded) return@synchronized
         stored.load(CertStore.directory(context), migrateLegacy = false)
         indexLoaded = true
@@ -163,6 +171,7 @@ object CaptureTracker {
 
     fun init(context: Context) = synchronized(lock) {
         widgetContext = context.applicationContext
+        initSummaryNames(context)
         if (initialized) return@synchronized
         stored.load(CertStore.directory(context))
         outsideWork {
@@ -185,6 +194,25 @@ object CaptureTracker {
             }
         }
         if (stored.hasUnsaved) io.execute { save() }
+    }
+
+    private fun initSummaryNames(context: Context) {
+        if (summaryNames == null) summaryNames = GameNames(File(context.applicationContext.filesDir, "capture/names"))
+    }
+
+    fun dailySummaryRows(userId: String): List<DailySummaryRow> {
+        val file = synchronized(lock) { stored.dailySummaryFile(userId) } ?: return emptyList()
+        return runCatching { disk.run { DailySummaryStore.rows(file) } }.getOrDefault(emptyList())
+    }
+
+    fun recentChanges(
+        userId: String,
+        period: Int,
+        now: Long = clockSeconds(),
+        current: DailySummaryValues? = null,
+    ): DailyChanges {
+        val rows = dailySummaryRows(userId)
+        return dailyChanges(current ?: rows.lastOrNull()?.values, rows, RecentChangePrefsCore.normalize(period), now)
     }
 
     fun summary(now: Long = System.currentTimeMillis() / 1000): AccountSummary? = synchronized(lock) {

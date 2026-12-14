@@ -1784,4 +1784,12 @@
     <plurals name="event_missions_as_of_days">
         <item quantity="other">%1$d일 전 기준</item>
     </plurals>
+    <string name="home_settings_title">홈 화면 설정</string>
+    <string name="home_recent_change_period">최근 변화 기간</string>
+    <plurals name="home_recent_change_days">
+        <item quantity="other">%1$d일</item>
+    </plurals>
+    <plurals name="home_recent_change_period_summary">
+        <item quantity="other">최근 변화 기간 %1$d일</item>
+    </plurals>
 </resources>
