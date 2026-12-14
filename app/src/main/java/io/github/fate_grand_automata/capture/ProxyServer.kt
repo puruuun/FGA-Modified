@@ -43,13 +43,6 @@ data class ProxyOptions(
     val ipv6Loopback: Boolean = false,
 )
 
-/**
- * Local proxy on 127.0.0.1 supporting HTTP CONNECT and (optionally) SOCKS5 + TLS SNI sniffing
- * for IP targets, or transparent TLS redirect (Root mode). Intercepts KR and enabled JP game
- * hosts with their own TLS contexts. Hosts without a context (or when reading is off) are blind
- * tunnels. Read-only: requests and responses are forwarded byte for byte. Requests are never
- * stored. Logs show the method, path (no query), status and size only, never bodies, tokens or headers.
- */
 @RequiresApi(Build.VERSION_CODES.Q)
 class ProxyServer(
     sslContexts: Map<String, SSLContext> = emptyMap(),
@@ -64,7 +57,6 @@ class ProxyServer(
     private val onGameResponse: (String, ByteArray, String?) -> Unit = { target, payload, encoding ->
         CaptureTracker.onGameResponse(target, payload, encoding)
     },
-    /** The support list filter's ready criteria (#636, #685), or null while it is off. Read per response. */
     private val supportListCriteria: () -> SupportListCriteria? = { null },
 ) {
     @Volatile
@@ -73,8 +65,7 @@ class ProxyServer(
     @Volatile
     private var reading: Boolean = sslContexts.isNotEmpty()
 
-    // A core-size-0 ThreadPoolExecutor hung the spike (the accept loop held its only worker), so
-    // connections go to a cached pool and the accept loop has its own thread.
+    // #187
     private val pool = Executors.newCachedThreadPool()
 
     @Volatile
@@ -92,7 +83,6 @@ class ProxyServer(
     var isIpv6Listening: Boolean = false
         private set
 
-    /** True while the accept loop is running (listener not closed by [stopAccepting] or [stop]). */
     val isAccepting: Boolean get() = running
 
     internal var handleHookForTesting: ((Socket) -> Unit)? = null
@@ -102,7 +92,6 @@ class ProxyServer(
     internal var ipPreconnectTimeoutMsForTesting: Int = IP_PRECONNECT_TIMEOUT_MS
     internal var peerSniffTimeoutMsForTesting: Int = PEER_SNIFF_TIMEOUT_MS
 
-    /** Called by a connection handler after it gave its connection slot back (tests wait on this, not on a clock). */
     internal var onConnectionSlotReleasedForTesting: (() -> Unit)? = null
 
     fun setContexts(contexts: Map<String, SSLContext>) {
@@ -173,7 +162,6 @@ class ProxyServer(
         pool.shutdownNow()
     }
 
-    // Visible to tests so the accept loop thread can be run against a failing ServerSocket.
     internal fun startAcceptThread(s: ServerSocket, name: String): Thread = Thread({ acceptLoop(s) }, name).apply {
         isDaemon = true
         start()
@@ -185,8 +173,7 @@ class ProxyServer(
         } catch (t: Throwable) {
             if (running) Timber.w("Capture: accept loop error %s", t.javaClass.simpleName)
         } finally {
-            // H7: an accept loop that ends by an exception must not leave the listener looking usable.
-            if (running) stopAccepting()
+            if (running) stopAccepting() // #419
         }
     }
 
@@ -399,8 +386,7 @@ class ProxyServer(
                     return
                 }
 
-                // Reply success only after upstream TCP connect succeeded so the client can fall
-                // back (e.g. from unreachable IPv6 to IPv4) before sending ClientHello.
+                // #434
                 sendTunnelReady(client, isSocks5)
                 val peeked = peekClientHello(client, clientInput)
                 val sni = peeked.sni?.lowercase()
@@ -621,7 +607,6 @@ class ProxyServer(
         }
     }
 
-    // Visible to tests so the second pump thread can be started directly with closed sockets.
     internal fun startPumpThread(up: Socket, client: Socket, idleMs: Long, lastActivity: AtomicLong): Thread = Thread {
         pump({ up.getInputStream() }, { client.getOutputStream() }, client, up, idleMs, lastActivity)
     }.apply {
@@ -699,7 +684,6 @@ class ProxyServer(
                 tls.startHandshake()
                 onGameTlsSuccess?.invoke()
             } catch (e: Exception) {
-                // The game rejected our certificate: the CA is not installed as a CA certificate.
                 onTlsFailure()
                 Timber.d("Capture: TLS handshake with the game failed (%s)", e.javaClass.simpleName)
                 runCatching { tls.close() }
@@ -768,11 +752,8 @@ class ProxyServer(
         val uout = up.getOutputStream()
         while (true) {
             val req = cr.readHead() ?: return
-            // When reading was turned off, this request is still relayed so the game gets its
-            // response, but nothing is recorded and the connection is closed afterwards.
             val recordThis = reading
             uout.write(req.raw)
-            // The request body is forwarded but never kept.
             cr.copyBody(req, uout, isResponse = false, captureBody = false)
             uout.flush()
             val path = CaptureNames.stripQuery(req.target)
@@ -836,12 +817,7 @@ class ProxyServer(
         }
     }
 
-    /**
-     * The support list filter (#636, #685): the one path whose body is held back so it can be filtered. The wire bytes
-     * are kept up to [SupportListFilter.MAX_WIRE_BYTES]; past that, or when anything fails, they go to the game exactly
-     * as read.
-     * The returned result still carries the original payload, which is what capture records.
-     */
+    // #636, #685
     private var supportListRewriteHead: (ByteArray, Int) -> ByteArray? = SupportListFilter::rewriteHead
 
     internal fun setSupportListRewriteHeadForTesting(step: (ByteArray, Int) -> ByteArray?) {
@@ -862,7 +838,7 @@ class ProxyServer(
             held.release()
             throw t
         }
-        // Everything up to the first byte of the new response is fail-open: a Throwable here sends the original bytes.
+        // #636
         val replacement: ByteArray? = try {
             val payload = body.payload
             val filtered = if (payload != null && !held.released && !body.hadTrailers) {
@@ -981,14 +957,12 @@ class ProxyServer(
     }
 }
 
-/** Holds the head and body of a response until it is either replaced ([discard]) or sent as it came ([release]). */
 internal class HeldResponse(private val out: OutputStream, private val head: ByteArray, private val limit: Int) :
     OutputStream() {
     private var buffer: ByteArrayOutputStream? = ByteArrayOutputStream()
     var released = false
         private set
 
-    /** Bytes kept in memory, head included; never above the limit. */
     val heldBytes: Int get() = if (buffer == null) 0 else head.size + buffer!!.size()
 
     override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
