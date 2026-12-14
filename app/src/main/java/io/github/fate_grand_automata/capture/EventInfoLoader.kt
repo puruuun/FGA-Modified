@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import io.github.fate_grand_automata.scripts.event.BasicEvent
 import io.github.fate_grand_automata.scripts.event.EventDetail
 import io.github.fate_grand_automata.scripts.event.EventDetailParser
@@ -16,13 +17,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 internal data class RunningEventsResult(val server: String, val events: RunningEvents?, val fromCache: Boolean)
 
 internal data class EventDetailResult(val detail: EventDetail?, val fromCache: Boolean)
 
-internal data class PastEventListResult(val server: String, val rows: List<PastEventRow>?, val fromCache: Boolean)
+internal data class PastEventListResult(
+    val server: String,
+    val rows: List<PastEventRow>?,
+    val fromCache: Boolean,
+    val running: List<BasicEvent> = emptyList(),
+)
 
 internal data class PastEventDetailResult(
     val detail: PastEventDetail?,
@@ -114,10 +121,12 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
                     PastEventListResult(server, null, degraded(list))
                 } else {
                     val account = eventAccountData(raw, null)
+                    val joined = account.events.map { it.eventId }.toSet()
                     PastEventListResult(
                         server,
                         PastEvents.list(events, account, nowSeconds) { cachedKinds(server, it) },
                         degraded(list),
+                        EventListing.running(events, nowSeconds).running.filter { it.id in joined },
                     )
                 }
             }
@@ -169,4 +178,18 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
             PastEventDetailResult(null, false, false)
         }
     }
+}
+
+internal object EventInfoLoaders {
+    private var shared: EventInfoLoader? = null
+
+    fun create(
+        dir: File,
+        source: EventMissionSource = EventMissionHttpSource,
+        scriptRunning: () -> Boolean = { ChaldeaSyncManager.isScriptRunning },
+    ) = EventInfoLoader(EventMissionStore(dir, source, { !scriptRunning() }))
+
+    @Synchronized
+    fun shared(cacheDir: File): EventInfoLoader =
+        shared ?: create(File(cacheDir, "event-missions")).also { shared = it }
 }
