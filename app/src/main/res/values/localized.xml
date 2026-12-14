@@ -1883,6 +1883,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <plurals name="home_block_loops">
         <item quantity="one">%1$d run</item>
         <item quantity="other">%1$d runs</item>
+    </plurals>
     <string name="home_settings_title">Home screen settings</string>
     <string name="home_recent_change_period">Recent changes period</string>
     <plurals name="home_recent_change_days">
