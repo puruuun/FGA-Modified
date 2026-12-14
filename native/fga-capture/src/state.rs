@@ -7,7 +7,7 @@ use crate::response::Text;
 use crate::store::{ARR, LIT, OBJ, Store, TAPE_STEP, index_need};
 use crate::text;
 use crate::view::{OTHER_PLAYER_TABLES, Selection};
-use crate::write::{self, Count, Sink, Writer, emit, occurrences, tag};
+use crate::write::{self, Count, Sink, Writer, emit, entries, occurrences, tag};
 use crate::{DEFAULT_READ_SIZE, MAX_NESTING, MAX_OUTPUT};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -622,9 +622,12 @@ fn read_tape(m: &mut Meter, tape: &[u8], cap: usize) -> Result<ReadState, Fault>
                 if tag(tape, entry.value) != OBJ {
                     return Err(Fault::Unreadable);
                 }
-                let mut list: Vec<(Text, Text)> = Vec::new();
+                if occurrences(tape, entry.value).any(|table| tag(tape, table.value) != ARR) {
+                    return Err(Fault::Unreadable);
+                }
+                let mut list = Vec::new();
                 let mut held = 0usize;
-                for table in occurrences(tape, entry.value) {
+                for table in entries(tape, entry.value) {
                     if tag(tape, table.value) != ARR {
                         return Err(Fault::Unreadable);
                     }
@@ -640,24 +643,13 @@ fn read_tape(m: &mut Meter, tape: &[u8], cap: usize) -> Result<ReadState, Fault>
                             at: table.value,
                         },
                     )?;
-                    let earlier = list
-                        .iter()
-                        .position(|(n, _)| n.as_slice() == name.as_slice());
-                    let replaced = earlier
-                        .and_then(|at| list.get(at))
-                        .map_or(0, |(_, rows)| rows.len());
-                    held = held.saturating_sub(replaced).saturating_add(rows.len());
+                    held = held.saturating_add(rows.len());
                     if held > cap {
                         return Ok(ReadState::TooLarge);
                     }
+                    let name = m.arc(name)?;
                     let rows = m.arc(rows)?;
-                    match earlier.and_then(|at| list.get_mut(at)) {
-                        Some(slot) => slot.1 = rows,
-                        None => {
-                            let name = m.arc(name)?;
-                            m.push(&mut list, (name, rows))?;
-                        }
-                    }
+                    m.push(&mut list, (name, rows))?;
                 }
                 tables = Some(list);
             }
