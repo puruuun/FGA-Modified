@@ -2844,3 +2844,88 @@ fn a_script_start_with_the_servers_of_every_indexed_account_closes_what_the_open
         assert_eq!(replies.len(), 2);
     }
 }
+
+fn big_row(id: &str, k: usize, lv: usize) -> String {
+    format!(
+        r#"{{"userId":"{id}","id":{k},"svtId":100100,"lv":{lv},"exp":{},"limitCount":4,"skillLv1":10,"skillLv2":9,"skillLv3":8,"hp":1000,"atk":900,"createdAt":1700000000}}"#,
+        k * 37
+    )
+}
+
+fn big_login(id: &str, rows: usize, lv: usize) -> Vec<u8> {
+    let svt: Vec<String> = (0..rows).map(|k| big_row(id, k, lv)).collect();
+    format!(
+        r#"{{"response":[{{"nid":"login","resCode":"00"}}],"cache":{{"replaced":{{"userGame":[{{"userId":"{id}","exp":1}}],"userSvt":[{}]}},"serverTime":1800000000}}}}"#,
+        svt.join(",")
+    )
+    .into_bytes()
+}
+
+fn svt_update(id: &str, rows: &[(usize, usize)]) -> Vec<u8> {
+    let svt: Vec<String> = rows
+        .iter()
+        .map(|(k, lv)| format!(r#"{{"userId":"{id}","id":{k},"svtId":100100,"lv":{lv}}}"#))
+        .collect();
+    format!(
+        r#"{{"response":[{{"nid":"battle_result","resCode":"00"}}],"cache":{{"updated":{{"userSvt":[{}]}}}}}}"#,
+        svt.join(",")
+    )
+    .into_bytes()
+}
+
+#[test]
+fn a_resident_row_index_serves_the_next_merges_and_the_state_matches_the_plain_merge() {
+    let (engine, root) = open_engine("row-index", Limits::default());
+    let id = "70001";
+    let steps: Vec<(&str, Vec<u8>, bool)> = vec![
+        ("login/top", big_login(id, 1000, 1), false),
+        (
+            "battle/result",
+            format!(
+                r#"{{"cache":{{"updated":{{"userSvt":[{}]}}}}}}"#,
+                big_row(id, 4, 1)
+            )
+            .into_bytes(),
+            true,
+        ),
+        ("battle/result", svt_update(id, &[(5, 2)]), true),
+        ("battle/result", svt_update(id, &[(5, 2)]), true),
+        ("battle/result", svt_update(id, &[(6, 3), (2000, 1)]), true),
+        (
+            "battle/result",
+            svt_update(id, &[(2000, 4), (7, 7), (7, 8)]),
+            true,
+        ),
+        ("item/use", item_use(id, 3), true),
+        ("battle/result", svt_update(id, &[(8, 1)]), true),
+        ("login/top", big_login(id, 1000, 2), false),
+        ("battle/result", svt_update(id, &[(8, 9)]), true),
+    ];
+    let mut plain: Option<Arc<AccountState>> = None;
+    for (step, (path, body, indexed)) in steps.iter().enumerate() {
+        let now = 1_800_000_010 + step as i64;
+        let (handle, merged) = apply(&engine, path, body, id, now);
+        json(engine.release(handle));
+        let parsed = crate::parse_response(path, body, None).unwrap();
+        match merge::merge(plain.as_ref(), &parsed, path, now, 0).result {
+            Merge::Changed(next) => {
+                assert_eq!(merged.at("result"), "changed", "step {step}");
+                plain = Some(next);
+            }
+            Merge::Unchanged => assert_eq!(merged.at("result"), "unchanged", "step {step}"),
+            other => panic!("step {step}: {other:?}"),
+        }
+        let resident = engine.resident(id).unwrap().state;
+        assert_eq!(Some(&resident), plain.as_ref(), "step {step}");
+        let svt = resident.table(b"userSvt").unwrap();
+        let rows = engine.resident_rows(id);
+        assert_eq!(
+            rows.as_ref()
+                .is_some_and(|r| r.get(b"userSvt", svt).is_some()),
+            *indexed,
+            "step {step}"
+        );
+    }
+    drop(engine);
+    std::fs::remove_dir_all(root).unwrap();
+}

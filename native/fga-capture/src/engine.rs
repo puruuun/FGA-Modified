@@ -1,7 +1,7 @@
 use crate::Refusal;
 use crate::friend_fields;
 use crate::legacy::{self, LegacyFolder};
-use crate::merge::{self, Merge, MergeFailure};
+use crate::merge::{self, Merge, MergeFailure, StateIndex};
 use crate::outside::{Collect, Effect, Outcome, OutsideSession, Restore, Servers};
 use crate::period_file::{Pending, delete_period_file, write_period_file};
 use crate::reply::{
@@ -107,6 +107,7 @@ pub(crate) struct Parked {
 struct Resident {
     state: Arc<AccountState>,
     generation: u64,
+    rows: Option<Arc<StateIndex>>,
 }
 
 struct Table {
@@ -486,7 +487,7 @@ impl Engine {
     fn keep(&self, id: &str, state: Arc<AccountState>) -> Result<u64, EngineError> {
         let pending = self.reserve(id)?;
         let generation = pending.generation;
-        self.commit(pending, state)?;
+        self.commit(pending, state, None)?;
         Ok(generation)
     }
 
@@ -500,7 +501,12 @@ impl Engine {
         })
     }
 
-    fn commit(&self, pending: Reserved, state: Arc<AccountState>) -> Result<(), EngineError> {
+    fn commit(
+        &self,
+        pending: Reserved,
+        state: Arc<AccountState>,
+        rows: Option<Arc<StateIndex>>,
+    ) -> Result<(), EngineError> {
         self.hook("commit");
         let mut table = lock(&self.table);
         if self.released.load(std::sync::atomic::Ordering::SeqCst) {
@@ -516,11 +522,28 @@ impl Engine {
             Resident {
                 state,
                 generation: pending.generation,
+                rows,
             },
         );
         drop(table);
         drop(old);
         Ok(())
+    }
+
+    fn attach(&self, id: &str, state: &Arc<AccountState>, rows: Option<Arc<StateIndex>>) {
+        let mut table = lock(&self.table);
+        if let Some(resident) = table.states.get_mut(id)
+            && Arc::ptr_eq(&resident.state, state)
+        {
+            let old = std::mem::replace(&mut resident.rows, rows);
+            drop(table);
+            drop(old);
+        }
+    }
+
+    #[cfg(test)]
+    fn resident_rows(&self, id: &str) -> Option<Arc<StateIndex>> {
+        self.resident(id).and_then(|r| r.rows)
     }
 
     fn state_of(
@@ -912,15 +935,22 @@ impl Engine {
             } else {
                 (e.resident(id).map(|r| r.state), false)
             };
+            let known = previous.as_ref().and_then(|previous| {
+                e.resident(id)
+                    .filter(|r| Arc::ptr_eq(&r.state, previous))
+                    .and_then(|r| r.rows)
+            });
             let elsewhere = e.battle_bytes(s, id).saturating_add(e.roster_bytes(s, id));
-            let merged = merge::merge_capped(
+            let (merged, rows) = merge::merge_indexed(
                 previous.as_ref(),
+                known.as_deref(),
                 &parked.parsed,
                 &parked.path,
                 now,
                 elsewhere,
                 e.limits.account,
             );
+            let rows = rows.map(Arc::new);
             let mut result = merged.result;
             if let Merge::Changed(next) = &result {
                 let total = next
@@ -960,8 +990,10 @@ impl Engine {
                 now,
                 period_accounts: &s.outside,
             })?;
-            if let Some((pending, next)) = pending {
-                e.commit(pending, next)?;
+            match (pending, &result, previous.as_ref()) {
+                (Some((pending, next)), _, _) => e.commit(pending, next, rows)?,
+                (None, Merge::Unchanged, Some(previous)) => e.attach(id, previous, rows),
+                _ => {}
             }
             e.hook("merge");
             if let Some(step) = s.step.as_mut() {
@@ -1099,7 +1131,7 @@ impl Engine {
                         generation: pending.generation,
                         time: restore.time,
                     })?;
-                    e.commit(pending, next)?;
+                    e.commit(pending, next, None)?;
                     e.hook("restore");
                     Ok(built)
                 }

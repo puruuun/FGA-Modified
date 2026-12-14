@@ -73,34 +73,167 @@ pub fn merge_capped(
     held_elsewhere: usize,
     cap: usize,
 ) -> Merged {
-    match reduce(previous, parsed, kind_of(path), now) {
-        Ok(Reduced::Same) => Merged {
-            result: if previous.is_some() {
-                Merge::Unchanged
-            } else {
-                Merge::NoState
-            },
-            new_login: false,
-        },
+    merge_indexed(previous, None, parsed, path, now, held_elsewhere, cap).0
+}
+
+pub const INDEX_MIN_TEXT: usize = 64 * 1024;
+pub const INDEX_SHARE: usize = 8;
+
+#[derive(Debug)]
+pub struct RowIndex {
+    text: Text,
+    starts: Vec<u32>,
+    tags: Vec<u64>,
+}
+
+impl RowIndex {
+    fn new(text: Text, rows: &[&[u8]], tags: Vec<u64>) -> Option<RowIndex> {
+        let held = rows
+            .len()
+            .saturating_mul(std::mem::size_of::<u32>())
+            .saturating_add(tags.capacity().saturating_mul(std::mem::size_of::<u64>()));
+        if text.len() < INDEX_MIN_TEXT
+            || tags.len() != rows.len()
+            || held > text.len() / INDEX_SHARE
+        {
+            return None;
+        }
+        let mut starts = Vec::new();
+        starts.try_reserve_exact(rows.len()).ok()?;
+        let mut at = 1usize;
+        for row in rows {
+            starts.push(u32::try_from(at).ok()?);
+            at = at.checked_add(row.len())?.checked_add(1)?;
+        }
+        if at != text.len() || text.first() != Some(&b'[') {
+            return None;
+        }
+        Some(RowIndex { text, starts, tags })
+    }
+
+    fn rows<'t>(&self, text: &'t [u8], out: &mut Vec<&'t [u8]>) -> Result<(), MergeFailure> {
+        out.try_reserve_exact(self.starts.len())
+            .map_err(|_| MergeFailure::OutOfMemory)?;
+        let close = text.len().saturating_sub(1);
+        for (i, &start) in self.starts.iter().enumerate() {
+            let end = match self.starts.get(i + 1) {
+                Some(&next) => (next as usize).saturating_sub(1),
+                None => close,
+            };
+            out.push(text.get(start as usize..end).ok_or(Malformed)?);
+        }
+        Ok(())
+    }
+
+    pub fn held_bytes(&self) -> usize {
+        self.starts
+            .capacity()
+            .saturating_mul(std::mem::size_of::<u32>())
+            .saturating_add(
+                self.tags
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<u64>()),
+            )
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct StateIndex {
+    tables: Vec<(Text, Arc<RowIndex>)>,
+}
+
+impl StateIndex {
+    pub(crate) fn get(&self, name: &[u8], text: &Text) -> Option<&Arc<RowIndex>> {
+        self.tables
+            .iter()
+            .find(|(n, index)| n.as_slice() == name && Arc::ptr_eq(&index.text, text))
+            .map(|(_, index)| index)
+    }
+
+    pub fn tables(&self) -> usize {
+        self.tables.len()
+    }
+
+    pub fn held_bytes(&self) -> usize {
+        self.tables
+            .iter()
+            .map(|(_, index)| index.held_bytes())
+            .fold(0usize, usize::saturating_add)
+    }
+}
+
+pub fn merge_indexed(
+    previous: Option<&Arc<AccountState>>,
+    index: Option<&StateIndex>,
+    parsed: &ParsedResponse,
+    path: &str,
+    now: i64,
+    held_elsewhere: usize,
+    cap: usize,
+) -> (Merged, Option<StateIndex>) {
+    let mut built: Vec<(Text, Arc<RowIndex>)> = Vec::new();
+    match reduce(previous, index, parsed, kind_of(path), now, &mut built) {
+        Ok(Reduced::Same) => {
+            let merged = Merged {
+                result: if previous.is_some() {
+                    Merge::Unchanged
+                } else {
+                    Merge::NoState
+                },
+                new_login: false,
+            };
+            let kept = previous.and_then(|state| carried(state, index, built));
+            (merged, kept)
+        }
         Ok(Reduced::New { state, login }) => {
             if state.table_bytes().saturating_add(held_elsewhere) > cap
                 || !state.fits_read(ReadOptions::default())
             {
-                return Merged {
-                    result: Merge::Failure(MergeFailure::TooLarge),
-                    new_login: false,
-                };
+                return (
+                    Merged {
+                        result: Merge::Failure(MergeFailure::TooLarge),
+                        new_login: false,
+                    },
+                    None,
+                );
             }
-            Merged {
-                result: Merge::Changed(Arc::new(state)),
-                new_login: login,
-            }
+            let kept = carried(&state, index, built);
+            (
+                Merged {
+                    result: Merge::Changed(Arc::new(state)),
+                    new_login: login,
+                },
+                kept,
+            )
         }
-        Err(failure) => Merged {
-            result: Merge::Failure(failure),
-            new_login: false,
-        },
+        Err(failure) => (
+            Merged {
+                result: Merge::Failure(failure),
+                new_login: false,
+            },
+            None,
+        ),
     }
+}
+
+fn carried(
+    state: &AccountState,
+    old: Option<&StateIndex>,
+    built: Vec<(Text, Arc<RowIndex>)>,
+) -> Option<StateIndex> {
+    let mut tables: Vec<(Text, Arc<RowIndex>)> = Vec::new();
+    for (name, text) in state.tables() {
+        let found = built
+            .iter()
+            .find(|(n, index)| n.as_slice() == name.as_slice() && Arc::ptr_eq(&index.text, text))
+            .map(|(_, index)| index)
+            .or_else(|| old.and_then(|o| o.get(name, text)));
+        if let Some(index) = found {
+            tables.try_reserve(1).ok()?;
+            tables.push((name.clone(), index.clone()));
+        }
+    }
+    (!tables.is_empty()).then_some(StateIndex { tables })
 }
 
 enum Reduced {
@@ -193,9 +326,11 @@ fn same_time(a: Option<&Text>, b: Option<&Text>) -> Result<bool, Malformed> {
 
 fn reduce(
     previous: Option<&Arc<AccountState>>,
+    index: Option<&StateIndex>,
     parsed: &ParsedResponse,
     kind: ApiKind,
     now: i64,
+    built: &mut Vec<(Text, Arc<RowIndex>)>,
 ) -> Result<Reduced, MergeFailure> {
     let Some(sections) = parsed.sections.as_ref() else {
         return Ok(Reduced::Same);
@@ -233,16 +368,39 @@ fn reduce(
             continue;
         }
         let existing = find(&tables, name).cloned();
+        let known = existing
+            .as_ref()
+            .and_then(|text| index.and_then(|i| i.get(name, text)));
         let mut current: Vec<&[u8]> = Vec::new();
-        if let Some(existing) = existing.as_deref() {
-            for row in canon::items(existing)? {
-                current.push(row?);
+        match (existing.as_deref(), known) {
+            (Some(text), Some(known)) => known.rows(text, &mut current)?,
+            (Some(text), None) => {
+                for row in canon::items(text)? {
+                    current.push(row?);
+                }
             }
+            (None, _) => {}
         }
-        let changed = merge_updated_rows(name, &mut current, rows)? || existing.is_none();
+        let keep = existing
+            .as_ref()
+            .is_some_and(|text| text.len() >= INDEX_MIN_TEXT);
+        let tags = match known {
+            Some(known) => Tags::Known(&known.tags),
+            None if keep => Tags::Build,
+            None => Tags::Skip,
+        };
+        let (changed, tags) = merge_updated_rows(name, &mut current, rows, tags)?;
+        let changed = changed || existing.is_none();
         if changed {
-            let text = join(&current)?;
-            put(&mut tables, name, Arc::new(text));
+            let text: Text = Arc::new(join(&current)?);
+            if let Some(index) = tags.and_then(|t| RowIndex::new(text.clone(), &current, t)) {
+                built.push((name.clone(), Arc::new(index)));
+            }
+            put(&mut tables, name, text);
+        } else if let (Some(text), None, Some(tags)) = (existing.clone(), known, tags)
+            && let Some(index) = RowIndex::new(text, &current, tags)
+        {
+            built.push((name.clone(), Arc::new(index)));
         }
     }
     for (name, rows) in &sections.deleted {
@@ -309,21 +467,59 @@ fn join(rows: &[&[u8]]) -> Result<Vec<u8>, MergeFailure> {
     Ok(out)
 }
 
+#[derive(Clone, Copy)]
+enum Tags<'k> {
+    Skip,
+    Build,
+    Known(&'k [u64]),
+}
+
+#[cfg(not(test))]
+fn tag(key: &[u8]) -> u64 {
+    mixed_tag(key)
+}
+
+#[cfg(test)]
+fn tag(key: &[u8]) -> u64 {
+    if tests::COLLIDE.with(std::cell::Cell::get) {
+        1
+    } else {
+        mixed_tag(key)
+    }
+}
+
+fn mixed_tag(key: &[u8]) -> u64 {
+    let mut hash = key.len() as u64;
+    for chunk in key.chunks(8) {
+        let mut word = [0u8; 8];
+        for (to, from) in word.iter_mut().zip(chunk) {
+            *to = *from;
+        }
+        hash = (hash.rotate_left(5) ^ u64::from_le_bytes(word)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+    hash | 1
+}
+
 fn merge_updated_rows<'a>(
     table: &[u8],
     current: &mut Vec<&'a [u8]>,
     rows: &'a Text,
-) -> Result<bool, MergeFailure> {
+    tags: Tags<'_>,
+) -> Result<(bool, Option<Vec<u64>>), MergeFailure> {
     let mut incoming: Vec<&'a [u8]> = Vec::new();
     for row in canon::items(rows)? {
         incoming.push(row?);
     }
     if incoming.is_empty() {
-        return Ok(false);
+        return Ok((false, None));
     }
     let mut first: HashMap<Vec<u8>, usize> = HashMap::new();
+    let reserved = match tags {
+        Tags::Known(_) => incoming.len(),
+        Tags::Skip | Tags::Build => current.len().saturating_add(incoming.len()),
+    };
     first
-        .try_reserve(current.len().saturating_add(incoming.len()))
+        .try_reserve(reserved)
         .map_err(|_| MergeFailure::OutOfMemory)?;
     let mut buffer = Vec::new();
     let mut wanted: HashSet<Vec<u8>> = HashSet::new();
@@ -335,12 +531,58 @@ fn merge_updated_rows<'a>(
             wanted.insert(buffer.clone());
         }
     }
-    for (i, row) in current.iter().enumerate() {
-        if row_key(table, row, &mut buffer)?
-            && wanted.contains(buffer.as_slice())
-            && !first.contains_key(buffer.as_slice())
-        {
-            first.insert(buffer.clone(), i);
+    let mut out: Option<Vec<u64>> = None;
+    match tags {
+        Tags::Known(known) => {
+            let mut sought: HashSet<u64> = HashSet::new();
+            sought
+                .try_reserve(wanted.len())
+                .map_err(|_| MergeFailure::OutOfMemory)?;
+            let mut mask = 0u64;
+            for key in &wanted {
+                let t = tag(key);
+                sought.insert(t);
+                mask |= 1 << (t >> 58);
+            }
+            for (i, &t) in known.iter().enumerate() {
+                if t == 0 || mask & (1 << (t >> 58)) == 0 || !sought.contains(&t) {
+                    continue;
+                }
+                let row = current.get(i).ok_or(Malformed)?;
+                if row_key(table, row, &mut buffer)?
+                    && wanted.contains(buffer.as_slice())
+                    && !first.contains_key(buffer.as_slice())
+                {
+                    first.insert(buffer.clone(), i);
+                }
+            }
+            let mut appended = Vec::new();
+            if appended.try_reserve_exact(incoming.len()).is_ok() {
+                out = Some(appended);
+            }
+        }
+        Tags::Skip | Tags::Build => {
+            if matches!(tags, Tags::Build) {
+                let mut all = Vec::new();
+                if all
+                    .try_reserve_exact(current.len().saturating_add(incoming.len()))
+                    .is_ok()
+                {
+                    out = Some(all);
+                }
+            }
+            for (i, row) in current.iter().enumerate() {
+                let keyed = row_key(table, row, &mut buffer)?;
+                if let Some(all) = out.as_mut() {
+                    all.push(if keyed { tag(&buffer) } else { 0 });
+                }
+                if keyed
+                    && wanted.contains(buffer.as_slice())
+                    && !first.contains_key(buffer.as_slice())
+                {
+                    first.insert(buffer.clone(), i);
+                }
+            }
         }
     }
     let mut changed = false;
@@ -352,6 +594,9 @@ fn merge_updated_rows<'a>(
             None => {
                 first.insert(buffer.clone(), current.len());
                 current.push(row);
+                if let Some(all) = out.as_mut() {
+                    all.push(tag(&buffer));
+                }
                 changed = true;
             }
             Some(index) => {
@@ -363,7 +608,19 @@ fn merge_updated_rows<'a>(
             }
         }
     }
-    Ok(changed)
+    if let (Tags::Known(known), true) = (tags, changed) {
+        out = out.and_then(|appended| {
+            let mut all = Vec::new();
+            all.try_reserve_exact(known.len().saturating_add(appended.len()))
+                .ok()?;
+            all.extend_from_slice(known);
+            all.extend_from_slice(&appended);
+            Some(all)
+        });
+    } else if matches!(tags, Tags::Known(_)) {
+        out = None;
+    }
+    Ok((changed, out))
 }
 
 fn fixed_field(table: &[u8]) -> Option<&'static [u8]> {
@@ -437,6 +694,11 @@ pub(crate) fn row_key(table: &[u8], row: &[u8], out: &mut Vec<u8>) -> Result<boo
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        pub(super) static COLLIDE: Cell<bool> = const { Cell::new(false) };
+    }
 
     fn key(table: &str, row: &str) -> Option<Vec<u8>> {
         let mut out = Vec::new();
@@ -517,19 +779,122 @@ mod tests {
         Ok(changed)
     }
 
+    fn updated_rows_before<'a>(
+        table: &[u8],
+        current: &mut Vec<&'a [u8]>,
+        rows: &'a Text,
+    ) -> Result<bool, MergeFailure> {
+        let mut incoming: Vec<&'a [u8]> = Vec::new();
+        for row in canon::items(rows)? {
+            incoming.push(row?);
+        }
+        if incoming.is_empty() {
+            return Ok(false);
+        }
+        let mut first: HashMap<Vec<u8>, usize> = HashMap::new();
+        first
+            .try_reserve(current.len().saturating_add(incoming.len()))
+            .map_err(|_| MergeFailure::OutOfMemory)?;
+        let mut buffer = Vec::new();
+        let mut wanted: HashSet<Vec<u8>> = HashSet::new();
+        wanted
+            .try_reserve(incoming.len())
+            .map_err(|_| MergeFailure::OutOfMemory)?;
+        for row in &incoming {
+            if row_key(table, row, &mut buffer)? {
+                wanted.insert(buffer.clone());
+            }
+        }
+        for (i, row) in current.iter().enumerate() {
+            if row_key(table, row, &mut buffer)?
+                && wanted.contains(buffer.as_slice())
+                && !first.contains_key(buffer.as_slice())
+            {
+                first.insert(buffer.clone(), i);
+            }
+        }
+        let mut changed = false;
+        for row in incoming {
+            if !row_key(table, row, &mut buffer)? {
+                continue;
+            }
+            match first.get(&buffer).copied() {
+                None => {
+                    first.insert(buffer.clone(), current.len());
+                    current.push(row);
+                    changed = true;
+                }
+                Some(index) => {
+                    let slot = current.get_mut(index).ok_or(Malformed)?;
+                    if !canon::equal(slot, row)? {
+                        *slot = row;
+                        changed = true;
+                    }
+                }
+            }
+        }
+        Ok(changed)
+    }
+
     type Outcome = Result<(bool, Vec<Vec<u8>>), MergeFailure>;
+
+    fn tags_of(table: &[u8], rows: &[&[u8]]) -> Option<Vec<u64>> {
+        let mut buffer = Vec::new();
+        rows.iter()
+            .map(|row| match row_key(table, row, &mut buffer) {
+                Ok(true) => Some(tag(&buffer)),
+                Ok(false) => Some(0),
+                Err(_) => None,
+            })
+            .collect()
+    }
+
+    fn owned(rows: &[&[u8]]) -> Vec<Vec<u8>> {
+        rows.iter().map(|r| r.to_vec()).collect()
+    }
+
+    fn by_tags(table: &str, current: &[&str], rows: &Text, tags: Tags<'_>) -> Outcome {
+        let mut list: Vec<&[u8]> = current.iter().map(|r| r.as_bytes()).collect();
+        let (changed, out) = merge_updated_rows(table.as_bytes(), &mut list, rows, tags)?;
+        let expected = match tags {
+            Tags::Skip => None,
+            Tags::Build => tags_of(table.as_bytes(), &list),
+            Tags::Known(_) if changed => tags_of(table.as_bytes(), &list),
+            Tags::Known(_) => None,
+        };
+        let incoming_empty = canon::items(rows).is_ok_and(|mut i| i.next().is_none());
+        if incoming_empty {
+            assert_eq!(out, None, "{table} {current:?}");
+        } else {
+            assert_eq!(out, expected, "{table} {current:?}");
+        }
+        Ok((changed, owned(&list)))
+    }
 
     fn both(table: &str, current: &[&str], incoming: &str) -> (Outcome, Outcome) {
         let rows: Text = Arc::new(incoming.as_bytes().to_vec());
-        let mut fast_rows: Vec<&[u8]> = current.iter().map(|r| r.as_bytes()).collect();
-        let mut whole_rows = fast_rows.clone();
-        let fast = merge_updated_rows(table.as_bytes(), &mut fast_rows, &rows);
-        let whole = whole_table_key_map(table.as_bytes(), &mut whole_rows, &rows);
-        let owned = |rows: Vec<&[u8]>| rows.iter().map(|r| r.to_vec()).collect();
-        (
-            fast.map(|changed| (changed, owned(fast_rows))),
-            whole.map(|changed| (changed, owned(whole_rows))),
-        )
+        let mut before_rows: Vec<&[u8]> = current.iter().map(|r| r.as_bytes()).collect();
+        let mut whole_rows = before_rows.clone();
+        let before = updated_rows_before(table.as_bytes(), &mut before_rows, &rows)
+            .map(|changed| (changed, owned(&before_rows)));
+        let whole = whole_table_key_map(table.as_bytes(), &mut whole_rows, &rows)
+            .map(|changed| (changed, owned(&whole_rows)));
+        let fast = by_tags(table, current, &rows, Tags::Skip);
+        assert_eq!(fast, before, "skip {table} {current:?} {incoming}");
+        assert_eq!(
+            by_tags(table, current, &rows, Tags::Build),
+            before,
+            "build {table} {current:?} {incoming}"
+        );
+        let bytes: Vec<&[u8]> = current.iter().map(|r| r.as_bytes()).collect();
+        if let Some(known) = tags_of(table.as_bytes(), &bytes) {
+            assert_eq!(
+                by_tags(table, current, &rows, Tags::Known(&known)),
+                before,
+                "known {table} {current:?} {incoming}"
+            );
+        }
+        (fast, whole)
     }
 
     #[test]
@@ -632,7 +997,8 @@ mod tests {
         let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
         let tables = ["userSvt", "userItem", "userGame", "userQuest", "other"];
         let (mut changed, mut failed, mut same) = (0, 0, 0);
-        for _ in 0..20_000 {
+        for round in 0..20_000 {
+            COLLIDE.with(|c| c.set(round % 3 == 0));
             let table = tables.get(rng.below(tables.len() as u64) as usize).unwrap();
             let current: Vec<String> = (0..rng.below(9))
                 .map(|_| random_row(&mut rng, table))
@@ -650,9 +1016,248 @@ mod tests {
                 Err(_) => failed += 1,
             }
         }
+        COLLIDE.with(|c| c.set(false));
         assert!(
             changed > 2_000 && same > 2_000 && failed > 2_000,
             "{changed} {same} {failed}"
         );
+    }
+
+    fn pad(n: u64) -> String {
+        format!("{:0>80}", n)
+    }
+
+    fn big_row(rng: &mut Rng, keys: u64) -> String {
+        let key = rng.below(keys);
+        let value = rng.below(5);
+        match rng.below(20) {
+            0 => format!(r#"{{"userId":1,"lv":{value},"pad":"{}"}}"#, pad(key)),
+            1 => format!(
+                r#"{{"userId":1,"id":"{key}","lv":{value},"pad":"{}"}}"#,
+                pad(key)
+            ),
+            2 => format!(
+                r#"{{"userId":1,"id":{key},"lv":{value},"pad":"é{}"}}"#,
+                pad(key)
+            ),
+            _ => format!(
+                r#"{{"userId":1,"id":{key},"lv":{value},"pad":"{}"}}"#,
+                pad(key)
+            ),
+        }
+    }
+
+    fn update_row(rng: &mut Rng, keys: u64) -> String {
+        match rng.below(30) {
+            0 => r#"[1,{"id":3}]"#.to_owned(),
+            1 => r#"{"lv":3}"#.to_owned(),
+            2 => "7".to_owned(),
+            _ => big_row(rng, keys + 40),
+        }
+    }
+
+    fn rows_of(rows: &[String]) -> String {
+        format!("[{}]", rows.join(","))
+    }
+
+    fn login_with(svt: &str) -> ParsedResponse {
+        let body = format!(
+            r#"{{"response":[{{"nid":"login","resCode":"00"}}],"cache":{{"replaced":{{"userGame":[{{"userId":1,"exp":1}}],"userSvt":{svt}}},"serverTime":1800000000}}}}"#
+        );
+        crate::parse_response("login/top", body.as_bytes(), None).unwrap()
+    }
+
+    fn response_with(rng: &mut Rng, keys: u64, last: &Option<String>) -> String {
+        if let Some(last) = last
+            && rng.below(6) == 0
+        {
+            return last.clone();
+        }
+        let mut sections = Vec::new();
+        let updates: Vec<String> = (0..rng.below(7)).map(|_| update_row(rng, keys)).collect();
+        sections.push(format!(
+            r#""updated":{{"userSvt":{},"userGame":[{{"userId":1,"exp":{}}}]}}"#,
+            rows_of(&updates),
+            rng.below(3)
+        ));
+        if rng.below(8) == 0 {
+            let gone: Vec<String> = (0..rng.below(3))
+                .map(|_| format!(r#"{{"userId":1,"id":{}}}"#, rng.below(keys)))
+                .collect();
+            sections.push(format!(r#""deleted":{{"userSvt":{}}}"#, rows_of(&gone)));
+        }
+        if rng.below(25) == 0 {
+            let fresh: Vec<String> = (0..700).map(|_| big_row(rng, keys)).collect();
+            sections.push(format!(r#""replaced":{{"userSvt":{}}}"#, rows_of(&fresh)));
+        }
+        format!(r#"{{"cache":{{{}}}}}"#, sections.join(","))
+    }
+
+    #[test]
+    fn a_carried_row_index_merges_every_response_as_the_plain_merge_does() {
+        let mut rng = Rng(0x2545_F491_4F6C_DD1D);
+        let (mut known, mut steps, mut changed) = (0, 0, 0);
+        for sequence in 0..60 {
+            COLLIDE.with(|c| c.set(sequence % 5 == 4));
+            let keys = 200 + rng.below(800);
+            let rows: Vec<String> = (0..700).map(|_| big_row(&mut rng, keys)).collect();
+            let login = login_with(&rows_of(&rows));
+            let first = merge(None, &login, "login/top", 1, 0);
+            let Merge::Changed(start) = first.result else {
+                panic!("the login did not make a state");
+            };
+            let mut plain = start.clone();
+            let mut indexed = start;
+            let mut index: Option<StateIndex> = None;
+            let mut last = None;
+            for step in 0..14 {
+                let body = response_with(&mut rng, keys, &last);
+                let parsed = crate::parse_response("home/top", body.as_bytes(), None).unwrap();
+                last = Some(body);
+                let svt = indexed.table(b"userSvt").cloned();
+                if let (Some(text), Some(i)) = (svt.as_ref(), index.as_ref())
+                    && i.get(b"userSvt", text).is_some()
+                {
+                    known += 1;
+                }
+                let now = 2 + step;
+                let expected = merge(Some(&plain), &parsed, "home/top", now, 0);
+                let (got, next) = merge_indexed(
+                    Some(&indexed),
+                    index.as_ref(),
+                    &parsed,
+                    "home/top",
+                    now,
+                    0,
+                    STATE_CAP,
+                );
+                assert_eq!(got, expected, "sequence {sequence} step {step}");
+                steps += 1;
+                match got.result {
+                    Merge::Changed(state) => {
+                        changed += 1;
+                        plain = state.clone();
+                        indexed = state;
+                        index = next;
+                    }
+                    Merge::Unchanged => index = next,
+                    Merge::Failure(_) | Merge::NoState => {}
+                }
+                if let Some(i) = index.as_ref() {
+                    for (name, entry) in &i.tables {
+                        let text = indexed.table(name).unwrap();
+                        assert!(Arc::ptr_eq(&entry.text, text));
+                        let mut split = Vec::new();
+                        for row in canon::items(text).unwrap() {
+                            split.push(row.unwrap());
+                        }
+                        let mut from_index = Vec::new();
+                        entry.rows(text, &mut from_index).unwrap();
+                        assert_eq!(split, from_index);
+                        assert_eq!(Some(entry.tags.clone()), tags_of(name, &split));
+                        assert!(entry.held_bytes() <= text.len() / INDEX_SHARE);
+                    }
+                }
+            }
+        }
+        COLLIDE.with(|c| c.set(false));
+        assert!(known > 400 && changed > 400, "{known} {steps} {changed}");
+    }
+
+    #[test]
+    fn an_index_of_another_text_is_never_used() {
+        let mut rng = Rng(0x1234_5678_9ABC_DEF1);
+        let rows: Vec<String> = (0..700).map(|_| big_row(&mut rng, 300)).collect();
+        let Merge::Changed(a) = merge(None, &login_with(&rows_of(&rows)), "login/top", 1, 0).result
+        else {
+            panic!("no state");
+        };
+        let update = r#"{"cache":{"updated":{"userSvt":[{"userId":1,"id":5,"lv":9,"pad":"x"}]}}}"#;
+        let parsed = crate::parse_response("home/top", update.as_bytes(), None).unwrap();
+        let (got, index) = merge_indexed(Some(&a), None, &parsed, "home/top", 2, 0, STATE_CAP);
+        let Merge::Changed(c) = got.result else {
+            panic!("the update changed nothing");
+        };
+        let index = index.unwrap();
+        assert!(
+            index
+                .get(b"userSvt", c.table(b"userSvt").unwrap())
+                .is_some()
+        );
+        let mut other = rows.clone();
+        other.rotate_left(350);
+        let Merge::Changed(b) =
+            merge(None, &login_with(&rows_of(&other)), "login/top", 1, 0).result
+        else {
+            panic!("no state");
+        };
+        let expected = merge(Some(&b), &parsed, "home/top", 2, 0);
+        let (got, _) = merge_indexed(Some(&b), Some(&index), &parsed, "home/top", 2, 0, STATE_CAP);
+        assert_eq!(got, expected);
+        let both: Vec<String> = (0..700)
+            .map(|k| format!(r#"{{"id":{k},"itemId":{k},"num":1,"pad":"{}"}}"#, pad(k)))
+            .collect();
+        let shared: Text = Arc::new(rows_of(&both).into_bytes());
+        let d = Arc::new(AccountState::new(
+            vec![
+                (Arc::new(b"userSvt".to_vec()), shared.clone()),
+                (Arc::new(b"userItem".to_vec()), shared),
+            ],
+            Arc::new(b"[]".to_vec()),
+            None,
+            1,
+            1,
+        ));
+        let same = format!(
+            r#"{{"cache":{{"updated":{{"userSvt":[{{"id":5,"itemId":5,"num":1,"pad":"{}"}}]}}}}}}"#,
+            pad(5)
+        );
+        let same = crate::parse_response("home/top", same.as_bytes(), None).unwrap();
+        let (got, index) = merge_indexed(Some(&d), None, &same, "home/top", 2, 0, STATE_CAP);
+        assert_eq!(got.result, Merge::Unchanged);
+        let index = index.unwrap();
+        assert_eq!(index.tables(), 1);
+        assert!(
+            index
+                .get(b"userSvt", d.table(b"userSvt").unwrap())
+                .is_some()
+        );
+        let item = r#"{"cache":{"updated":{"userItem":[{"id":9,"itemId":5,"num":3}]}}}"#;
+        let item = crate::parse_response("home/top", item.as_bytes(), None).unwrap();
+        let expected = merge(Some(&d), &item, "home/top", 3, 0);
+        let (got, _) = merge_indexed(Some(&d), Some(&index), &item, "home/top", 3, 0, STATE_CAP);
+        assert_eq!(got, expected);
+        let Merge::Changed(e) = expected.result else {
+            panic!("the item update changed nothing");
+        };
+        assert_eq!(
+            canon::items(e.table(b"userItem").unwrap()).unwrap().count(),
+            both.len()
+        );
+    }
+
+    #[test]
+    fn a_table_of_short_rows_gets_no_index_and_a_long_one_stays_within_its_share() {
+        let short: Vec<String> = (0..20_000).map(|k| format!(r#"{{"id":{k}}}"#)).collect();
+        let long: Vec<String> = (0..1_000)
+            .map(|k| format!(r#"{{"userId":1,"id":{k},"lv":1,"pad":"{}"}}"#, pad(k)))
+            .collect();
+        let update = r#"{"cache":{"updated":{"userSvt":[{"id":5,"lv":2}]}}}"#;
+        let parsed = crate::parse_response("home/top", update.as_bytes(), None).unwrap();
+        for (rows, indexed) in [(short, false), (long, true)] {
+            let Merge::Changed(state) =
+                merge(None, &login_with(&rows_of(&rows)), "login/top", 1, 0).result
+            else {
+                panic!("no state");
+            };
+            let text = state.table(b"userSvt").unwrap().clone();
+            assert!(text.len() >= INDEX_MIN_TEXT);
+            let (got, index) =
+                merge_indexed(Some(&state), None, &parsed, "home/top", 2, 0, STATE_CAP);
+            assert!(matches!(got.result, Merge::Changed(_)));
+            let held = index.as_ref().map_or(0, StateIndex::held_bytes);
+            assert_eq!(held > 0, indexed);
+            assert!(held <= text.len() / INDEX_SHARE);
+        }
     }
 }

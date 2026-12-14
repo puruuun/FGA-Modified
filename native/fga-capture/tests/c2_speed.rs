@@ -836,6 +836,148 @@ mod checks {
             .into_bytes()
     }
 
+    fn probe_login(servants: usize) -> Vec<u8> {
+        let mut out = String::from(
+            r#"{"response":[{"nid":"login","resCode":"00","success":{"addFriendPoint":0}}],"cache":{"replaced":{"userGame":[{"userId":"7001","name":"Probe","exp":100,"qp":1000,"freeStone":3,"actMax":140,"actRecoverAt":1800000000}],"userItem":[{"userId":"7001","itemId":100,"num":10}],"userSvt":["#,
+        );
+        for it in 1..=servants {
+            if it > 1 {
+                out.push(',');
+            }
+            out.push_str(&format!(
+                r#"{{"userId":"7001","id":{},"svtId":{},"lv":{},"exp":{},"limitCount":4,"skillLv1":10,"skillLv2":9,"skillLv3":8,"treasureDeviceLv1":1,"hp":{},"atk":{},"createdAt":1700000000}}"#,
+                5000 + it,
+                100100 + it % 400,
+                it % 120,
+                it * 37,
+                1000 + it,
+                900 + it
+            ));
+        }
+        out.push_str(r#"]},"serverTime":1800000000}}"#);
+        out.into_bytes()
+    }
+
+    fn probe_battle(rows: usize, turn: Option<usize>) -> Vec<u8> {
+        let n = turn.unwrap_or(0);
+        let mut out = String::from(
+            r#"{"response":[{"nid":"battle_result","resCode":"00","success":{"battleResult":1,"phaseClearQp":1500,"firstClearRewardQp":0,"resultDropInfos":["#,
+        );
+        let list = |count: usize, f: &dyn Fn(usize) -> String| {
+            (1..=count).map(f).collect::<Vec<_>>().join(",")
+        };
+        out.push_str(&list(rows, &|it| format!(
+            r#"{{"type":1,"objectId":{},"num":{},"limitCount":0,"lv":0,"rarity":0,"isRare":false,"originalNum":1}}"#,
+            6500 + it,
+            1 + it % 3
+        )));
+        out.push_str(r#"],"oldUserGame":[{"userId":"7001","name":"Probe","lv":150,"exp":1000000,"qp":1000,"actMax":140,"actRecoverAt":1800000000}],"oldUserSvtCollection":["#);
+        out.push_str(&list(6, &|it| {
+            format!(
+                r#"{{"userId":"7001","svtId":{},"friendship":{},"friendshipRank":5,"status":1}}"#,
+                100100 + it,
+                1000 * it
+            )
+        }));
+        out.push_str(r#"],"oldUserSvt":["#);
+        out.push_str(&list(6, &|it| {
+            format!(
+                r#"{{"userId":"7001","id":{},"svtId":{},"lv":90,"exp":{},"limitCount":4}}"#,
+                5000 + it,
+                100100 + it,
+                it * 37
+            )
+        }));
+        out.push_str(r#"],"myDeck":{"svts":["#);
+        out.push_str(&list(6, &|it| format!(
+            r#"{{"id":{it},"userSvtId":{},"userSvtEquipIds":[{}],"isFollowerSvt":false,"npcFollowerSvtId":0}}"#,
+            5000 + it,
+            9000 + it
+        )));
+        out.push_str(r#"]}}}],"cache":{"updated":{"userItem":["#);
+        out.push_str(&list(rows, &|it| {
+            format!(
+                r#"{{"userId":"7001","itemId":{},"num":{}}}"#,
+                6500 + it,
+                it * 3 + n
+            )
+        }));
+        out.push_str(r#"],"userSvt":["#);
+        out.push_str(&list(6, &|it| format!(
+            r#"{{"userId":"7001","id":{},"svtId":{},"lv":90,"exp":{},"limitCount":4,"hp":{},"atk":{}}}"#,
+            5000 + it,
+            100100 + it,
+            it * 41 + n,
+            10000 + it,
+            9000 + it
+        )));
+        out.push_str(&format!(
+            r#"],"userQuest":[{{"userId":"7001","questId":94000001,"questPhase":1,"clearNum":10,"challengeNum":10,"isEternalOpen":false,"keyCountRemain":0}}],"userGame":[{{"userId":"7001","name":"Probe","lv":150,"exp":{},"qp":2500,"actMax":140,"actRecoverAt":1800000300}}]}},"serverTime":1800000000}}}}"#,
+            1_000_100 + n
+        ));
+        out.into_bytes()
+    }
+
+    #[test]
+    #[ignore]
+    fn rust_battle_merge_shapes_on_the_pc() {
+        let t0: i64 = 1_800_000_100;
+        let root =
+            std::env::temp_dir().join(format!("fga-c2-battle-shapes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let mut rig = EngineRig::new(&root);
+        rig.respond("login/top", &probe_login(26_500), t0);
+        rig.script_start(t0 + 1);
+        let mut now = t0 + 2;
+        let mut turn = 0usize;
+        let mut lines = Vec::new();
+        for (label, changing) in [
+            ("probe (same body)", false),
+            ("production (userSvt changes)", true),
+            ("probe (same body) again", false),
+            ("production again", true),
+        ] {
+            let mut per_round: Vec<Vec<(&'static str, f64)>> = Vec::new();
+            let values = measure_prepared(
+                || {
+                    now += 1;
+                    turn += 1;
+                    (probe_battle(60, changing.then_some(turn)), now)
+                },
+                |(bytes, at)| {
+                    rig.respond("battle/result", bytes, *at);
+                    per_round.push(rig.stages.clone());
+                },
+            );
+            let last = &per_round[per_round.len() - ROUNDS..];
+            let merge: Vec<f64> = last
+                .iter()
+                .map(|r| {
+                    r.iter()
+                        .find(|(n, _)| *n == "merge")
+                        .map_or(0.0, |(_, v)| *v)
+                })
+                .collect();
+            let run: Vec<f64> = last
+                .iter()
+                .map(|r| r.iter().find(|(n, _)| *n == "run").map_or(0.0, |(_, v)| *v))
+                .collect();
+            lines.push(format!(
+                "C2 PC BATTLE SHAPE {label:<30} total {:.4} merge {:.4} run {:.4} ms",
+                median(&values),
+                median(&merge),
+                median(&run)
+            ));
+        }
+        rig.script_end();
+        drop(rig);
+        std::fs::remove_dir_all(&root).unwrap();
+        for line in lines {
+            println!("{line}");
+        }
+    }
+
     #[test]
     #[ignore]
     fn rust_engine_times_on_the_pc() {
