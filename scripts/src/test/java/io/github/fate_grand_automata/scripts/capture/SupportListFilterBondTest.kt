@@ -67,7 +67,11 @@ class SupportListFilterBondTest {
 
     private val saber = 100100L
     private val archer = 200100L
-    private val classes = mapOf(saber to 1, archer to 2)
+    private val avenger = 1100100L
+    private val ruler = 900100L
+    private val foreigner = 2500100L
+    private val noGroup = 9900100L
+    private val classes = mapOf(saber to 1, archer to 2, avenger to 11, ruler to 9, foreigner to 25, noGroup to 99)
 
     private fun bond(min: Int, servants: Set<Long> = emptySet(), grand: Boolean = true) = SupportListCriteria(
         servantIds = servants,
@@ -146,10 +150,71 @@ class SupportListFilterBondTest {
     @Test fun aServantWithoutAKnownClassFailsTheBondCondition() {
         val text = body(
             follower("known", grand = listOf(grandSlot(saber, 1)), statistics = rows(mapOf(1 to 200L))),
-            follower("unknown", grand = listOf(grandSlot(900100, 2)), statistics = rows(mapOf(1 to 200L, 9 to 200L))),
+            follower("unknown", grand = listOf(grandSlot(800100, 2)), statistics = rows(mapOf(1 to 200L, 8 to 200L))),
         )
         val (root, _) = SupportListFilter.filter(parse(text), bond(180))!!
         assertEquals(listOf("known"), ids(root))
+    }
+
+    @Test fun anExtraOneServantIsJudgedByTheSumOverShielderRulerAvengerAndMoonCancer() {
+        val group = mapOf(8 to 50L, 9 to 60L, 11 to 40L, 23 to 30L)
+        val text = body(
+            follower(
+                "sum180",
+                grand = listOf(grandSlot(avenger, 1)),
+                statistics = rows(group + (1 to 500L) + (10 to 500L)),
+            ),
+            follower(
+                "sum179",
+                grand = listOf(grandSlot(avenger, 2)),
+                statistics = rows(group + (23 to 29L) + (1 to 500L)),
+            ),
+            follower("rulerSum180", grand = listOf(grandSlot(ruler, 3)), statistics = rows(group)),
+        )
+        val (root, _) = SupportListFilter.filter(parse(text), bond(180))!!
+        assertEquals(listOf("sum180", "rulerSum180"), ids(root))
+    }
+
+    @Test fun anExtraTwoServantIsJudgedByTheSumOverItsSixClasses() {
+        val group = mapOf(10 to 40L, 25 to 40L, 28 to 40L, 33 to 40L, 38 to 20L, 40 to 20L)
+        val text = body(
+            follower("sum200", grand = listOf(grandSlot(foreigner, 1)), statistics = rows(group + (11 to 500L))),
+            follower(
+                "sum199",
+                grand = listOf(grandSlot(foreigner, 2)),
+                statistics = rows(group + (40 to 19L) + (8 to 500L)),
+            ),
+        )
+        val (root, counts) = SupportListFilter.filter(parse(text), bond(200))!!
+        assertEquals(listOf("sum200"), ids(root))
+        assertEquals(listOf(foreigner), filledGrand(infos(root).single()))
+        assertEquals(1, counts.followersAfter)
+    }
+
+    @Test fun aMissingClassRowOfTheGroupCountsAsZero() {
+        val text = body(
+            follower("twoRows", grand = listOf(grandSlot(avenger, 1)), statistics = rows(mapOf(9 to 100L, 11 to 100L))),
+            follower("oneRow", grand = listOf(grandSlot(avenger, 2)), statistics = rows(mapOf(11 to 179L))),
+            follower("none", grand = listOf(grandSlot(avenger, 3)), statistics = "[]"),
+        )
+        val (root, counts) = SupportListFilter.filter(parse(text), bond(180))!!
+        assertEquals(listOf("twoRows"), ids(root))
+        assertEquals(listOf(avenger), filledGrand(infos(root).single()))
+        assertEquals(1, counts.followersAfter)
+    }
+
+    @Test fun aClassWithoutAGrandGroupFails() {
+        val text = body(
+            follower("grouped", grand = listOf(grandSlot(avenger, 1)), statistics = rows(mapOf(11 to 200L))),
+            follower(
+                "ungrouped",
+                grand = listOf(grandSlot(noGroup, 2)),
+                statistics = rows(mapOf(99 to 500L, 11 to 500L)),
+            ),
+        )
+        val (root, counts) = SupportListFilter.filter(parse(text), bond(180))!!
+        assertEquals(listOf("grouped"), ids(root))
+        assertEquals(1, counts.followersAfter)
     }
 
     @Test fun eachGrandSlotIsJudgedByItsOwnClass() {

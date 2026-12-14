@@ -484,7 +484,12 @@ object SupportListFilter {
         }
         if (criteria.grandBondTotalMin > 0 && grand) {
             val classId = criteria.servantClassIds[svtId] ?: return false
-            val total = (bondTotals as? BondTotals.Read)?.totals?.get(classId.toLong()) ?: return false
+            val board = grandBoardOf(classId) ?: return false
+            val totals = (bondTotals as? BondTotals.Read)?.totals.orEmpty()
+            val total = GRAND_GROUP_CLASSES.getValue(board).sumOf {
+                totals[it.toLong()]?.coerceIn(0L, BOND_TOTAL_CAP)
+                    ?: 0L
+            }
             if (total < criteria.grandBondTotalMin) return false
         }
         return true
@@ -592,6 +597,9 @@ object SupportListFilter {
 
     fun grandBoardOf(classId: Int): Int? = GRAND_BOARD_OF_CLASS[classId]
 
+    private val GRAND_GROUP_CLASSES: Map<Int, List<Int>> = // owner 2026-12-14, docs/design/0033-grand-bond-filter.md
+        GRAND_BOARD_OF_CLASS.entries.groupBy({ it.value }, { it.key })
+
     private fun grandBoards(follower: JsonObject): GrandBoards {
         val value = follower["userClassBoardInfo"]
         if (value == null || value is JsonNull) return GrandBoards.Missing
@@ -618,6 +626,7 @@ object SupportListFilter {
     }
 
     private const val BOND_TOTAL_TYPE = 2L
+    private const val BOND_TOTAL_CAP = Int.MAX_VALUE.toLong()
 
     private fun bondTotals(follower: JsonObject): BondTotals {
         val value = follower["followerClassStatistics"]
