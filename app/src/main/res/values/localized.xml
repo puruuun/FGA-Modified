@@ -1853,4 +1853,32 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
         <item quantity="one">Based on data from %1$d day ago</item>
         <item quantity="other">Based on data from %1$d days ago</item>
     </plurals>
+    <string name="home_block_events_title">Running events</string>
+    <string name="home_block_no_running_event">No running event</string>
+    <string name="home_block_next_event">Next event</string>
+    <string name="home_block_next_event_starts">Starts %1$s</string>
+    <plurals name="home_block_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="home_block_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="home_block_time_left">%1$s left</string>
+    <string name="home_block_time_left_under_hour">Less than 1 hour left</string>
+    <string name="home_block_recent_title">Recent runs</string>
+    <string name="home_block_top_title">Most run scripts</string>
+    <plurals name="home_block_completed_runs">
+        <item quantity="one">%1$d run completed</item>
+        <item quantity="other">%1$d runs completed</item>
+    </plurals>
+    <plurals name="home_block_sessions">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <plurals name="home_block_loops">
+        <item quantity="one">%1$d run</item>
+        <item quantity="other">%1$d runs</item>
+    </plurals>
 </resources>

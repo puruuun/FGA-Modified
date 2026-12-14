@@ -19,4 +19,6 @@
     <string name="language_zhTW" translatable="false">中文（台湾）</string>
     <string name="language_ko" translatable="false">한국어</string>
     <string name="language_vi" translatable="false">Tiếng Việt</string>
+    <string name="home_block_period" translatable="false">%1$s ~ %2$s</string>
+    <string name="home_block_result_separator" translatable="false">%1$s · %2$s</string>
 </resources>

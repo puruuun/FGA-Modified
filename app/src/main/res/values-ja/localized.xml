@@ -1634,4 +1634,27 @@ Shizukuアプリでサービスを開始してください。
     <plurals name="event_missions_as_of_days">
         <item quantity="other">%1$d日前の時点</item>
     </plurals>
+    <string name="home_block_events_title">開催中のイベント</string>
+    <string name="home_block_no_running_event">開催中のイベントはありません</string>
+    <string name="home_block_next_event">次のイベント</string>
+    <string name="home_block_next_event_starts">%1$s 開始</string>
+    <plurals name="home_block_days">
+        <item quantity="other">%1$d日</item>
+    </plurals>
+    <plurals name="home_block_hours">
+        <item quantity="other">%1$d時間</item>
+    </plurals>
+    <string name="home_block_time_left">残り%1$s</string>
+    <string name="home_block_time_left_under_hour">残り1時間未満</string>
+    <string name="home_block_recent_title">最近の実行</string>
+    <string name="home_block_top_title">最近よく回したスクリプト</string>
+    <plurals name="home_block_completed_runs">
+        <item quantity="other">%1$d周完了</item>
+    </plurals>
+    <plurals name="home_block_sessions">
+        <item quantity="other">%1$d回</item>
+    </plurals>
+    <plurals name="home_block_loops">
+        <item quantity="other">%1$d周</item>
+    </plurals>
 </resources>
