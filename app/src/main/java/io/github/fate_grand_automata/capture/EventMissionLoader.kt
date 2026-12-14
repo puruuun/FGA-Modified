@@ -75,6 +75,7 @@ internal data class EventMissionOverview(
 private class BasicEventDto(
     val id: Int = 0,
     val name: String = "",
+    val type: String = "",
     val startedAt: Long = 0,
     val endedAt: Long = 0,
     val warIds: List<Int> = emptyList(),
