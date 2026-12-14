@@ -2,21 +2,43 @@ package io.github.fate_grand_automata.ui.main
 
 import android.content.Context
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
@@ -72,12 +94,12 @@ class MainNavigationTest {
         )
     }
 
-    @Test fun theTabIconsAreHouseSwordsHistoryWrenchAndSettings() {
+    @Test fun theTabIconsAreHouseSwordsHistoryPuzzleAndSettings() {
         fun vector(tab: TopLevelDestination) = (tab.icon as VectorIcon.Vector).vector
         assertEquals(Icons.Default.Home, vector(TopLevelDestination.Home))
         assertEquals(R.drawable.ic_swords, (TopLevelDestination.BattleConfigs.icon as VectorIcon.Drawable).res)
         assertEquals(Icons.Default.History, vector(TopLevelDestination.Logs))
-        assertEquals(Icons.Default.Build, vector(TopLevelDestination.Tools))
+        assertEquals(Icons.Default.Extension, vector(TopLevelDestination.Tools))
         assertEquals(Icons.Default.Settings, vector(TopLevelDestination.Options))
     }
 
@@ -198,4 +220,246 @@ class MainNavigationTest {
         compose.onNodeWithTag(mainTabTag(TopLevelDestination.Home)).performClick()
         compose.onNodeWithText(start, useUnmergedTree = true).assertExists()
     }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
+    fun theRailItemsKeepTheirTagsAndSelectingWorks() {
+        val selected = mutableStateOf(TopLevelDestination.Home)
+        compose.setContent {
+            FGATheme { MainNavigationRail(selected.value) { selected.value = it } }
+        }
+        TopLevelDestination.entries.forEach { compose.onNodeWithTag(mainTabTag(it)).assertExists() }
+        compose.onNodeWithTag(mainTabTag(TopLevelDestination.Home)).assertIsSelected()
+        compose.onNodeWithTag(mainTabTag(TopLevelDestination.Tools)).performClick()
+        compose.onNodeWithTag(mainTabTag(TopLevelDestination.Tools)).assertIsSelected()
+        compose.onNodeWithTag(mainTabTag(TopLevelDestination.Home)).assertIsNotSelected()
+        compose.onNodeWithTag(mainTabTag(TopLevelDestination.Tools))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
+    fun theRailIconAndItsLabelAreTwoDpApart() {
+        railLayout()
+        val density = compose.density.density
+        TopLevelDestination.entries.forEach {
+            val icon = compose.onNodeWithTag(
+                mainTabIconTag(it),
+                useUnmergedTree = true,
+            ).fetchSemanticsNode().boundsInRoot
+            val label = railLabel(it)
+            assertEquals(2f, (label.top - icon.bottom) / density, 0.01f)
+            assertEquals(56f, icon.width / density, 0.01f)
+            assertEquals(32f, icon.height / density, 0.01f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
+    fun theRailItemsAreTwentyDpApart() {
+        railLayout()
+        val density = compose.density.density
+        TopLevelDestination.entries.zipWithNext().forEach { (a, b) ->
+            val label = railLabel(a)
+            val icon = compose.onNodeWithTag(
+                mainTabIconTag(b),
+                useUnmergedTree = true,
+            ).fetchSemanticsNode().boundsInRoot
+            assertEquals(20f, (icon.top - label.bottom) / density, 0.01f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
+    fun everyRailItemIsAtLeastFortyEightDpTall() {
+        railLayout()
+        val density = compose.density.density
+        TopLevelDestination.entries.forEach {
+            val item = compose.onNodeWithTag(mainTabTag(it)).fetchSemanticsNode().boundsInRoot
+            assertTrue(item.height / density >= 48f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
+    fun onlyTheSelectedRailItemShowsTheLeftBar() {
+        railLayout()
+        TopLevelDestination.entries.forEach {
+            val bar = compose.onNodeWithTag(mainTabBarTag(it), useUnmergedTree = true)
+            if (it == TopLevelDestination.Logs) bar.assertExists() else bar.assertDoesNotExist()
+        }
+        val bar = compose.onNodeWithTag(mainTabBarTag(TopLevelDestination.Logs), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val rail = compose.onNodeWithTag(MAIN_NAVIGATION_RAIL_TAG).fetchSemanticsNode().boundsInRoot
+        val density = compose.density.density
+        assertEquals(4f, bar.width / density, 0.01f)
+        assertEquals(rail.left, bar.left, 1f)
+        val icon = compose.onNodeWithTag(mainTabIconTag(TopLevelDestination.Logs), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val label = railLabel(TopLevelDestination.Logs)
+        assertEquals(icon.top, bar.top, 1f)
+        assertEquals(label.bottom, bar.bottom, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
+    fun theBarMovesWithTheSelection() {
+        val selected = mutableStateOf(TopLevelDestination.Home)
+        compose.setContent { FGATheme { MainNavigationRail(selected.value) { selected.value = it } } }
+        compose.onNodeWithTag(mainTabBarTag(TopLevelDestination.Home), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(mainTabTag(TopLevelDestination.Options)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(mainTabBarTag(TopLevelDestination.Home), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(mainTabBarTag(TopLevelDestination.Options), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
+    fun theSelectedLabelIsPrimaryAndSemiBoldAndTheOthersAreOnSurfaceVariant() {
+        var primary = Color.Unspecified
+        var muted = Color.Unspecified
+        compose.setContent {
+            FGATheme {
+                primary = MaterialTheme.colorScheme.primary
+                muted = MaterialTheme.colorScheme.onSurfaceVariant
+                MainNavigationRail(TopLevelDestination.Logs) {}
+            }
+        }
+        compose.waitForIdle()
+        TopLevelDestination.entries.forEach {
+            val node = compose.onNodeWithText(context.getString(it.label), useUnmergedTree = true).fetchSemanticsNode()
+            val results = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            val style = results.single().layoutInput.style
+            if (it == TopLevelDestination.Logs) {
+                assertEquals(primary, style.color)
+                assertEquals(FontWeight.SemiBold, style.fontWeight)
+            } else {
+                assertEquals(muted, style.color)
+                assertTrue(style.fontWeight != FontWeight.SemiBold)
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
+    fun noPillIsDrawnBehindTheIcons() {
+        railLayout()
+        fun corner(tab: TopLevelDestination): Int {
+            val image = compose.onNodeWithTag(mainTabIconTag(tab), useUnmergedTree = true).captureToImage()
+            return image.toPixelMap()[1, 1].toArgb()
+        }
+        val unselected = corner(TopLevelDestination.Home)
+        assertEquals(unselected, corner(TopLevelDestination.Logs))
+    }
+
+    @Test fun unselectedRailIconsAreOutlinedWhereAnOutlinedFormExists() {
+        fun vector(icon: VectorIcon) = (icon as VectorIcon.Vector).vector
+        assertEquals(Icons.Outlined.Home, vector(TopLevelDestination.Home.unselectedIcon))
+        assertEquals(Icons.Outlined.History, vector(TopLevelDestination.Logs.unselectedIcon))
+        assertEquals(Icons.Outlined.Extension, vector(TopLevelDestination.Tools.unselectedIcon))
+        assertEquals(Icons.Outlined.Settings, vector(TopLevelDestination.Options.unselectedIcon))
+        assertEquals(TopLevelDestination.BattleConfigs.icon, TopLevelDestination.BattleConfigs.unselectedIcon)
+    }
+
+    @Test fun onlyTheSelectedBottomBarItemShowsTheBarBelowItsLabel() {
+        layout(TopLevelDestination.Logs)
+        val density = compose.density.density
+        TopLevelDestination.entries.forEach {
+            val bar = compose.onNodeWithTag(mainTabBarTag(it), useUnmergedTree = true)
+            if (it != TopLevelDestination.Logs) {
+                bar.assertDoesNotExist()
+                return@forEach
+            }
+            val bounds = bar.fetchSemanticsNode().boundsInRoot
+            val item = compose.onNodeWithTag(mainTabTag(it)).fetchSemanticsNode().boundsInRoot
+            assertEquals(32f, bounds.width / density, 0.01f)
+            assertEquals(3f, bounds.height / density, 0.5f)
+            assertEquals(item.center.x, bounds.center.x, 1f)
+            assertTrue(bounds.top >= railLabel(it).bottom)
+        }
+    }
+
+    @Test fun theBottomBarBarIsFourDpBelowTheLastLineOfOneAndTwoLineLabels() {
+        val density = compose.density.density
+        compose.setContent {
+            FGATheme {
+                Row(Modifier.width(72.dp).height(80.dp)) {
+                    BarItem(TopLevelDestination.Home, "Home", true, {}, Modifier.weight(1f))
+                }
+            }
+        }
+        compose.waitForIdle()
+        fun gap(): Float {
+            val label = compose.onNodeWithText(labelText, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val bar = compose.onNodeWithTag(mainTabBarTag(TopLevelDestination.Home), useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            return (bar.top - label.bottom) / density
+        }
+        assertEquals(4f, gap(), 0.01f)
+    }
+
+    @Test fun aTwoLineBottomBarLabelGetsTheBarFourDpBelowItsSecondLine() {
+        val density = compose.density.density
+        val long = "Very long label text"
+        compose.setContent {
+            FGATheme {
+                Row(Modifier.width(72.dp).height(80.dp)) {
+                    BarItem(TopLevelDestination.Home, long, true, {}, Modifier.weight(1f))
+                }
+            }
+        }
+        compose.waitForIdle()
+        val label = compose.onNodeWithText(long, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val bar = compose.onNodeWithTag(mainTabBarTag(TopLevelDestination.Home), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals(4f, (bar.top - label.bottom) / density, 0.01f)
+        val lineHeight = 16f
+        assertEquals(2f * lineHeight, label.height / density, 1f)
+    }
+
+    @Test fun bottomBarIconsStayAlignedWhateverTheLabelLength() {
+        compose.setContent {
+            FGATheme {
+                Row(Modifier.width(144.dp).height(80.dp)) {
+                    BarItem(TopLevelDestination.Home, "Home", false, {}, Modifier.weight(1f))
+                    BarItem(TopLevelDestination.Logs, "Very long label text", false, {}, Modifier.weight(1f))
+                }
+            }
+        }
+        compose.waitForIdle()
+        fun top(tab: TopLevelDestination) =
+            compose.onNodeWithTag(mainTabIconTag(tab), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+        assertEquals(top(TopLevelDestination.Home), top(TopLevelDestination.Logs), 0.5f)
+    }
+
+    @Test fun theBottomBarSelectedLabelIsPrimaryAndNoPillIsDrawn() {
+        var primary = Color.Unspecified
+        compose.setContent {
+            FGATheme {
+                primary = MaterialTheme.colorScheme.primary
+                MainNavigationBar(TopLevelDestination.Logs) {}
+            }
+        }
+        compose.waitForIdle()
+        val label = compose.onNodeWithText(context.getString(TopLevelDestination.Logs.label), useUnmergedTree = true)
+            .fetchSemanticsNode()
+        val results = mutableListOf<TextLayoutResult>()
+        label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        assertEquals(primary, results.single().layoutInput.style.color)
+        fun corner(tab: TopLevelDestination) = compose.onNodeWithTag(mainTabIconTag(tab), useUnmergedTree = true)
+            .captureToImage().toPixelMap()[1, 1].toArgb()
+        assertEquals(corner(TopLevelDestination.Home), corner(TopLevelDestination.Logs))
+    }
+
+    private val labelText = "Home"
+
+    private fun railLayout() {
+        compose.setContent { FGATheme { MainNavigationRail(TopLevelDestination.Logs) {} } }
+        compose.waitForIdle()
+    }
+
+    private fun railLabel(destination: TopLevelDestination) =
+        compose.onNodeWithText(context.getString(destination.label), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
 }

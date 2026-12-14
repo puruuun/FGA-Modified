@@ -84,20 +84,17 @@ class LogEntryTest {
     }
 
     @Test
-    fun logsShowsEmptyState() {
+    fun logsShowsEmptyStateWithoutAHeaderOrBackButton() {
         val fixture = CappedScreenFixture(context)
-        var wentBack = false
         composeRule.setContent {
             FGATheme(darkTheme = false) {
-                CompositionLocalProvider(LocalNavigateBack provides { wentBack = true }) {
+                CompositionLocalProvider(LocalNavigateBack provides {}) {
                     fixture.Render(CappedScreen.Logs)
                 }
             }
         }
-        composeRule.onNodeWithText(context.getString(R.string.p_logs)).assertIsDisplayed()
+        composeRule.onNodeWithTag("log-filter-button").assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.battle_log_empty)).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(context.getString(R.string.navigate_back))
-            .assertIsDisplayed().performClick()
-        assertTrue(wentBack)
+        composeRule.onNodeWithContentDescription(context.getString(R.string.navigate_back)).assertDoesNotExist()
     }
 }

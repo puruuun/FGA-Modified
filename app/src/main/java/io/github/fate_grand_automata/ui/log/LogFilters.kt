@@ -39,7 +39,6 @@ internal fun ChangeSource.logSource(): LogSourceFilter = if (script) {
     }
 }
 
-/** Stable partition: matching sources lead, with all other details still visible. */
 internal fun orderedLogSources(sources: List<SourceDelta>, source: LogSourceFilter?): List<SourceDelta> =
     if (source == null) {
         sources
@@ -51,7 +50,6 @@ internal fun orderedLogSources(sources: List<SourceDelta>, source: LogSourceFilt
 
 internal enum class LogTimeFilter { Today, Week, Month, All, Custom }
 
-/** Every filter the dialog edits, so the screen, the dialog's drafts and Reset share one set of defaults. */
 internal data class LogFilterState(
     val time: LogTimeFilter = LogTimeFilter.All,
     val resources: Set<String> = emptySet(),
@@ -65,16 +63,13 @@ internal data class LogFilterState(
     }
 }
 
-/** Selected keys that no longer exist in the available list are dropped, as for the profile. */
 internal fun availableLogResources(selected: Set<String>, available: Set<String>): Set<String> =
     selected.filterTo(LinkedHashSet()) { it in available }
 
 internal val LogResourceSetSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
 
-/** Up to this many resource names are listed in the summary row; beyond it only the first two and a count. */
 internal const val LOG_RESOURCE_SUMMARY_MAX = 3
 
-/** Names shown, and how many more are hidden (0 when all fit). */
 internal fun resourceSummaryParts(labels: List<String>): Pair<String, Int> =
     if (labels.size <= LOG_RESOURCE_SUMMARY_MAX) {
         labels.joinToString(" · ") to 0
@@ -84,7 +79,6 @@ internal fun resourceSummaryParts(labels: List<String>): Pair<String, Int> =
 
 internal val CaptureLogItem.accountId: String? get() = battle?.accountId ?: outside?.accountId
 
-/** Use the newest recorded name for each profile, falling back to its id for unnamed history. */
 internal fun logProfiles(entries: List<CaptureLogItem>): Map<String, String> =
     entries.sortedByDescending { it.endedAt }.mapNotNull { entry ->
         entry.accountId?.let { id -> id to (entry.battle?.accountName ?: entry.outside?.accountName) }
@@ -92,7 +86,6 @@ internal fun logProfiles(entries: List<CaptureLogItem>): Map<String, String> =
         names.firstOrNull { !it.isNullOrBlank() } ?: "#$id"
     }
 
-/** Reserved profile choice for logs without an account id; real account ids are digits, so it cannot collide. */
 internal const val NO_LOG_PROFILE = "!none"
 
 internal fun hasLogWithoutProfile(entries: List<CaptureLogItem>): Boolean = entries.any { it.accountId == null }
@@ -106,7 +99,6 @@ internal fun availableLogProfile(
     hasNoProfileLog: Boolean = false,
 ): String? = profile?.takeIf { if (it == NO_LOG_PROFILE) hasNoProfileLog else it in profiles }
 
-/** Material picker values are UTC dates, not instants in the user's zone. */
 internal fun pickerDateInZone(date: Long, zone: TimeZone): Long {
     val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = date }
     return Calendar.getInstance(zone).apply {
@@ -115,7 +107,6 @@ internal fun pickerDateInZone(date: Long, zone: TimeZone): Long {
     }.timeInMillis
 }
 
-/** Stable resource keys keep items, battle drops and outside card counts separate. */
 internal fun CaptureLogItem.resourceChanges(): List<Map<String, Long>> = battle?.gains?.let { gains ->
     listOf(
         buildMap {
@@ -142,7 +133,6 @@ internal fun logResources(entries: List<CaptureLogItem>): Set<String> =
     entries.flatMap { entry -> entry.resourceChanges().flatMap { amounts -> amounts.filterValues { it != 0L }.keys } }
         .toSet()
 
-/** Calendar days in the user's zone, including today; no clock or Android dependency in the predicate. */
 internal fun filterCaptureLogs(
     entries: List<CaptureLogItem>,
     time: LogTimeFilter,
@@ -222,6 +212,7 @@ internal fun filterCaptureLogs(
 
 internal data class LogDeleteSelection(val active: Boolean = false, val selected: Set<String> = emptySet()) {
     fun enter() = LogDeleteSelection(active = true)
+    fun enter(withId: String) = LogDeleteSelection(active = true, selected = setOf(withId))
     fun toggle(id: String) =
         if (!active) this else copy(selected = if (id in selected) selected - id else selected + id)
     fun cancel() = LogDeleteSelection()
