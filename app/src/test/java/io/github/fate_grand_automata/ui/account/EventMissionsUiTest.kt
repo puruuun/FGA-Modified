@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -136,7 +137,7 @@ internal fun testOverview(
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [32], qualifiers = "ko-w360dp-h2400dp-hdpi")
+@Config(sdk = [32], qualifiers = "ko-w1280dp-h2400dp-hdpi")
 class EventMissionsUiTest {
     private val compose = createComposeRule()
 
@@ -266,6 +267,7 @@ class EventMissionsUiTest {
     }
 
     private fun tag(t: String) = compose.onNodeWithTag(t)
+    private fun badge(t: String) = compose.onNodeWithTag(t, useUnmergedTree = true)
 
     private fun top(t: String) = tag(t).fetchSemanticsNode().boundsInRoot.top
     private fun left(t: String) = tag(t).fetchSemanticsNode().boundsInRoot.left
@@ -319,10 +321,73 @@ class EventMissionsUiTest {
 
     @Test
     @Config(qualifiers = "ko-w599dp-h2400dp-hdpi")
-    fun oneColumnBelowSixHundredDp() {
+    fun oneColumnBelowSixHundredDpHasTwoTabsAndStartsOnTheWalkthrough() {
         show(full())
-        assertEquals(left("walkthrough-missions-column"), left("walkthrough-main-column"), 1f)
-        assertTrue(top("walkthrough-main-column") < top("walkthrough-missions-column"))
+        tag("walkthrough-tab:walkthrough").assertIsSelected().assertTextContains("워크스루")
+        tag("walkthrough-tab:missions").assertIsNotSelected().assertTextContains("미션 2/10")
+        tag("walkthrough-main-column").assertExists()
+        tag("walkthrough-missions-column").assertDoesNotExist()
+        tag("walkthrough-step:0").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "ko-w360dp-h2400dp-hdpi")
+    fun tappingTheMissionTabShowsTheMissionCardsAndHidesTheTimeline() {
+        show(full())
+        tag("walkthrough-tab:missions").performClick()
+        tag("walkthrough-tab:missions").assertIsSelected()
+        tag("walkthrough-tab:walkthrough").assertIsNotSelected()
+        tag("walkthrough-mission-card").assertExists()
+        tag("walkthrough-mission:42").assertExists()
+        tag("walkthrough-main-column").assertDoesNotExist()
+        tag("walkthrough-chart:1").assertDoesNotExist()
+        tag("walkthrough-tab:walkthrough").performClick()
+        tag("walkthrough-chart:1").assertExists()
+        tag("walkthrough-mission-card").assertDoesNotExist()
+    }
+
+    @Test
+    fun theWideLayoutHasTheMissionCardBesideTheTimelineWithoutTabs() {
+        show(full())
+        tag("walkthrough-tabs").assertDoesNotExist()
+        tag("walkthrough-mission-card").assertExists()
+        tag("walkthrough-main-title").assertTextEquals("워크스루")
+        tag("walkthrough-missions-title").assertTextEquals("미션")
+        tag("walkthrough-missions-title-count").assertTextEquals("2 / 10 완료")
+        assertTrue(left("walkthrough-mission-card") < left("walkthrough-chart:1"))
+        assertEquals(top("walkthrough-mission-card"), top("walkthrough-chart:1"), 60f)
+    }
+
+    @Test
+    fun theCurrentStepHasTheHighlightDotAndFinishedStepsShowACheck() {
+        show(full())
+        tag("walkthrough-now:c2").assertTextEquals("지금")
+        tag("walkthrough-dot:c2").assertTextEquals("3")
+        tag("walkthrough-dot:c0").assertTextEquals("\u2713")
+        tag("walkthrough-dot:c1").assertTextEquals("\u2713")
+        tag("walkthrough-dot:c3").assertTextEquals("4")
+        tag("walkthrough-dot:c6").assertTextEquals("7")
+        assertTrue(left("walkthrough-dot:c2") < left("walkthrough-quest:c2:51"))
+    }
+
+    @Test
+    fun theCurrentViewKeepsItsSectionsWithoutDots() {
+        show(full(), WalkthroughView.Current)
+        tag("walkthrough-main-title").assertTextEquals("워크스루")
+        tag("walkthrough-current:1").assertExists()
+        tag("walkthrough-dot:n0").assertDoesNotExist()
+        tag("walkthrough-chart:1").assertDoesNotExist()
+    }
+
+    @Test fun theBadgesMarkProgressAndManualChecks() {
+        show(full())
+        badge("walkthrough-mission-progress:42").assertTextEquals("진행 0/3")
+        badge("walkthrough-mission-manual-badge:21").assertTextEquals("직접 확인")
+        badge("walkthrough-mission-manual-badge:41").assertTextEquals("직접 확인")
+        badge("walkthrough-mission-manual-badge:44").assertExists()
+        badge("walkthrough-mission-manual-badge:42").assertDoesNotExist()
+        badge("walkthrough-mission-progress:21").assertDoesNotExist()
+        badge("walkthrough-mission-progress:41").assertDoesNotExist()
     }
 
     @Test fun thereAreNoQuestSwitchesAndNoLeftOutList() {
@@ -530,8 +595,8 @@ class EventMissionsUiTest {
 
     @Test fun theMissionColumnShowsProgress() {
         show(full())
-        tag("walkthrough-missions-title").assertTextEquals("진행 중인 미션")
-        tag("walkthrough-mission-progress:42").assertTextEquals("0 / 3")
+        tag("walkthrough-missions-title").assertTextEquals("미션")
+        badge("walkthrough-mission-progress:42").assertTextEquals("진행 0/3")
         tag("event-mission-done:1").assertTextEquals("미션 2 / 10 완료")
     }
 
@@ -562,15 +627,14 @@ class EventMissionsUiTest {
         val titles =
             listOf(
                 "walkthrough-missions-title",
-                "event-mission-check-title:1",
+                "event-mission-party:41",
                 "event-mission-cleared-list:1",
                 "event-mission-waiting-list:1",
             )
         titles.zipWithNext().forEach { (a, b) -> assertTrue("$a above $b", top(a) < top(b)) }
-        assertTrue(top("event-mission-party:41") > top("event-mission-check-title:1"))
+        assertTrue(top("walkthrough-mission:42") < top("event-mission-party:41"))
         assertTrue(top("event-mission-manual:21") > top("event-mission-party:44"))
         assertTrue(top("event-mission-manual:21") < top("event-mission-cleared-list:1"))
-        tag("event-mission-check-title:1").assertTextEquals("직접 확인할 미션")
         tag("event-mission-manual:21").assertExists()
         tag("event-mission-cleared:61").assertDoesNotExist()
         tag("event-mission-waiting:31").assertDoesNotExist()
@@ -586,7 +650,7 @@ class EventMissionsUiTest {
 
     @Test fun theClearedAndCheckGroupsAreHiddenWhenEmpty() {
         show(EventMissionUiState(testOverview(testEvent(1, plan = testPlan(routed = listOf(testMission(42)))))))
-        tag("event-mission-check-title:1").assertDoesNotExist()
+        badge("walkthrough-mission-manual-badge:42").assertDoesNotExist()
         tag("event-mission-cleared-list:1").assertDoesNotExist()
         tag("walkthrough-mission:42").assertExists()
     }
@@ -602,7 +666,7 @@ class EventMissionsUiTest {
                 ),
             ),
         )
-        tag("event-mission-check-title:1").assertExists()
+        badge("walkthrough-mission-manual-badge:21").assertExists()
         tag("event-mission-manual:21").assertExists()
     }
 
@@ -617,7 +681,7 @@ class EventMissionsUiTest {
                 ),
             ),
         )
-        tag("event-mission-check-title:1").assertExists()
+        badge("walkthrough-mission-manual-badge:41").assertExists()
     }
 
     @Test fun anEmptyProgressGroupSaysSo() {
@@ -747,5 +811,23 @@ class EventMissionsUiTest {
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("$SCREENSHOT_DIR/walkthrough/Current_800x1280dp.png")
+    }
+
+    @Test
+    @Config(qualifiers = "ko-w360dp-h800dp-hdpi")
+    fun screenshotPhoneWalkthroughTab() {
+        show(full())
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("$SCREENSHOT_DIR/walkthrough/Phone_Walkthrough_360x800dp.png")
+    }
+
+    @Test
+    @Config(qualifiers = "ko-w360dp-h800dp-hdpi")
+    fun screenshotPhoneMissionTab() {
+        show(full())
+        tag("walkthrough-tab:missions").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("$SCREENSHOT_DIR/walkthrough/Phone_Missions_360x800dp.png")
     }
 }
