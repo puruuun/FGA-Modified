@@ -169,6 +169,30 @@ internal object OldFilesCases {
             *folder("7001", state = "{broken"),
         )
         case(
+            "folder-without-summary-state-with-a-bad-earlier-table",
+            "folder without summary; unreadable state",
+            *folder(
+                "7001",
+                state = state("7001").replaceFirst("{\"tables\":{", "{\"tables\":{\"userGame\":1,"),
+            ),
+        )
+        case(
+            "folder-without-summary-state-with-a-bad-earlier-snapshot-time",
+            "folder without summary; unreadable state",
+            *folder(
+                "7001",
+                state = state("7001").replaceFirst("\"snapshotTime\":", "\"snapshotTime\":\"bad\",\"snapshotTime\":"),
+            ),
+        )
+        case(
+            "folder-without-summary-state-with-a-bad-earlier-tables-object",
+            "folder without summary; unreadable state",
+            *folder(
+                "7001",
+                state = state("7001").replaceFirst("{\"tables\":", "{\"tables\":{\"userGame\":1},\"tables\":"),
+            ),
+        )
+        case(
             "folder-without-summary-missing-state",
             "folder without summary; " +
                 "unreadable state",

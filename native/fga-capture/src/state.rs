@@ -7,7 +7,7 @@ use crate::response::Text;
 use crate::store::{ARR, LIT, OBJ, Store, TAPE_STEP, index_need};
 use crate::text;
 use crate::view::{OTHER_PLAYER_TABLES, Selection};
-use crate::write::{self, Count, Sink, Writer, emit, entries, tag};
+use crate::write::{self, Count, Sink, Writer, emit, occurrences, tag};
 use crate::{DEFAULT_READ_SIZE, MAX_NESTING, MAX_OUTPUT};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -612,7 +612,7 @@ fn read_tape(m: &mut Meter, tape: &[u8], cap: usize) -> Result<ReadState, Fault>
     let mut server_time: Option<Text> = None;
     let mut snapshot: Option<i64> = None;
     let mut updated: Option<i64> = None;
-    for entry in entries(tape, 0) {
+    for entry in occurrences(tape, 0) {
         let value = ValueAt {
             tape,
             at: entry.value,
@@ -622,9 +622,9 @@ fn read_tape(m: &mut Meter, tape: &[u8], cap: usize) -> Result<ReadState, Fault>
                 if tag(tape, entry.value) != OBJ {
                     return Err(Fault::Unreadable);
                 }
-                let mut list = Vec::new();
+                let mut list: Vec<(Text, Text)> = Vec::new();
                 let mut held = 0usize;
-                for table in entries(tape, entry.value) {
+                for table in occurrences(tape, entry.value) {
                     if tag(tape, table.value) != ARR {
                         return Err(Fault::Unreadable);
                     }
@@ -640,13 +640,24 @@ fn read_tape(m: &mut Meter, tape: &[u8], cap: usize) -> Result<ReadState, Fault>
                             at: table.value,
                         },
                     )?;
-                    held = held.saturating_add(rows.len());
+                    let earlier = list
+                        .iter()
+                        .position(|(n, _)| n.as_slice() == name.as_slice());
+                    let replaced = earlier
+                        .and_then(|at| list.get(at))
+                        .map_or(0, |(_, rows)| rows.len());
+                    held = held.saturating_sub(replaced).saturating_add(rows.len());
                     if held > cap {
                         return Ok(ReadState::TooLarge);
                     }
-                    let name = m.arc(name)?;
                     let rows = m.arc(rows)?;
-                    m.push(&mut list, (name, rows))?;
+                    match earlier.and_then(|at| list.get_mut(at)) {
+                        Some(slot) => slot.1 = rows,
+                        None => {
+                            let name = m.arc(name)?;
+                            m.push(&mut list, (name, rows))?;
+                        }
+                    }
                 }
                 tables = Some(list);
             }
@@ -1305,5 +1316,41 @@ mod tests {
             );
             assert!(loaded);
         }
+    }
+
+    #[test]
+    fn a_repeated_key_with_a_bad_earlier_value_is_unreadable_as_kotlin_reads_it() {
+        for text in [
+            r#"{"tables":{"userGame":1,"userGame":[]},"loginResponse":[],"snapshotTime":1,"lastUpdateTime":1}"#,
+            r#"{"tables":{"userGame":[]},"loginResponse":[],"snapshotTime":"bad","snapshotTime":1,"lastUpdateTime":1}"#,
+            r#"{"tables":{"userGame":1},"tables":{"userGame":[]},"loginResponse":[],"snapshotTime":1,"lastUpdateTime":1}"#,
+            r#"{"tables":{"userGame":[],"userGame":[],"userGame":{}},"loginResponse":[],"snapshotTime":1,"lastUpdateTime":1}"#,
+            r#"{"tables":{"userGame":[],"userGame":1,"userGame":[]},"loginResponse":[],"snapshotTime":1,"lastUpdateTime":1}"#,
+        ] {
+            assert!(
+                matches!(read_state(text.as_bytes()), ReadState::Unreadable),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn repeated_good_keys_keep_the_last_value_at_the_first_place() {
+        let text = r#"{"tables":{"userGame":[1],"userGame":[2]},"tables":{"a":[1],"userFollower":[],"b":[2],"a":[3]},"loginResponse":[],"snapshotTime":5,"snapshotTime":6,"lastUpdateTime":1}"#;
+        let ReadState::Loaded(loaded) = read_state(text.as_bytes()) else {
+            panic!("the state did not read");
+        };
+        let names: Vec<(&[u8], &[u8])> = loaded
+            .state
+            .tables()
+            .iter()
+            .map(|(n, t)| (n.as_slice(), t.as_slice()))
+            .collect();
+        assert_eq!(
+            names,
+            [(b"a".as_slice(), b"[3]".as_slice()), (b"b", b"[2]")]
+        );
+        assert_eq!(loaded.state.snapshot_time(), 6);
+        assert!(loaded.dropped_other_tables);
     }
 }

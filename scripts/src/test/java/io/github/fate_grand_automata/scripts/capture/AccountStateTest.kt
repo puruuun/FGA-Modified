@@ -227,4 +227,27 @@ class AccountStateTest {
         )
         assertEquals(0, createdEmpty.tables.getValue("userGameCommon").size)
     }
+
+    @Test fun aRepeatedStateKeyWithABadEarlierValueIsRefusedAndTwoGoodOnesKeepTheLast() {
+        val refused = listOf(
+            """{"tables":{"userGame":1,"userGame":[]},"loginResponse":[],"snapshotTime":1,"lastUpdateTime":1}""",
+            """{"tables":{"userGame":[]},"loginResponse":[],"snapshotTime":"bad","snapshotTime":1,"lastUpdateTime":1}""",
+            """{"tables":{"userGame":1},"tables":{"userGame":[]},"loginResponse":[],"snapshotTime":1,"lastUpdateTime":1}""",
+            """{"tables":{"userGame":[],"userGame":[],"userGame":{}},"loginResponse":[],"snapshotTime":1,"lastUpdateTime":1}""",
+            """{"tables":{"userGame":[],"userGame":1,"userGame":[]},"loginResponse":[],"snapshotTime":1,"lastUpdateTime":1}""",
+        )
+        for (text in refused) {
+            assertTrue(runCatching { AccountState.fromJson(text) }.isFailure, text)
+            assertTrue(runCatching { AccountState.fromStream(text.byteInputStream()) }.isFailure, text)
+        }
+        val (kept, dropped) = AccountState.fromStreamChecked(
+            (
+                """{"tables":{"userGame":[1],"userGame":[2]},"tables":{"a":[1],"userFollower":[],"b":[2],"a":[3]},""" +
+                    """"loginResponse":[],"snapshotTime":5,"snapshotTime":6,"lastUpdateTime":1}"""
+                ).byteInputStream(),
+        )
+        assertEquals(listOf("a" to "[3]", "b" to "[2]"), kept.tables.map { it.key to it.value.toString() })
+        assertEquals(6, kept.snapshotTime)
+        assertTrue(dropped)
+    }
 }
