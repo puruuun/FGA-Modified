@@ -134,6 +134,11 @@ class PastEventsTest {
     }
 
     @Test
+    fun aClearOutsideThePeriodOfTheOnlyEventThatListsTheWarAddsNothing() {
+        assertTrue(list(PastEventRecords(quests = listOf(QuestRecord(2001, 2, 7500, 7600)))).isEmpty())
+    }
+
+    @Test
     fun aClearWithoutTimesIsGivenToEveryEventThatListsTheWar() {
         val rows = list(PastEventRecords(quests = listOf(QuestRecord(1001, 2, 0, 0))))
         assertEquals(listOf(300, 100), rows.map { it.eventId })
