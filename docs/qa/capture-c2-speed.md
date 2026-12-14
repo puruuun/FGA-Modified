@@ -886,7 +886,7 @@
 | 1 | - | `7d7914182` | Asleep | `NotificationShade` | 26.3 / - | 돌지 않음: `run.py --build`의 Gradle `:app:packageDeviceTest`가 `java.lang.OutOfMemoryError: Java heap space`(`ApkFlinger.close`)로 멈춤. 기기에는 아무것도 설치하지 않았습니다 |
 | 2 | `20261214-175328` | `7d7914182` | Asleep | `NotificationShade` | 25.5 / 25.3~26.5 °C | 통과 3/3 |
 | 3 | `20261214-181231` | `7d7914182` | Asleep | `NotificationShade` | 26.7 / 26.5~27.1 °C | 통과 3/3 |
-| planner 확인 실행 | | | | | | |
+| planner 확인 실행 | - | - | Awake | FGA 베타 `MainActivity` | - | 건너뜀: 태블릿 사용 중(화면 켜짐, FGA 베타가 앞, 2026-12-14 19:32). 5라운드가 이 자리의 "전" 실행을 맡았지만 그것도 태블릿 사용 중이라 돌지 않았습니다(아래 "C2-5s 라운드 5"의 1) |
 
 - 실행 2와 3의 APK는 `run.py` 밖에서 빌드했습니다. 실행 1은 `run.py --serial HA29GCWH --build --native --ocr-model <모델>/PP-OCRv6_rec_small.onnx --ocr-model-kr <모델>/korean_PP-OCRv5_rec_mobile.onnx --suite nativeProbe --cases docs/reference-images/cases/captureProbe.json`이었고(`<모델>`은 주 체크아웃의 `build/orchestration/rust/ocr/models`), 같은 Gradle 명령을 데몬으로 한 번 더 돌린 것(`--stacktrace`만 더함)도 같은 `OutOfMemoryError`로 멈췄습니다. 그 데몬은 같은 작업 트리의 단위 테스트를 여러 번 돌린 데몬이었습니다(`org.gradle.jvmargs=-Xmx1536m`). 데몬을 멈추지는 않았습니다.
   - 실행 2와 3의 APK를 만든 명령(작업 트리 `build/worktrees/c25s4`, `ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk`):
@@ -1027,3 +1027,139 @@
 - **"그 라운드의 이득이 모두 5% 미만"은 아직 아닙니다.** 이번 라운드 `finishRun`이 같은 데우기 뒤 약 25~29%(planner 실행 0.28 / 0.23 → 0.20~0.21 / 0.16~0.17 ms) 줄었습니다. `outsideScriptStart`, `startRun`, 저장은 이번 라운드에 바꾸지 않아 이득이 0%이고, 3라운드 planner 실행과의 차이는 흔들림 안입니다.
 - 엔진 `finishRun`에 남은 시간(데운 측정): `runFinishPart` JNI 0.053~0.072 ms(Rust의 주회 마무리, 답 쓰기와 크기 세기 두 번, 인덱스 배열 셋 넘기기)와 4.8 KB 답을 한 번 읽어 `RunGains`(드롭 60행)를 만드는 0.078~0.134 ms입니다. 읽기는 이제 "모든 바이트를 한 번 읽기"이고, JNI는 PC에서 0.04 ms입니다. 둘 중 무엇을 더 줄일 수 있는지는 재지 않았습니다.
 - 그래서 멈춤 여부는 다음 라운드에서 `finishRun`의 이득이 5% 미만인지로 판단하는 것이 C2.7의 규칙에 맞습니다. 타이머 없는 비교에서 흔들림을 넘어 Kotlin보다 느린 엔진 호출은 없습니다. 다만 모든 호출이 빠르지는 않습니다. 차례 중앙값(엔진 4개, Kotlin 핵심 8개)의 중앙값으로 `startRun`은 엔진 약 0.180 대 Kotlin 핵심 약 0.168 ms(차례 범위 0.179~0.229 대 0.137~0.248), `outsideScriptStart`는 엔진 약 4.47 대 Kotlin 핵심 약 4.25 ms(3.92~4.67 대 3.59~4.94)로 엔진이 조금 길지만 범위가 겹칩니다. 빠른 것은 `finishRun`(엔진 약 0.170 대 Kotlin 핵심 약 0.235 ms, 0.145~0.176 대 0.187~0.252)과 저장(`saveOnDiskThreadWarm`, 데운 측정, 엔진 약 3.29 대 Kotlin 핵심 약 8.68 ms)입니다.
+
+## C2-5s 라운드 5 (2026-12-14)
+
+설계 0027 C2.7의 다섯 번째 라운드입니다. 4라운드 태블릿 실행(`20261214-175328`, `-181231`)에서 엔진 응답 처리의 큰 단계로 보인 `load`(`friend/top`, `follower/list`)와 `merge`(`battle/result`)가 무엇이고 어디에 시간이 드는지 나누고, 운영이 응답마다 만나는 가장 큰 단계를 고치는 라운드입니다. 기준 커밋은 `rust` `0975daaaa`입니다(4라운드 실행 2와 3의 `7d7914182`와 코드가 같고, 그 뒤 커밋은 이 문서뿐).
+
+### 1. 기기 실행
+
+태블릿 HA29GCWH(TB322FC). owner 규칙(2026-12-14)대로 실행마다 바로 전에 `dumpsys power`의 `mWakefulness`와 `dumpsys window`의 `mCurrentFocus`를 읽었습니다. 두 번 모두 화면이 켜져 있고 FGA 베타가 앞이라 돌리지 않았습니다. 기다리거나 다시 시도하지 않았습니다.
+
+| 실행 | 폴더 | 커밋 | 실행 전 화면 | 앞 창 | 온도(실행 전) | 결과 |
+|---|---|---|---|---|---|---|
+| 전 | - | `0975daaaa`(작업 트리 `build/worktrees/c25s5-base`) | Awake (20:00:25) | `io.github.fate_grand_automata.beta/...MainActivity` | 31.1 °C | 돌지 않음: 태블릿 사용 중. 빌드도 하지 않았습니다 |
+| 뒤 | - | `d71720d44` | Awake (20:19:32) | `io.github.fate_grand_automata.beta/...MainActivity` | 29.3 °C | 돌지 않음: 태블릿 사용 중. 빌드도 하지 않았습니다 |
+| planner 확인 실행 | | | | | | |
+
+- 그 앞 19:51에도 한 번 읽었고(실행 전 확인이 아님) 같은 상태였습니다(Awake, FGA 베타 `MainActivity`, 30.7 °C).
+- 프로브 실행은 5회 중 0회를 썼습니다. 이 라운드에는 태블릿 숫자가 없습니다. 아래 태블릿 값은 모두 4라운드 실행 2와 3(이번 라운드의 "전"과 같은 코드)입니다.
+
+### 2. `load`는 무엇인가
+
+- **읽는 파일**: `accounts/<id>/friends.json`(서포트 명단). 프로브에서 9,006,036 바이트입니다(합성 친구 6,000명 × 8칸, C2-0 "상태 크기"의 값과 같음). 상태 파일(`account-state.json`) 읽기가 아닙니다.
+- **길**: 엔진 `roster` 호출이 그 계정의 명단이 있는데(`hasRoster`, Kotlin `entry.stored.friendCount != null`) 읽어 둔 명단이 없으면 아무것도 바꾸지 않고 `needsDisk`로 답합니다. Kotlin이 `disk.run { load() }`로 디스크 스레드에서 `load`를 부르고(`engine.rs` `load`의 `Want::Roster`, `roster::read_friends_file_capped`), 같은 `roster`를 다시 부릅니다. 그래서 `roster`가 두 번, `load`가 한 번입니다.
+- **Rust가 하는 일**: 파일 바이트를 메모리로 읽기(`file_bytes`) → C1 JSON 해석기로 테이프 만들기(`file_tape`, `text::Text` + `json::read` + `Store`) → 테이프에서 명단 만들기(`decode_roster`: 친구마다 문자열 복사, 목록, 칸, `Arc`, 친구 색인 해시 표, 읽기 계량 `Meter`). 압축은 없습니다(`friends.json`은 평문).
+- **PC에서 나눈 값**(임시 계측, 커밋 전 지움; Kotlin 속도 테스트가 쓴 같은 `friends.json`, `--release`, 5회 데운 뒤 20회 중앙값, ms):
+
+  | 단계 | 1회째 | 2회째(PC에 다른 일이 돌 때) |
+  |---|---:|---:|
+  | 파일 열기 | 0.13 | 0.22 |
+  | 바이트 읽기 | 2.61 | 3.88 |
+  | 테이프 만들기(C1 해석기) | 43.41 | 54.50 |
+  | 명단 만들기 | 26.41 | 34.95 |
+  | `read_friends_file_capped` 전체 | 73.33 | 99.17 |
+
+  테이프 길이 11,454,048 바이트, 읽기 계량 14,513,740 바이트. 태블릿 `load`(62~93 ms)는 PC 1회째와 같은 크기입니다. 태블릿에서는 나누어 재지 않았습니다(기기 실행 없음).
+- **운영도 응답마다 만납니다.** 처음 한 번이나 세션마다가 아닙니다.
+  - 엔진은 명단을 응답 하나 동안만 듭니다(C2.12의 1). 읽어 둔 명단(`session.loaded`)은 다음 호출 하나만 씁니다(`a_load_serves_only_the_next_call_and_only_its_account`).
+  - 그래서 명단이 이미 있는 계정의 `friend/top`과 `followerInfo`가 있는 `follower/list`(서포트 목록을 받을 때마다)는 매번 `load`를 부릅니다. 계정이 상주인지(C2.8의 상주 규칙)와는 관계없습니다. 상주는 상태(`account-state.json`)의 규칙이고 명단에는 상주가 없습니다.
+  - 프로브의 계정 `7001`은 색인에 있고 명단이 있어 운영과 같은 길입니다. 프로브가 운영에 없는 `load`를 만들지는 않습니다.
+  - 프로브와 운영의 차이는 크기입니다. 합성 명단은 실제보다 6~10배 큽니다(실제 최대 KR 866,290, JP 1,424,763 바이트). 같은 명단을 잘라 다시 쓴 파일로 잰 PC 값(위 2회째와 같은 때): 600명 900,636 바이트 13.13 ms, 950명 1,425,986 바이트 14.68 ms, 1,500명 2,251,536 바이트 29.40 ms, 3,000명 4,503,036 바이트 39.42 ms. 같은 때 잰 9,006,036 바이트(99.17 ms)와 견주면 실제 크기 명단의 `load`는 프로브 값의 약 13~15%로 봅니다(태블릿에서 재지 않은 추정).
+- **Kotlin은 같은 자리에서 같은 일을 합니다.** `CaptureAccounts.applyFriends`가 `friendCount`가 있으면 `roster(id)` → `disk.run { FriendRoster.fromStream }`으로 `friends.json`을 매번 디스크에서 읽고 다 풉니다. 메모리에 두는 명단은 캡처 폴더가 없을 때(`memoryRosters`)뿐입니다. 그래서 Kotlin이 메모리에 들고 엔진만 다시 읽는 것은 없습니다.
+  - PC에서 Kotlin의 그 읽기(`CaptureAccounts.roster("7001")`, 같은 9,006,036 바이트 파일, `CaptureC2FriendSpeedTest`에 임시로 한 줄 더해 잼, 커밋 전 지움): 중앙값 66.45 ms(55.71~105.41). 엔진 `load`(73.33 ms)와 같은 크기입니다. 둘을 번갈아 재지 않아 어느 쪽이 빠르다고 하지 못합니다.
+  - C2-0의 `friend/top` `kotlin rest` 31.84 ms는 C2-0 5에서 믿지 않기로 한 칸입니다(해석 시간이 두 무리로 갈림). Kotlin은 `friend/top`에서도 명단을 읽고(위 66 ms), 갱신(PC 약 97 ms)과 쓰기(PC 약 80 ms)를 하므로, 그 32 ms는 Kotlin의 실제 나머지가 아닙니다.
+
+### 3. `merge`는 무엇인가
+
+- `battle/result`의 `cache.updated`(`userItem` 60행, `userSvt` 6행, `userQuest` 1행, `userGame` 1행)를 계정 상태에 합칩니다(`merge::merge_capped` → `reduce`).
+- **PC에서 나눈 값**(임시 계측, 커밋 전 지움; 엔진 PC 장치 `rust_engine_times_on_the_pc`의 `battle/result` 25회 평균, 바꾸기 전, ms):
+
+  | 단계 | 한 번 |
+  |---|---:|
+  | 있던 표의 행 나누기(`canon::items`, 갱신이 있는 표마다) | 3.30 |
+  | 있던 표의 모든 행에 키 만들기와 키 지도(`first`) | 3.26 |
+  | 들어온 행 나누기와 키 | 0.04 |
+  | 들어온 행 반영 | 0.011 |
+  | 표 텍스트 다시 만들기(`join`) | 0.04 |
+  | 표 목록 복사, `replaced`, `deleted`, 같음 판정, 새 상태 | 0.001 미만씩 |
+  | 다시 읽힘 확인(`fits_read`) | 0.001 |
+  | 엔진 쪽(상한 합, 답 쓰기, 반영) | 0.05 |
+  | `merge_capped` 전체 | 7.46 |
+
+- **응답이 아니라 상태에 비례합니다(확인).** 두 큰 단계는 모두 있던 `userSvt` 표 26,500행(약 4.9 MB)을 훑는 일입니다. 행 나누기는 표의 모든 바이트를 한 번 읽고, 키 지도는 행마다 키를 만들어 복사본(26,500개 할당)을 해시 표에 넣습니다. 응답은 그중 6행만 바꿉니다.
+  - `join`이 작은 까닭: 프로브는 같은 `battle/result`를 되풀이하므로 두 번째부터 `userSvt`와 `userItem` 행이 같아 그 표는 다시 만들지 않고, `@N@`가 바뀌는 `userGame`만 다시 만듭니다. 운영의 전투는 덱 서번트의 경험치가 바뀌므로 `userSvt` 표 텍스트(4.9 MB)를 한 번 복사합니다.
+  - `fits_read`는 크기만 셉니다(`Count` 싱크). 5 MB 상태는 거친 상한 안이라 텍스트를 훑지 않습니다.
+- 태블릿 `merge`는 29~37 ms로 PC의 4~5배입니다. `load`는 태블릿과 PC가 같은 크기라 이 차이는 PC 대 태블릿의 일반 속도로 설명되지 않습니다. 작은 할당 26,500개와 그 해제(키 지도)가 기기의 할당기에서 더 비싸다는 것은 **가정**입니다(태블릿에서 나누어 재지 않음).
+- 운영도 응답마다 만납니다: 주회 중의 `battle/result`마다, 그리고 `userSvt`처럼 큰 표를 갱신하는 모든 응답에서 그 표 크기만큼입니다. 실제 상태 크기(4,854,654~5,273,646 바이트)는 프로브(4,958,349)와 같은 크기대입니다.
+
+### 4. 고친 단계와 까닭
+
+- 프로브 숫자로는 `load`(62~93 ms)가 `merge`(29~37 ms)보다 큽니다. 그러나 운영 크기로 보면 순서가 바뀝니다.
+  - `load`는 명단 크기에 비례하고, 프로브 명단은 실제의 6~10배입니다(위 2). 실제 크기에서는 PC 약 13~15 ms입니다.
+  - `merge`는 상태 크기에 비례하고, 프로브 상태는 실제와 같은 크기입니다. 실제 크기에서도 태블릿 29~37 ms입니다.
+  - 횟수: `battle/result`는 전투마다, `follower/list`는 서포트 목록을 받을 때마다로 봅니다. 운영에서 응답별 횟수는 재지 않았습니다.
+- 그래서 운영이 응답마다 만나는 가장 큰 단계로 `merge`를 고쳤습니다. `load`는 다음 라운드 후보로 남깁니다(아래 9).
+- `load`를 이번에 고치지 않은 까닭(숫자와 함께): 시간의 59%가 테이프 만들기(C1 해석기, `file_tape`)이고 36%가 명단 만들기입니다. 테이프 만들기는 `parse`와 같은 C1 해석기라 이번 라운드에서 바꾸지 않습니다(프롬프트, C1s의 몫). 테이프를 거치지 않는 길(상태 읽기의 정규 텍스트 빠른 길과 같은 방식)은 읽기 계량(`READ_MEMORY`)과 `TooLarge` 판정, 쓰기 쪽 `read_back` 셈과 같은 결과를 보여야 해서 한 라운드의 덧붙임으로 넣지 않았습니다. 명단 만들기의 할당을 줄이면 계량 값이 바뀌어 쓰기 쪽 셈(`RosterEntry::new`의 `Tally`)도 함께 바뀌어야 합니다.
+
+### 5. 고친 것
+
+- `merge_updated_rows`(`merge.rs`): 있던 표의 모든 행에 지금처럼 키를 만들되(`row_key`), 키 지도에는 들어온 행이 가진 키만 넣습니다. 들어온 행의 키를 먼저 모아 두고(`wanted`), 있던 행의 키가 그 안에 있고 아직 지도에 없을 때만 그 행의 자리를 넣습니다.
+- 결과가 같은 까닭: 원래 지도는 있던 행의 키마다 처음 자리를 들고, 반영 단계는 들어온 행의 키로만 찾습니다. 새 지도는 그 찾는 키들에 대해 같은 처음 자리를 들고, 반영 단계(찾기, 같은 행 비교, 덧붙이기와 그 키 넣기)는 바꾸지 않았습니다.
+- 실패가 같은 까닭: 있던 행과 들어온 행 모두에 지금처럼 `row_key`를 부르고(형식이 틀린 행은 갱신이 그 행을 가리키지 않아도 `Malformed`), 같은 행 쌍에 `canon::equal`을 부릅니다. 지도의 `try_reserve`(있던 행 수 + 들어온 행 수)도 그대로라 `OutOfMemory`가 나는 자리와 조건이 같습니다. 들어온 행이 없으면 지금처럼 있던 행을 보지 않고 `Ok(false)`입니다. 상한(C2.8)과 `TooLarge`, `fits_read`, `join`은 바꾸지 않았습니다.
+- 스위치가 필요 없는 까닭: 빠른 길을 옆에 둔 것이 아니라 같은 함수의 같은 출력을 더 적은 할당으로 내는 바꿈입니다. 돌려주는 값, 실패, 할당 실패의 자리, 파일 바이트가 모든 입력에서 같습니다(아래 8의 차등 테스트). `CaptureEngine.exact`는 Rust까지 닿지 않는 Kotlin 쪽 스위치이고(1~4라운드의 빠른 길은 모두 Kotlin 답 읽기), 이 바꿈에는 끌 길이 없습니다. 바꾸기 전 함수는 테스트 안에 기준 구현으로 남겨 두 구현을 견줍니다.
+
+### 6. PC 결과
+
+엔진 PC 장치(`rust_engine_times_on_the_pc`, 20회 데운 뒤 5회 중앙값, ms). 차례는 `전, 뒤, 뒤, 전`(전 = `0975daaaa`, 뒤 = `d71720d44`)입니다. PC에 다른 일이 함께 돌아 `friend/top`, `follower/list` 값은 차례끼리 흔들립니다(두 응답의 코드는 바꾸지 않았습니다).
+
+| 응답 | 단계 | 전 #1 | 뒤 #2 | 뒤 #3 | 전 #4 |
+|---|---|---:|---:|---:|---:|
+| `battle/result`(주회 중) | `merge` | 5.04 | 4.00 | 3.22 | 5.97 |
+| | 응답 전체 | 5.17 | 4.13 | 3.35 | 6.10 |
+| `friend/top` | 응답 전체 | 192.01 | 229.27 | 239.80 | 260.65 |
+| `follower/list` | 응답 전체 | 76.58 | 173.92 | 83.62 | 93.28 |
+
+- `battle/result`의 `merge`: 전 5.04~5.97 → 뒤 3.22~4.00 ms(두 차례 평균 5.51 → 3.61, 약 34% 줄어듦). 같은 날 따로 돌린 뒤 3회는 응답 전체 3.18~3.34 ms였습니다.
+- 줄어든 몫은 위 3의 키 지도(3.26 ms)입니다. 남은 것은 행 나누기(약 3.3 ms, 표의 모든 바이트를 한 번 읽기)입니다.
+
+### 7. 태블릿 결과
+
+- 이번 라운드에는 없습니다(위 1). 4라운드 실행 2와 3이 이번 "전"과 같은 코드이고, 엔진 차례의 `battle-result-collecting` `merge`(JNI + 풀기)는 37.08, 29.29 / 29.88, 33.91 ms, 응답 전체는 41.11, 32.87 / 32.47, 37.77 ms입니다.
+- 태블릿의 이득은 재지 않았습니다. PC의 이득 비율(약 34%)이 태블릿에서도 같다는 것은 **가정**이고, 위 3의 가정(할당기)이 맞으면 태블릿 이득은 더 클 수 있습니다. planner 확인 실행(위 1의 빈 행)이 이 라운드의 태블릿 숫자가 됩니다. "전"은 4라운드 실행 2와 3을 쓸 수 있습니다(같은 코드, 다른 때).
+
+### 8. 쓰기, 스레드, 메모리, 같음
+
+- **쓰기와 스레드**: 바뀌지 않았습니다. `merge`는 부르는 스레드에서 계산만 하고 파일을 건드리지 않습니다(C2.12). `load`, 명단 쓰기, 진단 쓰기, 기간 파일 효과는 3라운드 7의 표와 같습니다.
+- **메모리**: 상주하는 것은 바뀌지 않았습니다(상태, 명단, 기간). `merge` 한 번 동안의 일시 할당이 줄었습니다: 있던 행마다의 키 복사본(26,500개, 키 하나 약 22 바이트)이 없어지고, 들어온 행의 키(이 응답에서 최대 60개)만 둡니다. 지도의 예약 크기는 그대로입니다. 태블릿 `modes[].memory`는 기기 실행이 없어 재지 못했습니다. 4라운드 엔진 차례의 값(실행 2와 3): 네이티브 힙 시작 7,352,560~7,357,664, 주회 뒤 12,322,144~12,326,928 바이트, 자바 힙 시작 3,395,744~3,621,072, 주회 뒤 3,555,488~3,756,240 바이트.
+- **같음**
+  - Rust 단위 테스트(`merge.rs`): `the_updated_rows_merge_matches_the_whole_table_key_map_on_random_tables`(무작위 표 20,000개, 표 다섯 종류: `id` 키, 고정 키 셋, `...Id` 키 묶음, 따옴표 친 키, `null`·배열 키, 키 없는 행, 형식이 틀린 행, 겹친 키; 바꾸기 전 함수와 결과·행·실패가 같음, 바뀜·그대로·실패가 각각 2,000개 넘게 나옴), `the_first_current_row_with_a_key_takes_the_update_and_later_twins_stay`, `a_malformed_current_row_fails_the_merge_even_when_no_update_names_it`, `an_empty_update_leaves_even_a_malformed_table_alone`.
+  - C2 corpus와 golden(바이트 비교, `cargo test --workspace`): `c2_merge`(병합 corpus), `c2_steps`(단계별 golden, 합성), `c2_engine`(엔진 재생, 어댑터 답), `c2_battles`, `c2_friends`, `c2_outside`, `c2_cap`, `c2_read_paths`, `c2_old_files`, `c2_response`, `c2_calc`, `corpus`, `differential` 모두 통과. 녹화 표본을 쓰는 테스트는 `FGA_CAPTURE_SAMPLES`를 두지 않아 건너뜀입니다(`build/captures/`, `build/c2-goldens/`, `build/c2-steps/`는 열지 않음).
+  - 합성 16흐름(`CaptureEngineEqualityTest`, 호스트 `fga_ffi.dll` = 이 브랜치): 스위치 끔과 켬 모두 `differences=0 switchDifferences=0`(responses 97, switches 318). 녹화 흐름 테스트 둘은 샘플이 없어 건너뜀.
+  - 보호 줄을 끄고 테스트가 실패하는지 확인했습니다(끈 뒤 되돌림):
+    - `!first.contains_key(...)`를 지우면(나중 행이 자리를 덮음) `the_first_current_row_with_a_key_takes_the_update_and_later_twins_stay`와 무작위 테스트가 실패.
+    - 들어온 행의 키를 `wanted`에 넣지 않으면 같은 두 테스트가 실패.
+    - 들어온 키가 없을 때 있던 행의 `row_key`를 건너뛰면(`!wanted.is_empty() &&`) `a_malformed_current_row_fails_the_merge_even_when_no_update_names_it`와 무작위 테스트가 실패.
+
+### 9. 완료 기준 5와 멈춤 조건
+
+완료 기준 5(태블릿 숫자는 4라운드 실행 2와 3, 이번 라운드는 기기 실행 없음):
+
+- 응답 처리(1): 4라운드 숫자로 엔진이 잰 응답 모두에서 Kotlin보다 빠릅니다(`login/top` 64~70 대 90~103, `friend/top` 211~218 대 379~386, `follower/list` 132~136 대 220~236, `home/top` 13.5~15.8 대 125~139, `battle/result` 32~41 대 185~194, `item/use` 15~18 대 124~129 ms). 이번 라운드는 `battle/result`만 바꿨고 태블릿 값은 아직 없습니다.
+- 저장(2)과 시작·끝(3): 이번 라운드에 바꾸지 않았습니다. 4라운드 9의 판정 그대로입니다.
+
+멈춤 조건(C2.7): **닿지 않았습니다.**
+
+- 이번 라운드의 이득은 `battle/result` `merge`가 PC에서 약 34%로 5%를 넘습니다(태블릿은 재지 못함).
+- 응답마다 남은 것(4라운드 태블릿 단계, ms)과 그 종류:
+
+| 응답 | 남은 큰 단계 | 종류 |
+|---|---|---|
+| `login/top` | `parse` 63~69 | C1 해석기(압축 해제와 모든 바이트 읽기 포함). C1s의 몫 |
+| `friend/top` | `parse` 137~139, `load` 62~64, `roster` 6.5~7, `other` 4~4.4(`release`) | `parse`는 C1s. `load`는 줄일 수 있는 일(테이프를 거치지 않는 읽기, 명단 만들기의 할당)이 남아 있음. 다음 라운드 후보 |
+| `follower/list` | `load` 88~93, `roster` 9~20, `parse` 8.7~9 | `load`는 위와 같음. `roster`(2회)는 20명을 6,000명 명단에 합치는 일로, 명단 크기에 비례하는지 나누지 않았음 |
+| `battle/result` | `merge`(바꾼 뒤 태블릿 값 없음). PC에서 남은 것은 행 나누기 약 3.3 ms | 표의 모든 바이트를 한 번 읽기. 이 표를 읽지 않고 바꿀 행을 찾는 방법(행 색인을 상태와 함께 두기)은 메모리를 더 듭니다 |
+| `home/top` | `effect` 10~12(`outside-period.json` 쓰기) | 디스크 쓰기 |
+| `item/use` | `effect` 10~11.6(`outside-period.json` 쓰기) | 디스크 쓰기 |
+
+- 다음 라운드: 이번 바꿈의 태블릿 이득(planner 확인 실행)을 보고, `load`(명단 읽기)를 단계로 고칠지 정합니다.
