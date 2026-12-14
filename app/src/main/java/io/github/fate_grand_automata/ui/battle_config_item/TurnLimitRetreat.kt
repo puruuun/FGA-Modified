@@ -26,10 +26,6 @@ import io.github.fate_grand_automata.ui.Stepper
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.prefs.remember
 
-/**
- * Per battle config: retreat and restart. Always withdraws on a party wipe; with N >= 1 it also
- * retreats when the battle reaches turn N (KR and JP only).
- */
 @Composable
 fun TurnLimitRetreat(modifier: Modifier = Modifier, config: BattleConfigCore) {
     var enabled by config.turnLimitRetreatEnabled.remember()

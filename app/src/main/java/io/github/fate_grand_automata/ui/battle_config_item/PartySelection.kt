@@ -75,7 +75,6 @@ fun PartySelection(config: BattleConfigCore, modifier: Modifier = Modifier) {
 
 @Composable
 private fun PartySelectionItem(text: String, isSelected: Boolean, onSelectedChange: () -> Unit) {
-    // The visible circle stays 40dp; the 48dp box around it is the touch target.
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
