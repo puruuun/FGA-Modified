@@ -321,7 +321,7 @@ C2-5의 잠금 계획: 계정별 `Arc<AccountState>`를 `Mutex<HashMap>`에 세�
 
 ## 6. 알고 있는 차이
 
-- 읽기에서 같은 키가 세 번 이상 나오고 가운데 것이 잘못된 값이면 Kotlin과 다르게 판단할 수 있습니다(테이프는 첫 번째와 마지막만 남김).
+- (고침, #952 Gemini 검토 C) 읽기에서 같은 키가 두 번 이상 나오면 예전에는 테이프의 첫 자리와 마지막 값만 보아, 앞의 값이 잘못된 파일을 Kotlin과 다르게 읽었습니다(Kotlin은 앞의 잘못된 값도 거절). 이제 `state.rs` `read_tape`가 `write::occurrences`로 모든 나타남을 차례로 검사하고, 좋은 값이 여럿이면 Kotlin `LinkedHashMap`처럼 첫 자리에 마지막 값을 둡니다. 옛 파일 corpus에 `userGame` 두 번, `snapshotTime` 두 번, `tables` 두 번(앞이 잘못된 값) 세 건을 더했습니다(46건 → 49건).
 - `snapshotTime`이 이스케이프가 든 따옴표 숫자(예: `"\u0031"`)이면 Rust는 받고, Kotlin의 스트리밍 `decodeLong`은 거절합니다.
 - 상태 파일의 중첩이 400 가까이 되면 같음을 보장하지 않습니다.
 - 128 MB를 넘는 파일은 읽지 않고 `TooLarge`입니다.
@@ -1734,7 +1734,16 @@ JNI 클래스는 `io.github.fate_grand_automata.capture.RustCaptureEngine`입니
   - 병합: 다음 상태의 표 + 엔진이 아직 든 그 단계의 명단 + 그 계정 run의 전투(`RunSession::held_bytes`) + run 끝 상태의 공유하지 않는 표(`end_bytes`) + 열린 기간(`OutsideSession::held_bytes`).
     - 명단 몫은 `writeRoster`가 명단을 가져간 뒤(쓰기가 실패해도) 0입니다. 지도의 순서(`roster` → `writeRoster` → `merge`)에서는 언제나 0이고, `writeRoster`를 건너뛴 단계에서만 셉니다. 그 길을 `decision_1_a_roster_not_written_yet_counts_in_the_merge`가 고정합니다.
   - 명단 갱신: 명단 + 전투 + 끝 상태 + 열린 기간. 전투와 끝 상태는 주회 중의 `follower/list`에서 붙습니다(`decision_1_the_run_battles_and_end_state_count_in_a_roster_update_during_a_run`).
-- 입력이 정하는 할당은 모두 세고 실패할 수 있게 했습니다(C-8): 해석(C1), 병합, 명단, run, 게임 밖(C2-1~C2-4의 계량), 답 인코딩(정확한 길이를 먼저 세고 `try_reserve_exact`), JNI 인자(`try_reserve_exact`), 핸들 표와 상태 표(`try_reserve`).
+- 입력이 정하는 할당(C-8). 아래 "실패할 수 있는 것"은 할당이 실패하면 그 호출 하나를 `OutOfMemory`(11)로 거절하고, 성공한 결과와 바이트는 바꾸지 않습니다. 고친 것과 받아들인 것은 #952 Gemini 검토(B)에서 정했습니다.
+  - 실패할 수 있는 것: 해석(C1), run, 게임 밖(C2-1~C2-4의 계량), 답 인코딩(정확한 길이를 먼저 세고 `try_reserve_exact`), JNI 인자(`try_reserve_exact`), 핸들 표와 상태 표(`try_reserve`).
+  - 병합(`merge.rs`, `fallible.rs`): 표 목록 복사(`tables()`), `put`의 표 넣기, 색인 없는 길과 색인 길의 행 목록(`current`), 들어온 행 목록(`incoming`), `deleted`의 남길 행 목록과 키 집합, 키 복사본(`wanted`와 `first`에 넣는 네 곳), 키 지도와 꼬리표 집합, 색인.
+  - 응답의 표 목록(`response.rs`의 `list` 두 곳): 해석이 거절(11)합니다.
+  - 요약(`summary.rs`): 아이템 지도를 없애 행 수만큼의 할당이 없습니다. 일곱 아이템은 변수 일곱 개이고 같은 아이템의 마지막 행이 이깁니다(Kotlin `associate`와 같음). 행마다 `itemId`와 `num`을 읽는 것은 그대로라 잘못된 행의 `Malformed`도 그대로입니다.
+  - 명단(`roster.rs`): `friend/top`의 친구 목록 복사, 앞 명단과의 비교(`same`)의 친구 지도, `merge_followers`의 목록, 지도, 친구와 슬롯 복사. 실패하면 `RosterFailure::OutOfMemory`입니다. `PartialEq`는 지도를 잡지 못하면 지도 없이 견주는 `same_in_place`로 같은 답을 냅니다.
+  - 받아들인 것(실패할 수 없는 할당으로 둠): 값 하나 크기의 복사입니다. `canon::unescape`(이스케이프가 든 문자열 하나), `merge.rs`의 `push_part`(행 하나의 키 바이트), `suffixed`(행 하나의 접미 필드 목록), `canon::equal`의 `left`(견주는 객체 하나의 멤버 목록), `summary`의 `text`와 `snapshot_id`(이름이나 `userId` 하나), `element::owned`(문자열 값 하나).
+    - 까닭: 크기가 응답이나 상태 전체가 아니라 값 하나(행 하나)로 묶이고, 그 값은 이미 실패할 수 있게 잡은 테이프나 표 텍스트 안에 있어 그보다 클 수 없습니다. 라우팅 id 복사를 계량 밖에 둔 것(위 C1 절의 "`Meter`를 거치지 않는 것")과 같은 까닭입니다. 실패할 수 있게 바꾸면 비교, 키, 요약을 부르는 모든 곳의 반환형이 바뀝니다.
+    - `Arc` 상자 하나(명단 항목, 해석 결과)도 그대로입니다. 안정 Rust에는 실패 가능한 `Arc` 할당이 없습니다.
+  - 테스트(시험용 할당 주입 `fallible::inject`, n번째 할당을 거절): `every_input_sized_allocation_of_a_merge_is_counted_and_a_refused_one_is_out_of_memory`, `every_section_list_growth_is_counted_and_a_refused_one_is_out_of_memory`, `every_input_sized_allocation_of_a_roster_update_is_counted_and_a_refused_one_is_out_of_memory`, `a_roster_comparison_without_room_for_its_index_still_compares_every_friend`, `the_last_row_of_an_item_wins_and_other_items_are_left_out`. 할당 횟수를 고정하고, 하나씩 거절해 모두 `OutOfMemory`인지 봅니다.
 
 ## 7. 호출 자리 지도 (C2-5b가 바꿀 줄)
 
@@ -2347,3 +2356,17 @@ Opus와 Sonnet이 하나(전환 횟수 단언)로 돌려보냈고, planner가 �
 | P4 | `CaptureEngine.timer`의 기본값을 빈 타이머로 | `productionEnginesHaveNoTimer` |
 | P5 | `call`의 `timer.call(...)` 지움 | `aSetTimerSeesEveryNamedCallAndTheDiskWaits` |
 | P6 | `load_folder`의 `released` 확인을 `false`로 | `a_folder_read_stored_after_the_engine_stopped_is_dropped` |
+
+# 캡처 C2 Gemini 검토 반영 (#952, 2026-12-15)
+
+Gemini의 Rust 검토와 Kotlin 검토에서 planner가 고르게 한 항목(A~G)과 planner가 더한 H입니다. 기준은 `rust` `e1a999d9f`입니다. 항목마다 먼저 기준 코드에서 실패하는 테스트로 확인했고, 새 테스트는 모두 지킨 줄을 끄면 실패하는 것을 확인했습니다.
+
+- **A. `release`와 다른 호출이 겹칠 때 남는 단계**: 다른 호출이 세션을 든 동안 `release`가 그 핸들을 지우면, 세션을 돌려놓을 때 단계가 남았습니다. `put_back`이 세션을 돌려놓은 뒤 `table`만 잠가 핸들이 없으면 `slot`만 다시 잠가 그 핸들의 단계를 버립니다(`take_if`). 두 잠금은 겹치지 않습니다(위 C2-5a 5절의 규칙). `release`는 `table`에서 핸들을 지운 뒤 `slot`을 잠그므로, 둘 중 하나가 반드시 단계를 버립니다. 테스트: `a_handle_released_while_another_call_holds_the_session_leaves_no_step_held`.
+- **B. 실패할 수 없던 입력 크기 할당**: 위 C2-5a 6절의 목록대로 고쳤고, 받아들인 것과 까닭도 거기 적었습니다.
+- **C. 상태 파일의 겹친 키**: 위 C2-1 6절. 모든 나타남의 형식을 검사하고(앞의 잘못된 값도 거절), 표 목록은 지금처럼 첫 자리와 마지막 값으로 만듭니다. 처음 고침(표 이름을 목록에서 찾기)은 표가 아주 많은 파일에서 제곱 시간이 되어 `an_amplifying_state_file_is_refused_before_its_limit_on_the_exact_path`가 끝나지 않았고, 검사와 만들기를 나누어 고쳤습니다.
+- **D. `ReplySpans`**: 빠른 길이 전체 디코더가 거절하는 답(깨진 `needsDisk` 값, 깨진 모르는 키, 앞이 깨진 겹친 키, 깨진 다른 벌의 키)을 받았습니다. `ReplySpans` 길을 지우고 `FinishBytes`가 받지 않은 답은 곧바로 `decode`로 읽습니다. 엔진의 `runFinishPart` 답은 `needsDisk`가 아니면 모두 `FinishBytes`가 받으므로(`capture-c2-speed.md` 4라운드: 20회 모두 `finishBytes`), 그 길에 남은 것은 작은 `needsDisk` 답뿐이라 잴 만한 비용이 없습니다. `ReplySpans`와 `GainsBytes`는 테스트 소스로 옮겼습니다. 테스트: `CaptureEngineFastReplyTest.aReplyOffTheEngineLayoutReadsOnTheFastPathAsTheFullDecoderReadsIt`.
+- **E. Kotlin 색인과 Rust 상주 상태가 갈림**: 새 계정의 `merge`가 Rust에서 `commit`된 뒤 Kotlin이 `touch` 전에 실패하거나(`summary: null`, `commit` 뒤의 11), `delete`가 `dropAccount` 실패를 삼키면, 그 계정의 다음 응답이 상주 상태와 견줘 `unchanged`가 되어 `route`의 `index[id]!!`에서 떨어졌습니다(바뀌는 응답이 올 때까지 그 계정의 응답을 모두 버림). `main`의 Kotlin 길은 `resident`와 색인 항목을 같은 자리(`touch`)에서 만들고 `delete`는 늘 `resident`를 지우므로, 색인에 없는 계정은 앞 상태 없이 병합합니다. 엔진도 `inIndex`를 기준으로 삼아, 색인에 없는 계정에는 상주 상태와 그 행 색인을 앞 상태로 쓰지 않습니다(`loadPrevious = false` 길 포함). 테스트: `a_state_the_index_did_not_take_is_never_the_previous_state_of_that_account`, `CaptureEngineAdapterTest.anAccountTheIndexDidNotTakeIsMergedAgainAsOneTheIndexDoesNotHold`.
+- **F. 보존 규칙 확인**: `CheckRustKeepRules.wanted`에 `runFinishPart`를 더했습니다.
+- **G. 게임 밖 세션의 가장자리**: 실패한 효과 뒤의 `outsidePublish`가 던지면 `periodCandidate`를 비우지 않아 쓴 기간 id를 다시 냈습니다. `finally`로 옮겼습니다(`CaptureEngineAdapterTest.aUsedPeriodIdIsNotOfferedAgainWhenThePublishAfterAFailedEffectFails`). 엔진이 멈춘 뒤 `_openOutsideEntries`가 남는 것은 바꾸지 않았습니다. `main`에는 멈춘 엔진이 없고, 가장 가까운 경우(기간 파일 지우기 실패)에서 `CaptureOutsideSession.delete`는 `publish()` 전에 던져 열린 항목이 그대로 남습니다.
+- **H. `current` 용량이 병합마다 두 배**: `capture-c2-speed.md` "Gemini 검토 반영" 절.
+- 바꾸지 않은 것(planner 판정): Rust 3(빠른 길은 스위치와 같음 테스트가 따로 있음), Rust 4(OOM 세기가 `main` Kotlin과 C2.9와 같음), Rust 5(`Limits.account`가 운영에서 같음), Rust 7, 8, 9, Kotlin 4(겹친 키나 `-0` 키는 엔진이 만들지 않음).
