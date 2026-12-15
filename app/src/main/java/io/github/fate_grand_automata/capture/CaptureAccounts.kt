@@ -24,7 +24,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.io.File
 import java.io.OutputStream
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class CaptureAccount(
     val id: String,
@@ -686,7 +686,7 @@ internal class CaptureAccounts(
             val entry = index[id] ?: continue
             val folder = File(root, id)
             var savedState: AccountState? = null
-            var savedByEngine = false
+            var savedByEngineAt: Long? = null
             if (id in dirty) {
                 val engine = engine
                 if (engine == null) {
@@ -695,9 +695,10 @@ internal class CaptureAccounts(
                     savedState = state
                 } else {
                     if (!engine.available()) continue
-                    if (id in summaryReads) disk.afterPosted {}
+                    val time = entry.stored.summary.lastUpdateTime
+                    if (readingAnotherDate(id, GameDate.of(time))) disk.afterPosted {}
                     if (!savedByEngine(engine, id)) continue
-                    savedByEngine = true
+                    savedByEngineAt = time
                 }
                 written += id
             }
@@ -712,7 +713,7 @@ internal class CaptureAccounts(
             dirty.remove(id)
             sideDirty.remove(id)
             savedState?.let { writeDailySummary(root, id, it) }
-            if (savedByEngine) writeDailySummary(root, id, File(folder, STATE_FILE))
+            savedByEngineAt?.let { writeDailySummary(root, id, File(folder, STATE_FILE), it) }
         }
         disk.run {
             currentId?.let {
@@ -748,21 +749,41 @@ internal class CaptureAccounts(
         }
     }
 
-    private val summaryReads: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val summaryReads = HashMap<String, MutableMap<String, Int>>()
 
-    private fun writeDailySummary(root: File, id: String, saved: File) {
+    private fun readingAnotherDate(id: String, date: String): Boolean = synchronized(summaryReads) {
+        summaryReads[id]?.keys?.any { it != date } == true
+    }
+
+    private fun countSummaryRead(id: String, date: String, change: Int) = synchronized(summaryReads) {
+        val dates = summaryReads.getOrPut(id) { mutableMapOf() }
+        val count = (dates[date] ?: 0) + change
+        if (count > 0) dates[date] = count else dates.remove(date)
+        if (dates.isEmpty()) summaryReads.remove(id)
+    }
+
+    private fun writeDailySummary(root: File, id: String, saved: File, time: Long) {
         val writer = daily ?: return
+        if (time <= 0) return
         val file = DailySummaryStore.file(root, id)
-        summaryReads += id
-        disk.post {
-            runCatching {
-                val state = try {
-                    readStateFile(saved).first
-                } finally {
-                    summaryReads -= id
-                }
-                writer.write(file, state)
-            }.onFailure { warn("writing the daily summary failed") }
+        val date = GameDate.of(time)
+        val released = AtomicBoolean()
+        val release = { if (released.compareAndSet(false, true)) countSummaryRead(id, date, -1) }
+        countSummaryRead(id, date, 1)
+        try {
+            disk.post {
+                runCatching {
+                    val state = try {
+                        readStateFile(saved).first
+                    } finally {
+                        release()
+                    }
+                    writer.write(file, state)
+                }.onFailure { warn("writing the daily summary failed") }
+            }
+        } catch (failure: Throwable) {
+            release()
+            throw failure
         }
     }
 

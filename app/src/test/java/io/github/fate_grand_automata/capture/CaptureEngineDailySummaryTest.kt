@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -50,10 +51,11 @@ class CaptureEngineDailySummaryTest {
         flow: List<FlowStep>,
         deferPosts: Boolean = false,
         drain: Boolean = true,
+        native: (File) -> CaptureEngineNative = { HostEngine.native },
     ): Ran {
         val root = File(directory, name)
         val disk = RecordingDisk(deferPosts)
-        val driver = TrackerDriver(root, engineCore, disk)
+        val driver = TrackerDriver(root, engineCore, disk, native = native(File(root, "capture/accounts")))
         driver.run(flow)
         if (drain) disk.drainPosted()
         if (engineCore) assertEquals(null, driver.engine.unavailable.value, name)
@@ -166,5 +168,70 @@ class CaptureEngineDailySummaryTest {
         val engine = run("e", true, flow, deferPosts = true)
         assertEquals(emptyMap(), engine.summaries())
         assertEquals(emptyList(), engine.summaryWarnings())
+    }
+
+    @Test fun aSecondEngineSaveOnTheSameGameDayDoesNotWaitAndWritesTheSameBytesAsKotlin() {
+        assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
+        val t0 = SyntheticFlows.T0
+        val flow = listOf(
+            Op(t0, "appStart"),
+            Op(t0 + 1, "captureOn"),
+            respond(t0 + 10, login("70001", 5, 10)),
+            Op(t0 + 11, "flush"),
+            respond(t0 + 600, login("70001", 6, 30)),
+            Op(t0 + 601, "flush"),
+        )
+        val kotlin = run("k", false, flow, deferPosts = true, drain = false)
+        val engine = run("e", true, flow, deferPosts = true, drain = false)
+        assertEquals(0, kotlin.disk.waits)
+        assertEquals(0, engine.disk.waits)
+        assertEquals(2, engine.disk.pending)
+        kotlin.disk.drainPosted()
+        engine.disk.drainPosted()
+        assertEquals(1, kotlin.rows("70001").size)
+        assertSameSummaries("same day", kotlin, engine)
+        assertEquals(emptyList(), engine.summaryWarnings())
+    }
+
+    private class SaveWatch(private val accounts: File) : CaptureEngineNative by HostEngine.native {
+        var saves = 0
+        val mismatches = mutableListOf<String>()
+
+        override fun saveState(id: String): ByteArray? {
+            val indexed = CaptureTracker.accountSummaries(0).firstOrNull { it.id == id }?.lastUpdateTime
+            val reply = HostEngine.native.saveState(id)
+            if (reply != null && "\"saved\":\"written\"" in String(reply, Charsets.UTF_8)) {
+                saves++
+                val written = File(accounts, "$id/account-state.json").inputStream().buffered()
+                    .use(AccountState::fromStreamChecked).first.lastUpdateTime
+                if (indexed != written) mismatches += "$id index=$indexed state=$written"
+            }
+            return reply
+        }
+    }
+
+    private fun assertIndexTimesMatchWrittenStates(label: String, flows: List<List<FlowStep>>) {
+        var saves = 0
+        flows.forEachIndexed { i, flow ->
+            var watch: SaveWatch? = null
+            run("w$i", true, flow, native = { accounts -> SaveWatch(accounts).also { watch = it } })
+            assertEquals(emptyList(), watch!!.mismatches, "$label $i")
+            saves += watch!!.saves
+        }
+        println("C2 DAILY SUMMARY index times $label flows=${flows.size} saves=$saves")
+        assertTrue(saves > 0)
+    }
+
+    @Test fun theIndexTimeOfEveryEngineSaveIsTheLastUpdateTimeOfTheStateTheEngineWrites() {
+        assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
+        val flows = (SyntheticFlows.all + SyntheticFlows.largeServantTable).map { it().steps }
+        assertIndexTimesMatchWrittenStates("synthetic", flows)
+    }
+
+    @Test fun theIndexTimeOfEveryEngineSaveInTheRecordedFlowsIsTheLastUpdateTimeOfTheWrittenState() {
+        assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
+        val samples = System.getenv("FGA_CAPTURE_SAMPLES")?.let(::File)
+        assumeTrue(samples != null, "FGA_CAPTURE_SAMPLES is not set")
+        assertIndexTimesMatchWrittenStates("recorded", RecordedFlows.all(samples!!))
     }
 }

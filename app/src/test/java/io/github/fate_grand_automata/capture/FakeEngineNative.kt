@@ -22,14 +22,18 @@ internal class RecordingDisk(private val deferPosts: Boolean = false) : DiskRunn
     private val depth = ThreadLocal.withInitial { 0 }
     private val posted = ArrayDeque<() -> Unit>()
     var switches = 0
+    var waits = 0
+    var postFailure: RuntimeException? = null
     val inside get() = depth.get() > 0
     val pending get() = posted.size
 
     override fun post(block: () -> Unit) {
+        postFailure?.let { throw it }
         if (deferPosts) posted.addLast(block) else block()
     }
 
     override fun <T> afterPosted(block: () -> T): T {
+        waits++
         drainPosted()
         return block()
     }

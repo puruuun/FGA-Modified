@@ -42,6 +42,7 @@ internal class TrackerDriver(
     private val engineCore: Boolean,
     private val disk: RecordingDisk,
     exact: Boolean = false,
+    native: CaptureEngineNative = HostEngine.native,
 ) {
     class Step(val name: String, val record: Map<String, String>, val switches: Int)
 
@@ -55,7 +56,7 @@ internal class TrackerDriver(
     val warnings = mutableListOf<String>()
     private var sessionStarted = false
     private var token = 0L
-    val engine = CaptureEngine(true, HostEngine.native, disk).also { it.exact = exact }
+    val engine = CaptureEngine(true, native, disk).also { it.exact = exact }
     private val parser = RustCaptureParser(true, HostEngine.parserNative)
     val steps = mutableListOf<Step>()
 
@@ -427,13 +428,25 @@ class CaptureEngineEqualityTest {
         assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
         val samples = System.getenv("FGA_CAPTURE_SAMPLES")?.let(::File)
         assumeTrue(samples != null, "FGA_CAPTURE_SAMPLES is not set")
+        val results = RecordedFlows.all(samples!!).mapIndexed { index, steps ->
+            compare("recorded-$index", steps, 100 + index, showValues = false, exact = exact)
+        }
+        report(if (exact) "recorded exact" else "recorded", results)
+        assertTrue(results.isNotEmpty())
+        assertEquals(emptyList(), results.flatMap { it.differences })
+        assertEquals(emptyList(), results.flatMap { it.switchDifferences })
+    }
+}
+
+internal object RecordedFlows {
+    fun all(samples: File): List<List<FlowStep>> {
         val hosts = CaptureNames.HOST_SERVERS.entries.associate { (host, server) -> server to host }
-        val folders = samples!!.walkTopDown().filter {
+        val folders = samples.walkTopDown().filter {
             it.isDirectory &&
                 it.listFiles()?.any { f -> f.name.endsWith(".meta.json") } == true
         }
             .sortedBy { it.path }.toList()
-        val results = folders.mapIndexed { index, folder ->
+        return folders.map { folder ->
             val server = folder.parentFile.name
             val steps = mutableListOf<FlowStep>(Op(1_800_000_000L, "appStart"), Op(1_800_000_001L, "captureOn"))
             val delivered = folder.listFiles()!!.filter {
@@ -461,11 +474,7 @@ class CaptureEngineEqualityTest {
             }
             steps += Op(1_800_000_060L + 60L * delivered.size, "captureOff")
             steps += Op(1_800_000_070L + 60L * delivered.size, "appStart")
-            compare("recorded-$index", steps, 100 + index, showValues = false, exact = exact)
+            steps
         }
-        report(if (exact) "recorded exact" else "recorded", results)
-        assertTrue(results.isNotEmpty())
-        assertEquals(emptyList(), results.flatMap { it.differences })
-        assertEquals(emptyList(), results.flatMap { it.switchDifferences })
     }
 }
