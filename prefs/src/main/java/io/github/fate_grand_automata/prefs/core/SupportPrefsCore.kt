@@ -10,7 +10,9 @@ class SupportPrefsCore(maker: PrefMaker) {
         preferredNoblePhantasms.set(emptySet())
     }
     val mlb = maker.bool("support_pref_ce_mlb")
-    val preferredCEs = maker.stringSet("support_pref_ce_list")
+    val preferredCEs: Pref<Set<String>> = ServantSelectionPref(maker.stringSet("support_pref_ce_list")) { ces ->
+        if (requiredCE.get().let { it.isNotEmpty() && it !in ces }) requiredCE.set("")
+    }
     val preferredNoblePhantasms = maker.stringSet("support_pref_np_list")
     val friendsOnly = maker.bool("support_friends_only")
     val autoFriendRequest = maker.bool("support_auto_friend_request")
@@ -41,13 +43,17 @@ class SupportPrefsCore(maker: PrefMaker) {
     val appendSkillsMax = (1..5).map { maker.bool("support_append_skill_max_$it") }
     val score62Check = maker.bool("support_score_62_check")
     val grandScore16Check = maker.bool("support_grand_score_16_check")
+    val grandBondTotalMin: Pref<Int> = maker.int("support_grand_bond_total_min", 0).map(
+        0,
+        convert = { if (it in GRAND_BOND_TOTAL_STEPS) it else 0 },
+        reverse = { if (it in GRAND_BOND_TOTAL_STEPS) it else 0 },
+    )
     val minimumNpLevel = maker.int("support_np_min_level", 5)
     private val storedNpCheck = maker.bool("support_np_level_check")
     private val effectiveNpCheck = storedNpCheck.map(
         false,
         convert = { it && minimumNpLevel.get() > 1 },
         reverse = { enabled ->
-            // An old Lv.1 setting is off until explicitly enabled with a meaningful default.
             if (enabled && minimumNpLevel.get() <= 1) minimumNpLevel.set(5)
             enabled
         },
@@ -67,26 +73,19 @@ class SupportPrefsCore(maker: PrefMaker) {
         BondCEEffectEnum.Ignore,
     )
     val requireBothNormalAndRewardMatch = maker.bool("support_require_both_normal_and_reward_match")
+    val requiredCE = maker.string("support_pref_ce_required")
 
-    /**
-     * Displayed ascension per preferred servant, for the support list filter only; the script does not read it. Each
-     * entry is a token and a servant entry joined by `|` (see `DisplayedAscension` in scripts). No entry for a
-     * servant means any look.
-     */
     val displayedAscensions = maker.stringSet("support_pref_disp_ascension")
 
-    /**
-     * Copies every support condition of [other] into this one: a battle config or a profile into the active support
-     * list filter (#695). A copy, not a link: a later change to [other] does not reach this one.
-     */
+    // #695
     fun copyConditionsFrom(other: SupportPrefsCore, withDisplayedAscensions: Boolean = true) {
-        // Changing the servants clears the NP images, so the servants go first.
         preferredServants.set(other.preferredServants.get())
         preferredNoblePhantasms.set(other.preferredNoblePhantasms.get())
-        // A battle config has no screen for it since #708, so a copy from one must not carry stored values along.
+        // #708
         displayedAscensions.set(if (withDisplayedAscensions) other.displayedAscensions.get() else emptySet())
         friendNames.set(other.friendNames.get())
         preferredCEs.set(other.preferredCEs.get())
+        requiredCE.set(other.requiredCE.get())
         mlb.set(other.mlb.get())
         friendsOnly.set(other.friendsOnly.get())
         autoFriendRequest.set(other.autoFriendRequest.get())
@@ -102,20 +101,23 @@ class SupportPrefsCore(maker: PrefMaker) {
         appendSkillsMax.zip(other.appendSkillsMax).forEach { (mine, theirs) -> mine.set(theirs.get()) }
         score62Check.set(other.score62Check.get())
         grandScore16Check.set(other.grandScore16Check.get())
-        // The level first: the effective switch is off while the level is 1.
+        grandBondTotalMin.set(other.grandBondTotalMin.get())
         minimumNpLevel.set(other.minimumNpLevel.get())
         storedNpCheck.set(other.storedNpCheck.get())
         grandServant.set(other.grandServant.get())
         bondCEEffect.set(other.bondCEEffect.get())
         requireBothNormalAndRewardMatch.set(other.requireBothNormalAndRewardMatch.get())
     }
+
+    companion object {
+        val GRAND_BOND_TOTAL_STEPS = listOf(0, 180, 200) // owner 2026-12-14, docs/design/0033-grand-bond-filter.md
+    }
 }
 
-/** One write boundary shared by pickers, importers, collectors and delegated properties. */
-private class ServantSelectionPref(private val base: Pref<Set<String>>, private val changed: () -> Unit) :
+private class ServantSelectionPref(private val base: Pref<Set<String>>, private val changed: (Set<String>) -> Unit) :
     Pref<Set<String>> by base {
     private fun before(value: Set<String>) {
-        if (base.get() != value) changed()
+        if (base.get() != value) changed(value)
     }
     override fun set(value: Set<String>) {
         before(value)

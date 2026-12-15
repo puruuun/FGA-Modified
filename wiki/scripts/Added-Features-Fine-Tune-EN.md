@@ -1,6 +1,6 @@
 # Added Features Fine Tune
 
-Under **More options → Advanced → Added features fine tune**, you can make small adjustments to fixed wait times and template similarity thresholds for each added feature. At the default values, behavior is completely unchanged. Changed values take effect **from the next script run** and do not affect any currently running script.
+Under **Options → Advanced → Added features fine tune**, you can make small adjustments to fixed wait times and template similarity thresholds for each added feature. At the default values, behavior is completely unchanged. Changed values take effect **from the next script run** and do not affect any currently running script.
 
 ## Sections
 

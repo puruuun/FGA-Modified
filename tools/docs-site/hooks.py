@@ -1,13 +1,3 @@
-"""MkDocs hooks for the FGA(mod) multi-language manual site (see mkdocs.yml and docs/agents/docs-site.md).
-
-The site is built straight from wiki/, supporting Korean (root /), English (/en/), and Japanese (/ja/):
-- navigation is generated dynamically from wiki/ files, grouped into categories under the Guides tab;
-- each logical page selects -KR.md, -EN.md, or -JA.md for the active build language, falling back to -KR.md with a notice banner when untranslated;
-- only the active language's pages are kept in each build so search indexes stay isolated per language;
-- Material's header language switcher links directly to the corresponding page in each language;
-- GitHub-wiki style bare links and links leaving wiki/ (README, obtainium.json, ...) resolve properly;
-- when building the primary Korean site, on_post_build also builds /en/ and /ja/ under site_dir in --strict mode.
-"""
 import os
 import posixpath
 import re
@@ -101,15 +91,13 @@ LOCALE_META = {
     },
 }
 
-# Logical pages belonging to Getting Started, in display order.
 GETTING_STARTED = [
     "scripts/Installation",
     "scripts/Log-Collection-Setup",
     "scripts/Original-FGA-Import",
+    "scripts/Script-Management",
 ]
 
-# Sidebar categories inside the Guides tab. Any future scripts/* page not listed here
-# is appended automatically under "other" so new pages still appear without touching hooks.py.
 GUIDE_GROUPS = [
     (
         "battle",
@@ -172,8 +160,6 @@ GUIDE_GROUPS = [
     ),
 ]
 
-# Research notes whose logical name contains one of these words are kept reachable by link
-# but omitted from navigation and search.
 REFERENCE_WORDS = ("Study", "Research")
 
 _SUFFIX_RE = re.compile(r"-(KR|EN|JA)$")
@@ -206,7 +192,6 @@ def _logical_and_lang(rel: str) -> tuple[str, str]:
 
 
 def _title(path: Path) -> str:
-    """First H1 of the page without a trailing version ("— 0.9.2", "(1.4.0-beta.10)"), else the file name."""
     try:
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.startswith("# "):
@@ -259,7 +244,6 @@ def _build_nav(docs: Path) -> list:
 
     getting_started = [entry(k) for k in GETTING_STARTED if k in _chosen]
 
-    # Mark research notes as used so they stay out of navigation and search.
     for k in list(_chosen):
         if k.startswith("scripts/") and any(w in k for w in REFERENCE_WORDS):
             used.add(k)
@@ -270,7 +254,6 @@ def _build_nav(docs: Path) -> list:
     for cat_key, keys in GUIDE_GROUPS:
         items = [entry(k) for k in keys if k in _chosen and k not in used]
         if cat_key == "other":
-            # Append any uncategorized scripts/* page automatically, sorted by title.
             extra_keys = [
                 k
                 for k in _chosen
@@ -339,14 +322,13 @@ def on_files(files, config):
             continue
         kept.append(f)
 
-    files._files = kept  # filter in place while preserving MkDocs Files container
+    files._files = kept
     if hasattr(files, "_src_uris"):
         files._src_uris = {f.src_uri: f for f in kept}
 
     for f in files.documentation_pages():
         _pages.setdefault(PurePosixPath(f.src_uri).stem, f.src_uri)
 
-    # Map every inactive variant's stem (e.g. FP-Auto-Sell-KR) to the active language's file.
     for logical, by_lang in _variants.items():
         active_rel = _chosen.get(logical)
         if not active_rel:
@@ -380,25 +362,21 @@ def _rewrite(target: str, page_uri: str) -> str:
     anchor = "#" + anchor if anchor else ""
     page_dir = PurePosixPath(page_uri).parent
 
-    # GitHub wiki bare links (no folder, no extension) or stem matches.
     if path and "." not in PurePosixPath(path).name and PurePosixPath(path).name in _pages:
         dest = PurePosixPath(_pages[PurePosixPath(path).name])
         return _relative(dest, page_dir) + anchor
 
-    # Links that climb out of wiki/ go to the repository on GitHub.
     if path:
         in_repo = posixpath.normpath(posixpath.join("wiki", str(page_dir), path))
         if not in_repo.startswith("wiki/") and not in_repo.startswith(".."):
             return REPO_BLOB + in_repo + anchor
 
-    # Relative markdown links inside wiki/ map onto the active language's version if available.
     if path and path.endswith(".md"):
         rel_in_wiki = posixpath.normpath(posixpath.join(str(page_dir), path))
         mapped = _resolve_logical_target(rel_in_wiki)
         if mapped:
             return _relative(PurePosixPath(mapped), page_dir) + anchor
 
-    # The GitHub wiki resolves image paths from the wiki root, whatever folder the page is in.
     if path and not (_docs / page_dir / path).exists() and (_docs / path).exists():
         return _relative(PurePosixPath(path), page_dir) + anchor
 

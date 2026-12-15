@@ -28,6 +28,7 @@ import io.github.fate_grand_automata.ui.log.LogScreenContent
 import io.github.fate_grand_automata.ui.main.MainScreenContent
 import io.github.fate_grand_automata.ui.more.LicenseScreen
 import io.github.fate_grand_automata.ui.more.MoreOptionsContent
+import io.github.fate_grand_automata.ui.more.ToolsContent
 import io.github.fate_grand_automata.ui.more.WeeklyRouteSettingsScreen
 import io.github.fate_grand_automata.ui.pref_support.PreferredSupport
 import io.github.fate_grand_automata.ui.pref_support.SupportViewModel
@@ -47,6 +48,7 @@ enum class CappedScreen {
     Spam,
     Main,
     Logs,
+    Tools,
 }
 
 internal fun ComposeContentTestRule.awaitCappedScreen(screen: CappedScreen) {
@@ -104,7 +106,7 @@ internal class CappedScreenFixture(context: Context) {
 
             CappedScreen.MoreOptions -> MoreOptionsContent(
                 prefs = prefs, storageSummary = "FGA", extractSummary = "", extractSupportImages = {},
-                additionalFeatures = {}, goToFineTune = {}, goToAddedFeatureTuning = {},
+                goToFineTune = {}, goToAddedFeatureTuning = {},
                 goToLicense = {}, goToWeeklySettings = {}, pickDirectory = {},
             )
 
@@ -129,6 +131,8 @@ internal class CappedScreenFixture(context: Context) {
             )
 
             CappedScreen.Logs -> LogScreenContent(emptyList(), onDelete = {}, onClear = {})
+
+            CappedScreen.Tools -> ToolsContent(prefs = prefs, openWalkthrough = {})
         }
     }
 }

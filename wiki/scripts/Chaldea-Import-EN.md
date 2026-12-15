@@ -22,7 +22,7 @@ Selection Mode becomes **Preferred**, and Preferred Servants and Preferred CEs a
 
 Images are searched by collection number in the order **saved folder → built-in mapping table → Atlas image download**. JP collection numbers take precedence, with region-exclusive numbers distinguished as `KR.No.` / `NA.No.`. Built-in folders and filenames are never modified. Fetching catalog metadata may require internet access before confirming, whereas image downloading and saving happen only after confirmation.
 
-If catalog metadata cannot be loaded, support import is skipped and only the command is imported. If CE metadata or a specific image download fails, the existing selection for that category is kept and a notice is shown. You can check your connection and retry, or prepare images via **More options → Additional features → Search and save support images**. You should still verify in game whether a friend matching those conditions is available and test support selection once.
+If catalog metadata cannot be loaded, support import is skipped and only the command is imported. If CE metadata or a specific image download fails, the existing selection for that category is kept and a notice is shown. You can check your connection and retry, or prepare images via **Tools → Search and save support images**. You should still verify in game whether a friend matching those conditions is available and test support selection once.
 
 ### Built-in Servant and Craft Essence Mapping Tables
 

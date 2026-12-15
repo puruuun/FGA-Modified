@@ -4,13 +4,13 @@ import android.annotation.SuppressLint
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -29,11 +29,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -187,21 +189,30 @@ class FgaDialog private constructor(initialVisibility: Boolean = false) {
                             .fillMaxWidth()
                             .padding(bottom = 8.dp),
                     ) {
-                        this@FgaDialog.content()
+                        CompositionLocalProvider(LocalDialogColumn provides this) {
+                            this@FgaDialog.content()
+                        }
                     }
                 }
             }
         }
     }
 
+    /**
+     * Gives [content] the height left after everything else in the dialog, such as the title and
+     * buttons, so a long list scrolls instead of pushing those off the screen.
+     */
     @Composable
     fun constrained(content: @Composable FgaDialog.(Modifier) -> Unit) {
-        BoxWithConstraints {
-            val modifier = Modifier
-                .heightIn(max = maxHeight * 0.6f)
-                .padding(bottom = 8.dp)
+        // A weight is measured after the other children of the dialog's Column
+        val remainingHeight = with(LocalDialogColumn.current) {
+            Modifier.weight(1f, fill = false)
+        }
 
-            this@FgaDialog.content(modifier)
+        Box(
+            modifier = remainingHeight,
+        ) {
+            this@FgaDialog.content(Modifier.padding(bottom = 8.dp))
         }
     }
 }
@@ -247,11 +258,6 @@ fun <T> FgaDialog.multiChoiceList(
     }
 }
 
-/**
- * One choice of a single-choice dialog list: a radio button and the content.
- * The whole row is the touch target, so the button itself carries no click of its own.
- * Multi-select lists use [FaceChoiceRow] instead.
- */
 @Composable
 fun ChoiceListItem(
     modifier: Modifier = Modifier,
@@ -294,8 +300,7 @@ fun <T> FgaDialog.singleChoiceList(
         LazyColumn(
             contentPadding = PaddingValues(16.dp, 0.dp),
             modifier = modifier
-                .fillMaxWidth()
-                .fillMaxHeight(),
+                .fillMaxWidth(),
         ) {
             items(items) {
                 ChoiceListItem(
@@ -307,4 +312,8 @@ fun <T> FgaDialog.singleChoiceList(
             }
         }
     }
+}
+
+private val LocalDialogColumn = staticCompositionLocalOf<ColumnScope> {
+    error("Only available inside FgaDialog.build")
 }

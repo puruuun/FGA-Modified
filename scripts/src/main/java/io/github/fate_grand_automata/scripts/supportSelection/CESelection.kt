@@ -46,6 +46,9 @@ class CESelection @Inject constructor(
         }
 
         if (grandChecker.isGrand(bounds)) {
+            val required = effectiveRequiredCE(ces)
+            if (required != null) return checkGrandRequired(ces, required, searchRegion, grandSearchRegion)
+
             val matched = ces
                 .flatMap { entry -> images.loadSupportPattern(SupportImageKind.CE, entry) }
                 .mapNotNull {
@@ -74,17 +77,7 @@ class CESelection @Inject constructor(
                 normalMatch || rewardMatch
             }
 
-            val bondEffectMatch = when (bondCEEffect) {
-                BondCEEffectEnum.Default -> bondRegion.find(
-                    images[Images.BondCeEffectDefault],
-                    BOND_EFFECT_SIMILARITY,
-                ) !=
-                    null
-
-                BondCEEffectEnum.NP -> bondRegion.find(images[Images.BondCeEffectNP], BOND_EFFECT_SIMILARITY) != null
-
-                BondCEEffectEnum.Ignore -> true
-            }
+            val bondEffectMatch = bondEffectMatches(bondRegion)
 
             val decision = ceSlotMatch && bondEffectMatch
             if (messages.supportCeDiagnosticsEnabled) {
@@ -114,6 +107,70 @@ class CESelection @Inject constructor(
         }
     }
 
+    private fun bondEffectMatches(bondRegion: Region) = when (bondCEEffect) {
+        BondCEEffectEnum.Default -> bondRegion.find(images[Images.BondCeEffectDefault], BOND_EFFECT_SIMILARITY) != null
+        BondCEEffectEnum.NP -> bondRegion.find(images[Images.BondCeEffectNP], BOND_EFFECT_SIMILARITY) != null
+        BondCEEffectEnum.Ignore -> true
+    }
+
+    private fun effectiveRequiredCE(ces: List<String>): String? {
+        if (!requireBothNormalAndRewardMatch || ces.size < 2) return null
+        return supportPrefs.requiredCE.takeIf { it.isNotBlank() }
+    }
+
+    private fun checkGrandRequired(
+        ces: List<String>,
+        required: String,
+        searchRegion: Region,
+        grandSearchRegion: Region,
+    ): Boolean {
+        val matched = ces
+            .flatMap { entry -> images.loadSupportPattern(SupportImageKind.CE, entry).map { entry to it } }
+            .mapNotNull { (entry, pattern) -> grandSearchRegion.find(pattern)?.let { entry to it } }
+            .filter { (_, match) -> !supportPrefs.mlb || isGrandLimitBroken(match.region) }
+
+        val grandCeRegion1 = locations.support.grandCeRegion1.copy(
+            y =
+            searchRegion.y + locations.support.grandCeRegion1.y,
+        )
+        val grandCeRegion3 = locations.support.grandCeRegion3.copy(
+            y =
+            searchRegion.y + locations.support.grandCeRegion3.y,
+        )
+        val bondRegion = locations.support.bondCeRegion.copy(y = searchRegion.y + locations.support.bondCeRegion.y)
+
+        val normalEntries = matched.filter { grandCeRegion1.contains(it.second.region) }.map { it.first }.toSet()
+        val rewardEntries = matched.filter { grandCeRegion3.contains(it.second.region) }.map { it.first }.toSet()
+
+        val normalHolds = required in normalEntries && rewardEntries.any { it != required }
+        val rewardHolds = required in rewardEntries && normalEntries.any { it != required }
+        val ceSlotMatch = normalHolds || rewardHolds
+
+        val bondEffectMatch = bondEffectMatches(bondRegion)
+
+        val decision = ceSlotMatch && bondEffectMatch
+        if (messages.supportCeDiagnosticsEnabled) {
+            val slot = when {
+                normalHolds -> "normal"
+                rewardHolds -> "reward"
+                required in normalEntries -> "normal"
+                required in rewardEntries -> "reward"
+                else -> "none"
+            }
+            logGrandDecision(
+                ces,
+                grandSearchRegion,
+                grandCeRegion1,
+                grandCeRegion3,
+                bondRegion,
+                bondEffectMatch,
+                decision,
+                "required=$required requiredSlot=$slot otherMatched=$ceSlotMatch",
+            )
+        }
+        return decision
+    }
+
     private fun isLimitBroken(craftEssence: Region): Boolean {
         val limitBreakRegion = locations.support.limitBreakRegion
             .copy(y = craftEssence.y)
@@ -128,7 +185,6 @@ class CESelection @Inject constructor(
         return starChecker.isStarPresent(limitBreakRegion)
     }
 
-    /** Diagnostic scans never feed the selection decision or change its configured similarity. */
     private fun logGrandDecision(
         ces: List<String>,
         search: Region,
@@ -137,6 +193,7 @@ class CESelection @Inject constructor(
         bond: Region,
         bondMatched: Boolean,
         decision: Boolean,
+        required: String = "required=none requiredSlot=none otherMatched=false",
     ) {
         val (np, default) = bond.getPattern().use { crop ->
             bestMatch(bond, crop, images[Images.BondCeEffectNP]) to
@@ -160,7 +217,7 @@ class CESelection @Inject constructor(
             ScriptLog.SupportCe(
                 "grand={present=true best=${describe(bestMatch(label, images[Images.GrandCeLabel]))} search=$label} " +
                     "${slot("normal", normal)} ${slot("reward", reward)} mlbRequired=${supportPrefs.mlb} " +
-                    "bothSlots=$requireBothNormalAndRewardMatch " +
+                    "bothSlots=$requireBothNormalAndRewardMatch $required " +
                     "bond={setting=$bondCEEffect best=${describe(selected)} search=$bond " +
                     "np=${describe(
                         np,
@@ -179,8 +236,6 @@ class CESelection @Inject constructor(
 
     private fun bestMatch(region: Region, crop: Pattern, template: Pattern): Match? {
         if (crop.width < template.width || crop.height < template.height) return null
-        // Exhaust the lazy matcher so its native result Mat is released. The positive scan floor
-        // stops after suppressed matches reach zero; the decision applies its own threshold.
         return crop.findMatches(template, 0.01).maxByOrNull { it.score }
             ?.let { Match(it.region * 2.0 + region.location, it.score) }
     }

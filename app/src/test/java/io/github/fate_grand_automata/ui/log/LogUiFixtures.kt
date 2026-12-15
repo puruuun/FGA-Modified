@@ -6,6 +6,10 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import coil3.ImageLoader
 import coil3.asImage
 import coil3.decode.DataSource
@@ -79,4 +83,8 @@ internal fun localIconNames(context: Context): GameNameMap {
         "https://static.atlasacademy.io/test-only/$id.png"
     }
     return outsideNames.copy(itemIcons = icons, equips = mapOf(9400010L to "완강"), servants = mapOf(100100L to "알트리아"))
+}
+
+internal fun SemanticsNodeInteractionsProvider.longPressCard(tag: String) {
+    onNodeWithTag(tag).performTouchInput { longClick() }
 }

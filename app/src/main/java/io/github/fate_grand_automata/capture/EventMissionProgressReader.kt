@@ -1,6 +1,16 @@
 package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.scripts.capture.AccountState
+import io.github.fate_grand_automata.scripts.event.EventAccountData
+import io.github.fate_grand_automata.scripts.event.EventDetail
+import io.github.fate_grand_automata.scripts.event.MissionRecord
+import io.github.fate_grand_automata.scripts.event.PastEventRecords
+import io.github.fate_grand_automata.scripts.event.PointRecord
+import io.github.fate_grand_automata.scripts.event.QuestRecord
+import io.github.fate_grand_automata.scripts.event.UserEventEntry
+import io.github.fate_grand_automata.scripts.event.UserMissionEntry
+import io.github.fate_grand_automata.scripts.event.UserPointEntry
+import io.github.fate_grand_automata.scripts.event.UserRaidEntry
 import kotlinx.serialization.Serializable
 import io.github.fate_grand_automata.scripts.event.EventProgress as EventMissionProgress
 
@@ -15,7 +25,7 @@ internal data class UserEventMissionDetailRow(
 )
 
 @Serializable
-internal data class UserQuestClearRow(val questId: Long = 0, val clearNum: Long = 0)
+internal data class UserQuestClearRow(val questId: Long = 0, val clearNum: Long = 0, val questPhase: Long = 0)
 
 internal class EventMissionRawTables(
     val missions: String,
@@ -54,11 +64,134 @@ internal fun eventMissionAccount(raw: EventMissionRawTables?, wantedQuestIds: Se
         }
     }
     val clears = HashMap<Int, Int>()
+    val phases = HashMap<Int, Int>()
     raw.quests?.byteInputStream()?.use { s ->
         readTable(s, UserQuestClearRow.serializer()) { it.questId.toInt() in wantedQuestIds }.rows.forEach {
             val id = it.questId.toInt()
             clears[id] = maxOf(clears[id] ?: 0, it.clearNum.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
+            phases[id] = maxOf(phases[id] ?: 0, it.questPhase.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
         }
     }
-    return EventMissionAccount(EventMissionProgress(states, details, clears), raw.snapshotTime)
+    return EventMissionAccount(EventMissionProgress(states, details, clears, phases), raw.snapshotTime)
 }
+
+@Serializable
+internal data class UserEventRow(val eventId: Long = 0, val createdAt: Long = 0)
+
+@Serializable
+internal data class UserEventPointRow(val eventId: Long = 0, val groupId: Long = 0, val value: Long = 0)
+
+@Serializable
+internal data class UserEventRaidRow(val eventId: Long = 0, val day: Long = 0, val damage: Long = 0)
+
+@Serializable
+internal data class UserEventMissionStampRow(
+    val missionId: Long = 0,
+    val missionProgressType: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+@Serializable
+internal data class UserItemRow(val itemId: Long = 0, val num: Long = 0)
+
+internal class EventInfoRawTables(
+    val events: String?,
+    val points: String?,
+    val raids: String?,
+    val missions: String?,
+    val quests: String?,
+    val items: String?,
+    val snapshotTime: Long,
+)
+
+internal fun eventInfoRawTables(state: AccountState): EventInfoRawTables? {
+    val events = state.rawTables["userEvent"] ?: return null
+    return EventInfoRawTables(
+        events,
+        state.rawTables["userEventPoint"],
+        state.rawTables["userEventRaid"],
+        state.rawTables["userEventMission"],
+        state.rawTables["userQuest"],
+        state.rawTables["userItem"],
+        state.snapshotTime,
+    )
+}
+
+internal fun eventAccountData(
+    raw: EventInfoRawTables,
+    eventId: Int?,
+    questIds: Set<Int> = emptySet(),
+    itemIds: Set<Long> = emptySet(),
+): EventAccountData {
+    fun Long.int() = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+    val events = raw.events?.byteInputStream()?.use { s ->
+        readTable(s, UserEventRow.serializer()) {
+            it.eventId > 0
+        }.rows.map { UserEventEntry(it.eventId.int(), it.createdAt) }
+    }.orEmpty()
+    if (eventId == null) return EventAccountData(events = events)
+    val points = raw.points?.byteInputStream()?.use { s ->
+        readTable(s, UserEventPointRow.serializer()) { it.eventId.toInt() == eventId }.rows
+            .map { UserPointEntry(it.eventId.int(), it.groupId.int(), it.value) }
+    }.orEmpty()
+    val raids = raw.raids?.byteInputStream()?.use { s ->
+        readTable(s, UserEventRaidRow.serializer()) { it.eventId.toInt() == eventId }.rows
+            .map { UserRaidEntry(it.eventId.int(), it.day, it.damage) }
+    }.orEmpty()
+    val missions = raw.missions?.byteInputStream()?.use { s ->
+        readTable(s, UserEventMissionStampRow.serializer()) {
+            it.missionId > 0 &&
+                it.missionId / 1000 == eventId.toLong()
+        }
+            .rows.map { UserMissionEntry(it.missionId.int(), it.missionProgressType.int(), it.updatedAt) }
+    }.orEmpty()
+    val clears = HashMap<Int, Int>()
+    raw.quests?.byteInputStream()?.use { s ->
+        readTable(s, UserQuestClearRow.serializer()) { it.questId.toInt() in questIds }.rows.forEach {
+            val id = it.questId.toInt()
+            clears[id] = maxOf(clears[id] ?: 0, it.clearNum.int())
+        }
+    }
+    val items = HashMap<Long, Long>()
+    if (itemIds.isNotEmpty()) {
+        raw.items?.byteInputStream()?.use { s ->
+            readTable(s, UserItemRow.serializer()) { it.itemId in itemIds }.rows.forEach { items[it.itemId] = it.num }
+        }
+    }
+    return EventAccountData(events, points, raids, missions, clears, items)
+}
+
+@Serializable
+internal data class UserEventPointTimeRow(val eventId: Long = 0, val createdAt: Long = 0, val updatedAt: Long = 0)
+
+@Serializable
+internal data class UserEventMissionTimeRow(val missionId: Long = 0, val createdAt: Long = 0, val updatedAt: Long = 0)
+
+@Serializable
+internal data class UserQuestTimeRow(
+    val questId: Long = 0,
+    val clearNum: Long = 0,
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+internal fun pastEventRecords(raw: EventInfoRawTables): PastEventRecords {
+    fun Long.int() = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+    val events = eventAccountData(raw, null).events
+    val points = raw.points?.byteInputStream()?.use { s ->
+        readTable(s, UserEventPointTimeRow.serializer()) { it.eventId > 0 }.rows
+            .map { PointRecord(it.eventId.int(), it.createdAt, it.updatedAt) }
+    }.orEmpty()
+    val missions = raw.missions?.byteInputStream()?.use { s ->
+        readTable(s, UserEventMissionTimeRow.serializer()) { it.missionId > 0 }.rows
+            .map { MissionRecord(it.missionId.int(), it.createdAt, it.updatedAt) }
+    }.orEmpty()
+    val quests = raw.quests?.byteInputStream()?.use { s ->
+        readTable(s, UserQuestTimeRow.serializer()) { it.questId > 0 }.rows
+            .map { QuestRecord(it.questId.int(), it.clearNum.int(), it.createdAt, it.updatedAt) }
+    }.orEmpty()
+    return PastEventRecords(events, points, missions, quests)
+}
+
+internal fun runningEventAccountData(raw: EventInfoRawTables, detail: EventDetail): EventAccountData =
+    eventAccountData(raw, detail.id, emptySet(), detail.lotteries.map { it.costItemId }.toSet())

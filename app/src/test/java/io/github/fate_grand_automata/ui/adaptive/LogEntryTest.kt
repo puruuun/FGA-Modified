@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.os.LocaleListCompat
@@ -12,8 +13,9 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
-import io.github.fate_grand_automata.ui.main.MainScreenContent
-import io.github.fate_grand_automata.ui.main.MainScreenDestinations
+import io.github.fate_grand_automata.ui.main.MainTabLayout
+import io.github.fate_grand_automata.ui.main.TopLevelDestination
+import io.github.fate_grand_automata.ui.main.mainTabTag
 import io.github.fate_grand_automata.ui.prefs.LanguagePref
 import io.github.fate_grand_automata.ui.prefs.initializeApplicationLanguage
 import io.github.fate_grand_automata.ui.screenshotRules
@@ -43,27 +45,21 @@ class LogEntryTest {
     }
 
     @Test
-    fun mainOffersLogsBetweenBattleConfigAndMoreOptions() {
-        var destination: MainScreenDestinations? = null
+    fun theTabsOfferLogsBetweenAutoSkillAndTools() {
+        var selected: TopLevelDestination? = null
         composeRule.setContent {
             FGATheme(darkTheme = false) {
-                MainScreenContent(
-                    navigate = { destination = it },
-                    overlayServiceStarted = false,
-                    toggleOverlayService = {},
-                    accessibilityServiceStarted = false,
-                    toggleAccessibilityService = {},
-                )
+                MainTabLayout(TopLevelDestination.Home, wide = false, onSelectTab = { selected = it }) {}
             }
         }
-        val battle = composeRule.onNodeWithText(context.getString(R.string.p_battle_config))
-        val logs = composeRule.onNodeWithText(context.getString(R.string.p_logs))
-        val more = composeRule.onNodeWithText(context.getString(R.string.p_more_options))
-        assertTrue(battle.fetchSemanticsNode().boundsInRoot.bottom < logs.fetchSemanticsNode().boundsInRoot.top)
-        assertTrue(logs.fetchSemanticsNode().boundsInRoot.bottom < more.fetchSemanticsNode().boundsInRoot.top)
-        composeRule.onNodeWithText(context.getString(R.string.p_app_language)).assertDoesNotExist()
+        val battle = composeRule.onNodeWithTag(mainTabTag(TopLevelDestination.BattleConfigs))
+        val logs = composeRule.onNodeWithTag(mainTabTag(TopLevelDestination.Logs))
+        val tools = composeRule.onNodeWithTag(mainTabTag(TopLevelDestination.Tools))
+        assertTrue(battle.fetchSemanticsNode().boundsInRoot.right <= logs.fetchSemanticsNode().boundsInRoot.left)
+        assertTrue(logs.fetchSemanticsNode().boundsInRoot.right <= tools.fetchSemanticsNode().boundsInRoot.left)
+        composeRule.onNodeWithText(context.getString(R.string.p_logs)).assertIsDisplayed()
         logs.performClick()
-        assertEquals(MainScreenDestinations.Logs, destination)
+        assertEquals(TopLevelDestination.Logs, selected)
     }
 
     @Test
@@ -88,20 +84,17 @@ class LogEntryTest {
     }
 
     @Test
-    fun logsShowsEmptyState() {
+    fun logsShowsEmptyStateWithoutAHeaderOrBackButton() {
         val fixture = CappedScreenFixture(context)
-        var wentBack = false
         composeRule.setContent {
             FGATheme(darkTheme = false) {
-                CompositionLocalProvider(LocalNavigateBack provides { wentBack = true }) {
+                CompositionLocalProvider(LocalNavigateBack provides {}) {
                     fixture.Render(CappedScreen.Logs)
                 }
             }
         }
-        composeRule.onNodeWithText(context.getString(R.string.p_logs)).assertIsDisplayed()
+        composeRule.onNodeWithTag("log-filter-button").assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.battle_log_empty)).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(context.getString(R.string.navigate_back))
-            .assertIsDisplayed().performClick()
-        assertTrue(wentBack)
+        composeRule.onNodeWithContentDescription(context.getString(R.string.navigate_back)).assertDoesNotExist()
     }
 }

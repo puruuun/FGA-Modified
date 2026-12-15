@@ -33,7 +33,6 @@ class ServantTracker(
         npTurnsRecorder: NpTurnsEngineRecorder,
     ) : this(api, battleConfig, ChainPriorityAvailability.SHOWN, npTurnsEngine, npTurnsRecorder)
 
-    /** Without an engine, for tests that never read the NP type banner. */
     constructor(api: IFgoAutomataApi, battleConfig: IBattleConfig) :
         this(api, battleConfig, ChainPriorityAvailability.SHOWN)
 
@@ -41,25 +40,16 @@ class ServantTracker(
     private val _deployed = mutableMapOf<FieldSlot, TeamSlot>()
     val deployed: Map<FieldSlot, TeamSlot> = _deployed
 
-    // Decided once per run from the battle config; the battle config screen shows the same decision.
     val faceCardCheck: FaceCardCheckDecision =
         FaceCardCheckPolicy.decide(FaceCardCheckPolicy.Input.of(battleConfig, chainShown))
     val faceCardCheckEnabled get() = faceCardCheck.enabled
 
-    /**
-     * NP card types are read only when some entry of this run has Chain Priority on (#654). Otherwise the tracker
-     * opens, reads and waits exactly as it did before Chain Priority existed.
-     */
+    // #654
     val readsNpCardTypes: Boolean = faceCardCheck.enabled &&
         FaceCardCheckPolicy.usesChainPriority(FaceCardCheckPolicy.Input.of(battleConfig, chainShown))
 
     private val npReader = NpCardTypeReader(api, npTurnsEngine, npTurnsRecorder)
 
-    /**
-     * Servants like Melusine and Ptolemaios change their NP type when they transform with their skill,
-     * so the NP type is tracked per form: [npCardTypes] for the form the Servant entered the field in,
-     * [transformedNpCardTypes] for the other form, and [transformedServants] for who is currently in the other form.
-     */
     private val npCardTypes = mutableMapOf<TeamSlot, CardTypeEnum>()
     private val transformedNpCardTypes = mutableMapOf<TeamSlot, CardTypeEnum>()
     private val transformedServants = mutableSetOf<TeamSlot>()
@@ -114,7 +104,6 @@ class ServantTracker(
 
     private val faceCardImages = mutableMapOf<TeamSlot, MutableList<Pattern>>()
 
-    /** The NP card type to plan with: a type changed by a skill, else the current form's, else Unknown. */
     fun getNpCardType(teamSlot: TeamSlot): CardTypeEnum =
         changedNpCardTypes[teamSlot] ?: formNpCardTypes(teamSlot)[teamSlot] ?: CardTypeEnum.Unknown
 
@@ -125,6 +114,7 @@ class ServantTracker(
         checkImages.values.forEach { it.close() }
         faceCardImages.values.flatten().forEach { it.close() }
         checkImages.clear()
+        faceCardImages.clear()
     }
 
     private fun init(teamSlot: TeamSlot, slot: FieldSlot) {
@@ -141,6 +131,7 @@ class ServantTracker(
             isSupport = isSupport(slot)
 
             if (teamSlot !in checkImages || isSupport) {
+                checkImages[teamSlot]?.close()
                 checkImages[teamSlot] = TeamSlotData(
                     checkImage = mutableListOf(
                         locations.battle.servantChangeCheckRegion(slot)
@@ -160,7 +151,6 @@ class ServantTracker(
 
         if (isSupport) {
             if (teamSlot == supportSlot) {
-                // A different support may have entered this slot: replace the stored face
                 faceCardImages.remove(teamSlot)?.forEach { it.close() }
                 forgetNpCardTypes(teamSlot)
                 supportFaceUsable = false
@@ -181,15 +171,11 @@ class ServantTracker(
         npCardTypesToReadAgain.remove(teamSlot)
     }
 
-    // Whether the support's own face may be a candidate when assigning cards without the SUPPORT tag.
     private var supportFaceUsable = false
     private var lastLoggedSupportFaceDecision: Boolean? = null
 
     private fun matchScore(a: Pattern, b: Pattern) = FaceCardGrouping.bestScore(a.findMatches(b, 0.0).map { it.score })
 
-    /**
-     * Compares the support face with every owned servant face; the support face is unusable if any is the same face.
-     */
     private fun refreshSupportFaceDecision() {
         val support = supportSlot ?: return
         val supportImages = faceCardImages[support] ?: return
@@ -218,22 +204,14 @@ class ServantTracker(
         }
     }
 
-    /**
-     * Captures the face card of the Servant in [slot] from their details dialog.
-     *
-     * @param addAnotherImage Capture even if [teamSlot] already has a face card, for a second form.
-     * @return The NP type shown in the same dialog when NP types are read and one matched, else null.
-     */
     private fun initFaceCard(teamSlot: TeamSlot, slot: FieldSlot, addAnotherImage: Boolean = false): CardTypeEnum? {
         if (!faceCardCheckEnabled || (!addAnotherImage && teamSlot in faceCardImages)) {
             return null
         }
 
-        // Open details dialog and click on INFO
         locations.battle.servantOpenDetailsClick(slot).click()
         locations.battle.servantDetailsInfoClick.click()
 
-        // Upstream's fine-tune setting; its default is the 250 ms this wait always had.
         prefs.servantDetailsWait.wait()
 
         fun face() = locations.battle.servantDetailsFaceCardRegion.getPattern("Face $teamSlot")
@@ -245,7 +223,6 @@ class ServantTracker(
                 face() to null
             }
 
-        // Close dialog
         locations.battle.extraInfoWindowCloseClick.click()
 
         faceCardImages.getOrPut(teamSlot) { mutableListOf() }
@@ -433,7 +410,6 @@ class ServantTracker(
         val cards = CommandCard.Face.list
         val onFieldSupport = supportSlot?.takeIf { it in deployed.values }
 
-        // Scores down to LOG_SCORE_FLOOR are read so the beta log shows near misses
         val tagScores = if (onFieldSupport != null) {
             cards.associateWith { card ->
                 locations.attack.supportCheckRegion(card)
@@ -494,10 +470,6 @@ class ServantTracker(
         return result
     }
 
-    /**
-     * The NP cards whose Servant portrait matches a captured face card, so that a spam NP is planned
-     * only when it is actually on the card screen. Read only with Chain Priority.
-     */
     fun npCardsDetectedUsingServantFaces(): Set<CommandCard.NP> {
         if (!readsNpCardTypes) return emptySet()
 
@@ -513,10 +485,6 @@ class ServantTracker(
         }
     }
 
-    /**
-     * After a skill that transforms a Servant (Melusine, Ptolemaios). Without NP type reading this is the
-     * fork's unchanged handling; with it, upstream's form tracking that also captures the other form's NP type.
-     */
     fun servantTransformed(fieldSlot: FieldSlot) {
         if (!readsNpCardTypes) {
             melusineChangedAscension(fieldSlot)
@@ -531,7 +499,6 @@ class ServantTracker(
         val originalForm = checkImage.first()
         val otherForm = checkImage.getOrNull(1)
 
-        // The form is read from the portrait, so a skill that was rejected (e.g. on cooldown) changes nothing.
         if (otherForm == null) {
             if (originalForm in portraitRegion) return
 
@@ -551,10 +518,6 @@ class ServantTracker(
         }
     }
 
-    /**
-     * Adds the 3rd Ascension Melusine image to the existing 1st/2nd Ascension
-     * image so both are detected as the same Servant.
-     */
     private fun melusineChangedAscension(fieldSlot: FieldSlot) {
         val teamSlot = _deployed[fieldSlot]!!
         val teamSlotData = checkImages[teamSlot]
@@ -568,9 +531,6 @@ class ServantTracker(
         }
     }
 
-    /**
-     * Checks if the given [slot] is a Support Servant.
-     */
     private fun isSupport(slot: FieldSlot) =
         images[Images.ServantCheckSupport] in locations.battle.servantChangeSupportCheckRegion(slot)
 }

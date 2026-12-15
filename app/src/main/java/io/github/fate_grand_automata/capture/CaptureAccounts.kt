@@ -31,6 +31,7 @@ data class CaptureAccount(
     val summary: AccountSummary,
     val lastUpdateTime: Long,
     val server: String = "KR",
+    // #258
     val friendCount: Int? = null,
     val friendUpdatedAt: Long = 0,
     val revision: Long = 0,
@@ -39,9 +40,17 @@ data class CaptureAccount(
 internal interface DiskRunner {
     fun <T> run(block: () -> T): T
 
+    fun post(block: () -> Unit) = block()
+
+    fun <T> afterPosted(block: () -> T): T = block()
+
     object Direct : DiskRunner {
         override fun <T> run(block: () -> T): T = block()
     }
+}
+
+internal fun interface DailySummaryWriter {
+    fun write(file: File, state: AccountState)
 }
 
 internal class BodyFacts(private val target: String, private val body: JsonObject) : ResponseFacts {
@@ -54,6 +63,7 @@ internal class BodyFacts(private val target: String, private val body: JsonObjec
 internal class CaptureAccounts(
     private val warn: (String) -> Unit = {},
     private val disk: DiskRunner = DiskRunner.Direct,
+    private val daily: DailySummaryWriter? = null,
 ) {
     @Volatile var engine: CaptureEngine? = null
 
@@ -310,6 +320,7 @@ internal class CaptureAccounts(
         }
     }
 
+    // #669
     fun recordSupportListShape(target: String, body: JsonObject, now: Long) {
         if (CaptureNames.path(target) != SupportListFilter.PATH) return
         val root = directory?.parentFile ?: return
@@ -637,7 +648,12 @@ internal class CaptureAccounts(
 
     fun delete(id: String) {
         if (id !in index) return
-        directory?.let { check(File(it, id).deleteRecursively()) }
+        directory?.let {
+            disk.afterPosted {
+                check(File(it, id).deleteRecursively())
+                DailySummaryStore.delete(it, id)
+            }
+        }
         index.remove(id)
         engine?.let { engine -> forget(engine) { engine.dropAccount(id) } } ?: resident.remove(id)
         dirty.remove(id)
@@ -649,7 +665,7 @@ internal class CaptureAccounts(
     }
 
     fun clear() {
-        directory?.let { check(it.deleteRecursively()) }
+        directory?.let { disk.afterPosted { check(it.deleteRecursively()) } }
         index.clear()
         engine?.let { engine -> forget(engine) { engine.clearAccounts() } } ?: resident.clear()
         dirty.clear()
@@ -665,11 +681,13 @@ internal class CaptureAccounts(
         for (id in (dirty + sideDirty).filter { userId == null || userId == it }) {
             val entry = index[id] ?: continue
             val folder = File(root, id)
+            var savedState: AccountState? = null
             if (id in dirty) {
                 val engine = engine
                 if (engine == null) {
                     val state = resident[id] ?: continue
                     disk.run { atomicWriteStream(File(folder, STATE_FILE)) { state.writeTo(it) } }
+                    savedState = state
                 } else if (!engine.available() || !savedByEngine(engine, id)) {
                     continue
                 }
@@ -685,6 +703,7 @@ internal class CaptureAccounts(
             }
             dirty.remove(id)
             sideDirty.remove(id)
+            savedState?.let { writeDailySummary(root, id, it) }
         }
         disk.run {
             currentId?.let {
@@ -711,6 +730,19 @@ internal class CaptureAccounts(
         trim()
         return written
     }
+
+    private fun writeDailySummary(root: File, id: String, state: AccountState) {
+        val writer = daily ?: return
+        val file = DailySummaryStore.file(root, id)
+        disk.post {
+            runCatching { writer.write(file, state) }.onFailure { warn("writing the daily summary failed") }
+        }
+    }
+
+    fun readDailySummary(file: File): List<DailySummaryRow> = disk.afterPosted { DailySummaryStore.rows(file) }
+
+    fun dailySummaryFile(id: String): File? =
+        directory?.takeIf { id in index && safeId(id) }?.let { DailySummaryStore.file(it, id) }
 
     private fun trim() {
         if (directory == null) return

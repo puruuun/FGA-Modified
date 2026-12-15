@@ -262,6 +262,9 @@ private fun grandParts(settings: SupportFilterSettings): List<String> {
     if (!settings.grandServant) return emptyList()
     val parts = mutableListOf(stringResource(R.string.p_battle_config_support_grand_servant))
     if (settings.grandScore16) parts += stringResource(R.string.support_list_filter_part_grand_score)
+    if (settings.grandBondTotalMin > 0) {
+        parts += stringResource(R.string.support_list_filter_part_grand_bond, settings.grandBondTotalMin)
+    }
     if (settings.ces.isNotEmpty()) {
         if (settings.bondCeEffect != BondCEEffectEnum.Ignore) {
             parts +=

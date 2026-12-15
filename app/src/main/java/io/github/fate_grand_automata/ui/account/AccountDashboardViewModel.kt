@@ -12,9 +12,8 @@ import io.github.fate_grand_automata.capture.DashboardProgress
 import io.github.fate_grand_automata.capture.DashboardProgressLoader
 import io.github.fate_grand_automata.capture.DashboardProjectionCache
 import io.github.fate_grand_automata.capture.DashboardStateTables
+import io.github.fate_grand_automata.capture.EventInfoLoaders
 import io.github.fate_grand_automata.capture.EventInfoStore
-import io.github.fate_grand_automata.capture.EventMissionLoader
-import io.github.fate_grand_automata.capture.EventMissionStore
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.GameNames
 import io.github.fate_grand_automata.capture.QuestRecordsState
@@ -24,14 +23,9 @@ import io.github.fate_grand_automata.capture.RecordsLoader
 import io.github.fate_grand_automata.capture.ShopRecords
 import io.github.fate_grand_automata.capture.ShopRecordsState
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
-import io.github.fate_grand_automata.capture.eventMissionRawTables
+import io.github.fate_grand_automata.capture.eventInfoRawTables
 import io.github.fate_grand_automata.capture.readUserQuest
 import io.github.fate_grand_automata.capture.readUserShop
-import io.github.fate_grand_automata.prefs.core.PrefMaker
-import io.github.fate_grand_automata.prefs.core.PrefsCore
-import io.github.fate_grand_automata.prefs.core.key
-import io.github.fate_grand_automata.prefs.core.walkthroughModeOf
-import io.github.fate_grand_automata.prefs.core.walkthroughViewOf
 import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,7 +62,6 @@ internal data class DashboardVersion(
 class AccountDashboardViewModel @Inject constructor(
     repository: BattleLogRepository,
     @ApplicationContext context: Context,
-    private val prefs: PrefsCore,
 ) : ViewModel() {
     internal val names = MutableStateFlow(GameNameMap())
     internal val battles = repository.entries.stateIn(
@@ -116,45 +109,9 @@ class AccountDashboardViewModel @Inject constructor(
             isScriptRunning = { ChaldeaSyncManager.isScriptRunning },
         )
     }
-    private val eventMissionLoader by lazy {
-        EventMissionLoader(
-            EventMissionStore(File(appContext.cacheDir, "event-missions"), allowDownload = {
-                !ChaldeaSyncManager.isScriptRunning
-            }),
-            allowDownload = { !ChaldeaSyncManager.isScriptRunning },
-        )
-    }
-    private val eventMissionSources = mutableMapOf<String, EventMissionsSource>()
-
-    internal fun eventMissions(userId: String): EventMissionsSource = eventMissionSources.getOrPut(userId) {
-        val keys = account(userId).map { version ->
-            version.data?.takeIf { it.hasEventMissions && version.server in setOf("KR", "JP") }
-                ?.let { EventMissionKey(version.server, it.lastUpdateTime) }
-        }
-        val mode = prefs.walkthroughMode.asFlow().map(::walkthroughModeOf)
-        val controller = EventMissionController(
-            viewModelScope,
-            keys,
-            mode,
-            read = { withContext(Dispatchers.IO) { CaptureTracker.loadState(userId)?.let(::eventMissionRawTables) } },
-            load = { server, raw, m, recalculate, now -> eventMissionLoader.load(server, raw, m, recalculate, now) },
-        )
-        EventMissionsSource(
-            controller.state,
-            controller::recalculate,
-            prefs.walkthroughView.asFlow().map(::walkthroughViewOf),
-            { prefs.walkthroughMode.set(it.key()) },
-            { prefs.walkthroughView.set(it.key()) },
-        )
-    }
-
     internal constructor(repository: BattleLogRepository, context: Context, namesCache: GameNames) : this(
         repository,
         context,
-        PrefsCore(
-            PrefMaker(context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)),
-            context,
-        ),
     ) {
         customCache = namesCache
     }
@@ -240,6 +197,18 @@ class AccountDashboardViewModel @Inject constructor(
 
     internal fun retryShopNames() {
         shopRetries.value++
+    }
+
+    private val pastSources = mutableMapOf<String, PastEventsSource>()
+
+    internal fun pastEvents(userId: String): PastEventsSource = pastSources.getOrPut(userId) {
+        pastEventsSource(
+            loader = EventInfoLoaders.shared(appContext.cacheDir),
+            keys = recordKeys(userId),
+            readRaw = {
+                withContext(Dispatchers.IO) { CaptureTracker.loadState(userId)?.let(::eventInfoRawTables) }
+            },
+        )
     }
 
     override fun onCleared() {

@@ -6,7 +6,7 @@ import kotlin.time.Duration
 import kotlin.time.TimeSource
 
 @ScriptScope
-class BattleState @Inject constructor() {
+class BattleState @Inject constructor() : AutoCloseable {
     private var timestamp = TimeSource.Monotonic.markNow()
     fun markStartTime() {
         timestamp = TimeSource.Monotonic.markNow()
@@ -44,6 +44,7 @@ class BattleState @Inject constructor() {
             minTurnsPerRun = minOf(minTurnsPerRun, runState.totalTurns)
             averageTurnsPerRun = totalTurns / runs.toDouble()
 
+            runState.close()
             runState = RunState()
         }
 
@@ -70,7 +71,6 @@ class BattleState @Inject constructor() {
     val stage get() = runState.stage
     val turn get() = runState.turn
 
-    /** Turns taken in this run across all waves, counting the current one. */
     val runTotalTurns get() = runState.totalTurns
 
     var commandPosition: CommandPosition? = null
@@ -78,7 +78,6 @@ class BattleState @Inject constructor() {
     val commandStage get() = commandPosition?.stage ?: stage
     val commandTurn get() = commandPosition?.turn ?: turn
 
-    /** Zero-based turn of the command across waves; waiting turns before the command starts count as 0. */
     val commandTotalTurn get() = commandPosition?.totalTurn ?: 0
 
     fun nextTurn() {
@@ -87,7 +86,6 @@ class BattleState @Inject constructor() {
     }
     fun nextStage() = runState.nextStage()
 
-    /** Drops the current run without counting it: no run, turn or time statistics. */
     fun abandonRun() {
         runState.stageState.stageCountSnapshot?.close()
         runState = RunState()
@@ -100,4 +98,6 @@ class BattleState @Inject constructor() {
         commandPosition = null
         return ++runs
     }
+
+    override fun close() = runState.close()
 }

@@ -511,6 +511,74 @@ class SupportListFilterGrandTest {
         assertGrandEntries(text, c, mapOf("both" to listOf(0), "sameTwice" to listOf(0)))
     }
 
+    @Test fun aRequiredCeNeedsItselfInOneSlotAndAnotherChosenCeInTheOther() {
+        val c =
+            SupportListCriteria(
+                setOf(100L),
+                setOf(7L, 8L, 9L),
+                grandServant = true,
+                bothCeSlots = true,
+                requiredCeId = 9L,
+            )
+        val text = body(
+            follower("r7", grand = listOf(realGrand(100, ce1 = 9, ce3 = 7))),
+            follower("r8", grand = listOf(realGrand(100, ce1 = 9, ce3 = 8))),
+            follower("7r", grand = listOf(realGrand(100, ce1 = 7, ce3 = 9))),
+            follower("8r", grand = listOf(realGrand(100, ce1 = 8, ce3 = 9))),
+            follower("78", grand = listOf(realGrand(100, ce1 = 7, ce3 = 8))),
+            follower("rr", grand = listOf(realGrand(100, ce1 = 9, ce3 = 9))),
+            follower("rOnly", grand = listOf(realGrand(100, ce1 = 9))),
+            follower("rOutside", grand = listOf(realGrand(100, ce1 = 9, ce3 = 5))),
+            follower("gone", grand = listOf(realGrand(999, ce1 = 9, ce3 = 7))),
+        )
+        assertEquals(listOf("r7", "r8", "7r", "8r"), kept(text, c))
+        assertEquals(listOf("r7", "r8", "7r", "8r", "78", "rr"), kept(text, c.copy(requiredCeId = null)))
+        assertEquals(kept(text, c.copy(servantIds = setOf(555L))), kept(text, c.copy(requiredCeId = -1L)))
+    }
+
+    @Test fun aRequiredCeWithMlbNeedsBothSlotsAtLimitCount4() {
+        val c = SupportListCriteria(
+            setOf(100L),
+            setOf(7L, 9L),
+            ceMlb = true,
+            grandServant = true,
+            bothCeSlots = true,
+            requiredCeId = 9L,
+        )
+        val text = body(
+            follower("both", grand = listOf(realGrand(100, ce1 = 9, ce3 = 7))),
+            follower("requiredNot", grand = listOf(realGrand(100, ce1 = 9, ce3 = 7, ce1Limit = 3))),
+            follower("otherNot", grand = listOf(realGrand(100, ce1 = 9, ce3 = 7, ce3Limit = 3))),
+        )
+        assertEquals(listOf("both"), kept(text, c))
+    }
+
+    @Test fun aRequiredCeKeepsTheBondEffectCondition() {
+        val c = SupportListCriteria(
+            setOf(100L),
+            setOf(7L, 9L),
+            grandServant = true,
+            bondCeEffect = BondCEEffectEnum.NP,
+            bothCeSlots = true,
+            requiredCeId = 9L,
+        )
+        val text = body(
+            follower("np", grand = listOf(realGrand(100, ce1 = 9, ce3 = 7, bond = 50, change = 1))),
+            follower("default", grand = listOf(realGrand(100, ce1 = 9, ce3 = 7, bond = 50))),
+        )
+        assertEquals(listOf("np"), kept(text, c))
+    }
+
+    @Test fun aRequiredCeIsIgnoredWithoutBothSlots() {
+        val c = SupportListCriteria(setOf(100L), setOf(7L, 9L), grandServant = true, requiredCeId = 9L)
+        val text = body(
+            follower("a", grand = listOf(realGrand(100, ce1 = 7, ce3 = 5))),
+            follower("c", grand = listOf(realGrand(100, ce1 = 9, ce3 = 7))),
+            follower("gone", grand = listOf(realGrand(999, ce1 = 7, ce3 = 5))),
+        )
+        assertEquals(listOf("a", "c"), kept(text, c))
+    }
+
     @Test fun bothCeSlotsWithMlbNeedEachMatchedCeAtLimitCount4() {
         val c = ceCriteria.copy(bothCeSlots = true, ceMlb = true)
         val text = body(

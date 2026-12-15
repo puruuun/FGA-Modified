@@ -100,7 +100,7 @@ class CommandCodeRewardTest {
                 mockk(relaxed = true), api, state, mockk(relaxed = true), mockk(relaxed = true),
                 mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), connectionRetry,
                 mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), bonds,
-                mockk(relaxed = true), commandCodeReward = unit,
+                mockk(relaxed = true), mockk(relaxed = true), commandCodeReward = unit,
             )
         }
 

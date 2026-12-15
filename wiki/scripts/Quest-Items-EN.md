@@ -2,7 +2,7 @@
 
 ## How to Use
 
-1. Turn on **More options → Battle → Enable Teapot/Storm Pod control**. It defaults to ON for new configurations.
+1. Turn on **Options → Battle → Enable Teapot/Storm Pod control**. It defaults to ON for new configurations.
 2. Select the KR or JP server and tap the Play button.
 3. On the right side of the launcher, under **Item auto-use** (between **Refill** and **Limit**), set **Use Storm Pods** and **Use Teapots** shown side by side on one row. You can toggle each by tapping the checkbox or its label. If the labels are too narrow to fit on one line, they wrap onto two lines.
 4. Checked means ON; unchecked means OFF. Tapping **OK** starts with the selected launch settings.
@@ -20,7 +20,7 @@ When **Enable Teapot/Storm Pod control** is turned off, all checking and togglin
 
 ## Behavior
 
-The launch sequence is **Support selection → 4 seconds → Party selection → 1 second → Item settings → 1 second → Quest Start**. Party selection retains its own 1.2-second and 1-second waits. After tapping Start, the existing flow follows: 2-second wait → boost item selection → story skip preparation → 5-second wait. These waits apply to all servers and scale with the general Wait Multiplier.
+The launch sequence is **Support selection → 4 seconds → Party selection → 1 second → Item settings → 1 second → Quest Start**. Party selection retains its own 1.2-second and 1-second waits. After tapping Start, the flow continues: 2-second wait → story skip preparation → 5-second wait. These waits apply to all servers and scale with the general Wait Multiplier.
 
 **Starting directly on the party confirmation screen is not supported.** Use the launch flow starting from support selection. If you already opened the item settings dialog manually, close it before starting.
 

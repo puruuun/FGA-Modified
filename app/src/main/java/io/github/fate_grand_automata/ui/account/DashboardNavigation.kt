@@ -59,7 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.capture.DashboardAp
@@ -68,21 +67,19 @@ import io.github.fate_grand_automata.capture.DashboardProgress
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.OutsideLogEntry
 import io.github.fate_grand_automata.capture.dashboardAp
-import io.github.fate_grand_automata.prefs.core.WalkthroughView
 import io.github.fate_grand_automata.ui.PlayerNameText
 import io.github.fate_grand_automata.ui.appendPlayerName
 import io.github.fate_grand_automata.util.grouped
-import kotlinx.coroutines.flow.flowOf
 
 @StringRes
 private fun DashboardSection.label() = when (this) {
     DashboardSection.Overview -> R.string.dashboard_nav_overview
-    DashboardSection.EventMissions -> R.string.dashboard_nav_event_missions
     DashboardSection.Servants -> R.string.dashboard_nav_servants
     DashboardSection.Items -> R.string.dashboard_nav_items
     DashboardSection.Formations -> R.string.dashboard_nav_formations
     DashboardSection.Collection -> R.string.dashboard_nav_collection
     DashboardSection.PresentBox -> R.string.dashboard_nav_present_box
+    DashboardSection.PastEvents -> R.string.dashboard_nav_past_events
 }
 
 private val HEADER_PADDING = 24.dp
@@ -103,21 +100,10 @@ internal fun DashboardNavigation(
     progress: DashboardProgress = DashboardProgress(),
     questRecords: QuestRecordsSource? = null,
     shopRecords: ShopRecordsSource? = null,
-    eventMissions: EventMissionsSource? = null,
+    pastEvents: PastEventsSource? = null,
+    openEventProgress: (Int) -> Unit = {},
 ) {
     val sections = remember(data, server) { dashboardSections(data, server) }
-    val missionFlow = remember(eventMissions, DashboardSection.EventMissions in sections) {
-        if (DashboardSection.EventMissions in sections && eventMissions != null) {
-            eventMissions.state
-        } else {
-            flowOf(
-                EventMissionUiState(),
-            )
-        }
-    }
-    val missionState by missionFlow.collectAsStateWithLifecycle(EventMissionUiState(loading = true))
-    val viewFlow = remember(eventMissions) { eventMissions?.view ?: flowOf(WalkthroughView.Chart) }
-    val walkthroughView by viewFlow.collectAsStateWithLifecycle(WalkthroughView.Chart)
     var chosen by rememberSaveable { mutableStateOf(sectionOfBlock(initialSection).name) }
     val selected = resolveSection(
         DashboardSection.entries.firstOrNull { it.name == chosen } ?: DashboardSection.Overview,
@@ -173,10 +159,8 @@ internal fun DashboardNavigation(
                     progress,
                     questRecords,
                     shopRecords,
-                    missionState,
-                    walkthroughView,
-                    eventMissions,
-                    onSelect,
+                    pastEvents,
+                    openEventProgress,
                     Modifier.weight(1f),
                 )
             }
@@ -218,10 +202,8 @@ internal fun DashboardNavigation(
                     progress,
                     questRecords,
                     shopRecords,
-                    missionState,
-                    walkthroughView,
-                    eventMissions,
-                    onSelect,
+                    pastEvents,
+                    openEventProgress,
                     Modifier.weight(1f),
                 )
             }
@@ -273,19 +255,15 @@ private fun SectionPane(
     progress: DashboardProgress,
     questRecords: QuestRecordsSource?,
     shopRecords: ShopRecordsSource?,
-    missionState: EventMissionUiState,
-    walkthroughView: WalkthroughView,
-    eventMissions: EventMissionsSource?,
-    onSelect: (DashboardSection) -> Unit,
+    pastEvents: PastEventsSource?,
+    openEventProgress: (Int) -> Unit,
     modifier: Modifier,
 ) {
     key(selected) {
         Column(
             modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).testTag("dashboard-page")
                 .then(
-                    if (selected == DashboardSection.Servants ||
-                        selected == DashboardSection.EventMissions
-                    ) {
+                    if (selected == DashboardSection.Servants) {
                         Modifier
                     } else {
                         Modifier.verticalScroll(
@@ -299,17 +277,6 @@ private fun SectionPane(
             when (selected) {
                 DashboardSection.Overview -> DashboardOverview(
                     data, names, friendCount, battle, outside, now, wide, openLogs, progress,
-                    eventMissionLines(missionState, now), { onSelect(DashboardSection.EventMissions) },
-                )
-
-                DashboardSection.EventMissions -> DashboardEventMissionsSection(
-                    missionState,
-                    now,
-                    walkthroughView,
-                    { eventMissions?.recalculate?.invoke() },
-                    { eventMissions?.setMode?.invoke(it) },
-                    { eventMissions?.setView?.invoke(it) },
-                    names,
                 )
 
                 DashboardSection.Servants -> DashboardServantsSection(data)
@@ -324,6 +291,8 @@ private fun SectionPane(
                     data.presentBox?.let { DashboardPresentBoxSection(it, names) }
                     if (data.hasShopRecords && shopRecords != null) ShopRecordsBlock(shopRecords)
                 }
+
+                DashboardSection.PastEvents -> pastEvents?.let { DashboardPastEventsSection(it, openEventProgress) }
             }
         }
         if (sectionOfBlock(initialSection) == selected && isBlockAddressable(initialSection)) {

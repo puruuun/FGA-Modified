@@ -18,7 +18,8 @@ import io.github.fate_grand_automata.ui.log.localIconNames
 import io.github.fate_grand_automata.ui.more.AdditionalToolsContent
 import io.github.fate_grand_automata.ui.more.GameAreaPreviewManager
 import io.github.fate_grand_automata.ui.more.MoreOptionsContent
-import io.github.fate_grand_automata.ui.more.additionalFeaturesGroup
+import io.github.fate_grand_automata.ui.more.ToolsContent
+import io.github.fate_grand_automata.ui.more.gameAreaGroup
 import io.github.fate_grand_automata.util.CutoutManager
 import io.github.fate_grand_automata.util.DisplayHelper
 import io.github.lib_automata.Size
@@ -76,7 +77,6 @@ internal class DashboardUiFixture {
 
     @Composable fun More(
         weekly: () -> Unit = {},
-        gains: () -> Unit = {},
         extract: () -> Unit = {},
         download: () -> Unit = {},
         extractSummary: String = "",
@@ -89,14 +89,31 @@ internal class DashboardUiFixture {
             "FGA",
             extractSummary,
             extract,
-            { additionalFeaturesGroup(prefs, preview) },
             {},
             {},
             {},
             weekly,
-            gains,
             {},
-            downloadSummary = downloadSummary, downloadIcons = download,
+            gameArea = { gameAreaGroup(prefs, preview) },
+            downloadSummary = downloadSummary,
+            downloadIcons = download,
+        )
+    }
+
+    @Composable fun Tools(
+        gains: () -> Unit = {},
+        walkthrough: () -> Unit = {},
+        friends: () -> Unit = {},
+        supportFilter: () -> Unit = {},
+        captureOn: Boolean = true,
+    ) {
+        prefs.captureTrackerEnabled.set(captureOn)
+        ToolsContent(
+            prefs,
+            walkthrough,
+            gains,
+            friends,
+            supportFilter,
             additionalTools = {
                 AdditionalToolsContent(
                     listOf(

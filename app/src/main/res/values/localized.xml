@@ -36,6 +36,8 @@
     <string name="support_imgs_extracted">"Support images extracted successfully"</string>
     <string name="support_imgs_extract_failed">"Couldn't extract support images"</string>
     <string name="battle_config_list_no_items">"No configs"</string>
+    <string name="battle_config_list_new">"New config"</string>
+    <string name="battle_config_list_all">"All"</string>
     <string name="battle_config_list_import">"Import"</string>
     <string name="battle_config_list_export_all">"Export all"</string>
     <string name="battle_config_list_delete">"Delete"</string>
@@ -138,7 +140,6 @@ Skills"</string>
     <string name="support_img_namer_file_rename_failed">"Failed to rename to: '%s'"</string>
     <string name="p_refill">"Refill"</string>
     <string name="p_battle_config">"Battle Configs"</string>
-    <string name="p_battle_config_summary">"Manage configs for Battle script"</string>
     <string name="p_more_options">"More options"</string>
     <string name="p_limit">"Limit"</string>
     <string name="p_runs">"Runs"</string>
@@ -159,6 +160,9 @@ Skills"</string>
     <string name="p_battle_config_support_grand_servant">"Grand Servant"</string>
     <string name="p_battle_config_support_bond_ce_effect_preference">"Bond CE effect preference"</string>
     <string name="p_battle_config_support_require_both_normal_and_reward_match">"Match both free slot &amp; bonus-up (Bond/FP/QP/EXP) slot"</string>
+    <string name="p_battle_config_support_required_ce">"Required CE"</string>
+    <string name="p_battle_config_support_required_ce_none">"None"</string>
+    <string name="p_battle_config_support_required_ce_hint">"One of the two slots must hold this CE, and the other slot one of the other preferred CEs."</string>
     <string name="bond_ce_effect_ignore">"Ignore"</string>
     <string name="bond_ce_effect_default">"Default effects"</string>
     <string name="bond_ce_effect_np">"NP charge"</string>
@@ -176,6 +180,9 @@ Skills"</string>
     <string name="p_append_skill_check">Check Append Skills</string>
     <string name="p_score_62_check">Require Class score +62</string>
     <string name="p_grand_score_16_check">Require Grand score +16</string>
+    <string name="p_grand_bond_total">Grand class bond total</string>
+    <string name="p_grand_bond_total_off">Off</string>
+    <string name="p_grand_bond_total_entry">%1$d or more</string>
     <string name="grand_score_not_supported">This server has no Grand score, so the +16 condition is ignored.</string>
     <string name="p_np_level_check">Check support NP level</string>
     <string name="p_np_min_level">Minimum NP level</string>
@@ -190,13 +197,12 @@ Skills"</string>
     <string name="p_story_skip_summary">"Skips the story automatically. This feature is very unstable and might cause FGA to break, use it at your own risk."</string>
     <string name="p_stop_on_ce_get">"Stop on CE GET"</string>
     <string name="p_stop_on_first_clear_rewards">"Stop on first-clear rewards"</string>
-    <string name="p_stop_on_ce_get_summary">"First-time quest completion rewards and Bond CEs (Experimental)"</string>
+    <string name="p_stop_on_ce_get_summary">"Stop when a CE is rewarded, like a Bond CE or a first-time quest reward. Experimental."</string>
     <string name="p_stop_on_out_of_command_spell">Ran out of Command Spell(s).</string>
     <string name="p_screenshot_drops">"Screenshot Drops"</string>
-    <string name="p_screenshot_drops_summary">"Saved to 'drops' folder"</string>
+    <string name="p_screenshot_drops_summary">"Save a screenshot of the drops after every battle, to the 'drops' folder"</string>
     <string name="p_screenshot_drops_unmodified">"Save unmodified screenshots"</string>
     <string name="p_screenshot_drops_unmodified_summary">"Save unmodified full-screen screenshots instead of cropped and rescaled screenshots"</string>
-    <string name="p_boost_item">"Boost Item"</string>
     <string name="p_brave_chains">"Brave Chains"</string>
     <string name="p_rearrange_cards">"Rearrange Cards"</string>
     <string name="p_wait_ap_regen_text">"Wait for AP Regeneration"</string>
@@ -218,14 +224,25 @@ NOTE: You might have to use 'Show Internal Storage' in your device's file picker
     <string name="p_support_reader_diagnostics">"Save support score diagnostics"</string>
     <string name="p_support_reader_diagnostics_summary">"Save the score image and the reader's evidence for each support checked. Off by default. Files go to the diagnostics folder in the FGA storage folder."</string>
     <string name="p_record_screen">"Record Screen"</string>
-    <string name="p_record_screen_summary">"A file named 'record.mp4' will be saved to output folder.
-Copy or rename it if you want to keep it."</string>
+    <string name="p_record_screen_summary">"Record the screen while a script runs. Each recording is saved in FGA's folder, named with the date and time it started."</string>
     <string name="p_root_screenshot">"Use Root for Screenshots"</string>
-    <string name="p_root_screenshot_summary">"Useful on Nox (Android 7). Toggle service after changing this."</string>
+    <string name="p_root_screenshot_summary">"Take screenshots with root instead of screen capture. Useful on Nox (Android 7). Toggle service after changing this."</string>
+    <string name="p_use_shizuku">"Use Shizuku"</string>
+    <string name="p_use_shizuku_summary">"Tap, swipe and take screenshots through the Shizuku Service, without Accessibility or screen capture. Toggle service after changing this."</string>
+    <string name="shizuku_not_running">"Shizuku service is not running. Start it in the Shizuku app first."</string>
+    <string name="shizuku_permission_denied">"Shizuku permission was denied"</string>
     <string name="p_auto_start_service">"Auto-start service"</string>
     <string name="p_thresholded_stage_counter">"Thresholded stage counter detection"</string>
     <string name="p_check_for_updates">Check for updates</string>
     <string name="p_check_for_updates_summary">Check FGA-Modified GitHub releases when the app starts and offer to open a newer stable release.</string>
+    <string name="p_game_server_summary">"The FGO server you play on. Auto-detect uses the FGO app that is open."</string>
+    <string name="p_stop_on_first_clear_rewards_summary">"Stop on the rewards for clearing a quest the first time, like Saint Quartz or Mana Prisms"</string>
+    <string name="support_menu_extract_default_support_images_summary">"Copy the support images that come with FGA into the folder again"</string>
+    <string name="p_app_language_summary">"Only changes FGA's own screens, not the game server"</string>
+    <string name="p_fine_tune_summary">"Timing, swipe and image matching settings"</string>
+    <string name="p_auto_start_service_summary">"Start the service when you open FGA"</string>
+    <string name="p_game_area_mode_summary">"Where FGO is on the screen. Only change it if FGO doesn't fill the screen."</string>
+    <string name="p_thresholded_stage_counter_summary">"Another way to read the wave counter. Try it if commands are used in the wrong wave."</string>
     <string name="p_fine_tune">"Fine-tune"</string>
     <string name="p_fine_tune_support">"Support"</string>
     <string name="p_fine_tune_support_swipes_per_update">"Swipes per Update"</string>
@@ -266,6 +283,8 @@ Copy or rename it if you want to keep it."</string>
     <string name="p_fine_tune_wait_before_cards_hint">"Delay between clicking on Attack button and clicking on face-cards/NP. Slower devices might need longer delay."</string>
     <string name="p_fine_tune_wait_multiplier_hint">"Scales every wait and delay. Raise it to slow the whole script down, lower it to speed it up."</string>
     <string name="troubleshoot">"Troubleshooting"</string>
+    <string name="troubleshoot_summary">"Solutions for common problems"</string>
+    <string name="discord_summary">"Ask for help or report a bug"</string>
     <string name="battle_config_edit">"Edit config"</string>
     <string name="card_priority">"Card Priority"</string>
     <string name="p_refill_type_gold">"Gold"</string>
@@ -295,8 +314,6 @@ Copy or rename it if you want to keep it."</string>
     <string name="p_fine_tune_servant_details_wait_hint">"Delay after tapping the INFO tab before reading the Servant details."</string>
     <string name="p_fine_tune_wait_after_order_change_hint">"Delay before the skill sequence starts after Order Change has been used. Slower devices might need longer delay."</string>
     <string name="p_brave_chains_avoid">"Avoid"</string>
-    <string name="p_boost_item_disabled">"Disabled"</string>
-    <string name="p_boost_item_skip">"Skip"</string>
     <string name="spam">"Spam mode"</string>
     <string name="spam_target">"Target"</string>
     <string name="spam_np">"NP:"</string>
@@ -341,11 +358,35 @@ Copy or rename it if you want to keep it."</string>
     <string name="p_support_class_mix">"Mix"</string>
     <string name="overlay_notification_text">"The FGA service is currently running to show the Play button and to take screenshots if needed."</string>
     <string name="notification_stop">"Stop"</string>
-    <string name="accessibility_service">"Accessibility Service: "</string>
-    <string name="accessibility_enabled">"ENABLED"</string>
-    <string name="accessibility_disabled">"DISABLED"</string>
-    <string name="accessibility_disable">"DISABLE"</string>
-    <string name="accessibility_enable_in_settings">"ENABLE IN SETTINGS"</string>
+    <string name="setup_title">"Before you start"</string>
+    <string name="setup_folder">"Folder for FGA's files"</string>
+    <string name="setup_overlay">"Display over other apps"</string>
+    <string name="setup_accessibility">"Accessibility service"</string>
+    <string name="setup_shizuku">"Shizuku Service"</string>
+    <string name="setup_shizuku_not_running">"Start it in the Shizuku app first."</string>
+    <string name="setup_allow">"Allow"</string>
+    <string name="setup_turn_on">"Turn on"</string>
+    <string name="nav_home">"Home"</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_options">Options</string>
+    <string name="tools_event_walkthrough">Walkthrough</string>
+    <string name="scroll_down">"Scroll down"</string>
+    <string name="settings">"Settings"</string>
+    <string name="help">"Help"</string>
+    <string name="home_scripts_title">"Open one of these in FGO, then tap the play button"</string>
+    <string name="script_group_quests">"Quests"</string>
+    <string name="script_group_enhancement">"Enhancement"</string>
+    <string name="script_group_summon">"Summon"</string>
+    <string name="script_group_lottery_events">"Lottery events"</string>
+    <string name="script_friend_point_summon">"Friend Point Summon"</string>
+    <string name="script_skill_enhancement">"Skill Enhancement"</string>
+    <string name="script_battle_screen">"The quest list with your quest at the top right, or its support selection"</string>
+    <string name="script_lottery_screen">"The event lottery"</string>
+    <string name="script_friend_point_summon_screen">"The FP summon screen"</string>
+    <string name="script_gift_box_screen">"Present Box with the filter being set to EXP cards"</string>
+    <string name="script_servant_enhancement_screen">"Enhancement → Servant or Ascension"</string>
+    <string name="script_skill_enhancement_screen">"Enhancement → Skill"</string>
+    <string name="script_support_image_maker_screen">"Support selection or Friend list"</string>
     <string name="accessibility_disabled_title">"Accessibility Disabled"</string>
     <string name="accessibility_disabled_message">"FGA will need to use Android accessibility features to simulate touch screen inputs for you in FGO.
 
@@ -518,13 +559,11 @@ Please turn on accessibility for this app from System settings. If it is already
     <string name="p_welcome">"Welcome to FGA!"</string>
     <string name="p_welcome_description">"This screen will guide you through the most important setup steps."</string>
     <string name="p_battery_optimization">"Battery optimization"</string>
-    <string name="p_battery_optimization_description">"FGA requires unrestricted battery settings, otherwise it will randomly stop working after some time.
-
-After pressing on the button, switch the app filter from \"Not optimized\" to \"All apps\" and set FGA to \"Do not optimize\"."</string>
+    <string name="p_battery_optimization_description">"FGA requires unrestricted battery settings, otherwise it will randomly stop working after some time."</string>
     <string name="p_battery_optimization_action">"Disable battery optimization"</string>
     <string name="p_battery_optimization_dontkillmyapp">"You may also need to disable more optimizations specific to your device. Guides are available on %s."</string>
     <string name="p_youtube_guide">"Youtube guide"</string>
-    <string name="p_youtube_guide_description">"It's recommended to watch the Youtube guide as it will teach you how to set up farming configurations."</string>
+    <string name="p_youtube_guide_description">"It's recommended to watch the YouTube guide as it will teach you how to set up farming configurations."</string>
     <string name="p_youtube_guide_action">"Open guide"</string>
     <string name="donate">"Donate"</string>
     <string name="support_imgs_extracting">"Extracting support images"</string>
@@ -585,9 +624,9 @@ After pressing on the button, switch the app filter from \"Not optimized\" to \"
     <string name="p_logs">Log</string>
 
     <string name="p_screenshot_bond">"Screenshot Bond"</string>
-    <string name="p_screenshot_bond_summary">"Experimental screenshot of bond level up regardless of level to 'bond' folder\nNote: Auto-click on another results screen might cause occasional missed screenshots, potentially skipping the bond level-up."</string>
+    <string name="p_screenshot_bond_summary">"Save a screenshot when a Servant's bond level goes up, to the 'bond' folder. Experimental, and it can miss some."</string>
     <string name="p_hide_sq_in_resource">Hide SQ in AP Resources</string>
-    <string name="p_hide_sq_in_resource_summary">Enable this option to hide the SQ in order to not accidentally click the SQ</string>
+    <string name="p_hide_sq_in_resource_summary">"Leave Saint Quartz out of the AP refill choices when you start a Battle, so you can't pick it by accident"</string>
 
     <string name="bond_level_up">Bond Level up!</string>
 
@@ -634,10 +673,19 @@ After pressing on the button, switch the app filter from \"Not optimized\" to \"
     <string name="error_no_virtual_display">"Screen capture couldn't be set up. Restart FGA and grant the screen capture permission again."</string>
     <string name="error_no_screenshot_received">"Screen capture didn't deliver any image. Restart FGA and grant the screen capture permission again."</string>
     <string name="error_screen_capture_stopped">"Screen capture was stopped. This happens when the screen turns off, when the system or another app takes it over, or when the display changes. Tap the play button again to grant screen capture again."</string>
+    <string name="error_shizuku_unavailable">"Shizuku is not available. Make sure the Shizuku app is running and FGA has its permission, or turn off \"Use Shizuku\" in Advanced settings."</string>
     <string name="ce_enhance_max_level">CE reached its maximum level.</string>
     <string name="ce_enhance_no_matching_ce">No CE matches the recommended-selection filters.</string>
     <string name="ce_enhance_no_materials_or_qp">No enhancement materials or QP remain.</string>
     <string name="ce_enhance_aborted">CE enhancement stopped.</string>
+    <string name="error_shizuku_not_running">"The Shizuku Service isn't running.
+
+Go to the Shizuku app and start the Service.
+
+Alternatively, turn off \"Use Shizuku\" in Options → Advanced."</string>
+    <string name="error_shizuku_connection_lost">"FGA lost its connection to the Shizuku Service.
+
+Restart the Service in the Shizuku app, then try again."</string>
     <string name="error_game_server_not_detected">"FGA couldn't detect which FGO server is running. Leave FGO and open it again, then retry.
 
 If your FGO version isn't recognized or runs inside an app cloner, select your server under %1$s > %2$s > %3$s instead."</string>
@@ -772,19 +820,27 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="chaldea_import_error_network">Could not load game data. Check your connection and try again. The existing command has been kept.</string>
     <string name="chaldea_import_error_metadata">Could not find the skills or Noble Phantasms used in this link. The existing command has been kept.</string>
     <string name="chaldea_import_error_unsupported">This battle includes an action or choice that FGA cannot import. The existing command has been kept.</string>
-    <string name="original_import_title">Import original FGA data</string>
-    <string name="original_import_summary">Import exported scripts and support images in bulk.</string>
-    <string name="original_import_instructions">Choose what to import. For scripts, first use Export all in the original FGA, then select the folder containing the .fga files. Existing scripts are kept.</string>
-    <string name="original_import_scripts_only">Scripts only</string>
-    <string name="original_import_images_only">Support images only</string>
-    <string name="original_import_both">Scripts and support images</string>
-    <string name="original_import_script_folder">Select exported script folder</string>
-    <string name="original_import_image_folder">Select original support image folder</string>
-    <string name="original_import_image_hint">Select the original FGA storage folder or its support subfolder. Images will be copied into the current FGA(mod) storage folder.</string>
-    <string name="original_import_need_destination">Set the FGA(mod) folder in More options → Storage before importing images.</string>
+    <string name="script_management_title">FGA script management</string>
+    <string name="script_management_summary">Import and export auto-skill scripts in one place.</string>
+    <string name="script_management_section_import">Import</string>
+    <string name="script_management_section_export">Export</string>
+    <string name="script_management_import_files">Import script files</string>
+    <string name="script_management_import_files_summary">Pick one or more script files (.fga).</string>
+    <string name="script_management_import_folder">Import script folder</string>
+    <string name="script_management_import_folder_summary">Pick the folder written by Export all in the original FGA.</string>
+    <string name="script_management_import_images">Import support images</string>
+    <string name="script_management_import_images_summary">Pick the original FGA storage folder or its support folder.</string>
+    <string name="script_management_import_footer">Scripts picked as files are always added as new scripts, even when one has the same name; nothing is renamed or replaced. Importing a folder skips only scripts whose contents are identical to an existing one.</string>
+    <string name="script_management_export_all_summary">Write every script to a folder you pick.</string>
+    <string name="script_management_export_picked">Export selected scripts</string>
+    <string name="script_management_export_picked_summary">Check the scripts to export, then pick a folder.</string>
+    <string name="script_management_select_all">Select all</string>
+    <string name="script_management_export_count">Export %d</string>
+    <string name="script_management_import_done">Imported %d script(s)</string>
+    <string name="script_management_export_done">Exported %d script(s)</string>
+    <string name="original_import_need_destination">Set the FGA(mod) folder in Options → Storage before importing images.</string>
     <string name="original_import_destination">Copy images to: %1$s</string>
     <string name="original_import_overwrite">Overwrite existing images with the same name</string>
-    <string name="original_import_start">Import</string>
     <string name="original_import_loading">Reading folders…</string>
     <string name="original_import_progress">%1$s: %2$d / %3$d</string>
     <string name="original_import_scripts">Scripts</string>
@@ -1034,6 +1090,13 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="battle_config_folder_selected_count">"%d selected"</string>
     <string name="battle_config_folder_error_blank">"Enter a folder name"</string>
     <string name="battle_config_folder_error_too_long">"Up to 30 characters"</string>
+    <string name="battle_config_list_chip_all">"All %d"</string>
+    <string name="battle_config_list_sort_name">"By name"</string>
+    <string name="battle_config_list_sort_recent">"Recently used"</string>
+    <string name="battle_config_list_sort_frequent">"Most used"</string>
+    <string name="battle_config_item_edit_name_notes">"Edit name and notes"</string>
+    <string name="battle_config_pane_usage">"Last run %1$s · %2$d of the last 100"</string>
+    <string name="battle_config_pane_no_record">"No run record yet"</string>
     <string name="capture_title">"Log collection"</string>
     <string name="capture_enable">"Enable log collection"</string>
     <string name="capture_cert_header">"KR server"</string>
@@ -1489,6 +1552,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="dashboard_nav_formations">Formations</string>
     <string name="dashboard_nav_collection">Collection and records</string>
     <string name="dashboard_nav_present_box">Present box and shop</string>
+    <string name="dashboard_nav_past_events">Past events</string>
     <string name="dashboard_quest_records">Quest records</string>
     <string name="dashboard_quest_summary">%1$s clears · %2$s quests cleared</string>
     <string name="dashboard_quest_filter_free">Free</string>
@@ -1648,6 +1712,9 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_log_day_no_changes">No changes recorded</string>
     <string name="capture_log_day_no_scripts">No script runs recorded on this day</string>
     <string name="capture_log_day_zone_note">Game day starts at 04:00 Korea/Japan time</string>
+    <string name="capture_log_filter_on">Filter logs (filter on)</string>
+    <string name="capture_log_selected_count">%1$d selected</string>
+    <string name="capture_log_select_to_delete">Select record to delete</string>
     <!-- Dashboard: in-progress block, login counts, parties, servant command codes (#615) -->
     <string name="dashboard_overview_progress">In progress</string>
     <string name="dashboard_progress_weekly">Weekly missions · %1$s ~ %2$s · %3$d / %4$d done</string>
@@ -1676,7 +1743,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_list_filter">"Support list filter"</string>
     <string name="support_list_filter_applied">"Filtered"</string>
     <string name="support_list_filter_screen_only">"Screen reading only"</string>
-    <string name="support_list_filter_capture_off">"Log collection is off, so the filter does nothing. Turn on log collection under More > Additional features."</string>
+    <string name="support_list_filter_capture_off">"Log collection is off, so the filter does nothing. Turn on log collection under Tools."</string>
     <string name="support_list_filter_unmapped">"The filter does not run: these could not be matched to a game ID: %1$s"</string>
     <string name="support_list_filter_no_class_list">"The filter does not run: the class score or grand score condition needs the servant list, which is not on this device yet. The friend manager, the account dashboard and the image download get it."</string>
     <string name="support_list_filter_unknown_class">"The filter does not run: the class score or grand score condition needs the class of these servants, which is not known yet: %1$s"</string>
@@ -1705,6 +1772,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_list_filter_part_friends">"friends only"</string>
     <string name="support_list_filter_part_final">"final ascension"</string>
     <string name="support_list_filter_part_grand_score">"grand score +16"</string>
+    <string name="support_list_filter_part_grand_bond">"grand bond total %1$d+"</string>
     <string name="support_list_filter_part_bond_ce">"bond CE: %1$s"</string>
     <string name="support_list_filter_part_both_ces">"both CE slots match"</string>
     <string name="support_list_filter_summary_profile">"Copied into the support list filter when you load this profile in the play button menu or choose \"Use as active filter\". Only the conditions marked \"Filtered\" are applied. Changing the profile later does not change the active filter: load it again."</string>
@@ -1732,7 +1800,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_filter_line_servants">"Servants: %1$s"</string>
     <string name="support_filter_line_ces">"CEs: %1$s"</string>
     <string name="dashboard_nav_event_missions">Walkthrough</string>
-    <string name="event_missions_overview_line">%1$s · missions %2$d / %3$d done</string>
     <string name="event_missions_none">No event is running.</string>
     <string name="event_missions_loading">Loading event data…</string>
     <string name="event_missions_ends">Ends %1$s</string>
@@ -1791,6 +1858,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="walkthrough_ex">EX</string>
     <string name="walkthrough_ex_farm">Farm %1$s</string>
     <string name="walkthrough_ex_high">Clear the high difficulty quest: %1$s</string>
+    <string name="walkthrough_ex_raids">%1$d raid quests are left out of the calculation</string>
     <string name="walkthrough_ex_missions">Missions that open it: %1$s</string>
     <string name="walkthrough_mission_number">Mission %1$d</string>
     <string name="walkthrough_stopped">Calculation stopped here</string>
@@ -1800,7 +1868,47 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="walkthrough_check_condition">Check the unlock condition</string>
     <string name="walkthrough_scripted_battle">Endurance or condition-ended battle: you need fewer runs by the number of enemies you defeat</string>
     <string name="walkthrough_now">Now</string>
+    <string name="walkthrough_title">Walkthrough</string>
+    <string name="walkthrough_missions_title">Missions</string>
+    <string name="walkthrough_missions_count">%1$d / %2$d done</string>
+    <string name="walkthrough_tab_missions">Missions %1$d/%2$d</string>
+    <string name="walkthrough_badge_progress">Progress %1$d/%2$d</string>
+    <string name="walkthrough_badge_manual">Check manually</string>
     <string name="walkthrough_step_passed">Done</string>
+    <string name="event_progress_pick">Choose an event</string>
+    <string name="event_progress_failed">Event information could not be loaded.</string>
+    <string name="event_progress_retry">Retry</string>
+    <string name="event_progress_unknown_kind">No progress can be shown for this event.</string>
+    <string name="event_kind_mission">Mission</string>
+    <string name="event_kind_point">Point</string>
+    <string name="event_kind_lottery">Roulette</string>
+    <string name="event_progress_point_title">Points</string>
+    <string name="event_progress_point_current">%1$s / %2$s pt</string>
+    <string name="event_progress_point_steps">Reached steps %1$d / %2$d</string>
+    <string name="event_progress_point_steps_total">%1$d reward steps · last reward at %2$s pt</string>
+    <string name="event_progress_point_next">Next: %1$s (%2$s pt left)</string>
+    <string name="event_progress_point_all_reached">All rewards reached</string>
+    <string name="event_progress_point_no_account">No account data, so only the reward steps are shown.</string>
+    <string name="event_progress_coins_held">%1$s held: %2$s</string>
+    <string name="event_progress_coins_per_spin">%1$d per spin</string>
+    <string name="event_progress_spins">Spins available: %1$d</string>
+    <string name="event_progress_roulette_no_account">No account data, so held coins are not shown.</string>
+    <string name="event_progress_box_pending">Box progress: shown after it is confirmed</string>
+    <string name="past_events_empty">No past events.</string>
+    <string name="past_events_recorded">Recorded %1$s</string>
+    <string name="past_events_running">Running events: %1$d · open walkthrough</string>
+    <string name="past_events_no_mission_records">No mission records remain.</string>
+    <string name="past_events_mission_received">Reward received · %1$s</string>
+    <string name="past_events_mission_achieved">Achieved, reward not received · %1$s</string>
+    <string name="past_events_mission_incomplete">Not done</string>
+    <string name="past_events_missions_show">Show missions</string>
+    <string name="past_events_missions_hide">Hide missions</string>
+    <string name="past_events_points">Points: %1$s pt · reached steps %2$d / %3$d</string>
+    <string name="past_events_raid">Raid damage total %1$s (%2$d days recorded)</string>
+    <string name="past_events_quests_free">Free quests</string>
+    <string name="past_events_quests_other">Other quests</string>
+    <string name="past_events_quests_incomplete">Some quest data could not be loaded.</string>
+    <string name="event_progress_back_to_list">Back to the list</string>
     <plurals name="event_missions_as_of_minutes">
         <item quantity="one">Based on data from %1$d minute ago</item>
         <item quantity="other">Based on data from %1$d minutes ago</item>
@@ -1813,4 +1921,47 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
         <item quantity="one">Based on data from %1$d day ago</item>
         <item quantity="other">Based on data from %1$d days ago</item>
     </plurals>
+    <string name="home_block_events_title">Running events</string>
+    <string name="home_block_no_running_event">No running event</string>
+    <string name="home_block_next_event">Next event</string>
+    <string name="home_block_next_event_starts">Starts %1$s</string>
+    <plurals name="home_block_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="home_block_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="home_block_time_left">%1$s left</string>
+    <string name="home_block_time_left_under_hour">Less than 1 hour left</string>
+    <string name="home_block_recent_title">Recent runs</string>
+    <string name="home_block_top_title">Most run scripts</string>
+    <plurals name="home_block_completed_runs">
+        <item quantity="one">%1$d run completed</item>
+        <item quantity="other">%1$d runs completed</item>
+    </plurals>
+    <plurals name="home_block_sessions">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <plurals name="home_block_loops">
+        <item quantity="one">%1$d run</item>
+        <item quantity="other">%1$d runs</item>
+    </plurals>
+    <string name="home_settings_title">Home screen settings</string>
+    <string name="home_recent_change_period">Recent changes period</string>
+    <plurals name="home_recent_change_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="home_recent_change_period_summary">
+        <item quantity="one">Recent changes period: %1$d day</item>
+        <item quantity="other">Recent changes period: %1$d days</item>
+    </plurals>
+    <string name="home_changes_title">Recent changes</string>
+    <string name="home_change_up">Up %1$s</string>
+    <string name="home_change_down">Down %1$s</string>
+    <string name="home_change_none">No change</string>
+    <string name="home_change_unknown">Change unknown</string>
 </resources>

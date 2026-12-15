@@ -18,6 +18,40 @@ class SupportListFilterPrefsTest {
     }
 
     @Test
+    fun `the grand bond total is off by default`() {
+        val (_, support) = core()
+        assertThat(support.grandBondTotalMin.get()).isEqualTo(0)
+    }
+
+    @Test
+    fun `a stored grand bond total other than 180 or 200 reads as off`() {
+        val (store, support) = core()
+        for (stored in listOf(180, 200)) {
+            store.edit().putInt("support_grand_bond_total_min", stored).commit()
+            assertThat(support.grandBondTotalMin.get()).isEqualTo(stored)
+        }
+        for (stored in listOf(1, 150, 179, 190, 201, -180)) {
+            store.edit().putInt("support_grand_bond_total_min", stored).commit()
+            assertThat(support.grandBondTotalMin.get()).isEqualTo(0)
+        }
+        support.grandBondTotalMin.set(150)
+        assertThat(store.getInt("support_grand_bond_total_min", -1)).isEqualTo(0)
+    }
+
+    @Test
+    fun `the grand bond total survives a profile save and load`() {
+        val (_, config) = core()
+        config.grandServant.set(true)
+        config.grandBondTotalMin.set(200)
+        val profileFile = InMemorySharedPreferences()
+        SupportFilterProfileCore("p", profileFile).support.copyConditionsFrom(config)
+        assertThat(SupportFilterProfileCore("p", profileFile).support.grandBondTotalMin.get()).isEqualTo(200)
+        val (_, active) = core()
+        active.copyConditionsFrom(SupportFilterProfileCore("p", profileFile).support)
+        assertThat(active.grandBondTotalMin.get()).isEqualTo(200)
+    }
+
+    @Test
     fun `copying takes every condition`() {
         val (_, source) = core()
         source.preferredServants.set(setOf("Arcueid", "No.351 x"))
@@ -38,6 +72,8 @@ class SupportListFilterPrefsTest {
         source.bondCEEffect.set(BondCEEffectEnum.NP)
         source.grandScore16Check.set(true)
         source.requireBothNormalAndRewardMatch.set(true)
+        source.requiredCE.set("Black Grail.png")
+        source.grandBondTotalMin.set(180)
 
         val (_, target) = core()
         target.copyConditionsFrom(source)
@@ -59,6 +95,41 @@ class SupportListFilterPrefsTest {
         assertThat(target.bondCEEffect.get()).isEqualTo(BondCEEffectEnum.NP)
         assertThat(target.grandScore16Check.get()).isTrue()
         assertThat(target.requireBothNormalAndRewardMatch.get()).isTrue()
+        assertThat(target.requiredCE.get()).isEqualTo("Black Grail.png")
+        assertThat(target.grandBondTotalMin.get()).isEqualTo(180)
+    }
+
+    @Test
+    fun `the required CE is empty by default and follows the preferred CE list`() {
+        val (_, support) = core()
+        assertThat(support.requiredCE.get()).isEqualTo("")
+        support.preferredCEs.set(setOf("A", "B", "C"))
+        support.requiredCE.set("B")
+        support.preferredCEs.set(setOf("A", "B"))
+        assertThat(support.requiredCE.get()).isEqualTo("B")
+        support.preferredCEs.set(setOf("A", "C"))
+        assertThat(support.requiredCE.get()).isEqualTo("")
+    }
+
+    @Test
+    fun `clearing the preferred CE list clears the required CE`() {
+        val (_, support) = core()
+        support.preferredCEs.set(setOf("A", "B"))
+        support.requiredCE.set("A")
+        support.preferredCEs.resetToDefault()
+        assertThat(support.requiredCE.get()).isEqualTo("")
+    }
+
+    @Test
+    fun `a required CE survives a profile save and load`() {
+        val (_, config) = core()
+        config.preferredCEs.set(setOf("A", "B"))
+        config.requiredCE.set("B")
+        val profileFile = InMemorySharedPreferences()
+        SupportFilterProfileCore("p", profileFile).support.copyConditionsFrom(config)
+        val (_, active) = core()
+        active.copyConditionsFrom(SupportFilterProfileCore("p", profileFile).support)
+        assertThat(active.requiredCE.get()).isEqualTo("B")
     }
 
     @Test

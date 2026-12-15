@@ -10,6 +10,7 @@ data class EventProgress(
     val missionStates: Map<Int, Int> = emptyMap(),
     val conditionProgress: Map<Int, Int> = emptyMap(),
     val questClears: Map<Int, Int> = emptyMap(),
+    val questPhases: Map<Int, Int> = emptyMap(),
 )
 
 sealed interface WaitReason {

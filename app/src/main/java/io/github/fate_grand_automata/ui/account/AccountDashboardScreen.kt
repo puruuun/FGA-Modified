@@ -57,6 +57,7 @@ fun AccountDashboardScreen(
     openSettings: () -> Unit,
     openLogs: () -> Unit,
     openFriends: (String) -> Unit = {},
+    openEventProgress: (userId: String, eventId: Int) -> Unit = { _, _ -> },
     vm: AccountDashboardViewModel = hiltViewModel(),
 ) {
     val version by remember(vm, userId) { vm.account(userId) }.collectAsStateWithLifecycle()
@@ -73,12 +74,13 @@ fun AccountDashboardScreen(
     val questRecords = remember(vm, userId) { QuestRecordsSource({ vm.questRecords(userId) }, vm::retryQuestNames) }
     val shopRecords = remember(vm, userId) { ShopRecordsSource({ vm.shopRecords(userId) }, vm::retryShopNames) }
     val engine by CaptureTracker.stateUnavailable.collectAsStateWithLifecycle()
-    val eventMissions = remember(vm, userId) { vm.eventMissions(userId) }
+    val pastEvents = remember(vm, userId) { vm.pastEvents(userId) }
     AccountDashboardContent(
         version.data, names, version.displayName, openSettings, openLogs, battle, recentOutside,
         userId = userId, exportAccount = export, friendCount = version.friendCount, openFriends = openFriends,
         server = version.server, loading = version.loading, progress = progress, questRecords = questRecords,
-        shopRecords = shopRecords, eventMissions = eventMissions, engine = engine,
+        shopRecords = shopRecords, pastEvents = pastEvents,
+        openEventProgress = { openEventProgress(userId, it) }, engine = engine,
     )
 }
 
@@ -101,7 +103,8 @@ internal fun AccountDashboardContent(
     progress: DashboardProgress = DashboardProgress(),
     questRecords: QuestRecordsSource? = null,
     shopRecords: ShopRecordsSource? = null,
-    eventMissions: EventMissionsSource? = null,
+    pastEvents: PastEventsSource? = null,
+    openEventProgress: (Int) -> Unit = {},
     engine: CaptureEngineUnavailable? = null,
 ) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
@@ -182,7 +185,8 @@ internal fun AccountDashboardContent(
                     DashboardNavigation(
                         data, names, displayName, battle, outside, initialSection, friendCount, server, now,
                         wide = maxWidth >= 840.dp, openLogs = openLogs, progress = progress,
-                        questRecords = questRecords, shopRecords = shopRecords, eventMissions = eventMissions,
+                        questRecords = questRecords, shopRecords = shopRecords,
+                        pastEvents = pastEvents, openEventProgress = openEventProgress,
                     )
                 }
             }

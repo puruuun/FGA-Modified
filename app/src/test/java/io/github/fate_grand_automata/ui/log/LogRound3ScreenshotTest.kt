@@ -73,7 +73,7 @@ class LogRound3ScreenshotTest(private val width: Int, private val height: Int, p
     }
 
     @Test fun topBar() = rule.shoot("log-round3", "TopBar", width, height, dark, "ko", beforeCapture = {
-        rule.onNodeWithContentDescription("삭제").assertExists()
+        rule.onNodeWithContentDescription("삭제").assertDoesNotExist()
         rule.onNodeWithContentDescription("로그 필터").assertIsDisplayed()
         if (width >= 840) awaitIcons()
     }) { Logs() }
@@ -89,7 +89,7 @@ class LogRound3ScreenshotTest(private val width: Int, private val height: Int, p
         rule.onNodeWithTag("log-filter-resources").performScrollTo().performScrollToNode(hasText("무간의 톱니바퀴"))
         rule.onNode(hasText("무간의 톱니바퀴") and hasAnyAncestor(isDialog())).performClick()
         rule.onNodeWithText("적용").performClick()
-        rule.onNodeWithTag("log-filter-summary").assertIsDisplayed()
+        rule.onNodeWithTag("log-filter-active", useUnmergedTree = true).assertIsDisplayed()
         if (width >= 840) awaitIcons()
     }) { Logs() }
 

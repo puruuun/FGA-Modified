@@ -1,21 +1,20 @@
 # Import Original FGA Data
 
-Open **More options → Additional features → Import original FGA data** and choose one of the following options:
+Open the **Import** section of **Tools → FGA script management** ([guide](Script-Management-EN.md)) and choose one of the following:
 
-- **Scripts only**
-- **Support images only**
-- **Scripts and support images**
+- **Import script folder**
+- **Import support images**
 
 ## Preparation and Importing
 
 1. To move scripts, open the original FGA's **Battle Configs → Export all** to save `.fga` files into a folder.
-2. In FGA(mod)'s import dialog, select that folder with **Select exported scripts folder**. `.fga` files inside subfolders are also read.
-3. To move images, choose the original FGA storage folder or its `support` subfolder in **Select original support images folder**. Images under `servant`, `ce`, and `friend`, including servant variant subfolders, are copied into the current FGA(mod) storage folder.
-4. Tap **Import** to see progress along with imported, skipped, and failed counts for scripts and images. Files with errors show their filename and reason while remaining files continue processing.
+2. In FGA(mod), select that folder with **Import script folder**. `.fga` files inside subfolders are also read.
+3. To move images, choose the original FGA storage folder or its `support` subfolder with **Import support images**. Images under `servant`, `ce`, and `friend`, including servant variant subfolders, are copied into the current FGA(mod) storage folder.
+4. Picking the folder starts the import right away and shows progress along with imported, skipped, and failed counts for scripts and images. Files with errors show their filename and reason while remaining files continue processing.
 
 When the app is updated, built-in support images are automatically re-extracted to the storage folder (and also extracted once right after changing the storage folder).
 
-Before importing images, set the FGA(mod) destination folder under **More options → Storage**. If importing both categories, select both the scripts and images folders. For script-only imports, you do not need to set an images folder or FGA(mod) storage folder.
+Before importing images, set the FGA(mod) destination folder under **Options → Storage**. If importing both categories, select both the scripts and images folders. For script-only imports, you do not need to set an images folder or FGA(mod) storage folder.
 
 ## Existing Data and Conflicts
 

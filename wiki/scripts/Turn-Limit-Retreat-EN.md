@@ -25,7 +25,7 @@ Open **Retreat and Restart** on the config screen under **Battle Configs → <co
 | Turn N | The turn `N` to retreat at (`0–99`, default `0`). At `0`, FGA only retreats when the party is wiped out. |
 | Stop after N retreats in a row | When enabled, stops the script after `N` consecutive retreats, counting both wipe retreats and turn-limit retreats. Use the stepper next to the checkbox to pick `N` from `1–99` (default `3`). Adjustable only when both the checkbox and the **Retreat and Restart** switch are on. Existing configs with the checkbox enabled keep working with `N = 3`. |
 
-The config row summary displays `Off` when off, `Retreat on wipe` when `N = 0`, and `Turn N` when `N ≥ 1`. All four settings are included when exporting and importing battle configs. (If the older **More options → Battle → Enable Withdraw** switch was enabled, the first launch after updating migrates any configs with **Retreat and Restart** off to **On, N = 0** once.)
+The config row summary displays `Off` when off, `Retreat on wipe` when `N = 0`, and `Turn N` when `N ≥ 1`. All four settings are included when exporting and importing battle configs. (If the older **Options → Battle → Enable Withdraw** switch was enabled, the first launch after updating migrates any configs with **Retreat and Restart** off to **On, N = 0** once.)
 
 ## Behavior on party wipe
 

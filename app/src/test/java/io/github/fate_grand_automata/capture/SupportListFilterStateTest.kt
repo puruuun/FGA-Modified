@@ -618,4 +618,21 @@ class SupportListFilterStateTest {
             buildSupportFilter(SupportFilterSettings.of(support), lookup).applied,
         )
     }
+
+    @Test fun theGrandBondTotalIsReadFromTheStoredSettings() {
+        val support = prefs().forBattleConfig("bond").support
+        assertEquals(0, SupportFilterSettings.of(support).grandBondTotalMin)
+        support.grandServant.set(true)
+        support.grandBondTotalMin.set(200)
+        assertEquals(200, SupportFilterSettings.of(support).grandBondTotalMin)
+        assertEquals(
+            SupportListCriteria(grandServant = true, servantClassIds = mapOf(100100L to 1), grandBondTotalMin = 200),
+            buildSupportFilter(SupportFilterSettings.of(support), lookup).applied,
+        )
+        support.grandServant.set(false)
+        assertEquals(
+            SupportListCriteria(),
+            (buildSupportFilter(SupportFilterSettings.of(support), lookup) as SupportFilterBuild.Ready).criteria,
+        )
+    }
 }

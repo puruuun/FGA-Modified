@@ -68,6 +68,25 @@ internal class EventMissionObtained(
 @Serializable
 private class StoredEventDto(val endedAt: Long = 0, val warIds: List<Int> = emptyList())
 
+@Serializable
+private class StoredReleaseDto(val type: String = "", val targetId: Int = 0)
+
+@Serializable
+private class StoredQuestDto(val releaseConditions: List<StoredReleaseDto> = emptyList())
+
+@Serializable
+private class StoredSpotDto(val quests: List<StoredQuestDto> = emptyList())
+
+@Serializable
+private class StoredWarDto(val spots: List<StoredSpotDto> = emptyList())
+
+private fun commonReleaseIds(war: File): Set<Int> = runCatching {
+    storeJson.decodeFromString<StoredWarDto>(war.readText()).spots
+        .flatMap {
+            it.quests
+        }.flatMap { it.releaseConditions }.filter { it.type == "commonRelease" }.map { it.targetId }.toSet()
+}.getOrDefault(emptySet())
+
 private val storeJson = Json {
     ignoreUnknownKeys = true
     coerceInputValues = true
@@ -83,6 +102,7 @@ internal class EventMissionStore(
         const val EVENT_LIST_LIMIT = 16L * 1024 * 1024
         const val EVENT_LIMIT = 8L * 1024 * 1024
         const val QUEST_LIMIT = 2L * 1024 * 1024
+        const val WAR_EXPORT_LIMIT = 96L * 1024 * 1024
         const val MAX_QUEST_FILES = 500
         const val EVENT_KEEP_SECONDS = 14L * 24 * 3600
 
@@ -93,21 +113,45 @@ internal class EventMissionStore(
         runCatching {
             val files = dir.listFiles() ?: return
             files.filter { it.name.endsWith(".tmp") }.forEach { it.delete() }
-            val now = nowMs() / 1000
-            for (f in files) {
-                val isEvent = Regex("nice-(KR|JP)-event-\\d+\\.json").matches(f.name)
-                if (!isEvent) continue
-                val server = f.name.substringAfter("nice-").substringBefore("-event")
-                val dto =
-                    runCatching { storeJson.decodeFromString<StoredEventDto>(f.readText()) }.getOrNull() ?: continue
-                if (dto.endedAt in 1 until now - EVENT_KEEP_SECONDS) {
-                    dto.warIds.forEach { File(dir, fileName("nice/$server/war/$it")).delete() }
-                    f.delete()
-                }
-            }
+            cleanEvents(files, nowMs() / 1000)
             val quests = files.filter { it.name.startsWith("nice-JP-quest-") && it.exists() }
                 .sortedBy { it.lastModified() }
             if (quests.size > MAX_QUEST_FILES) quests.take(quests.size - MAX_QUEST_FILES).forEach { it.delete() }
+        }
+    }
+
+    private class StoredEvent(val server: String, val id: Int, val file: File, val dto: StoredEventDto) {
+        val sources get() = if (server == "KR") listOf("KR", "JP") else listOf(server)
+    }
+
+    private fun warFile(source: String, id: Int) = File(dir, fileName("nice/$source/war/$id"))
+
+    private fun commonIds(e: StoredEvent) =
+        e.dto.warIds.flatMap { id -> e.sources.flatMap { commonReleaseIds(warFile(it, id)) } }.toSet()
+
+    private fun cleanEvents(files: Array<File>, now: Long) {
+        val name = Regex("nice-(KR|JP)-event-(\\d+)\\.json")
+        val events = files.mapNotNull { f ->
+            val m = name.matchEntire(f.name) ?: return@mapNotNull null
+            val dto = runCatching { storeJson.decodeFromString<StoredEventDto>(f.readText()) }.getOrNull()
+                ?: return@mapNotNull null
+            StoredEvent(m.groupValues[1], m.groupValues[2].toInt(), f, dto)
+        }
+        val running = events.filter { it.dto.endedAt !in 1 until now - EVENT_KEEP_SECONDS }
+        val runningKr = running.filter { it.server == "KR" }.map { it.id }.toSet()
+        val kept = events.filter { it in running || (it.server == "JP" && it.id in runningKr) }
+        val expired = events - kept.toSet()
+        val keptWars = kept.flatMap { e -> e.sources.flatMap { s -> e.dto.warIds.map { s to it } } }.toSet()
+        val keptCommon = kept.flatMap { e -> commonIds(e).flatMap { id -> e.sources.map { it to id } } }.toSet()
+        val plan = expired.map { e -> e to commonIds(e) }
+        for ((e, ids) in plan) {
+            for (id in ids) {
+                for (source in e.sources) {
+                    if ((source to id) !in keptCommon) File(dir, fileName("nice/$source/common-release/$id")).delete()
+                }
+            }
+            e.dto.warIds.forEach { if ((e.server to it) !in keptWars) warFile(e.server, it).delete() }
+            e.file.delete()
         }
     }
 
@@ -140,6 +184,78 @@ internal class EventMissionStore(
         } catch (e: EventMissionDownloadAborted) {
             return EventMissionObtained(cached, blocked = true)
         } catch (e: IOException) {
+            return EventMissionObtained(cached, failed = true)
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private inner class GuardedStream(private val input: InputStream, private val limit: Long) : InputStream() {
+        var aborted = false
+        var tooLarge = false
+        private var total = 0L
+
+        private fun check() {
+            if (!allowDownload()) {
+                aborted = true
+                throw EventMissionDownloadAborted()
+            }
+        }
+
+        private fun count(n: Int) {
+            if (n <= 0) return
+            total += n
+            if (total > limit) {
+                tooLarge = true
+                throw IOException("response too large")
+            }
+        }
+
+        override fun read(): Int {
+            check()
+            return input.read().also { if (it >= 0) count(1) }
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            check()
+            return input.read(b, off, len).also { count(it) }
+        }
+
+        override fun close() = input.close()
+    }
+
+    fun obtainDerived(
+        path: String,
+        storedPath: String,
+        limit: Long,
+        valid: (String) -> Boolean,
+        derive: (InputStream) -> String?,
+        refreshNeeded: (text: String, modifiedMs: Long) -> Boolean,
+    ): EventMissionObtained {
+        val file = File(dir, fileName(storedPath))
+        val cached = runCatching { file.readText().takeIf(valid) }.getOrNull()
+        if (cached != null && !refreshNeeded(cached, file.lastModified())) return EventMissionObtained(cached)
+        if (!allowDownload()) return EventMissionObtained(cached, blocked = true)
+        val temp = File(dir, file.name + ".tmp")
+        var guarded: GuardedStream? = null
+        try {
+            val stream = source.open(path) ?: return EventMissionObtained(cached, notFound = true)
+            val text = GuardedStream(stream, limit).also { guarded = it }.use(derive)
+            if (guarded?.aborted == true) return EventMissionObtained(cached, blocked = true)
+            if (text == null || guarded?.tooLarge == true || !valid(text)) {
+                return EventMissionObtained(cached, failed = true)
+            }
+            runCatching {
+                dir.mkdirs()
+                temp.writeText(text)
+                temp.setLastModified(nowMs())
+                replaceFile(temp, file)
+            }
+            return EventMissionObtained(text)
+        } catch (e: Exception) {
+            if (e is EventMissionDownloadAborted || guarded?.aborted == true) {
+                return EventMissionObtained(cached, blocked = true)
+            }
             return EventMissionObtained(cached, failed = true)
         } finally {
             temp.delete()

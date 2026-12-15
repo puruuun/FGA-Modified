@@ -14,6 +14,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,12 +40,14 @@ import io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.OnResume
+import io.github.fate_grand_automata.ui.battle_config_item.EditorGroupHeader
+import io.github.fate_grand_automata.ui.battle_config_item.editorCardTag
 import io.github.fate_grand_automata.ui.dialog.FaceThumbnails
 import io.github.fate_grand_automata.ui.dialog.ImageDelete
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.ListPreference
+import io.github.fate_grand_automata.ui.prefs.LocalPreferenceContainerColor
 import io.github.fate_grand_automata.ui.prefs.Preference
-import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
 import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.StorageProvider
@@ -64,7 +67,7 @@ fun PreferredSupportScreen(
     supportVm: SupportViewModel = viewModel(),
     autoClassVm: SupportClassAutoViewModel = viewModel(),
 ) {
-    // The same with the support list filter on or off: the filter never edits a battle config here (#708).
+    // #708
     PreferredSupport(
         config = vm.supportPrefs,
         vm = supportVm,
@@ -74,7 +77,6 @@ fun PreferredSupportScreen(
 
     val scope = rememberCoroutineScope()
 
-    // The first composition only reflects the stored selection; just later changes pick the support class.
     val servants by vm.supportPrefs.preferredServants.remember()
     var lastServants by remember { mutableStateOf(servants) }
     LaunchedEffect(servants) {
@@ -95,10 +97,6 @@ fun PreferredSupportScreen(
     }
 }
 
-/**
- * Deleting for one picker. Built-in images are protected because the extractor writes them back after an app
- * update and from the More options screen, so a deleted one would reappear on its own.
- */
 internal fun supportImageDelete(
     storage: StorageProvider,
     kind: SupportImageKind,
@@ -119,25 +117,32 @@ internal fun supportImageDelete(
     )
 }
 
-/**
- * Turns off the checks the screen hides for this state. Only writes a check that is on. "+62" is never hidden and
- * "+16" follows Grand Servant alone: both read the class of each listed support, so no preferred servant is needed.
- */
 internal fun SupportPrefsCore.clearHiddenChecks(hasServants: Boolean, grandServant: Boolean) {
     if (!hasServants) {
         if (npLevelCheck.get()) npLevelCheck.set(false)
     }
     if (!grandServant) {
         if (grandScore16Check.get()) grandScore16Check.set(false)
+        if (grandBondTotalMin.get() != 0) grandBondTotalMin.set(0)
     }
 }
 
-/**
- * [filter] adds the support list filter (#685, #695): what its labels mean on top, the displayed ascension item and,
- * next to each condition, whether the filter applies it.
- */
+// #685, #695
 @Composable
 internal fun PreferredSupport(
+    config: SupportPrefsCore,
+    vm: SupportViewModel,
+    filter: SupportListFilterUi? = null,
+    captureAvailable: Boolean = true,
+    heading: String = stringResource(R.string.p_support_mode_preferred),
+) {
+    CompositionLocalProvider(LocalPreferenceContainerColor provides Color.Transparent) {
+        PreferredSupportContent(config, vm, filter, captureAvailable, heading)
+    }
+}
+
+@Composable
+private fun PreferredSupportContent(
     config: SupportPrefsCore,
     vm: SupportViewModel,
     filter: SupportListFilterUi? = null,
@@ -148,17 +153,14 @@ internal fun PreferredSupport(
     fun scope(applied: Boolean) {
         if (filter != null) FilterScopeLabel(applied)
     }
-    // A profile belongs to no script, so the items only the script's screen reading uses are left out (#695).
+    // #695
     val script = filter?.script != false
 
     val prefServants by config.preferredServants.remember()
     val prefCEs by config.preferredCEs.remember()
     val grandServant by config.grandServant.remember()
 
-    // Runs when the screen opens, which repairs a stored config that breaks the rule, and again whenever a
-    // condition stops holding. A hidden check must not stay active, so it is stored off (#613).
-    // It reads the stored values: the remembered states above start at the defaults until their flows
-    // arrive, and clearing from those would wipe the checks of a valid config on every open.
+    // #613
     LaunchedEffect(config, prefServants.isNotEmpty(), grandServant) {
         config.clearHiddenChecks(
             hasServants = config.preferredServants.get().isNotEmpty(),
@@ -180,7 +182,6 @@ internal fun PreferredSupport(
         vm.ces.mapValues { (_, displayName) -> getLocalizedCEName(context, displayName) }
     }
 
-    // A new index per refresh, so images saved by "이미지 받기" show up in the reopened list.
     val servantIndex = remember(vm.servants) { vm.storageProvider.supportThumbnails(SupportImageKind.Servant) }
     val ceIndex = remember(vm.ces) { vm.storageProvider.supportThumbnails(SupportImageKind.CE) }
     val servantFaces = remember(servantIndex) { FaceThumbnails(servantIndex::thumbnail) }
@@ -204,9 +205,9 @@ internal fun PreferredSupport(
             if (filter != null) {
                 item {
                     Card(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(16.dp).editorCardTag(),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                     ) {
@@ -218,9 +219,10 @@ internal fun PreferredSupport(
             item {
                 Card(
                     modifier = Modifier
-                        .padding(16.dp),
+                        .padding(16.dp)
+                        .editorCardTag(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 ) {
@@ -228,7 +230,7 @@ internal fun PreferredSupport(
                         modifier = Modifier
                             .padding(bottom = 16.dp),
                     ) {
-                        PreferenceGroupHeader(
+                        EditorGroupHeader(
                             title = stringResource(R.string.p_battle_config_support_pref_servants),
                         )
 
@@ -248,7 +250,6 @@ internal fun PreferredSupport(
                             scope(applied = true)
                         }
 
-                        // Re-ascension by Noble Phantasm name (0006 D-8): right under the servant choice.
                         if (script) {
                             config.preferredNoblePhantasms.SupportSelectPreference(
                                 title = stringResource(R.string.p_battle_config_support_pref_nps),
@@ -262,7 +263,6 @@ internal fun PreferredSupport(
                             scope(applied = false)
                         }
 
-                        // Not gated on a servant: with only preferred CEs it takes any grand support that has the CE.
                         config.grandServant.SwitchPreference(
                             title = stringResource(R.string.p_battle_config_support_grand_servant),
                         )
@@ -308,17 +308,18 @@ internal fun PreferredSupport(
                             }
                             scope(applied = true)
                         }
-                        // Not gated on a servant: with none, any support whose class score is 62 (or any grand
-                        // support with +16) is taken.
                         config.score62Check.SwitchPreference(
                             title = stringResource(R.string.p_score_62_check),
                         )
                         scope(applied = true)
-                        // The game shows +16 only for Grand servants.
                         if (grandServant) {
                             config.grandScore16Check.SwitchPreference(
                                 title = stringResource(R.string.p_grand_score_16_check),
                             )
+                            scope(applied = true)
+                        }
+                        if (grandServant && filter != null) {
+                            GrandBondTotalPreference(config)
                             scope(applied = true)
                         }
                         if (prefServants.isNotEmpty()) {
@@ -346,9 +347,10 @@ internal fun PreferredSupport(
             item {
                 Card(
                     modifier = Modifier
-                        .padding(16.dp),
+                        .padding(16.dp)
+                        .editorCardTag(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 ) {
@@ -356,7 +358,7 @@ internal fun PreferredSupport(
                         modifier = Modifier
                             .padding(bottom = 16.dp),
                     ) {
-                        PreferenceGroupHeader(
+                        EditorGroupHeader(
                             title = stringResource(R.string.p_battle_config_support_pref_ces),
                         )
 
@@ -377,7 +379,6 @@ internal fun PreferredSupport(
                             )
                             scope(applied = true)
 
-                            // These options only apply to Grand Servants
                             AnimatedVisibility(grandServant) {
                                 Column {
                                     config.bondCEEffect.ListPreference(
@@ -393,6 +394,28 @@ internal fun PreferredSupport(
                                         ),
                                     )
                                     scope(applied = true)
+
+                                    val bothSlots by config.requireBothNormalAndRewardMatch.remember()
+                                    if (bothSlots && prefCEs.size >= 2) {
+                                        val storedRequired by config.requiredCE.remember()
+                                        val noneLabel =
+                                            stringResource(R.string.p_battle_config_support_required_ce_none)
+                                        val requiredEntries = remember(prefCEs, ceEntries, noneLabel) {
+                                            mapOf("" to noneLabel) +
+                                                prefCEs.distinct().associateWith { ceEntries[it] ?: it }
+                                        }
+                                        config.requiredCE.ListPreference(
+                                            title = stringResource(R.string.p_battle_config_support_required_ce),
+                                            entries = requiredEntries,
+                                            summary = ceEntries[storedRequired] ?: storedRequired,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.p_battle_config_support_required_ce_hint),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.padding(horizontal = 16.dp),
+                                        )
+                                        scope(applied = true)
+                                    }
                                 }
                             }
                         }
@@ -403,14 +426,15 @@ internal fun PreferredSupport(
             item {
                 Card(
                     modifier = Modifier
-                        .padding(16.dp),
+                        .padding(16.dp)
+                        .editorCardTag(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 ) {
                     Column {
-                        PreferenceGroupHeader(
+                        EditorGroupHeader(
                             title = stringResource(R.string.p_support_mode_friend),
                         )
 
@@ -453,38 +477,7 @@ internal fun PreferredSupport(
                     }
                 }
             }
-
-            item {
-                Card(
-                    modifier = Modifier
-                        .padding(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                ) {
-                    PreferredSupportHelp()
-                }
-            }
         }
-    }
-}
-
-@Composable
-private fun PreferredSupportHelp() {
-    Column(
-        modifier = Modifier
-            .padding(16.dp),
-    ) {
-        Text(
-            """
-                1. You can add more images using 'Support Image Maker' script by clicking the PLAY button on support or friend list screens.
-
-                2. For event CEs, it is better to use the in-game filters in FGO for CEs and MLB setting.
-            """.trimIndent(),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Light,
-        )
     }
 }
 
@@ -513,7 +506,6 @@ internal fun MaxSkills(
 
             var max by pref.remember()
 
-            // No check icon on purpose: the owner wants the gold fill alone to mean "maxed".
             FilterChip(
                 selected = max,
                 onClick = { max = !max },
@@ -538,4 +530,20 @@ internal fun MaxSkills(
             )
         }
     }
+}
+
+internal const val GRAND_BOND_TOTAL_TAG = "supportListFilter:grandBondTotal"
+
+// owner 2026-12-14, docs/design/0033-grand-bond-filter.md
+@Composable
+private fun GrandBondTotalPreference(config: SupportPrefsCore) {
+    val off = stringResource(R.string.p_grand_bond_total_off)
+    val entries = SupportPrefsCore.GRAND_BOND_TOTAL_STEPS.associateWith { min ->
+        if (min == 0) off else stringResource(R.string.p_grand_bond_total_entry, min)
+    }
+    config.grandBondTotalMin.ListPreference(
+        title = stringResource(R.string.p_grand_bond_total),
+        entries = entries,
+        modifier = Modifier.testTag(GRAND_BOND_TOTAL_TAG),
+    )
 }

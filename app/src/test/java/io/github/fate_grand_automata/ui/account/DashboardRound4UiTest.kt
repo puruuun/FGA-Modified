@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.bottom
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -33,6 +34,8 @@ import io.github.fate_grand_automata.ui.log.ResourceTile
 import io.github.fate_grand_automata.ui.main.MainScreenContent
 import io.github.fate_grand_automata.ui.main.MainScreenDestinations
 import io.github.fate_grand_automata.ui.main.Route
+import io.github.fate_grand_automata.ui.more.TOOLS_LIST_TAG
+import io.github.fate_grand_automata.ui.more.TOOLS_WALKTHROUGH_TAG
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -196,29 +199,48 @@ class DashboardRound4UiTest {
         compose.onNodeWithTag("dashboard-servants-toggle").assertDoesNotExist()
     }
 
-    @Test fun additionalFeaturesOrdersToolsThenCollectionThenGameArea() {
+    @Test fun toolsListsTheWalkthroughThenTheFormerAdditionalFeaturesInOrder() {
         var gains = 0
-        content { fixture.More(gains = { gains++ }) }
-        compose.onNodeWithText(fixture.context.getString(R.string.p_additional_features)).performClick()
-        val list = compose.onNodeWithTag("more-tab:AdditionalFeatures")
+        var walkthrough = 0
+        var friends = 0
+        var filter = 0
+        content {
+            fixture.Tools(
+                gains = { gains++ },
+                walkthrough = { walkthrough++ },
+                friends = { friends++ },
+                supportFilter = { filter++ },
+            )
+        }
+        val list = compose.onNodeWithTag(TOOLS_LIST_TAG)
         val titles =
             listOf(
+                R.string.tools_event_walkthrough,
                 R.string.portrait_import_title,
-                R.string.original_import_title,
+                R.string.script_management_title,
                 R.string.tools_chaldea_export,
                 R.string.capture_title,
-                R.string.p_game_area,
+                R.string.friends_title,
+                R.string.support_list_filter,
             )
         val bounds = titles.map {
-            compose.onNode(
-                hasText(fixture.context.getString(it)) and hasAnyAncestor(hasTestTag("more-tab:AdditionalFeatures")),
-            )
-                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val node = hasText(fixture.context.getString(it)) and hasAnyAncestor(hasTestTag(TOOLS_LIST_TAG))
+            list.performScrollToNode(node)
+            compose.onNode(node).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         }
         bounds.zipWithNext().forEach { (first, second) -> assertTrue(first.bottom <= second.top) }
-        compose.onNode(hasText(fixture.context.getString(R.string.capture_title)) and hasContentDescription("icon"))
-            .assertIsDisplayed().performClick()
-        assertEquals(1, gains)
+        compose.onNodeWithText(fixture.context.getString(R.string.p_game_area)).assertDoesNotExist()
+        listOf(
+            R.string.tools_event_walkthrough to { walkthrough },
+            R.string.capture_title to { gains },
+            R.string.friends_title to { friends },
+            R.string.support_list_filter to { filter },
+        ).forEach { (title, count) ->
+            val node = hasText(fixture.context.getString(title)) and hasAnyAncestor(hasTestTag(TOOLS_LIST_TAG))
+            list.performScrollToNode(node)
+            compose.onNode(node).performClick()
+            assertEquals(1, count())
+        }
         val moved =
             listOf(
                 R.string.p_check_for_updates,
@@ -235,10 +257,32 @@ class DashboardRound4UiTest {
 
     @Test
     @Config(sdk = [28])
-    fun additionalFeaturesHidesLogCollectionBeforeAndroid10() {
-        content { fixture.More() }
-        compose.onNodeWithText(fixture.context.getString(R.string.p_additional_features)).performClick()
+    fun toolsHidesLogCollectionBeforeAndroid10() {
+        content { fixture.Tools() }
+        compose.onNodeWithText(fixture.context.getString(R.string.tools_event_walkthrough)).assertExists()
         compose.onNodeWithText(fixture.context.getString(R.string.capture_title)).assertDoesNotExist()
+    }
+
+    @Test fun theToolsWalkthroughRowShowsOnlyItsTitle() {
+        content { fixture.Tools() }
+        val row = compose.onNodeWithTag(TOOLS_WALKTHROUGH_TAG)
+        row.assertTextEquals("Walkthrough")
+    }
+
+    @Test fun optionsHasNoAdditionalFeaturesGroupAndGameAreaIsInAdvanced() {
+        content { fixture.More() }
+        compose.onNodeWithText(fixture.context.getString(R.string.p_additional_features)).assertDoesNotExist()
+        listOf(R.string.p_script_mode_battle, R.string.p_storage, R.string.p_advanced).forEach {
+            compose.onNodeWithText(fixture.context.getString(it)).assertExists()
+        }
+        compose.onNodeWithText(fixture.context.getString(R.string.p_advanced)).performClick()
+        val gameArea = hasText(fixture.context.getString(R.string.p_game_area)) and
+            hasAnyAncestor(hasTestTag("more-tab:Advanced"))
+        compose.onNodeWithTag("more-tab:Advanced").performScrollToNode(gameArea)
+        compose.onNode(gameArea).assertIsDisplayed()
+        listOf(R.string.tools_event_walkthrough, R.string.portrait_import_title, R.string.capture_title).forEach {
+            compose.onNodeWithText(fixture.context.getString(it)).assertDoesNotExist()
+        }
     }
 
     @Test fun advancedAndBattleContainMovedPreferencesInTheirNewLists() {
@@ -248,11 +292,10 @@ class DashboardRound4UiTest {
         compose.onNodeWithTag(
             "more-tab:Advanced",
         ).performScrollToNode(hasText(fixture.context.getString(R.string.p_check_for_updates)))
-        compose.onNode(
-            hasText(fixture.context.getString(R.string.weekly_route_settings)) and hasContentDescription("icon"),
-        )
-            .assertIsDisplayed().performClick()
-        assertEquals(1, weekly)
+        compose.onNodeWithTag(
+            "more-tab:Advanced",
+        ).performScrollToNode(hasText(fixture.context.getString(R.string.p_license)))
+        compose.onNodeWithText(fixture.context.getString(R.string.weekly_route_settings)).assertDoesNotExist()
         if (io.github.fate_grand_automata.util.readerDiagnosticsOffered()) {
             compose.onNodeWithText(fixture.context.getString(R.string.p_support_reader_diagnostics)).assertExists()
         } else {
@@ -271,5 +314,28 @@ class DashboardRound4UiTest {
                 hasText(fixture.context.getString(it)) and hasAnyAncestor(hasTestTag("more-tab:Battle")),
             ).assertExists()
         }
+        val weeklyRow = hasText(fixture.context.getString(R.string.weekly_route_settings)) and
+            hasContentDescription("icon")
+        compose.onNodeWithTag("more-tab:Battle").performScrollToNode(weeklyRow)
+        compose.onNode(weeklyRow).assertIsDisplayed().performClick()
+        assertEquals(1, weekly)
+    }
+
+    @Test fun theWeeklySettingsRowIsTheLastItemOfBattleAndOpensFromThere() {
+        var weekly = 0
+        content { fixture.More(weekly = { weekly++ }) }
+        compose.onNodeWithText(fixture.context.getString(R.string.p_script_mode_battle)).performClick()
+        val questItem = hasText(fixture.context.getString(R.string.p_enable_quest_item_control))
+        val weeklyRow = hasText(fixture.context.getString(R.string.weekly_route_settings)) and
+            hasAnyAncestor(hasTestTag("more-tab:Battle"))
+        compose.onNodeWithTag("more-tab:Battle").performScrollToNode(weeklyRow)
+        compose.onNode(weeklyRow).assertIsDisplayed()
+        val quest = compose.onNode(questItem).fetchSemanticsNode().boundsInRoot
+        val row = compose.onNode(weeklyRow).fetchSemanticsNode().boundsInRoot
+        assertTrue(quest.bottom <= row.top)
+        compose.onNode(weeklyRow).performClick()
+        assertEquals(1, weekly)
+        compose.onNodeWithText(fixture.context.getString(R.string.p_advanced)).performClick()
+        compose.onNodeWithText(fixture.context.getString(R.string.weekly_route_settings)).assertDoesNotExist()
     }
 }

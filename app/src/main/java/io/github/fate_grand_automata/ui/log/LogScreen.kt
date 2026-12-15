@@ -4,7 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -26,23 +28,28 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -50,10 +57,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -196,37 +206,6 @@ fun LogScreenContent(
         pendingIds = null
         confirmAll = false
     }
-    val noProfileLabel = stringResource(R.string.capture_log_no_profile)
-    val (resourceNames, hiddenResources) = resourceSummaryParts(activeResources.map { resourceLabel(it, names) })
-    val resourceSummaryText = if (hiddenResources > 0) {
-        stringResource(
-            R.string.capture_log_resources_more,
-            resourceNames,
-            hiddenResources,
-        )
-    } else {
-        resourceNames
-    }
-    val summary = if (filtered || dayView) {
-        listOfNotNull(
-            if (dayView) stringResource(R.string.capture_log_view_day) else null,
-            if (time == LogTimeFilter.Custom) {
-                customRangeLabel(
-                    start,
-                    end,
-                )
-            } else if (time != LogTimeFilter.All) {
-                timeFilterLabel(time)
-            } else {
-                null
-            },
-            activeProfile?.let { if (it == NO_LOG_PROFILE) noProfileLabel else profiles[it]?.let(PlayerName::plain) },
-            resourceSummaryText.takeIf { it.isNotEmpty() },
-            source?.let { sourceFilterLabel(it) },
-        ).joinToString(" · ")
-    } else {
-        null
-    }
     BackHandler(enabled = deletion.active) { cancelDelete() }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -239,7 +218,13 @@ fun LogScreenContent(
                 sorted, if (deletion.active) null else selected?.id,
                 onSelect = { if (deletion.active) deletion = deletion.toggle(it) else selectedId = it },
                 deletion = deletion.copy(selected = deletion.selected.intersect(all.map { it.id }.toSet())),
-                onEnterDelete = { deletion = deletion.enter() }, onCancelDelete = cancelDelete,
+                onLongPress = {
+                    if (!dayView &&
+                        !deletion.active
+                    ) {
+                        deletion = deletion.enter(it)
+                    }
+                }, onCancelDelete = cancelDelete,
                 onDeleteSelected = {
                     pendingIds = ArrayList(deletion.targets(all))
                     confirmAll = false
@@ -248,8 +233,8 @@ fun LogScreenContent(
                     pendingIds = ArrayList(deletion.targets(all, all = true))
                     confirmAll = true
                 },
-                hasEntries = all.isNotEmpty(), emptyText = if (twoPanes) "" else emptyText,
-                onFilter = { showFilters = true }, filterSummary = summary,
+                emptyText = if (twoPanes) "" else emptyText,
+                onFilter = { showFilters = true },
                 dayView = dayView, filterActive = filtered,
                 days = days, selectedDay = selectedDay?.key, now = now,
                 onSelectDay = {
@@ -399,16 +384,14 @@ internal fun ColumnScope.LogList(
     selectedId: String?,
     onSelect: (String) -> Unit,
     deletion: LogDeleteSelection,
-    onEnterDelete: () -> Unit,
+    onLongPress: (String) -> Unit,
     onCancelDelete: () -> Unit,
     onDeleteSelected: () -> Unit,
     onClear: () -> Unit,
-    hasEntries: Boolean,
     emptyText: String,
     onFilter: () -> Unit,
-    filterSummary: String?,
     dayView: Boolean = false,
-    filterActive: Boolean = filterSummary != null,
+    filterActive: Boolean = false,
     days: List<LogDayRow> = emptyList(),
     selectedDay: String? = null,
     now: Long = 0L,
@@ -420,69 +403,102 @@ internal fun ColumnScope.LogList(
     LaunchedEffect(newestId) {
         if (newestId != null && followNewest) listState.scrollToItem(0)
     }
-    Heading(stringResource(R.string.p_logs), trailing = {
-        if (!deletion.active) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (hasEntries && !dayView) {
-                    TextButton(onClick = onEnterDelete) {
-                        Icon(Icons.Default.Delete, stringResource(R.string.battle_log_delete), Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.battle_log_delete))
-                    }
-                }
-                IconButton(onClick = onFilter, modifier = Modifier.testTag("log-filter-button")) {
-                    BadgedBox(badge = { if (filterActive) Badge(Modifier.testTag("log-filter-active")) }) {
-                        Icon(Icons.Default.FilterList, stringResource(R.string.capture_log_filter))
+    var floatingHeight by remember { mutableIntStateOf(0) }
+    val bottomPadding = with(LocalDensity.current) { floatingHeight.toDp() } + FLOATING_MARGIN
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+        if (sorted.isEmpty()) {
+            if (emptyText.isNotEmpty()) Text(emptyText, Modifier.padding(16.dp))
+        } else if (dayView) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding),
+            ) {
+                items(days, key = { it.key }) { LogDayCard(it, it.key == selectedDay, now) { onSelectDay(it.key) } }
+            }
+        } else {
+            LazyColumn(
+                Modifier.fillMaxSize().testTag("log-list"),
+                state = listState,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding),
+            ) {
+                items(sorted, key = { it.id }) { entry ->
+                    val selected = if (deletion.active) entry.id in deletion.selected else entry.id == selectedId
+                    val check = if (deletion.active) entry.id in deletion.selected else null
+                    val longPress = if (dayView) null else ({ onLongPress(entry.id) })
+                    entry.battle?.let { LogCard(it, selected, { onSelect(entry.id) }, check, longPress) }
+                    entry.outside?.let {
+                        OutsideLogCard(it, selected, { onSelect(entry.id) }, entry.inProgress, check, longPress)
                     }
                 }
             }
         }
-    })
-    if (deletion.active) {
-        FlowRow(Modifier.padding(horizontal = 8.dp)) {
-            TextButton(onClick = onDeleteSelected, enabled = deletion.selected.isNotEmpty()) {
-                Text(stringResource(R.string.capture_log_delete_selected))
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(FLOATING_MARGIN)
+                .onSizeChanged { floatingHeight = it.height }
+                .testTag("log-floating"),
+        ) {
+            if (deletion.active) {
+                LogDeleteBar(deletion.selected.size, onCancelDelete, onClear, onDeleteSelected)
+            } else {
+                LogFilterButton(filterActive, onFilter)
             }
-            TextButton(onClick = onClear) { Text(stringResource(R.string.battle_log_delete_all)) }
-            TextButton(onClick = onCancelDelete) { Text(stringResource(android.R.string.cancel)) }
         }
     }
-    if (filterSummary != null) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).testTag("log-filter-summary"),
-            verticalAlignment = Alignment.CenterVertically,
+}
+
+private val FLOATING_MARGIN = 16.dp
+
+@Composable
+internal fun LogFilterButton(active: Boolean, onClick: () -> Unit) {
+    val description = stringResource(if (active) R.string.capture_log_filter_on else R.string.capture_log_filter)
+    SmallFloatingActionButton(
+        onClick = onClick,
+        modifier = Modifier.testTag("log-filter-button").semantics { contentDescription = description },
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+    ) {
+        BadgedBox(
+            badge = {
+                if (active) {
+                    Badge(Modifier.testTag("log-filter-active"), containerColor = MaterialTheme.colorScheme.error)
+                }
+            },
         ) {
+            Icon(Icons.Default.FilterList, null)
+        }
+    }
+}
+
+@Composable
+private fun LogDeleteBar(count: Int, onCancel: () -> Unit, onClear: () -> Unit, onDeleteSelected: () -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shadowElevation = 6.dp,
+        modifier = Modifier.testTag("log-delete-bar"),
+    ) {
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onCancel, modifier = Modifier.testTag("log-delete-cancel")) {
+                Icon(Icons.Default.Close, stringResource(android.R.string.cancel))
+            }
             Text(
-                filterSummary,
-                Modifier.weight(1f).clickable(onClick = onFilter).padding(vertical = 8.dp),
+                stringResource(R.string.capture_log_selected_count, count),
+                Modifier.padding(horizontal = 4.dp).testTag("log-delete-count"),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelLarge,
             )
-        }
-    }
-    if (sorted.isEmpty()) {
-        if (emptyText.isNotEmpty()) Text(emptyText, Modifier.padding(16.dp))
-    } else if (dayView) {
-        LazyColumn(
-            Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            contentPadding = PaddingValues(vertical = 8.dp),
-        ) {
-            items(days, key = { it.key }) { LogDayCard(it, it.key == selectedDay, now) { onSelectDay(it.key) } }
-        }
-    } else {
-        LazyColumn(
-            Modifier.weight(1f),
-            state = listState,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            contentPadding = PaddingValues(bottom = 8.dp),
-        ) {
-            items(sorted, key = { it.id }) { entry ->
-                val selected = if (deletion.active) entry.id in deletion.selected else entry.id == selectedId
-                val check = if (deletion.active) entry.id in deletion.selected else null
-                entry.battle?.let { LogCard(it, selected, { onSelect(entry.id) }, check) }
-                entry.outside?.let { OutsideLogCard(it, selected, { onSelect(entry.id) }, entry.inProgress, check) }
+            TextButton(onClick = onClear, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(stringResource(R.string.battle_log_delete_all), maxLines = 1)
+            }
+            TextButton(
+                onClick = onDeleteSelected,
+                enabled = count > 0,
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(R.string.capture_log_delete_selected), maxLines = 1)
             }
         }
     }
@@ -510,11 +526,17 @@ internal fun LogCardFrame(
     outside: Boolean = false,
     checked: Boolean? = null,
     collected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
+    val longLabel = stringResource(R.string.capture_log_select_to_delete)
     Card(
-        onClick = onClick,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-            .testTag("log-card:$id").semantics { this.selected = selected },
+            .testTag("log-card:$id").semantics { this.selected = selected }
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = if (onLongClick != null) longLabel else null,
+            ),
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         colors = CardDefaults.cardColors(
             containerColor =
@@ -602,7 +624,13 @@ internal fun battleSummaryText(entry: BattleLogEntry): String = listOfNotNull(
 internal fun localDateTimeText(endedAt: Long): String = localDateTime(endedAt)
 
 @Composable
-internal fun LogCard(entry: BattleLogEntry, selected: Boolean, onClick: () -> Unit, checked: Boolean?) {
+internal fun LogCard(
+    entry: BattleLogEntry,
+    selected: Boolean,
+    onClick: () -> Unit,
+    checked: Boolean?,
+    onLongClick: (() -> Unit)? = null,
+) {
     val summary = battleSummaryText(entry)
     LogCardFrame(
         entry.id,
@@ -612,7 +640,7 @@ internal fun LogCard(entry: BattleLogEntry, selected: Boolean, onClick: () -> Un
         summary,
         selected,
         onClick,
-        checked = checked, collected = entry.gains != null,
+        checked = checked, collected = entry.gains != null, onLongClick = onLongClick,
     )
 }
 private fun LazyListScope.battleLogDetailItems(

@@ -105,7 +105,7 @@ class DashboardNavigationTest(private val width: Int) {
 
     @Test fun navigationFollowsTheBreakpoint() {
         show()
-        val bounds = DashboardSection.entries.filter { it != DashboardSection.EventMissions }.map {
+        val bounds = DashboardSection.entries.filter { it != DashboardSection.PastEvents }.map {
             nav(it).assertExists().getUnclippedBoundsInRoot()
         }
         val header = compose.onNodeWithTag("dashboard-account-header").getUnclippedBoundsInRoot()
@@ -149,7 +149,7 @@ class DashboardNavigationTest(private val width: Int) {
 
     @Test fun navigationItemsCarryNoCounts() {
         show()
-        DashboardSection.entries.filter { it != DashboardSection.EventMissions }.forEach { section ->
+        DashboardSection.entries.filter { it != DashboardSection.PastEvents }.forEach { section ->
             val texts = nav(section).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
             assertTrue("$section $texts", texts.none { text -> text.any(Char::isDigit) })
         }

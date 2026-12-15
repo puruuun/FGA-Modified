@@ -97,7 +97,7 @@ fun SkillCommandGroup(
         }
     } else {
         Preference(
-            title = { Text(title) },
+            title = { EditorSectionTitle(title) },
             summary = if (parsedCommand.isNotEmpty()) {
                 { SkillCommandSummary(parsedCommand) }
             } else {

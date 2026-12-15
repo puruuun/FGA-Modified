@@ -20,6 +20,7 @@ import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.account.DashboardUiFixture
 import io.github.fate_grand_automata.ui.main.MainScreenContent
+import io.github.fate_grand_automata.ui.more.TOOLS_LIST_TAG
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -55,18 +56,25 @@ class CaptureGatingUiTest {
             CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.Icons { fixture.More(captureOn = on) } }
         }
     }
+    private fun tools(on: Boolean) = compose.setContent {
+        FGATheme {
+            CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.Icons { fixture.Tools(captureOn = on) } }
+        }
+    }
     private fun title(res: Int) = context.getString(res)
     private fun tab(res: Int) = compose.onNodeWithText(title(res)).performClick()
 
-    private fun assertFeatures(shown: Boolean) {
-        tab(R.string.p_additional_features)
-        listOf(R.string.tools_chaldea_export, R.string.friends_title).forEach {
-            val node = compose.onNode(hasText(title(it)) and hasAnyAncestor(hasTestTag("more-tab:AdditionalFeatures")))
+    private fun assertTools(shown: Boolean) {
+        listOf(R.string.tools_chaldea_export, R.string.friends_title, R.string.support_list_filter).forEach {
+            val node = compose.onNode(hasText(title(it)) and hasAnyAncestor(hasTestTag(TOOLS_LIST_TAG)))
             if (shown) node.assertExists() else node.assertDoesNotExist()
         }
         compose.onNode(
-            hasText(title(R.string.capture_title)) and hasAnyAncestor(hasTestTag("more-tab:AdditionalFeatures")),
+            hasText(title(R.string.capture_title)) and hasAnyAncestor(hasTestTag(TOOLS_LIST_TAG)),
         ).assertExists()
+    }
+
+    private fun assertStorage(shown: Boolean) {
         tab(R.string.p_storage)
         val icons = compose.onNode(hasText(title(R.string.icon_prefetch_title)))
         if (shown) icons.assertExists() else icons.assertDoesNotExist()
@@ -74,30 +82,45 @@ class CaptureGatingUiTest {
     }
 
     @Test fun switchOffHidesLogFeaturesButKeepsTheSettingsEntry() {
+        tools(false)
+        assertTools(false)
+    }
+
+    @Test fun switchOffHidesIconDownloadInStorage() {
         more(false)
-        assertFeatures(false)
+        assertStorage(false)
     }
 
     @Test fun switchOnShowsThem() {
+        tools(true)
+        assertTools(true)
+    }
+
+    @Test fun switchOnShowsIconDownloadInStorage() {
         more(true)
-        assertFeatures(true)
+        assertStorage(true)
     }
 
     @Test
     @Config(sdk = [28])
-    fun android9HidesIconDownloadAndFriendsEvenWithSwitchOn() {
-        more(true)
-        tab(R.string.p_additional_features)
+    fun android9HidesLogCollectionFriendsAndExportInToolsEvenWithSwitchOn() {
+        tools(true)
         compose.onNodeWithText(title(R.string.friends_title)).assertDoesNotExist()
         compose.onNodeWithText(title(R.string.tools_chaldea_export)).assertDoesNotExist()
         compose.onNodeWithText(title(R.string.capture_title)).assertDoesNotExist()
+        compose.onNodeWithText(title(R.string.support_list_filter)).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun android9HidesIconDownloadEvenWithSwitchOn() {
+        more(true)
         tab(R.string.p_storage)
         compose.onNodeWithText(title(R.string.icon_prefetch_title)).assertDoesNotExist()
     }
 
     @Test fun togglingTheSwitchUpdatesTheScreenWithoutLeavingIt() {
-        more(false)
-        tab(R.string.p_additional_features)
+        tools(false)
         compose.onNodeWithText(title(R.string.friends_title)).assertDoesNotExist()
         compose.runOnIdle { fixture.prefs.captureTrackerEnabled.set(true) }
         compose.onNodeWithText(title(R.string.friends_title)).assertExists()

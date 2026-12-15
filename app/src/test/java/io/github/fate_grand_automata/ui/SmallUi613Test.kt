@@ -2,7 +2,6 @@ package io.github.fate_grand_automata.ui
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -91,22 +90,16 @@ class SmallUi613Test {
     }
 
     @Test
-    fun `build chip has no leading icon and still opens the build info`() {
+    fun `build label is plain text without a box and still opens the build info`() {
         var opened = 0
         compose.setContent {
             FGATheme {
                 Column {
                     MainBuildStatusRow(false, false, { opened++ }, {})
-                    AssistChip(onClick = {
-                    }, label = {
-                        Text("Build: ${BuildConfig.VERSION_NAME}")
-                    }, modifier = androidx.compose.ui.Modifier.testTag("bareChip"))
                 }
             }
         }
         val chip = compose.onNodeWithTag("buildBadge").onChildren().onFirst()
-        val withoutIcon = compose.onNodeWithTag("bareChip").fetchSemanticsNode().boundsInRoot.width
-        assertEquals(withoutIcon, chip.fetchSemanticsNode().boundsInRoot.width, 1f)
         chip.performClick()
         assertEquals(1, opened)
     }
@@ -132,11 +125,11 @@ class SmallUi613Test {
     @Test fun `collecting button is yellow in the dark theme`() =
         assertColour(captureStopBackground, buttonColour(running = true, dark = true))
 
-    @Test fun `start button is primary in the light theme`() =
-        assertColour(md_theme_light_primary, buttonColour(running = false, dark = false))
+    @Test fun `start button is primary container in the light theme`() =
+        assertColour(md_theme_light_primaryContainer, buttonColour(running = false, dark = false))
 
-    @Test fun `start button is primary in the dark theme`() =
-        assertColour(md_theme_dark_primary, buttonColour(running = false, dark = true))
+    @Test fun `start button is primary container in the dark theme`() =
+        assertColour(md_theme_dark_primaryContainer, buttonColour(running = false, dark = true))
 
     @Test
     @Config(qualifiers = "en-w1280dp-h800dp-hdpi")
@@ -321,7 +314,7 @@ class SmallUi613Test {
         val second = MaterialEnum.entries[1]
         pref.set(setOf(first))
         compose.setContent { FGATheme { pref.Materials() } }
-        compose.onNodeWithText(context.getString(R.string.p_mats).uppercase()).performClick()
+        compose.onNodeWithText(context.getString(R.string.p_mats)).performClick()
         val firstName = context.getString(first.stringRes)
         val icon = compose.onNode(
             hasContentDescription(firstName) and hasAnyAncestor(isDialog()),
@@ -346,7 +339,7 @@ class SmallUi613Test {
         val pref = prefsCore("mat613b").forBattleConfig("t").materials
         pref.set(setOf(MaterialEnum.entries[0], MaterialEnum.entries[2]))
         compose.setContent { FGATheme { pref.Materials() } }
-        compose.onNodeWithText(context.getString(R.string.p_mats).uppercase()).performClick()
+        compose.onNodeWithText(context.getString(R.string.p_mats)).performClick()
         val clear = compose.onNodeWithText("Clear all")
         clear.assertIsEnabled().performClick()
         clear.assertIsNotEnabled()

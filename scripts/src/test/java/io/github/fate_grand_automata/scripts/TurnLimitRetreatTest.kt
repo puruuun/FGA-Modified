@@ -370,6 +370,7 @@ class TurnLimitRetreatTest {
             mockk(relaxed = true), f.api, state, battle, mockk(relaxed = true), mockk(relaxed = true),
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), f.retreat,
+            mockk(relaxed = true),
         )
     }
 
@@ -496,6 +497,7 @@ class TurnLimitRetreatTest {
             mockk(relaxed = true), f.api, state, battle, mockk(relaxed = true), f.withdraw,
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), f.retreat,
+            mockk(relaxed = true),
         )
     }
 

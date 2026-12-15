@@ -72,7 +72,6 @@ class DarkModePreferenceTest {
                         storageSummary = "",
                         extractSummary = "",
                         extractSupportImages = {},
-                        additionalFeatures = {},
                         goToFineTune = {},
                         goToAddedFeatureTuning = {},
                         goToLicense = {},

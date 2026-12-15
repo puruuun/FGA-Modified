@@ -8,7 +8,7 @@ Check each feature's dedicated page for detailed settings. This page provides an
 
 ## Game Area
 
-Under **More options → Additional features → Game area (experimental)**, you can adjust custom offsets while previewing the red configured area and green actual recognition area. In split screen, align the green border with the edges of the game image. [Details](Game-Area-Preview-EN.md)
+Under **Options → Advanced → Game area (experimental)**, you can adjust custom offsets while previewing the red configured area and green actual recognition area. In split screen, align the green border with the edges of the game image. [Details](Game-Area-Preview-EN.md)
 
 ## Hakuno Shuffle
 
@@ -133,7 +133,7 @@ If a required card is missing, the script stops before tapping. Selecting **Unse
 
 ### Automatic Teapot / Storm Pod ON/OFF
 
-Turning on **More options → Battle → Enable Teapot/Storm Pod control** sets Storm Pods and Teapots ON or OFF before Quest Start to match the **Use Storm Pods / Use Teapots** checkboxes in the Battle launcher. Choices are remembered per server. [Details](Quest-Items-EN.md)
+Turning on **Options → Battle → Enable Teapot/Storm Pod control** sets Storm Pods and Teapots ON or OFF before Quest Start to match the **Use Storm Pods / Use Teapots** checkboxes in the Battle launcher. Choices are remembered per server. [Details](Quest-Items-EN.md)
 
 <a id="bond-tracking"></a>
 
@@ -153,9 +153,9 @@ When a master skill (or Order Change) is used, the wait after pressing the Maste
 
 ## Other Features
 
-App language selection moved to **More options → Advanced → App Language**. Under **More options → Advanced → Dark mode**, you can pick **Follow system** (default), **Light**, or **Dark**, taking effect immediately across the app. In-battle overlays always stay dark, and the AP widget follows Widget settings.
+App language selection moved to **Options → Advanced → App Language**. Under **Options → Advanced → Dark mode**, you can pick **Follow system** (default), **Light**, or **Dark**, taking effect immediately across the app. In-battle overlays always stay dark, and the AP widget follows Widget settings.
 
-View and delete finished battle records and outside-script changes under **Log** on the main screen (supports 50 / 100 / 200 entry retention and filters by date, profile, source, and resource gains). [Details](Battle-Log-EN.md)
+View and delete finished battle records and outside-script changes in the **Log** tab (supports 50 / 100 / 200 entry retention and filters by date, profile, source, and resource gains). [Details](Battle-Log-EN.md)
 
 <a id="chaldea-import"></a>
 
@@ -167,7 +167,7 @@ Paste a Chaldea share URL into **Import from link** on the Command line and tap 
 
 ### Import Original FGA Data
 
-Import scripts, support images, or both from the original FGA under **More options → Additional features**. [Details](Original-FGA-Import-EN.md)
+Import scripts, support images, or both from the original FGA under **Tools**. [Details](Original-FGA-Import-EN.md)
 
 ### Log Collection · Friend Manager · Additional Tools
 
@@ -175,13 +175,13 @@ Import scripts, support images, or both from the original FGA under **More optio
 
 ### Check for Updates
 
-Enabling **More options → Advanced → Check for updates** compares the installed version against the latest stable release when opening the app. If a newer version exists, tapping **Open release** opens its GitHub page. Prereleases are excluded, and APKs are never installed automatically.
+Enabling **Options → Advanced → Check for updates** compares the installed version against the latest stable release when opening the app. If a newer version exists, tapping **Open release** opens its GitHub page. Prereleases are excluded, and APKs are never installed automatically.
 
 ### Two-Column Battle Config Layout
 
 When the screen width is 600 dp or wider (tablets, landscape mode, BlueStacks), the Battle Config edit screen automatically uses a two-column layout: Name/Notes, Command, and summary cards on the left; Support, Command start, and Shuffle cards on the right. Narrower screens keep the single-column layout. There is no toggle; only screen layout changes while automation behavior and saved settings remain identical.
 
-When the window is wider than 1280 dp, content width on Main, Battle Configs, Card Priority, More options, Weekly route settings, License, Fine-tune, Added features fine tune, Preferred Support, and Spam screens is capped at 1280 dp and centered automatically without any setting.
+When the window is wider than 1280 dp, content width on Home, Battle Configs, Card Priority, Tools, Options, Weekly route settings, License, Fine-tune, Added features fine tune, Preferred Support, and Spam screens is capped at 1280 dp and centered automatically without any setting.
 
 ### Wide Screens (21:9, 2560×1080)
 
@@ -199,7 +199,7 @@ On KR and JP, FGA closes the **reward screen** that shows a command code card fu
 
 ### Clear Mission Popups Before Repeat
 
-Enabling **More options → Battle → Clear mission popups before Repeat** rapidly taps the top center of the Repeat dialog for a set duration (1–60 s, default 10 s) before pressing Repeat to dismiss stacked mission popups. [Details](Mission-Popup-Clear-EN.md)
+Enabling **Tools → Clear mission popups before Repeat** rapidly taps the top center of the Repeat dialog for a set duration (1–60 s, default 10 s) before pressing Repeat to dismiss stacked mission popups. [Details](Mission-Popup-Clear-EN.md)
 
 ### Re-Acquiring Screen Capture After Screen Off
 
@@ -207,13 +207,21 @@ Turning the screen off makes Android end screen capture. Tapping Play afterward 
 
 ### Weekly Mission Route Settings
 
-Turning off **More options → Battle → Use weekly mission automation** hides the button in the launcher (on by default). Missions appear in their original order without checkboxes on manual missions, while unchecked missions stay grayed out. Empty routes do not execute. Treasure Vault runs last via `Main → Chaldea Gate → Daily Quest list`, verified by the left-hand button and list contents. [Details](Weekly-Mission-Route-EN.md)
+Turning off **Options → Battle → Use weekly mission automation** hides the button in the launcher (on by default). Missions appear in their original order without checkboxes on manual missions, while unchecked missions stay grayed out. Empty routes do not execute. Treasure Vault runs last via `Main → Chaldea Gate → Daily Quest list`, verified by the left-hand button and list contents. [Details](Weekly-Mission-Route-EN.md)
 
-### More Options and Account Dashboard
+### Tabs, Home, Tools, Options and the Account Dashboard
 
-At the top of the **Advanced** tab are **Check for updates**, beta-only **Save support score diagnostics**, and **Weekly quest tracking settings**. At the bottom of the **Battle** tab are **Use weekly mission automation**, **Enable bond tracking**, and **Enable Teapot/Storm Pod control**. Under **Additional features**, items appear in the order: **Search and save support images → Import original FGA data → Export Chaldea file → Log collection → Friend manager → Game area (experimental)**.
+The app has five tabs: **Home · Battle Configs · Log · Tools · Options**. Below 600 dp wide they sit in a bottom bar, from 600 dp in a rail on the left; sub-screens such as the account dashboard hide them. The selected tab stays selected when the screen rotates.
 
-Tapping **More options → Advanced → Disable battery optimization** (directly below Auto-start service) opens the system battery optimization list; select FGA and set it to **Not optimized / Unrestricted**.
+**Home** shows the app name with the build badge and the accessibility status to its right (on a narrow phone the badge and status sit on a line under the name). With log-collection accounts, the account card row follows. The **Start log collection** and **Start Service** buttons float at the bottom right of Home; the list scrolls far enough that the buttons never cover its end, and the buttons work exactly as before. The old Home menu for Battle Configs, Log and More options has moved to the tabs.
+
+Below the account cards the blocks are **Running events**, **Recent runs**, **Most run scripts** and **Changes in the last N days**, in that order. Every block title uses the same style and the blocks have the same spacing. When the Home content is 840 dp wide or more (for example a tablet in landscape) the blocks go into two columns: Running events (one box per server, stacked), Recent runs and Most run scripts stacked on the left and Changes in the last N days on the right; the two columns are independent, so a tall block on one side leaves no gap on the other, and when one side has no block the other side spans the full width. Below 840 dp (phones, tablets in portrait) there is one column. **Changes in the last N days** shows only when there is a log-collection account. With two or more accounts you pick one with the account chips, and their values are never merged. It shows the current value and the change for the resources (in the dashboard overview order), the apples and the servants (owned, ★5 NP total, all NP total): a green ▲ for a rise, a red ▼ for a fall and "–" for no change. When fewer than N days are recorded the title shows the number of days actually recorded, and when recording has only just started and there is no earlier day to compare with, the block says that records are building up and changes appear from the next game day. Choose the period (1 day, 7 days by default, or 30 days) in **Options → Advanced → Home screen settings**.
+
+The **Tools** tab lists **Walkthrough → Search and save support images → Import original FGA data → Export Chaldea file → Log collection → Friend manager → Support list filter → Clear mission popups before Repeat**, each shown under the same conditions as before. The **Options** tab is the former **More options**. The **Additional features** group is gone, and **Game area (experimental)** has moved to the top of the **Advanced** tab.
+
+At the top of the **Advanced** tab is **Game area (experimental)**, followed by **Check for updates** and beta-only **Save support score diagnostics**, with **Home screen settings** just above License. At the bottom of the **Battle** tab are **Use weekly mission automation**, **Enable bond tracking**, **Enable Teapot/Storm Pod control**, and, last, **Weekly quest tracking settings**.
+
+Tapping **Options → Advanced → Disable battery optimization** (directly below Auto-start service) opens the system battery optimization list; select FGA and set it to **Not optimized / Unrestricted**.
 
 Tapping an account card on the main screen opens that account's read-only dashboard showing **Profile, Resources and AP, Storage, Servant collection (sortable by Bond, Cost, Lv), Item inventory, Present box, Support formation, Grand formation, Mystic codes, Command code collection, Class score, Summon history, Quest records (clear counts), Shop (purchases and prism estimates), and Recent activity** (hiding missing sections). Wide screens display summary and list cards in two independent columns. The export icon left of Settings creates a Chaldea file for the current account, displays the saved filename and import instructions, and can be dismissed with **OK** or launch Chaldea directly via **Open Chaldea** if installed. [Details](Gains-Tracker-EN.md)
 
@@ -227,7 +235,7 @@ Tapping an account card on the main screen opens that account's read-only dashbo
 
 The app is named **FGA(mod)** with package `io.github.fate_grand_automata.cardcount`. It installs separately from the official FGA and can update in place over earlier modified builds. See [Installation Guide](Installation-EN.md) for installation and beta builds, [Log Collection Setup](Log-Collection-Setup-EN.md) for initial log-collection setup, and [Import Original FGA Data](Original-FGA-Import-EN.md) for importing `.fga` configs from the official app.
 
-The full MIT License text is viewable in **More options → Advanced → License**. **Open-source notices** on the same screen shows the licences and copyright notices of the libraries and data files the app contains (OpenCV and others).
+The full MIT License text is viewable in **Options → Advanced → License**. **Open-source notices** on the same screen shows the licences and copyright notices of the libraries and data files the app contains (OpenCV and others).
 
 ## Home-Screen Widgets
 

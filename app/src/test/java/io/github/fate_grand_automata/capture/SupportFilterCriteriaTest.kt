@@ -212,6 +212,25 @@ class SupportFilterCriteriaTest {
         assertEquals(SupportListCriteria(servantIds = setOf(100100), ceIds = setOf(9400480)), off)
     }
 
+    private val grandRequired = grandAll.copy(
+        ces = setOf("Black Grail.png", "No.300 CE"),
+        requiredCe = "Black Grail.png",
+        bondCeEffect = BondCEEffectEnum.Ignore,
+    )
+
+    @Test fun aRequiredCeIsCarriedOverOnlyWhenTheConditionHolds() {
+        assertEquals(9400480L, buildSupportFilter(grandRequired, full).applied!!.requiredCeId)
+        assertNull(buildSupportFilter(grandRequired.copy(requiredCe = ""), full).applied!!.requiredCeId)
+        assertNull(buildSupportFilter(grandRequired.copy(bothCeSlots = false), full).applied!!.requiredCeId)
+        assertNull(buildSupportFilter(grandRequired.copy(grandServant = false), full).applied!!.requiredCeId)
+        assertNull(buildSupportFilter(grandRequired.copy(ces = setOf("Black Grail.png")), full).applied!!.requiredCeId)
+    }
+
+    @Test fun aRequiredCeOutsideThePreferredCesCanNeverBeMet() {
+        val c = buildSupportFilter(grandRequired.copy(requiredCe = "Unknown.png"), full).applied!!
+        assertTrue(c.requiredCeId != null && c.requiredCeId !in c.ceIds)
+    }
+
     @Test fun grandScoreStopsTheFilterOnAnUnknownClassLikeTheClassScore() {
         assertEquals(
             SupportFilterBuild.NoClassList,
@@ -237,5 +256,31 @@ class SupportFilterCriteriaTest {
         assertEquals(SupportFilterBuild.NoClassList, buildSupportFilter(onlyGrand, lookup()))
         val off = buildSupportFilter(onlyGrand.copy(grandServant = false), lookup())
         assertEquals(SupportListCriteria(), (off as SupportFilterBuild.Ready).criteria)
+    }
+
+    @Test fun theGrandBondTotalIsCarriedOverOnlyWithGrandServant() {
+        val bond = on.copy(grandServant = true, grandBondTotalMin = 180)
+        val c = buildSupportFilter(bond, full).applied!!
+        assertEquals(180, c.grandBondTotalMin)
+        assertTrue(c.grandServant)
+        assertFalse(c.grandScore16)
+        assertEquals(full.servantClassIds, c.servantClassIds)
+        assertEquals(200, buildSupportFilter(bond.copy(grandBondTotalMin = 200), full).applied!!.grandBondTotalMin)
+        val off = buildSupportFilter(bond.copy(grandServant = false), lookup())
+        assertEquals(SupportListCriteria(), (off as SupportFilterBuild.Ready).criteria)
+        val zero = buildSupportFilter(bond.copy(grandBondTotalMin = 0), lookup()) as SupportFilterBuild.Ready
+        assertEquals(SupportListCriteria(grandServant = true), zero.criteria)
+    }
+
+    @Test fun theGrandBondTotalNeedsTheClassListAndAKnownClassForEachServant() {
+        val bond = on.copy(grandServant = true, grandBondTotalMin = 180)
+        assertEquals(SupportFilterBuild.NoClassList, buildSupportFilter(bond, lookup()))
+        assertEquals(
+            SupportFilterBuild.UnknownClass(listOf("No.900 beast")),
+            buildSupportFilter(bond.copy(servants = setOf("No.2 a", "No.900 beast")), full),
+        )
+        val known = buildSupportFilter(bond.copy(servants = setOf("No.2 a", "No.91 ruler")), full).applied!!
+        assertEquals(setOf(100100L, 910100L), known.servantIds)
+        assertEquals(180, known.grandBondTotalMin)
     }
 }

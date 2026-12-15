@@ -181,18 +181,25 @@ class DashboardSectionsTest {
         assertEquals("1,000", friendLimitText("1000", null))
     }
 
-    @Test fun eventMissionsFollowsOverviewForKrAndJpWhenTheStateHasTheTable() {
-        val sections = dashboardSections(data(hasEventMissions = true), "KR")
+    @Test fun theDashboardHasNoWalkthroughSectionEvenWithTheMissionTable() {
+        listOf("KR", "JP").forEach { server ->
+            assertEquals(
+                listOf(DashboardSection.Overview, DashboardSection.Formations),
+                dashboardSections(data(hasEventMissions = true), server),
+            )
+        }
         assertEquals(
-            listOf(DashboardSection.Overview, DashboardSection.EventMissions, DashboardSection.Formations),
-            sections,
+            listOf("Overview", "Servants", "Items", "Formations", "Collection", "PresentBox", "PastEvents"),
+            DashboardSection.entries.map { it.name },
         )
-        assertEquals(true, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = true), "JP"))
     }
 
-    @Test fun eventMissionsIsHiddenWithoutTheTableAndForOtherServers() {
-        assertEquals(false, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = false), "KR"))
-        assertEquals(false, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = true), "NA"))
-        assertEquals(false, DashboardSection.EventMissions in dashboardSections(data(hasEventMissions = true), "CN"))
+    @Test fun thePastEventsSectionNeedsEventRecordsAndAKrOrJpAccount() {
+        val withRecords = data().copy(hasEventRecords = true)
+        listOf("KR", "JP").forEach {
+            assertEquals(true, DashboardSection.PastEvents in dashboardSections(withRecords, it))
+        }
+        assertEquals(false, DashboardSection.PastEvents in dashboardSections(withRecords, "NA"))
+        assertEquals(false, DashboardSection.PastEvents in dashboardSections(data(), "KR"))
     }
 }

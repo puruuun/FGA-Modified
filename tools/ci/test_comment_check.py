@@ -657,6 +657,67 @@ class CheckTest(RepoCase):
         self.assertIn('git cat-file failed', err)
 
 
+class HeldTest(RepoCase):
+    def setUp(self):
+        RepoCase.setUp(self)
+        self.write('Foo.kt', BASE_KT)
+        self.commit('base')
+        self.git('branch', 'rust')
+        self.write('Bar.kt', 'class Bar {\n    // fork note\n    val a = 1\n}\n')
+        self.commit('main adds a comment')
+        self.git('checkout', '-q', 'rust')
+        self.write('Own.kt', 'class Own\n')
+        self.before = self.commit('rust work')
+
+    def merge_main(self):
+        self.git('merge', '--no-ff', '-q', '-m', 'merge main', 'main')
+        return self.git('rev-parse', 'HEAD').strip()
+
+    def test_a_comment_main_holds_fails_without_held_and_passes_with_it(self):
+        after = self.merge_main()
+        rng = self.before + '..' + after
+        code, out, err = self.run_cc('check', rng)
+        self.assertEqual(code, 1)
+        self.assertIn('Bar.kt:2: // fork note', out)
+        code, out, err = self.run_cc('check', rng, '--held', 'main')
+        self.assertEqual((code, err), (0, ''))
+
+    def test_a_new_comment_on_the_branch_is_still_refused_with_held(self):
+        self.merge_main()
+        self.write('Own.kt', 'class Own {\n    // new here\n}\n')
+        after = self.commit('own comment')
+        code, out, err = self.run_cc('check', self.before + '..' + after, '--held', 'main')
+        self.assertEqual(code, 1)
+        self.assertIn('Own.kt:2: // new here', out)
+        self.assertNotIn('Bar.kt', out)
+
+    def test_a_new_comment_in_a_file_main_holds_is_still_refused_with_held(self):
+        self.merge_main()
+        self.write('Bar.kt', 'class Bar {\n    // fork note\n    val a = 1\n    // fresh note\n}\n')
+        after = self.commit('new comment next to a held one')
+        code, out, err = self.run_cc('check', self.before + '..' + after, '--held', 'main')
+        self.assertEqual(code, 1)
+        self.assertIn('Bar.kt:4: // fresh note', out)
+        self.assertNotIn('Bar.kt:2', out)
+
+    def test_the_same_text_in_another_file_is_still_refused_with_held(self):
+        self.merge_main()
+        self.write('Own.kt', 'class Own {\n    // fork note\n}\n')
+        after = self.commit('same text elsewhere')
+        code, out, err = self.run_cc('check', self.before + '..' + after, '--held', 'main')
+        self.assertEqual(code, 1)
+        self.assertIn('Own.kt:2: // fork note', out)
+
+    def test_a_held_ref_that_does_not_exist_fails(self):
+        after = self.merge_main()
+        code, out, err = self.run_cc('check', self.before + '..' + after, '--held', 'no-such-ref')
+        self.assertEqual(code, 1)
+        self.assertIn('no-such-ref', err)
+
+    def test_held_without_a_ref_is_a_usage_error(self):
+        self.assertEqual(self.run_cc('check', 'HEAD~1..HEAD', '--held')[0], 2)
+
+
 class DiffTest(RepoCase):
     FILLER = ''.join('val v%d = %d\n' % (i, i) for i in range(1, 13))
 

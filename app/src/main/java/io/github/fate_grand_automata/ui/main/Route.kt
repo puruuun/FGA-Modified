@@ -33,7 +33,22 @@ sealed interface Route : NavKey {
     data object MoreOptions : Route
 
     @Serializable
+    data object Settings : Route
+
+    @Serializable
+    data object Help : Route
+
+    @Serializable
     data object Logs : Route
+
+    @Serializable
+    data object Tools : Route
+
+    @Serializable
+    data object ScriptManagement : Route
+
+    @Serializable
+    data class EventProgress(val eventId: Int = 0, val userId: String? = null) : Route
 
     @Serializable
     data class AccountDashboard(val userId: String) : Route
@@ -64,6 +79,9 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object License : Route
+
+    @Serializable
+    data object HomeSettings : Route
 
     @Serializable
     data class BattleConfigItem(override val id: String) : BattleConfig

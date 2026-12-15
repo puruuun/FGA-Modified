@@ -129,6 +129,7 @@ object CaptureTracker {
 
     // #258
     private val diskExecutor = Executors.newSingleThreadExecutor(lowPriority("capture-disk"))
+    private val summaryExecutor = Executors.newSingleThreadExecutor(lowPriority("capture-summary"))
     private val onDiskThread = ThreadLocal<Boolean>()
     private val diskThread = object : DiskRunner {
         override fun <T> run(block: () -> T): T {
@@ -144,11 +145,25 @@ object CaptureTracker {
                 throw e.cause ?: e
             }
         }
+
+        override fun post(block: () -> Unit) {
+            summaryExecutor.execute(block)
+        }
+
+        override fun <T> afterPosted(block: () -> T): T = try {
+            summaryExecutor.submit(Callable { block() }).get()
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
     }
 
     @Volatile internal var diskRunner: DiskRunner = diskThread
     private val disk = object : DiskRunner {
         override fun <T> run(block: () -> T): T = diskRunner.run(block)
+
+        override fun post(block: () -> Unit) = diskRunner.post(block)
+
+        override fun <T> afterPosted(block: () -> T): T = diskRunner.afterPosted(block)
     }
 
     @Volatile internal var warned: (String) -> Unit = {}
@@ -158,7 +173,13 @@ object CaptureTracker {
     private val lock = Any()
     private val _openOutsideEntries = MutableStateFlow<List<OutsideLogEntry>>(emptyList())
     val openOutsideEntries: StateFlow<List<OutsideLogEntry>> = _openOutsideEntries.asStateFlow()
-    private var stored = CaptureAccounts(::warn, disk)
+
+    @Volatile private var summaryNames: GameNames? = null
+    private val summaryNameCache = DailySummaryNames { list, server ->
+        summaryNames?.cachedRows(list, server).orEmpty()
+    }
+    private val dailySummary = dailySummaryWriter(summaryNameCache::get)
+    private var stored = CaptureAccounts(::warn, disk, dailySummary)
     private var runSession = CaptureRunSession { clockSeconds() }
     private var outside = newOutside()
     private var periodCandidate: String? = null
@@ -232,6 +253,7 @@ object CaptureTracker {
     // #258
     fun initSummaries(context: Context) = synchronized(lock) {
         widgetContext = context.applicationContext
+        initSummaryNames(context)
         if (indexLoaded) return@synchronized
         stored.load(CertStore.directory(context), migrateLegacy = false)
         indexLoaded = true
@@ -240,6 +262,7 @@ object CaptureTracker {
 
     fun init(context: Context) = synchronized(lock) {
         widgetContext = context.applicationContext
+        initSummaryNames(context)
         initAt(CertStore.directory(context), context.filesDir) {
             LogRetentionPrefsCore.normalize(LogRetentionPrefsCore.fromContext(context).limit.get())
         }
@@ -303,6 +326,24 @@ object CaptureTracker {
             if (loaded) held += id
         }
     }
+
+    private fun initSummaryNames(context: Context) {
+        if (summaryNames == null) summaryNames = GameNames(File(context.applicationContext.filesDir, "capture/names"))
+    }
+
+    internal fun dailySummaryFile(userId: String) = synchronized(lock) { stored.dailySummaryFile(userId) }
+
+    fun dailySummaryRows(userId: String): List<DailySummaryRow> {
+        val file = dailySummaryFile(userId) ?: return emptyList()
+        return runCatching { stored.readDailySummary(file) }.getOrDefault(emptyList())
+    }
+
+    fun recentChanges(
+        userId: String,
+        period: Int,
+        now: Long = clockSeconds(),
+        current: DailySummaryValues? = null,
+    ): DailyChanges = dailyRecentChanges(dailySummaryRows(userId), period, now, current)
 
     fun summary(now: Long = clockSeconds()): AccountSummary? = synchronized(lock) {
         stored.currentId?.let { id -> stored.summary(id, now)?.copy(masterName = stored.displayName(id)!!) }
@@ -784,7 +825,7 @@ object CaptureTracker {
     internal fun restartForTest() = synchronized(lock) {
         pendingSaves.values.forEach { it() }
         pendingSaves.clear()
-        stored = CaptureAccounts(::warn, disk).also { it.engine = engine() }
+        stored = CaptureAccounts(::warn, disk, dailySummary).also { it.engine = engine() }
         runSession = CaptureRunSession { clockSeconds() }
         outside = newOutside()
         periodCandidate = null

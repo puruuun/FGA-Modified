@@ -104,7 +104,9 @@ class DashboardRound4ScreenshotTest(private val width: Int, private val height: 
             }
         }) { CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.More() } }
 
-    @Test fun additionalFeatures() = tab("AdditionalFeatures", "추가기능")
+    @Test fun tools() = compose.shoot("dashboard-round4", "Tools", width, height, dark, "ko") {
+        CompositionLocalProvider(LocalNavigateBack provides {}) { fixture.Tools() }
+    }
 
     @Test fun battle() = tab("Battle", "배틀")
 

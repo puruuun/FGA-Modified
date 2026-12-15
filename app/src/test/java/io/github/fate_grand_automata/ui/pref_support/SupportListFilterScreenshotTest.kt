@@ -25,9 +25,9 @@ import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.ui.launcher.LauncherPanel
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncher
 import io.github.fate_grand_automata.ui.more.ImportFromBattleConfig
-import io.github.fate_grand_automata.ui.more.MoreOptionsContent
 import io.github.fate_grand_automata.ui.more.SupportFilterProfile
 import io.github.fate_grand_automata.ui.more.SupportListFilterScreen
+import io.github.fate_grand_automata.ui.more.ToolsContent
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
 import io.github.fate_grand_automata.util.StorageProvider
@@ -187,22 +187,10 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
         shoot("BattleConfigSupportFeatureOn", 360, 800) { PreferredSupport(support, vm) }
     }
 
-    @Test fun moreScreenAdditionalFeatures() {
+    @Test fun toolsScreen() {
         val prefs = prefs()
-        shoot(
-            "MoreAdditionalFeatures",
-            360,
-            800,
-            beforeCapture = {
-                compose.onNodeWithText(context.getString(R.string.p_additional_features)).performClick()
-                compose.waitForIdle()
-            },
-        ) {
-            MoreOptionsContent(
-                prefs = prefs, storageSummary = "FGA", extractSummary = "", extractSupportImages = {},
-                additionalFeatures = {}, goToFineTune = {}, goToAddedFeatureTuning = {},
-                goToLicense = {}, goToWeeklySettings = {}, pickDirectory = {},
-            )
+        shoot("Tools", 360, 800) {
+            ToolsContent(prefs = prefs, openWalkthrough = {})
         }
     }
 }

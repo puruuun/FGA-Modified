@@ -51,7 +51,6 @@ import io.github.fate_grand_automata.ui.DimmedIcon
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.DropdownPreference
 import io.github.fate_grand_automata.ui.prefs.Preference
-import io.github.fate_grand_automata.ui.prefs.PreferenceGroupHeader
 import io.github.fate_grand_automata.ui.prefs.SwitchPreference
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.SupportNameResources.getLocalizedCEName
@@ -60,24 +59,30 @@ import io.github.fate_grand_automata.util.portraits.ServantPortraitFolder
 import io.github.fate_grand_automata.util.stringRes
 import java.io.File
 
+internal const val SUPPORT_CARD_TAG = "support-card"
+
 @Composable
-fun SupportGroup(config: SupportPrefsCore, maxSkillText: String, goToPreferred: () -> Unit) {
+fun SupportGroup(
+    config: SupportPrefsCore,
+    maxSkillText: String,
+    goToPreferred: () -> Unit,
+    modifier: Modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp),
+) {
     val supportMode by config.selectionMode.remember()
 
     Card(
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp),
+        modifier = modifier.testTag(SUPPORT_CARD_TAG),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
         Column(
             modifier = Modifier
+                .editorCardTag()
                 .padding(bottom = 16.dp),
         ) {
-            PreferenceGroupHeader(
+            EditorGroupHeader(
                 title = stringResource(R.string.p_battle_config_support),
             )
 
@@ -174,16 +179,15 @@ fun SupportClassPicker(selected: SupportClass, onSelectedChange: (SupportClass) 
             .padding(16.dp, 5.dp)
             .fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
-        // Exception to the 48dp touch target rule, by owner decision: the ten classes stay on one row as before,
-        // each taking an equal share of the width. The diamond is drawn at most SupportClassIconMax wide (#613),
-        // while the touch target keeps its share of the row and the 48dp height it had before the diamonds shrank.
+        // owner 2026-11-21, #613
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .editorCardTag()
                 .padding(5.dp),
         ) {
             SupportClass.entries.drop(1).forEach {

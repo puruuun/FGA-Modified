@@ -26,13 +26,13 @@
 
 After installing the app, configure the following items before running scripts:
 
-1. **Accessibility Service**: Enable the FGA(mod) accessibility service from the app's prompt or Android system settings.
+1. **Accessibility Service**: Enable the FGA(mod) accessibility service from the app's prompt or Android system settings. To use Shizuku instead of the Accessibility Service and screen capture, see [Taps and screenshots through Shizuku](Shizuku-EN.md).
 2. **Display over other apps (Overlay permission)**: Allow overlay permission so the floating play/pause control button can appear over the game.
-3. **Storage folder**: Choose a folder to store support images and drop screenshots under **More options → Storage**.
-4. **Battery optimization**: Tap **More options → Advanced → Disable battery optimization** and set FGA(mod) to unrestricted / not optimized so the OS does not stop the service in the background.
+3. **Storage folder**: Choose a folder to store support images and drop screenshots under **Options → Storage**.
+4. **Battery optimization**: Tap **Options → Advanced → Disable battery optimization** and set FGA(mod) to unrestricted / not optimized so the OS does not stop the service in the background.
 
 If you also want to use Log Collection, continue with [Log Collection Setup](Log-Collection-Setup-EN.md).
 
 ## License
 
-The license notice can be viewed inside the app under **More options → Advanced → License**. Like the upstream FGA, this project is distributed under the MIT License. The notices of the libraries the app contains are in **Open-source notices** on the same screen.
+The license notice can be viewed inside the app under **Options → Advanced → License**. Like the upstream FGA, this project is distributed under the MIT License. The notices of the libraries the app contains are in **Open-source notices** on the same screen.

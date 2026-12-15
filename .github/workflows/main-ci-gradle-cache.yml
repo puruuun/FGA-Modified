@@ -83,3 +83,5 @@ jobs:
         # cost about two minutes; with them a local `assembleCi --offline` passed, so a full assembleCi (R8, packaging,
         # signing) is not needed. test_ci_workflows.py fails when either task is dropped.
         run: ./gradlew :app:produceCiComposeMapping :app:lintVitalAnalyzeCi
+      - name: Resolve what spotlessCheck needs
+        run: ./gradlew spotlessCheck

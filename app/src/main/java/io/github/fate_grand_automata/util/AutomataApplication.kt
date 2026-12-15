@@ -4,7 +4,6 @@ import android.app.Application
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import dagger.hilt.android.HiltAndroidApp
-import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.accessibility.TapperService
 import io.github.fate_grand_automata.capture.CaptureController
 import io.github.fate_grand_automata.capture.deleteLegacyEventCache
@@ -37,7 +36,6 @@ class AutomataApplication : Application() {
         OpenCVLoader.initLocal()
 
         WidgetRefresh.requestUpdate(this)
-        // Reaches the sync hooks (no Context there) and starts the sync only when its switch is on.
         io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager.init(this, prefsCore)
         WidgetSettingsObserver.start(prefsCore) { WidgetRefresh.requestUpdate(this@AutomataApplication) }
         CaptureController.ensureProxy(this)
@@ -52,28 +50,15 @@ class AutomataApplication : Application() {
     private fun initLogging() {
         Timber.plant(FgaTree())
     }
-
-    private class FgaTree : Timber.DebugTree() {
-        override fun isLoggable(tag: String?, priority: Int): Boolean = isFgaLoggable(
-            tag,
-            priority,
-            BuildConfig.DEBUG,
-            BuildConfig.BUILD_TYPE in setOf("beta", "deviceTest"),
-        )
-    }
 }
 
-// Initialize global service states on startup so background readers never create them after a composition snapshot (#360).
+// #360
 internal fun initGlobalUiState() {
     ScriptRunnerService.serviceStarted.value
     TapperService.serviceStarted.value
 }
 
-/**
- * Same production policy, with an explicit debug flag so non-debug logging is unit-testable. Bond and Grand CE evidence
- * is beta-only. Face card evidence is beta-only at INFO, but a WARN (an NP card type read that matched nothing, with
- * the banner's unknown turns and their reason; issue #811) reaches every build, as upstream logs it.
- */
+// #811
 internal fun isFgaLoggable(tag: String?, priority: Int, debug: Boolean, beta: Boolean = false): Boolean = when (tag) {
     FACE_CARDS_TAG -> priority >= Log.WARN || (beta && priority >= Log.INFO)
 

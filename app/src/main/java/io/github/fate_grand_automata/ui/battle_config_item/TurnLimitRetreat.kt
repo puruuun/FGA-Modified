@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -24,10 +26,6 @@ import io.github.fate_grand_automata.ui.Stepper
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.prefs.remember
 
-/**
- * Per battle config: retreat and restart. Always withdraws on a party wipe; with N >= 1 it also
- * retreats when the battle reaches turn N (KR and JP only).
- */
 @Composable
 fun TurnLimitRetreat(modifier: Modifier = Modifier, config: BattleConfigCore) {
     var enabled by config.turnLimitRetreatEnabled.remember()
@@ -104,8 +102,10 @@ fun TurnLimitRetreat(modifier: Modifier = Modifier, config: BattleConfigCore) {
         }
     }
 
-    ConfigSummaryCell(
+    SettingsTile(
         label = stringResource(R.string.p_battle_config_turn_limit_retreat_label),
+        icon = Icons.Default.Replay,
+        isSet = enabled,
         onClick = { dialog.show() },
         modifier = modifier,
     ) {

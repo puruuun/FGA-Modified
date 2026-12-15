@@ -11,10 +11,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.prefs.core.Pref
 import io.github.fate_grand_automata.ui.DimmedIcon
@@ -25,7 +29,9 @@ import kotlinx.coroutines.flow.onEach
 
 @Composable
 fun <T> Pref<T>.remember(): MutableState<T> {
-    val state = remember { mutableStateOf(defaultValue) }
+    // Starts with the stored value: code that reacts to it, like a reset of dependent prefs,
+    // must never see the default before the flow catches up.
+    val state = remember { mutableStateOf(get()) }
 
     LaunchedEffect(this) {
         asFlow()
@@ -48,6 +54,15 @@ fun <T> Pref<T>.remember(): MutableState<T> {
     }
 }
 
+/**
+ * Text style of a preference's explanation.
+ *
+ * Android only wraps words like "auto-detection" at their hyphen when hyphenation is on,
+ * and only hyphenates with the high-quality line breaker of [LineBreak.Paragraph].
+ */
+val preferenceSummaryStyle
+    @Composable get() = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Paragraph, hyphens = Hyphens.Auto)
+
 @Composable
 fun Preference(
     title: String,
@@ -68,7 +83,7 @@ fun Preference(
         summary = if (summary.isNotBlank()) {
             {
                 StatusWrapper(enabled) {
-                    Text(text = summary, style = MaterialTheme.typography.bodySmall)
+                    Text(text = summary, style = preferenceSummaryStyle)
                 }
             }
         } else {
@@ -131,3 +146,5 @@ fun StatusWrapper(enabled: Boolean, content: @Composable () -> Unit) {
         content()
     }
 }
+
+val LocalPreferenceContainerColor = compositionLocalOf { Color.Unspecified }
