@@ -18,10 +18,25 @@ internal object EngineReplies {
     operator fun get(name: String): ByteArray = all[name] ?: error("no reply $name")
 }
 
-internal class RecordingDisk : DiskRunner {
+internal class RecordingDisk(private val deferPosts: Boolean = false) : DiskRunner {
     private val depth = ThreadLocal.withInitial { 0 }
+    private val posted = ArrayDeque<() -> Unit>()
     var switches = 0
     val inside get() = depth.get() > 0
+    val pending get() = posted.size
+
+    override fun post(block: () -> Unit) {
+        if (deferPosts) posted.addLast(block) else block()
+    }
+
+    override fun <T> afterPosted(block: () -> T): T {
+        drainPosted()
+        return block()
+    }
+
+    fun drainPosted() {
+        while (posted.isNotEmpty()) posted.removeFirst()()
+    }
 
     override fun <T> run(block: () -> T): T {
         if (depth.get() == 0) switches++

@@ -52,7 +52,7 @@ internal class TrackerDriver(
     private var periods = 0
     private val pending = LinkedHashMap<Long, Triple<Long, Long, () -> Unit>>()
     private val stash = mutableMapOf<String, ByteArray>()
-    private val warnings = mutableListOf<String>()
+    val warnings = mutableListOf<String>()
     private var sessionStarted = false
     private var token = 0L
     val engine = CaptureEngine(true, HostEngine.native, disk).also { it.exact = exact }

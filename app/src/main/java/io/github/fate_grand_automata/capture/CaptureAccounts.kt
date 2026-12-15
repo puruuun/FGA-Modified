@@ -24,6 +24,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.io.File
 import java.io.OutputStream
+import java.util.concurrent.ConcurrentHashMap
 
 data class CaptureAccount(
     val id: String,
@@ -213,8 +214,11 @@ internal class CaptureAccounts(
     }
 
     private fun readStateChecked(file: File): Pair<AccountState, Boolean>? = runCatching {
-        disk.run { file.inputStream().buffered().use(AccountState::fromStreamChecked) }
+        disk.run { readStateFile(file) }
     }.onFailure { warn("saved account state is unreadable") }.getOrNull()
+
+    private fun readStateFile(file: File): Pair<AccountState, Boolean> =
+        file.inputStream().buffered().use(AccountState::fromStreamChecked)
 
     fun stateOf(id: String): AccountState? {
         resident[id]?.let { return it }
@@ -682,14 +686,18 @@ internal class CaptureAccounts(
             val entry = index[id] ?: continue
             val folder = File(root, id)
             var savedState: AccountState? = null
+            var savedByEngine = false
             if (id in dirty) {
                 val engine = engine
                 if (engine == null) {
                     val state = resident[id] ?: continue
                     disk.run { atomicWriteStream(File(folder, STATE_FILE)) { state.writeTo(it) } }
                     savedState = state
-                } else if (!engine.available() || !savedByEngine(engine, id)) {
-                    continue
+                } else {
+                    if (!engine.available()) continue
+                    if (id in summaryReads) disk.afterPosted {}
+                    if (!savedByEngine(engine, id)) continue
+                    savedByEngine = true
                 }
                 written += id
             }
@@ -704,6 +712,7 @@ internal class CaptureAccounts(
             dirty.remove(id)
             sideDirty.remove(id)
             savedState?.let { writeDailySummary(root, id, it) }
+            if (savedByEngine) writeDailySummary(root, id, File(folder, STATE_FILE))
         }
         disk.run {
             currentId?.let {
@@ -736,6 +745,24 @@ internal class CaptureAccounts(
         val file = DailySummaryStore.file(root, id)
         disk.post {
             runCatching { writer.write(file, state) }.onFailure { warn("writing the daily summary failed") }
+        }
+    }
+
+    private val summaryReads: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    private fun writeDailySummary(root: File, id: String, saved: File) {
+        val writer = daily ?: return
+        val file = DailySummaryStore.file(root, id)
+        summaryReads += id
+        disk.post {
+            runCatching {
+                val state = try {
+                    readStateFile(saved).first
+                } finally {
+                    summaryReads -= id
+                }
+                writer.write(file, state)
+            }.onFailure { warn("writing the daily summary failed") }
         }
     }
 
