@@ -877,7 +877,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="battle_config_list_sort_name">"名前順"</string>
     <string name="battle_config_list_sort_recent">"最近使った順"</string>
     <string name="battle_config_list_sort_frequent">"よく使う順"</string>
-    <string name="battle_config_item_edit_name_notes">"名前・メモを編集"</string>
+    <string name="battle_config_item_edit_name">"名前を編集"</string>
     <string name="battle_config_pane_usage">"最近の実行 %1$s · 直近100回中 %2$d回"</string>
     <string name="battle_config_pane_no_record">"実行記録はまだありません"</string>
     <string name="capture_title">"ログ収集"</string>

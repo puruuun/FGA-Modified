@@ -94,7 +94,7 @@ import java.util.Date
 internal class PaneCallbacks(
     val onCopied: (String) -> Unit,
     val onDeleted: () -> Unit,
-    val onNameNotesEdited: () -> Unit,
+    val onNameEdited: () -> Unit,
     val onServerChanged: () -> Unit,
 )
 
@@ -213,7 +213,7 @@ internal fun BattleConfigListScreen(
                             PaneCallbacks(
                                 onCopied = { copyId -> vm.select(copyId) },
                                 onDeleted = { vm.select(selectionAfterDelete(order, id)) },
-                                onNameNotesEdited = { vm.touch() },
+                                onNameEdited = { vm.touch() },
                                 onServerChanged = { vm.touch() },
                             ),
                         )
@@ -436,7 +436,7 @@ private fun DefaultPane(
         vm = itemVm,
         onCopied = callbacks.onCopied,
         onDeleted = callbacks.onDeleted,
-        onNameNotesEdited = callbacks.onNameNotesEdited,
+        onNameEdited = callbacks.onNameEdited,
         onServerChanged = callbacks.onServerChanged,
         paneSubtitle = subtitle,
         navigate = { navigateEditor(id, it) },
