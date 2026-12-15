@@ -1192,6 +1192,20 @@ class SupportScoreScanTest {
     }
 
     @Test
+    fun `an ambiguous slash read is written with no class and the flag`() {
+        val rust = EngineScore(
+            EngineField.Unknown(EngineUnknownReason.Format), EngineField.Value(16), EngineDisplay.Compound, "+11+16",
+            0.95f, 0.61f, 1.milliseconds, 900.microseconds, slashCorrected = true,
+        )
+        val parsed = Json.parseToJsonElement(ScoreScanLog.line(record(rust))).jsonObject.obj("rust")
+        assertThat(parsed.getValue("classScore")).isEqualTo(JsonNull)
+        assertThat(parsed.getValue("grandScore")).isEqualTo(JsonPrimitive(16))
+        assertThat(parsed.getValue("classReason")).isEqualTo(JsonPrimitive("format"))
+        assertThat(parsed.getValue("slashCorrected")).isEqualTo(JsonPrimitive(true))
+        assertThat(parsed.str("text")).isEqualTo("+11+16")
+    }
+
+    @Test
     fun `a sign corrected read is written as such`() {
         val rust = EngineScore(
             EngineField.Value(62), EngineField.Value(16), EngineDisplay.Compound, "+62/-16", 0.95f, 0.61f,
