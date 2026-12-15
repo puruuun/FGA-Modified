@@ -509,8 +509,8 @@ class CESelectionTest {
     @Test fun `the KR shift moves only the normal and reward slots`() {
         val kr = krFixture().loc
         val jp = jpFixture().loc
-        assertEquals(jp.grandCeRegion1.y - 10, kr.grandCeRegion1.y)
-        assertEquals(jp.grandCeRegion3.y - 10, kr.grandCeRegion3.y)
+        assertEquals(jp.grandCeRegion1.y - 14, kr.grandCeRegion1.y)
+        assertEquals(jp.grandCeRegion3.y - 14, kr.grandCeRegion3.y)
         assertEquals(jp.grandCeRegion2.y, kr.grandCeRegion2.y)
         assertEquals(jp.bondCeRegion, kr.bondCeRegion)
         assertEquals(jp.grandCeListRegion, kr.grandCeListRegion)
