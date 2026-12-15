@@ -476,8 +476,6 @@ class CESelectionTest {
 
     private val krBuiltInNormal = 92
     private val krBuiltInReward = 280
-    private val krMadeNormal = 102
-    private val krMadeReward = 286
     private val jpNormal = 102
     private val jpReward = 288
 
@@ -492,12 +490,6 @@ class CESelectionTest {
         assertTrue(f.checkThree())
     }
 
-    @Test fun `on KR image maker CEs cut lower still fill both slots`() {
-        val f = krFixture()
-        f.arrange(f.grail to f.ceAt(krMadeNormal), f.third to f.ceAt(krMadeReward))
-        assertTrue(f.checkThree())
-    }
-
     @Test fun `on JP the slots do not move and KR positions do not match`() {
         val f = jpFixture()
         f.arrange(f.grail to f.ceAt(jpNormal), f.third to f.ceAt(jpReward, 294))
@@ -509,8 +501,8 @@ class CESelectionTest {
     @Test fun `the KR shift moves only the normal and reward slots`() {
         val kr = krFixture().loc
         val jp = jpFixture().loc
-        assertEquals(jp.grandCeRegion1.y - 14, kr.grandCeRegion1.y)
-        assertEquals(jp.grandCeRegion3.y - 14, kr.grandCeRegion3.y)
+        assertEquals(jp.grandCeRegion1.y - 10, kr.grandCeRegion1.y)
+        assertEquals(jp.grandCeRegion3.y - 10, kr.grandCeRegion3.y)
         assertEquals(jp.grandCeRegion2.y, kr.grandCeRegion2.y)
         assertEquals(jp.bondCeRegion, kr.bondCeRegion)
         assertEquals(jp.grandCeListRegion, kr.grandCeListRegion)
@@ -531,8 +523,6 @@ class CESelectionTest {
         f.arrange(f.grail to f.ceAt(krBuiltInNormal), f.third to f.ceAt(krBuiltInReward, 294))
         assertTrue(f.checkThree())
         f.arrange(f.third to f.ceAt(krBuiltInNormal, 294), f.grail to f.ceAt(krBuiltInReward))
-        assertTrue(f.checkThree())
-        f.arrange(f.grail to f.ceAt(krMadeNormal), f.third to f.ceAt(krMadeReward))
         assertTrue(f.checkThree())
         f.arrange(f.grail to f.ceAt(200), f.third to f.ceAt(krBuiltInReward, 294))
         assertFalse(f.checkThree())

@@ -101,6 +101,6 @@ class SupportScreenLocations @Inject constructor(scriptAreaTransforms: IScriptAr
     companion object {
         // #657
         const val BOTTOM_BAND_TOP_Y = 1418
-        const val KR_GRAND_CE_SLOT_SHIFT = -14 // owner 2026-12-15
+        const val KR_GRAND_CE_SLOT_SHIFT = -10 // owner 2026-12-15
     }
 }
