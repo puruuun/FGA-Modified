@@ -1367,10 +1367,11 @@ owner 규칙(2026-12-15, PR #1030: 이득은 일을 줄여서 나와야 하고 P
 | 실행 | 폴더 | 커밋 | 실행 전 화면 | 앞 창 | 온도 | 결과 |
 |---|---|---|---|---|---|---|
 | 이 라운드의 측정(`origin/rust`) | - | `8bfd73c25` | Awake (03:01:14) | `null` | 배터리 29.1 °C | 건너뜀: 03:01에는 화면이 켜져 있었고(소유자가 UI 미리보기를 보는 중) 다시 시도하지 않았습니다. 그 뒤 소유자가 태블릿을 정식 출시 작업에 쓰기로 해서(owner 2026-12-15) 이 라운드에서는 태블릿에 아무것도 돌리지 않았습니다. 빌드도 하지 않았습니다 |
-| planner 확인 실행 | | | | | | |
+| planner 확인 실행(#1038 머리) | `20261215-050429` | `84d1cc8c8` | Asleep (04:54:46) | `null` | 배터리 27.9 °C | 통과 3/3(`nativeProbe`, `captureProbe.json`). 아래 "Gemini 검토 반영" 3절 |
 
 - 그 앞에는 planner가 태블릿에 UI 미리보기를 두 번 설치하는 동안 태블릿 실행을 멈추게 했고(설치 뒤 풀림), 그다음 PC의 adb 서버가 응답하지 않아(`cannot connect to daemon at tcp:5037`) adb 명령을 모두 멈추게 했습니다(03:00에 풀림). 풀린 뒤 owner 규칙대로 `dumpsys power`와 `dumpsys window`를 한 번 읽고 온도를 적으려고 `dumpsys battery`를 읽었으며, 그 밖의 adb 명령은 돌리지 않았습니다. 프로브 실행은 3회 중 0회를 썼습니다.
 - 그래서 이 라운드의 숫자는 PC뿐이고, 6라운드의 planner 확인 실행도 채워지지 않았습니다. 코드를 바꾸지 않았으므로 6라운드 실행 3(`20261215-000423`, `e4dfe2072`)이 지금 `rust`의 엔진과 같은 코드입니다(그 뒤에 더해진 것은 스위치 인자뿐이고, 프로브는 스위치를 켜지 않음).
+- planner 확인 실행은 이 라운드보다 뒤에, Gemini 검토 반영 PR #1038의 머리 `84d1cc8c8`에서 돌았습니다. 이 라운드는 코드를 바꾸지 않았으므로 이 실행이 재는 것은 7라운드의 고침이 아니라 그 시점의 엔진(B와 H 포함) 전체입니다. 명령은 `tools/device-qa/run.py --serial HA29GCWH --build --native --ocr-model … --ocr-model-kr … --suite nativeProbe --cases docs/reference-images/cases/captureProbe.json`, 차례는 `kotlin, rust, engine, engine, rust, kotlin`(차례마다 5회)이고, 아래 값은 두 차례를 합친 중앙값입니다. 결과는 "Gemini 검토 반영" 3절에 있습니다.
 
 ### 2. 운영 크기의 명단 응답 (PC)
 
@@ -1475,7 +1476,7 @@ owner 규칙(2026-12-15, PR #1030: 이득은 일을 줄여서 나와야 하고 P
 | `item/use` | `effect`(`outside-period.json` 쓰기) | 디스크 쓰기 |
 
 - 같은 CPU 기준: 이 라운드에는 고친 것이 없어 PC와 태블릿의 방향을 견줄 이득이 없습니다. 판단에 쓴 숫자는 모두 PC이고, 태블릿 확인 실행은 위 1의 까닭으로 없습니다. 판단이 PC 숫자에만 기대는 것은 **가정**을 남깁니다: 6라운드 4처럼 태블릿의 짧은 호출은 작은 코어에서 돌아 PC보다 몇 배 느리지만, 같은 CPU 기준에 따라 그 차이는 이득으로 세지 않으므로 몫(%)은 PC와 같은 크기로 봅니다.
-- planner 판정:
+- planner 판정: 이 라운드의 멈춤 판정을 받아들이고 C2-5s를 7라운드로 끝냅니다(소유자 2026-12-15 "일단은 그대로하자", 같은 CPU 기준 유지). 태블릿 확인은 #1038 머리 `84d1cc8c8`의 실행 `20261215-050429`이고, 응답 처리는 잰 응답 모두 엔진이 빠르고, 저장도 빠르며, 데운 시작·끝은 느리지 않습니다("Gemini 검토 반영" 3절).
 
 ## Gemini 검토 반영 (#952, 2026-12-15)
 
@@ -1503,3 +1504,12 @@ C2 Gemini 검토의 B(실패할 수 있는 할당)와 planner가 더한 H(`curre
 - 테스트: `an_indexed_merge_holds_its_rows_in_one_exact_block_and_never_doubles_it`(2,000행 상태에 들어온 행 1개와 3개, 용량 ≤ 행 수 + 들어온 행 수). 가드: 예전 `try_reserve`로 되돌리면 `4000 for 2000 rows and 1 incoming`으로 실패.
 - PC(H 뒤, `rust_battle_merge_shapes_on_the_pc` 두 번, 운영 본문 두 줄씩, ms): 응답 전체 1.324, 1.422 / 1.567, 1.687, `merge` 1.108, 1.172 / 1.334, 1.429. B 뒤(위 1)의 1.24~1.56과 같은 크기이고, PC에서는 H 전에도 차이가 없었으므로 이 숫자는 PC에서 느려지지 않았음만 보입니다.
 - 태블릿 확인은 planner가 이 PR의 머리에서 돌립니다.
+
+### 3. 태블릿 확인 (planner, #1038 머리 `84d1cc8c8`)
+
+- 실행 `20261215-050429`, 기기 HA29GCWH, 실행 전 `Asleep`(04:54:46), 앞 창 `null`, 배터리 27.9 °C. `nativeProbe` 스위트, `captureProbe.json` 3/3 통과. 차례 `kotlin, rust, engine, engine, rust, kotlin`(차례마다 5회). 이 절은 보고서의 프로브 시간만 읽었습니다.
+- **H**: 운영 모양 `battle/result`의 엔진 `merge`(`engineStages.merge`의 JNI + 풀기, 엔진 차례 #3 / #4 중앙값)는 3.86 / 3.88 ms입니다. `8bfd73c25`(실행 `20261215-031851`)의 11.8~12.9 ms에서 `e4dfe2072`(6라운드 실행 3)의 3.6~3.75 ms와 같은 크기로 돌아왔습니다. 같은 본문의 `battle-result-collecting` `merge`는 1.24 / 1.21 ms(6라운드 실행 3은 1.22 / 1.18)입니다. 운영 모양 응답 전체는 합친 중앙값 8.34 ms(차례별 8.34 / 7.76, 6라운드 실행 3은 8.29 / 7.96)입니다.
+- 응답 처리(합친 중앙값, ms, 엔진 / Kotlin 핵심): `login-top-5mb` 68.03 / 94.36, `friend-top-13mb` 217.62 / 381.40, `follower-list` 128.20 / 230.44, `home-top-small` 15.94 / 134.44, `battle-result-collecting` 5.87 / 191.14, `outside-item-update` 17.31 / 129.61, `battle-result-production` 8.34 / 210.34. 잰 응답 모두 엔진이 빠릅니다.
+- 저장(차례별 중앙값, ms): 엔진 3.17 / 2.92, Kotlin 핵심 4.82 / 4.68.
+- 데운 스크립트 시작과 끝(`scriptWarmBare`, 차례별 중앙값, ms, 엔진 / Kotlin 핵심): `outsideScriptStart` 4.35, 3.67 / 4.96, 3.59(범위가 겹침), `startRun` 0.171, 0.162 / 0.235, 0.217, `finishRun` 0.226, 0.216 / 0.241, 0.214. 느린 것은 없습니다.
+- 데우지 않은 `script`(차례별 중앙값, ms, 엔진 / Kotlin 핵심): `outsideScriptStart` 11.67, 12.24 / 6.38, 6.06, `startRun` 0.603, 0.718 / 0.291, 0.262, `finishRun` 1.256, 1.025 / 0.229, 0.114로 엔진이 느립니다. 4라운드 9와 같은 갈래입니다: 3라운드 5의 1(엔진 차례의 낮은 CPU 주파수)과 같은 갈래이고, 운영에서 이 상태를 만나는지는 재지 않았습니다(3라운드의 가정 그대로).
