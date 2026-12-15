@@ -2370,3 +2370,47 @@ Gemini의 Rust 검토와 Kotlin 검토에서 planner가 고르게 한 항목(A~G
 - **G. 게임 밖 세션의 가장자리**: 효과가 실패한 뒤 `stoppedAt`이나 그 뒤의 `outsidePublish`가 던지면 `periodCandidate`를 비우지 않아 쓴 기간 id를 다시 냈습니다. `finally`로 옮겼습니다. 테스트(`CaptureEngineAdapterTest.aUsedPeriodIdIsNotOfferedAgainWhenAskingWhereAFailedEffectStoppedFails`)는 엔진이 낼 수 있는 차례입니다: `outside`(`periodIdUsed` 참) → 기간 쓰기 `effect` 104 → `stoppedAt`이 11(답 만들기 할당 실패). 이때 Kotlin의 `used`는 `outcome.periodIdUsed`(참) 그대로입니다. 2차 검토에서 처음 테스트의 `stoppedAt` 답(`ok` 거짓, `periodIdUsed` 참)은 엔진이 낼 수 없다는 지적을 받았습니다(`collect`에서 `Removed`는 언제나 `Pushed`보다 먼저 쌓이고 `stopped_at`은 뒤에서부터 되돌리므로, `ok` 거짓이면 `periodIdUsed`도 거짓). 엔진이 멈춘 뒤 `_openOutsideEntries`가 남는 것은 바꾸지 않았습니다. `main`에는 멈춘 엔진이 없고, 가장 가까운 경우(기간 파일 지우기 실패)에서 `CaptureOutsideSession.delete`는 `publish()` 전에 던져 열린 항목이 그대로 남습니다.
 - **H. `current` 용량이 병합마다 두 배**: `capture-c2-speed.md` "Gemini 검토 반영" 절.
 - 바꾸지 않은 것(planner 판정): Rust 3(빠른 길은 스위치와 같음 테스트가 따로 있음), Rust 4(OOM 세기가 `main` Kotlin과 C2.9와 같음), Rust 5(`Limits.account`가 운영에서 같음), Rust 7, 8, 9, Kotlin 4(겹친 키나 `-0` 키는 엔진이 만들지 않음).
+
+## 전환 기준 (설계 0027 C2 완료 기준)
+
+- 판정 대상: `rust` `e1e385d50`(`main` `582a6a5d6`, 1.8.5 정식을 합친 머리, PR #1052). 이 기록을 더한 브랜치 머리는 문서만 바꿔 코드가 같습니다. 이 머리를 `main`으로 올려 1.8.6-beta.1에 싣습니다(설계 C-1).
+- 기준은 설계 4장 "C2 완료 기준" 1~7입니다. 날짜는 근거가 기록된 날입니다.
+- 상태는 "충족", "설계상 대기", "미충족" 셋 중 하나입니다. 근거가 모자라면 "미충족"으로 두고 모자란 것을 적습니다.
+
+| 기준 | 상태 | 근거 | 날짜 |
+|---|---|---|---|
+| 1. PC 비교 | 충족 | 이 판정에서 다시 돌림(아래 "같음 다시 실행", `e1e385d50`): 합성 16흐름 283단계(응답 97) 다름 0, 전환 횟수 다름 0(빠른 답 켬과 끔 모두). 큰 서번트 표 흐름(스위치 끔과 켬) 56단계 다름 0. 색인 대 정확 17흐름 311단계 다름 0. 녹화 8흐름 518단계(응답 190) 다름 0, 전환 횟수 다름 0(두 답 모드 모두). 기록: C2-5b 5절(합성 16흐름 283단계, 녹화 7흐름 479단계, 다름 0), C2-5a 9절(Rust 엔진 재생: 합성 16열, 녹화 7열, 다름 0), PR #1042(합성 흐름에 일별 요약 파일이 들어간 뒤 다름 0, 녹화 7흐름 479단계 다름 0). C2-1~C2-4의 corpus와 단계 열은 각 절의 "같음 확인"입니다. 녹화 흐름 수가 7에서 8로 는 까닭은 아래 "같음 다시 실행"에 적었습니다. | 2026-12-15 |
+| 2. 옛 파일 | 충족 | [capture-c2-corpora.md](capture-c2-corpora.md) "옛 파일 코퍼스": C2.4의 옛 형식마다 사례가 있고("옛 형식 → 사례" 표) 46개입니다. C2-4부터 `tests/c2_old_files.rs`가 46개 모두 돌립니다(위 C2-4). PR #1038(Gemini 검토 C)이 겹친 키 사례 3개를 더해 49개입니다. 루트의 옛 단일 파일 14개는 소유자 결정(2026-12-09, 설계 C2.4)으로 뺐고, C2-5b부터 읽지도 지우지도 않습니다(위 C2-5b 2절의 9, `aLeftoverRootStateFileIsNeitherReadNorDeleted`). `e1e385d50`에서 `cargo test --workspace` 920 통과, 실패 0(PR #1052). | 2026-12-15 |
+| 3. 실패 | 미충족 | 있는 것: C2.9의 행마다 위 C2-5a 8절 표의 테스트(병합 중 예외, 명단 쓰기 실패, 병합 뒤 주회 실패, 게임 밖 실패, 상태 파일 깨짐, 쓰기 중간 실패, 패닉). 이득 계산은 위 C2-3 3절의 corpus(결과 없음 11, 드롭 없음 108, 인연 없음 65)입니다. 주회 마무리 실패는 `a_failed_finish_keeps_the_session_like_kotlin`(위 C2-3 6절)입니다. 라이브러리 없음은 `CaptureEngineAdapterTest`의 `NotPackaged`, `LoadFailed`, `Stopped`(위 C2-5b 5절)와 `aBuildWithoutTheEngineReportsItIsNotPackaged`입니다. 전투 결과 전달: 녹화 단계 열에서 주회 수집 96, 전달 8, `finish` 7, 녹화 전투 8판(KR 4, JP 4), 다름 0(위 C2-3 4절, C2-5a 9절). Kotlin 같음 테스트는 단계마다 전달된 전투 결과를 견주고(위 C2-5b 6절), 이번 녹화 8흐름에서 다름 0입니다. **모자란 것**: C2.9 마지막 행의 "대시보드와 칼데아 내보내기·동기화도 같은 이유를 보입니다"를 확인한 테스트나 기기 기록이 없습니다. C2-5b 12절이 C2-5c에 넘긴 "기기에서 엔진 없음·멈춤 문구(수집 화면, 대시보드, Chaldea)를 확인"의 결과가 위 C2-5c 절에 없습니다. | 2026-12-15 |
+| 4. 검사와 CI | 충족 | `e1e385d50`(PR #1052)의 로컬 실행: `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings` 통과, `cargo test --workspace` 920 통과, 실패 0, 무시 8. 전체 단위 테스트 통과(app 3154 중 건너뜀 34, prefs 83, scripts 2846 중 건너뜀 8, 실패 0). PR #1052의 `Main CI` 성공(`native / rust` 작업 포함: `cargo fmt`, `clippy`, `test`, `cargo deny check`). 가드 확인: 각 단계 절의 가드 표(위 C2-0a 5절, C2-1 7절, C2-2 8절, C2-3 9절, 읽기 계량 6절, C2-4 9절, C2-5a 11절, C2-5b 9절과 13절, C2-5c 5절, Gemini 검토 반영 절), [capture-c2-speed.md](capture-c2-speed.md) 라운드 5와 6의 8절, PR #1042의 가드 표. 호스트 라이브러리 테스트는 `Main CI`에서 건너뜁니다(위 C2-5c 4절). 이 판정에서는 로컬로 돌렸습니다(1행). | 2026-12-15 |
+| 5. 속도 | 미충족 | 있는 것: [capture-c2-speed.md](capture-c2-speed.md) 라운드 6의 9절(실행 3, `20261215-000423`, `e4dfe2072`)에서 엔진이 잰 응답 모두에서 Kotlin보다 빠릅니다(`login/top` 67.9~68.5 대 88.7~96.6, `friend/top` 213~217 대 378~390, `follower/list` 133~134 대 219~237, `home/top` 15.3~17.2 대 130~139, `battle/result` 4.9~5.7 대 179~187, 운영 모양 `battle/result` 8.0~8.3 대 186~216, `item/use` 17.7~18.2 대 127~140 ms). 저장과 시작·끝은 라운드 4의 9절 판정입니다(저장 엔진 2.44~3.41 대 Kotlin 핵심 8.31~9.53 ms, `outsideScriptStart`는 흔들림 안에서 겹쳐 느리지 않음, `startRun`과 `finishRun`도 같은 절). 멈춤 조건은 라운드 7의 6절(PR #1035)에서 잰 응답 모두에서 닿았습니다(이득 0, PC 숫자로 판단, 태블릿 실행 없음). **모자란 것**: (a) 지금 머리의 태블릿 숫자가 없습니다. `8bfd73c25`의 planner 실행 `20261215-031851`에서 운영 모양 `battle/result`의 `merge`가 11.8~12.9 ms(`e4dfe2072`는 3.6~3.75 ms)로 늘었고, 그 원인(H)을 고친 PR #1038 뒤의 태블릿 확인은 "planner가 이 PR의 머리에서 돌립니다"([capture-c2-speed.md](capture-c2-speed.md) "Gemini 검토 반영" 2절)로 남아 결과가 없습니다. PR #1038의 B와 PR #1042(일별 요약 다시 읽기)도 태블릿에서 재지 않았습니다. (b) 라운드 7의 6절 "planner 판정:" 줄이 비어 있습니다. | 2026-12-15 |
+| 6. 베타 실사용 | 설계상 대기 | 소유자가 베타에서 KR과 JP의 캡처를 켜고 쓴 뒤 확인합니다(계정 카드, 대시보드, 칼데아 내보내기, 친구 명단, 주회 이득, 게임 밖 로그 이상 없음, 버린 응답 수 불변, 네이티브 크래시 0). `main`에 들어간 뒤 1.8.6-beta.1에서 하는 일이라 설계 4장 C2-6이 맡습니다(설계 C-1, 소유자 2026-12-15). | - |
+| 7. APK 크기 | 충족 | 아래 "APK 크기". | 2026-12-15 |
+
+### 같음 다시 실행
+
+- 호스트 라이브러리: `cargo build -p fga-ffi --release`(`CARGO_TARGET_DIR`는 작업 트리 안의 `native/target`). `fga_ffi.dll` 24,910,848 바이트.
+- 1차(`FGA_C2_ENGINE_LIB`만): `:app:testCiUnitTest --tests '*CaptureEngineEqualityTest' --tests '*CaptureEngineDailySummaryTest' --tests '*CaptureEngineConcurrencyTest'`. 모두 통과, 실패 0.
+  - `CaptureEngineEqualityTest` 6개 중 4개가 돌고 녹화 흐름 2개는 건너뜀.
+  - 합성: 16흐름, 283단계, 응답 97, 다름 0, 전환 횟수 다름 0. 빠른 답을 끈 것도 같습니다.
+  - 큰 서번트 표: 2회(스위치 끔과 켬), 56단계, 응답 22, 다름 0.
+  - 색인 대 정확: 17흐름, 311단계, 응답 108, 다름 0.
+  - `CaptureEngineDailySummaryTest` 8개 중 7개 통과(녹화 흐름 1개 건너뜀), `CaptureEngineConcurrencyTest` 1개 통과.
+- 2차(`FGA_CAPTURE_SAMPLES=build/captures/c1`도 줌): 녹화 흐름 테스트만 따로 돌렸습니다(`--tests '*CaptureEngineEqualityTest.recordedFlows*'`). 테스트 힙은 바꾸지 않았고, 모자라지 않았습니다.
+  - 녹화: 8흐름, 518단계, 응답 190, 다름 0, 전환 횟수 다름 0. 빠른 답을 끈 것도 같습니다.
+  - 같은 설정으로 `CaptureEngineDailySummaryTest` 8개 모두 통과(녹화 흐름의 저장 시각 테스트 포함).
+- 녹화 흐름 수: 앞 기록(C2-5b, PR #1042)은 7흐름 479단계입니다. 이번에는 8흐름 518단계입니다. `build/captures/c1` 아래 폴더 수와 날짜만 세었고, 2026-12-15 날짜의 폴더가 하나 있습니다. 녹화 내용은 열거나 출력하지 않았습니다.
+
+### APK 크기
+
+- 같은 명령으로 `main` `582a6a5d6`과 `rust` `e1e385d50`을 빌드했습니다. APK는 `build/apk-c2/`에만 둡니다(커밋하지 않음).
+  - 명령: `./gradlew.bat :app:assembleCi -Pfga.native=true -Pfga.ocr.model=<PP-OCRv6_rec_small.onnx> -Pfga.ocr.model.kr=<korean_PP-OCRv5_rec_mobile.onnx>`
+
+| | `main` `582a6a5d6` | `rust` `e1e385d50` | 차이 |
+|---|---:|---:|---:|
+| APK | 125,536,890 B | 126,802,554 B | +1,265,664 B |
+| `lib/arm64-v8a/libfga_ffi.so` | 17,226,616 B | 17,956,304 B | +729,688 B |
+| `lib/armeabi-v7a/libfga_ffi.so` | 10,519,072 B | 11,044,104 B | +525,032 B |
+
+- 두 `.so`는 APK 안에서 압축되지 않은 채(저장 크기 = 원래 크기) 들어 있습니다.
+- C1의 표(`capture-c1.md` "APK 크기")는 다른 `main`과 다른 `rust`를 견준 다른 측정입니다.
