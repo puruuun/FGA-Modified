@@ -17,7 +17,7 @@ SAFE_DEVICE_PATH = re.compile(r"^[A-Za-z0-9._/-]+$")
 MAX_REPORT_BYTES = 256 * 1024
 DEFAULT_SERIAL = "127.0.0.1:5555"
 LEGACY_DEVICE_CASES = {"support": f"{DEVICE_ROOT}/cases-final.json"}
-KNOWN_SUITES = {"support", "bond", "questItems", "noblePhantasm", "fpSell", "skillLevel", "weeklyRoute", "rankUp", "commandCode", "supportLayout", "skillLevelPanel", "ceEnhance", "hakunoShuffle", "cardSwap", "npType", "npSqueeze", "giftBox", "nativeProbe", "ocrProbe"}
+KNOWN_SUITES = {"support", "bond", "questItems", "noblePhantasm", "fpSell", "skillLevel", "weeklyRoute", "rankUp", "commandCode", "supportLayout", "skillLevelPanel", "ceEnhance", "hakunoShuffle", "cardSwap", "supportTag", "npType", "npSqueeze", "giftBox", "nativeProbe", "ocrProbe"}
 FLAG_GATED = {"ort": "--native-ort", "tract-threads": "--native-threads", "crypto-probes": "--native-crypto"}
 APK_GLOBS = {
     "app": "app/build/outputs/apk/deviceTest/*.apk",

@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "suite": "supportTag",
+  "cases": [
+    {
+      "name": "buffed-support-A",
+      "suite": "supportTag",
+      "server": "En",
+      "file": "docs/reference-images/En/battle/battle-card-selection-buffed-support.webp",
+      "card": "A",
+      "found": true,
+      "minScore": 0.85,
+      "maxScore": 1
+    },
+    {
+      "name": "buffed-support-B",
+      "suite": "supportTag",
+      "server": "En",
+      "file": "docs/reference-images/En/battle/battle-card-selection-buffed-support.webp",
+      "card": "B",
+      "found": false,
+      "minScore": 0,
+      "maxScore": 0.5
+    },
+    {
+      "name": "buffed-support-C",
+      "suite": "supportTag",
+      "server": "En",
+      "file": "docs/reference-images/En/battle/battle-card-selection-buffed-support.webp",
+      "card": "C",
+      "found": false,
+      "minScore": 0,
+      "maxScore": 0.5
+    },
+    {
+      "name": "buffed-support-D",
+      "suite": "supportTag",
+      "server": "En",
+      "file": "docs/reference-images/En/battle/battle-card-selection-buffed-support.webp",
+      "card": "D",
+      "found": true,
+      "minScore": 0.85,
+      "maxScore": 1
+    },
+    {
+      "name": "buffed-support-E",
+      "suite": "supportTag",
+      "server": "En",
+      "file": "docs/reference-images/En/battle/battle-card-selection-buffed-support.webp",
+      "card": "E",
+      "found": false,
+      "minScore": 0,
+      "maxScore": 0.5
+    },
+    {
+      "name": "max-buffed-support-A",
+      "suite": "supportTag",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/battle/battle-card-selection-max-buffed-support.webp",
+      "card": "A",
+      "found": true,
+      "minScore": 0.85,
+      "maxScore": 1
+    },
+    {
+      "name": "max-buffed-support-B",
+      "suite": "supportTag",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/battle/battle-card-selection-max-buffed-support.webp",
+      "card": "B",
+      "found": true,
+      "minScore": 0.85,
+      "maxScore": 1
+    },
+    {
+      "name": "max-buffed-support-C",
+      "suite": "supportTag",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/battle/battle-card-selection-max-buffed-support.webp",
+      "card": "C",
+      "found": true,
+      "minScore": 0.85,
+      "maxScore": 1
+    },
+    {
+      "name": "max-buffed-support-D",
+      "suite": "supportTag",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/battle/battle-card-selection-max-buffed-support.webp",
+      "card": "D",
+      "found": true,
+      "minScore": 0.85,
+      "maxScore": 1
+    },
+    {
+      "name": "max-buffed-support-E",
+      "suite": "supportTag",
+      "server": "Jp",
+      "file": "docs/reference-images/Jp/battle/battle-card-selection-max-buffed-support.webp",
+      "card": "E",
+      "found": true,
+      "minScore": 0.85,
+      "maxScore": 1
+    }
+  ]
+}

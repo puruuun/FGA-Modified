@@ -153,8 +153,6 @@ class ServantTracker(
             if (teamSlot == supportSlot) {
                 faceCardImages.remove(teamSlot)?.forEach { it.close() }
                 forgetNpCardTypes(teamSlot)
-                supportFaceUsable = false
-                lastLoggedSupportFaceDecision = null
                 initFaceCard(teamSlot, slot)?.let { npCardTypes[teamSlot] = it }
             }
         } else {
@@ -169,39 +167,6 @@ class ServantTracker(
         transformedServants.remove(teamSlot)
         changedNpCardTypes.remove(teamSlot)
         npCardTypesToReadAgain.remove(teamSlot)
-    }
-
-    private var supportFaceUsable = false
-    private var lastLoggedSupportFaceDecision: Boolean? = null
-
-    private fun matchScore(a: Pattern, b: Pattern) = FaceCardGrouping.bestScore(a.findMatches(b, 0.0).map { it.score })
-
-    private fun refreshSupportFaceDecision() {
-        val support = supportSlot ?: return
-        val supportImages = faceCardImages[support] ?: return
-        if (supportImages.isEmpty()) return
-
-        val ownedScores = faceCardImages
-            .filterKeys { it != support }
-            .flatMap { (owner, images) ->
-                images.map { owned -> owner to supportImages.maxOf { matchScore(it, owned) } }
-            }
-
-        supportFaceUsable = FaceCardGrouping.supportFaceUsable(ownedScores.map { it.second })
-
-        if (lastLoggedSupportFaceDecision != supportFaceUsable) {
-            lastLoggedSupportFaceDecision = supportFaceUsable
-            val best = ownedScores.maxByOrNull { it.second }
-            messages.log(
-                ScriptLog.SupportFaceDecision(
-                    support = support,
-                    usable = supportFaceUsable,
-                    sameFaceServant = best?.first,
-                    bestOwnedScore = best?.second,
-                    ownedScores = ownedScores,
-                ),
-            )
-        }
     }
 
     private fun initFaceCard(teamSlot: TeamSlot, slot: FieldSlot, addAnotherImage: Boolean = false): CardTypeEnum? {
@@ -229,8 +194,6 @@ class ServantTracker(
             .add(image)
 
         250.milliseconds.wait()
-
-        refreshSupportFaceDecision()
 
         return npCardType
     }
@@ -433,7 +396,6 @@ class ServantTracker(
             supportSlot = onFieldSupport,
             supportTagged = supportTagged,
             ownedOnField = ownedOnField,
-            supportFaceUsable = supportFaceUsable && onFieldSupport != null && onFieldSupport in faceCardImages,
         ) { card, servant ->
             (
                 faceCardImages[servant]?.maxOfOrNull { image ->
