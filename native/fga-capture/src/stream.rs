@@ -718,9 +718,7 @@ impl Dec<'_, '_, '_, '_> {
                                 if let Some(key) = scalar.key {
                                     let entry = self.store.len();
                                     position(entry)?;
-                                    self.store.push_u32(LIVE)?;
-                                    self.store.push_bytes(key)?;
-                                    self.store.push(END)?;
+                                    self.store.push_key(key)?;
                                     let index = self
                                         .frames
                                         .get_mut(top)
@@ -734,9 +732,10 @@ impl Dec<'_, '_, '_, '_> {
                                         self.store.set_u32(head, value);
                                     }
                                 }
-                                self.store.push(if scalar.string { STR } else { LIT })?;
-                                self.store.push_bytes(scalar.value)?;
-                                self.store.push(END)?;
+                                self.store.push_scalar(
+                                    if scalar.string { STR } else { LIT },
+                                    scalar.value,
+                                )?;
                             }
                             self.lx.advance(len);
                             if comma {
