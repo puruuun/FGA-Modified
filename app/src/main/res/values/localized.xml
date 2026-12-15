@@ -4,6 +4,7 @@
     <string name="hakuno_shuffle_colour_all">All</string>
     <string name="weekly_route_no_quests">There are no quests to run</string>
     <string name="p_weekly_route_feature_enabled">Use weekly mission automation</string>
+    <string name="p_weekly_route_shizuku_off">Not available in Shizuku mode: Shizuku cannot pinch to zoom out the map.</string>
     <string name="ce_enhancement">CE enhancement</string>
     <string name="switch_to_ce_enhancement">Switch to CE enhancement</string>
     <string name="switch_to_servant_enhancement">Switch to servant level-up</string>
@@ -1094,7 +1095,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="battle_config_list_sort_name">"By name"</string>
     <string name="battle_config_list_sort_recent">"Recently used"</string>
     <string name="battle_config_list_sort_frequent">"Most used"</string>
-    <string name="battle_config_item_edit_name_notes">"Edit name and notes"</string>
+    <string name="battle_config_item_edit_name">"Edit name"</string>
     <string name="battle_config_pane_usage">"Last run %1$s · %2$d of the last 100"</string>
     <string name="battle_config_pane_no_record">"No run record yet"</string>
     <string name="capture_title">"Log collection"</string>

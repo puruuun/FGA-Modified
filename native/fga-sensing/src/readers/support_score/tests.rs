@@ -5,10 +5,8 @@ use crate::charset::CharacterList;
 use crate::ctc::Probabilities;
 use crate::preprocess::InputTensor;
 
-/// Classes: 0 blank, 1 "+", 2 "/", 3..=12 "0".."9", 13 "A", 14 "-", 15 space.
 const CHARACTERS: &str = "+\n/\n0\n1\n2\n3\n4\n5\n6\n7\n8\n9\nA\n-";
 
-/// Stands for the blank class in a script entry.
 const BLANK_STEP: char = '\u{0}';
 
 fn class_of(c: char) -> usize {
@@ -22,9 +20,6 @@ fn class_of(c: char) -> usize {
     }
 }
 
-/// A backend that outputs what the test scripted: one entry per emitted character, each a list of
-/// (character, probability) for that step; the rest of the probability is spread over the other
-/// classes. Between two characters there is a blank step.
 struct Scripted {
     characters: CharacterList,
     script: Vec<Vec<(char, f32)>>,
@@ -38,7 +33,6 @@ impl Scripted {
         }
     }
 
-    /// Every character with the same probability, as the common case needs.
     fn text(text: &str, probability: f32) -> Self {
         Self::new(text.chars().map(|c| vec![(c, probability)]).collect())
     }
@@ -114,6 +108,7 @@ fn config() -> ScoreConfig {
         expected_size: (W, H),
         row_trim: RowTrim::NONE,
         sign_correction: true,
+        slash_correction: true,
     }
 }
 
@@ -182,7 +177,7 @@ fn the_reader_calls_a_flat_crop_blank_even_when_the_model_reads_a_score() {
 
 #[test]
 fn a_text_that_is_not_a_score_is_unknown_with_the_reason_format() {
-    for text in ["+571+16", "62", "+62/16", "A", "+6/", "016"] {
+    for text in ["+5711+16", "62", "+62/16", "A", "+6/", "016"] {
         let score = decided(text, 0.99);
         assert_eq!(score.class, Score::Unknown(Reason::Format), "{text}");
         assert_eq!(score.grand, Score::Unknown(Reason::Format), "{text}");
@@ -270,7 +265,6 @@ fn a_cut_takes_an_ordinary_field_and_its_display() {
     cut.clip.vertical = true;
     let score = decide(cut, &config());
     assert_eq!(score.class, Score::Unknown(Reason::Clipped));
-    // A cut field cannot know that it has no Grand score.
     assert_eq!(score.grand, Score::Unknown(Reason::Clipped));
     assert_eq!(score.display, Display::Unknown);
 }
@@ -350,6 +344,7 @@ fn the_defaults_are_pinned() {
     assert_eq!(default.expected_size, (60, 30));
     assert_eq!(default.row_trim, RowTrim { top: 3, bottom: 4 });
     assert!(default.sign_correction);
+    assert!(default.slash_correction);
 }
 
 #[test]
@@ -387,7 +382,6 @@ fn the_reader_reads_through_any_backend() {
     assert_eq!(score.observation.min_char_confidence, Some(0.99));
 }
 
-/// A crop with dark outline in `columns` over the text rows, on a textured panel.
 fn crop_with_outline(columns: &[usize]) -> GrayImage {
     let mut pixels = panel();
     for &x in columns {
@@ -428,7 +422,6 @@ fn a_field_cut_at_the_bottom_is_unknown_whatever_the_text() {
 
 #[test]
 fn ink_at_the_left_and_right_edges_is_not_a_cut() {
-    // Real `+62/+16` fields fill the crop edge to edge.
     let mut reader = reader(Scripted::text("+62/+16", 0.99), ScoreConfig::default());
     let score = reader.read(&crop_with_outline(&[0, 30, W - 1])).unwrap();
     assert_eq!(values(&score), (Some(62), Some(16)));
@@ -453,8 +446,6 @@ fn nothing_recognised_is_blank() {
 
 #[test]
 fn the_character_restriction_turns_a_letter_into_a_weak_digit() {
-    // The letter wins by far, but a digit has the second best probability: unrestricted the text
-    // is the letter, restricted it is that digit with its low confidence.
     let script = || Scripted::new(vec![vec![('A', 0.7), ('1', 0.2)]]);
     let mut free = reader(script(), config());
     assert_eq!(free.observe(&crop(panel())).unwrap().text, "A");
@@ -466,7 +457,6 @@ fn the_character_restriction_turns_a_letter_into_a_weak_digit() {
     let seen = restricted.observe(&crop(panel())).unwrap();
     assert_eq!(seen.text, "1");
     assert!(seen.confidence < 0.3);
-    // The floor then keeps that digit from being a class score, under any format.
     let lax = ScoreConfig {
         format: Format::PlusOptional,
         ..config()
@@ -528,8 +518,6 @@ fn the_weakest_character_is_the_minimum_of_the_text() {
     let weakest = seen.min_char_confidence.unwrap();
     assert!((weakest - 0.55).abs() < 1e-6, "{weakest}");
 
-    // Through `read_with`: the floor sits between the weakest character and the others, so
-    // anything but the minimum would let the read through.
     let mut recognizer = Recognizer::new(script()).unwrap();
     let floor = |min_char_confidence| ScoreConfig {
         min_confidence: 0.5,
@@ -553,8 +541,6 @@ fn a_text_without_character_confidences_is_not_confident() {
     }
 }
 
-/// Records every tensor it is given and reads nothing, so a test can see which rows of the crop
-/// reached the model.
 struct Recording {
     characters: CharacterList,
     seen: std::rc::Rc<std::cell::RefCell<Vec<Vec<f32>>>>,
@@ -596,7 +582,6 @@ fn recording() -> (Recognizer<Recording>, Seen) {
     (Recognizer::new(backend).unwrap(), seen)
 }
 
-/// Rows differ from each other, so a model that is given other rows gets another tensor.
 fn striped() -> GrayImage {
     crop((0..W * H).map(|i| (20 + (i / W) * 7) as u8).collect())
 }
@@ -638,7 +623,6 @@ fn no_trim_gives_the_model_the_whole_crop() {
 
 #[test]
 fn the_pixel_rules_still_judge_the_whole_crop() {
-    // The flat band lies only in rows 26..30, which the model is not given.
     let mut pixels = panel();
     for y in 10..26 {
         pixels[y * W + 30] = 40;
@@ -679,7 +663,6 @@ fn a_trim_that_leaves_no_rows_is_an_error() {
 
 #[test]
 fn texture_only_in_the_trimmed_rows_is_not_blank_by_the_pixel_rule() {
-    // Rows 3..26 are flat, so the model's image alone would be featureless; the crop is not.
     let mut pixels = vec![146u8; W * H];
     for (i, p) in panel().iter().enumerate() {
         if i / W < 3 || i / W >= 26 {
@@ -730,8 +713,6 @@ fn a_trim_larger_than_the_crop_is_an_error_not_a_panic() {
     );
 }
 
-/// The tablet's crop `+62/-16` of QA 0025, section 4.19 (digits 0.99 and above, the sign 0.61 to
-/// 0.81, the whole text 0.944 to 0.972), with every confidence settable.
 fn read_as(text: &str, char_confidences: &[f32], confidence: f64) -> SupportScore {
     assert_eq!(text.chars().count(), char_confidences.len(), "{text}");
     decide(
@@ -870,9 +851,7 @@ fn a_missing_plus_stays_unknown() {
 
 #[test]
 fn a_slash_read_as_a_digit_stays_unknown() {
-    for text in [
-        "+621-16", "+627-16", "+621+16", "-621+16", "+62l-16", "-627-16",
-    ] {
+    for text in ["+621-16", "+627-16", "+62l-16", "-627-16", "+627+16"] {
         let score = read_as(text, &COMPOUND, 0.99);
         assert!(refused(&score), "{text}: {score:?}");
         assert_eq!(score.class, Score::Unknown(Reason::Format), "{text}");
@@ -891,21 +870,36 @@ fn a_corrected_text_out_of_range_is_unknown() {
 }
 
 #[test]
-fn a_corrected_grand_part_must_be_sixteen() {
-    for text in ["+62/-6", "+62/-1", "+62/-0", "-62/+6", "-0/-0", "+58/-15"] {
+fn a_corrected_text_takes_every_grand_score_of_the_strict_path() {
+    for (text, class, grand) in [
+        ("+62/-6", 62, 6),
+        ("+62/-1", 62, 1),
+        ("+62/-0", 62, 0),
+        ("-62/+6", 62, 6),
+        ("-0/-0", 0, 0),
+        ("+58/-15", 58, 15),
+        ("+62/\u{00F7}7", 62, 7),
+    ] {
         let confidences = vec![0.999; text.chars().count()];
         let score = read_as(text, &confidences, 0.99);
-        assert!(refused(&score), "{text}: {score:?}");
-        assert_eq!(score.class, Score::Unknown(Reason::Range), "{text}");
-        assert_eq!(score.grand, Score::Unknown(Reason::Range), "{text}");
-        assert!(!score.sign_corrected, "{text}");
+        assert_eq!(values(&score), (Some(class), Some(grand)), "{text}");
+        assert!(score.sign_corrected, "{text}");
     }
     let independent = ScoreConfig {
         range_policy: RangePolicy::Independent,
         ..ScoreConfig::default()
     };
     let score = decide(sign_observation("+62/-6", &[0.999; 6], 0.99), &independent);
-    assert!(refused(&score), "{score:?}");
+    assert_eq!(values(&score), (Some(62), Some(6)));
+}
+
+#[test]
+fn a_corrected_grand_score_above_16_is_unknown_in_both_fields() {
+    for text in ["+62/-17", "+62/-99"] {
+        let score = read_as(text, &vec![0.999; text.len()], 0.99);
+        assert!(refused(&score), "{text}");
+        assert_eq!(score.grand, Score::Unknown(Reason::Range), "{text}");
+    }
 }
 
 #[test]
@@ -1047,8 +1041,6 @@ fn the_reader_corrects_a_sign_from_the_recogniser() {
 
 #[test]
 fn a_weak_digit_whose_rest_went_to_the_blank_still_counts_against_the_text() {
-    // The among-digits rule of the bond, NP level and skill level readers is not used for the
-    // score (docs/qa/engine-digit-recovery.md).
     let script = Scripted::new(vec![
         vec![('+', 1.0)],
         vec![('6', 1.0)],
@@ -1059,4 +1051,317 @@ fn a_weak_digit_whose_rest_went_to_the_blank_still_counts_against_the_text() {
     assert_eq!(score.observation.text, "+62");
     assert_eq!(values(&score), (None, None));
     assert_eq!(score.class, Score::Unknown(Reason::LowConfidence));
+}
+
+fn slash_read(text: &str) -> SupportScore {
+    read_as(text, &vec![0.99; text.chars().count()], 0.99)
+}
+
+fn slash_answer(score: &SupportScore) -> (Option<u8>, Option<u8>, Display, bool, bool) {
+    (
+        score.class.value(),
+        score.grand.value(),
+        score.display,
+        score.sign_corrected,
+        score.slash_corrected,
+    )
+}
+
+#[test]
+fn a_slash_read_as_a_one_is_repaired_when_the_class_would_be_above_62_otherwise() {
+    for (text, class, grand) in [
+        ("+571+16", 57, 16),
+        ("+621+16", 62, 16),
+        ("+571+0", 57, 0),
+        ("+91+1", 9, 1),
+        ("+71+16", 7, 16),
+        ("+581+16", 58, 16),
+    ] {
+        let score = slash_read(text);
+        assert_eq!(
+            slash_answer(&score),
+            (Some(class), Some(grand), Display::Compound, false, true),
+            "{text}"
+        );
+        assert_eq!(score.observation.text, text);
+    }
+}
+
+#[test]
+fn an_ambiguous_one_reads_the_grand_score_and_leaves_the_class_unknown() {
+    for (text, grand) in [
+        ("+11+16", 16),
+        ("+21+16", 16),
+        ("+51+16", 16),
+        ("+61+16", 16),
+        ("+61+0", 0),
+        ("+11+0", 0),
+        ("+31+7", 7),
+    ] {
+        let score = slash_read(text);
+        assert_eq!(score.class, Score::Unknown(Reason::Format), "{text}");
+        assert_eq!(score.grand, Score::Value(grand), "{text}");
+        assert_eq!(score.display, Display::Compound, "{text}");
+        assert!(score.slash_corrected && !score.sign_corrected, "{text}");
+        assert_eq!(score.observation.text, text);
+    }
+}
+
+#[test]
+fn an_ambiguous_one_never_gives_a_class_score() {
+    for class in 1..=6 {
+        for grand in [0, 1, 16] {
+            let score = slash_read(&format!("+{class}1+{grand}"));
+            assert_eq!(score.class.value(), None, "{class} {grand}");
+        }
+    }
+}
+
+#[test]
+fn an_ambiguous_one_with_a_grand_score_above_16_is_unknown() {
+    for text in ["+11+17", "+61+99"] {
+        let score = slash_read(text);
+        assert!(refused(&score), "{text}");
+        assert_eq!(score.grand, Score::Unknown(Reason::Range), "{text}");
+        assert!(!score.slash_corrected, "{text}");
+    }
+}
+
+#[test]
+fn an_ambiguous_one_without_a_real_class_digit_stays_unknown() {
+    for text in ["+1+0", "+01+0", "+00+0", "+01+16"] {
+        let score = slash_read(text);
+        assert!(refused(&score), "{text}");
+        assert_eq!(score.class, Score::Unknown(Reason::Format), "{text}");
+        assert_eq!(score.grand, Score::Unknown(Reason::Format), "{text}");
+        assert!(!score.slash_corrected, "{text}");
+    }
+}
+
+#[test]
+fn an_ambiguous_one_keeps_the_floors_and_the_cut_rule() {
+    let at = read_as("+11+16", &[0.5; 6], 0.86);
+    assert_eq!(at.grand, Score::Value(16));
+    for weak in 0..6 {
+        let mut confidences = [0.99f32; 6];
+        confidences[weak] = 0.4999;
+        assert!(refused(&read_as("+11+16", &confidences, 0.99)), "{weak}");
+    }
+    assert!(refused(&read_as("+11+16", &[0.99; 6], 0.8599)));
+    let mut cut = sign_observation("+11+16", &[0.99; 6], 0.99);
+    cut.clip.vertical = true;
+    let score = decide(cut, &ScoreConfig::default());
+    assert!(refused(&score));
+    assert_eq!(score.grand, Score::Unknown(Reason::Clipped));
+    assert!(!score.slash_corrected);
+}
+
+#[test]
+fn an_ambiguous_one_combines_with_the_first_sign_correction() {
+    let both = read_as("-11+16", &[0.3, 0.99, 0.99, 0.99, 0.99, 0.99], 0.95);
+    assert_eq!(both.class, Score::Unknown(Reason::Format));
+    assert_eq!(both.grand, Score::Value(16));
+    assert!(both.sign_corrected && both.slash_corrected);
+    let zero = read_as("-11+0", &[0.3, 0.99, 0.99, 0.99, 0.99], 0.95);
+    assert_eq!(zero.class, Score::Unknown(Reason::Format));
+    assert_eq!(zero.grand, Score::Value(0));
+    assert!(zero.sign_corrected && zero.slash_corrected);
+    assert!(refused(&read_as("+11-16", &[0.99; 6], 0.99)));
+}
+
+#[test]
+fn a_text_that_is_not_plus_digits_one_plus_digits_stays_unknown() {
+    for text in [
+        "+5711+0", "+571+160", "571+16", "+57l+16", "+57I+16", "+57|+16", "+577+16", "+571-16",
+        "+571+", "+571+1a", "+571++16", "++571+16", "+571 +16", "+0571+16", "+571+016",
+    ] {
+        let score = slash_read(text);
+        assert!(refused(&score), "{text}");
+        assert!(!score.slash_corrected, "{text}");
+    }
+}
+
+#[test]
+fn a_repaired_text_out_of_range_is_unknown_for_range_in_both_fields() {
+    for text in ["+571+17", "+631+16", "+991+16"] {
+        let score = slash_read(text);
+        assert!(refused(&score), "{text}");
+        assert_eq!(score.class, Score::Unknown(Reason::Range), "{text}");
+        assert_eq!(score.grand, Score::Unknown(Reason::Range), "{text}");
+        assert!(!score.slash_corrected, "{text}");
+    }
+}
+
+#[test]
+fn a_repaired_text_at_the_text_floor_is_read_and_just_below_it_is_unknown() {
+    let at = read_as("+571+16", &[0.99; 7], 0.86);
+    assert_eq!(values(&at), (Some(57), Some(16)));
+    assert!(at.slash_corrected);
+    let below = read_as("+571+16", &[0.99; 7], 0.8599);
+    assert!(refused(&below));
+    assert_eq!(below.class, Score::Unknown(Reason::LowConfidence));
+    assert!(!below.slash_corrected);
+}
+
+#[test]
+fn the_repaired_one_and_every_other_character_keep_the_character_floor() {
+    for weak in 0..7 {
+        let mut confidences = [0.99f32; 7];
+        confidences[weak] = 0.5;
+        let at = read_as("+571+16", &confidences, 0.99);
+        assert_eq!(
+            values(&at),
+            (Some(57), Some(16)),
+            "index {weak} at the floor"
+        );
+        confidences[weak] = 0.4999;
+        let below = read_as("+571+16", &confidences, 0.99);
+        assert!(refused(&below), "index {weak} below the floor");
+        assert!(!below.slash_corrected, "index {weak}");
+    }
+}
+
+#[test]
+fn a_repair_combines_with_the_sign_correction_of_the_first_character_only() {
+    let weak_sign = [0.3, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99];
+    let both = read_as("-571+16", &weak_sign, 0.95);
+    assert_eq!(
+        slash_answer(&both),
+        (Some(57), Some(16), Display::Compound, true, true)
+    );
+    let any_grand = read_as("-571+0", &[0.3, 0.99, 0.99, 0.99, 0.99, 0.99], 0.95);
+    assert_eq!(values(&any_grand), (Some(57), Some(0)));
+    assert!(any_grand.sign_corrected && any_grand.slash_corrected);
+    let second_sign = read_as("+571-16", &[0.99; 7], 0.99);
+    assert!(refused(&second_sign));
+    assert!(!second_sign.sign_corrected && !second_sign.slash_corrected);
+    let weak_one = read_as("-571+16", &[0.3, 0.99, 0.99, 0.4, 0.99, 0.99, 0.99], 0.95);
+    assert!(refused(&weak_one));
+}
+
+#[test]
+fn a_cut_repaired_text_is_unknown() {
+    let mut cut = sign_observation("+571+16", &[0.99; 7], 0.99);
+    cut.clip.vertical = true;
+    let score = decide(cut, &ScoreConfig::default());
+    assert!(refused(&score));
+    assert_eq!(score.class, Score::Unknown(Reason::Clipped));
+    assert!(!score.slash_corrected);
+}
+
+#[test]
+fn switched_off_the_slash_repair_reads_nothing() {
+    let off = ScoreConfig {
+        slash_correction: false,
+        ..ScoreConfig::default()
+    };
+    for text in ["+571+16", "+621+16", "+571+0", "+91+1", "+11+16", "+61+0"] {
+        let score = decide(sign_observation(text, &vec![0.99; text.len()], 0.99), &off);
+        assert!(refused(&score), "{text}");
+        assert_eq!(score.class, Score::Unknown(Reason::Format), "{text}");
+        assert!(!score.slash_corrected);
+    }
+}
+
+#[test]
+fn strict_answers_are_never_marked_as_slash_repaired() {
+    for text in ["+62/+16", "+57/+0", "+62"] {
+        assert!(!slash_read(text).slash_corrected, "{text}");
+    }
+    assert!(!slash_read("+62/-16").slash_corrected);
+    assert!(slash_read("+62/-16").sign_corrected);
+}
+
+#[test]
+fn the_reader_repairs_a_slash_from_the_recogniser() {
+    let script = Scripted::new(vec![
+        vec![('+', 0.999)],
+        vec![('5', 0.999)],
+        vec![('7', 0.999)],
+        vec![('1', 0.9)],
+        vec![('+', 0.999)],
+        vec![('1', 0.999)],
+        vec![('6', 0.999)],
+    ]);
+    let mut reader = reader(script, ScoreConfig::default());
+    let score = reader.read(&crop(panel())).unwrap();
+    assert_eq!(score.observation.text, "+571+16");
+    assert_eq!(
+        slash_answer(&score),
+        (Some(57), Some(16), Display::Compound, false, true)
+    );
+}
+
+#[test]
+fn a_division_sign_is_a_plus_in_every_sign_position_with_the_floors_kept() {
+    let second = read_as("+621\u{00F7}16", &[0.99; 7], 0.92);
+    assert_eq!(
+        slash_answer(&second),
+        (Some(62), Some(16), Display::Compound, true, true)
+    );
+    let seven = read_as("+621\u{00F7}7", &[0.99; 6], 0.92);
+    assert_eq!(values(&seven), (Some(62), Some(7)));
+    assert!(seven.sign_corrected && seven.slash_corrected);
+    let ambiguous = read_as("+11\u{00F7}16", &[0.99; 6], 0.92);
+    assert_eq!(ambiguous.class, Score::Unknown(Reason::Format));
+    assert_eq!(ambiguous.grand, Score::Value(16));
+    let first = read_as("\u{00F7}62/+16", &[0.99; 7], 0.92);
+    assert_eq!(values(&first), (Some(62), Some(16)));
+    assert!(first.sign_corrected && !first.slash_corrected);
+    let after_slash = read_as("+62/\u{00F7}16", &[0.99; 7], 0.92);
+    assert_eq!(values(&after_slash), (Some(62), Some(16)));
+}
+
+#[test]
+fn a_division_sign_keeps_the_character_floor_unlike_the_other_lookalikes() {
+    for (text, weak) in [
+        ("+621\u{00F7}16", 4),
+        ("\u{00F7}62/+16", 0),
+        ("+62/\u{00F7}16", 4),
+    ] {
+        let mut confidences = vec![0.99f32; text.chars().count()];
+        confidences[weak] = 0.4999;
+        assert!(refused(&read_as(text, &confidences, 0.99)), "{text}");
+        confidences[weak] = 0.5;
+        assert!(!refused(&read_as(text, &confidences, 0.99)), "{text}");
+    }
+    let weak_dash = read_as("+62/-16", &[0.99, 0.99, 0.99, 0.99, 0.3, 0.99, 0.99], 0.95);
+    assert_eq!(values(&weak_dash), (Some(62), Some(16)));
+}
+
+#[test]
+fn a_division_sign_at_the_second_sign_needs_the_slash_repair() {
+    let off = ScoreConfig {
+        slash_correction: false,
+        ..ScoreConfig::default()
+    };
+    let score = decide(sign_observation("+621\u{00F7}16", &[0.99; 7], 0.92), &off);
+    assert!(refused(&score));
+    assert!(refused(&read_as("+57\u{00F7}16", &[0.99; 6], 0.92)));
+    assert!(refused(&read_as(
+        "+571\u{00F7}\u{00F7}16",
+        &[0.99; 8],
+        0.92
+    )));
+    assert!(refused(&read_as("+571-16", &[0.99; 7], 0.92)));
+}
+
+#[test]
+fn without_the_sign_correction_the_repair_takes_only_a_plus_as_second_sign() {
+    let off = ScoreConfig {
+        sign_correction: false,
+        ..ScoreConfig::default()
+    };
+    let division = decide(sign_observation("+621\u{00F7}16", &[0.99; 7], 0.92), &off);
+    assert!(refused(&division));
+    assert!(!division.sign_corrected && !division.slash_corrected);
+    let plus = decide(sign_observation("+621+16", &[0.99; 7], 0.92), &off);
+    assert_eq!(values(&plus), (Some(62), Some(16)));
+    assert!(plus.slash_corrected && !plus.sign_corrected);
+    let on = decide(
+        sign_observation("+621\u{00F7}16", &[0.99; 7], 0.92),
+        &ScoreConfig::default(),
+    );
+    assert_eq!(values(&on), (Some(62), Some(16)));
+    assert!(on.slash_corrected && on.sign_corrected);
 }

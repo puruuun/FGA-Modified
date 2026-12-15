@@ -31,6 +31,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.milliseconds
 
 // #811
 class EngineSupportScoreReaderTest {
@@ -87,6 +89,60 @@ class EngineSupportScoreReaderTest {
         assertThat(record).contains("\"text\":\"+62/-16\"")
         assertThat(record).contains("\"signCorrected\":true")
         assertThat(record).contains("\"answeredBy\":\"engine\"")
+    }
+
+    @Test
+    fun `a slash corrected engine answer is used like any other and recorded as corrected`() {
+        val repaired = EngineAnswers.compound(57, 16).copy(text = "+571+16", slashCorrected = true)
+        val diagnostics = Recording(true)
+        val scores = reader(FakeSupportScoreEngine { repaired }, diagnostics).read(bounds, true, true, 1, 0)
+        assertThat(scores).isEqualTo(SupportScores(57, 16, SupportScoreDisplay.Compound))
+        val record = diagnostics.records.single().json
+        assertThat(record).contains("\"text\":\"+571+16\"")
+        assertThat(record).contains("\"slashCorrected\":true")
+        assertThat(record).contains("\"signCorrected\":false")
+    }
+
+    private fun ambiguousSlash(grand: Int = 16) = EngineScore(
+        EngineField.Unknown(EngineUnknownReason.Format),
+        EngineField.Value(grand),
+        EngineDisplay.Compound,
+        "+11+$grand",
+        0.98f,
+        0.95f,
+        33.milliseconds,
+        27_000.microseconds,
+        slashCorrected = true,
+    )
+
+    @Test
+    fun `an ambiguous slash answer passes only the Grand condition`() {
+        val answer = ambiguousSlash()
+        val grandOnly = reader(FakeSupportScoreEngine { answer }).read(bounds, false, true, 1, 0)
+        assertThat(grandOnly).isEqualTo(SupportScores(null, 16, SupportScoreDisplay.Compound))
+        assertThat(SupportScoreSelection.matches(grandOnly, checkClass = false, checkGrand = true)).isEqualTo(true)
+        for ((checkClass, checkGrand) in listOf(true to false, true to true)) {
+            val scores = reader(FakeSupportScoreEngine { answer }).read(bounds, checkClass, checkGrand, 1, 0)
+            assertThat(scores.classScore).isEqualTo(null)
+            assertThat(scores.unknownReason != null).isEqualTo(true)
+            assertThat(SupportScoreSelection.matches(scores, checkClass, checkGrand)).isEqualTo(false)
+        }
+        val sixteenRead = SupportScores(null, 16, SupportScoreDisplay.Compound)
+        assertThat(SupportScoreSelection.matches(sixteenRead, checkClass = true, checkGrand = false)).isEqualTo(false)
+        assertThat(SupportScoreSelection.matches(sixteenRead, checkClass = true, checkGrand = true)).isEqualTo(false)
+        val notSixteen = reader(FakeSupportScoreEngine { ambiguousSlash(0) }).read(bounds, false, true, 1, 0)
+        assertThat(SupportScoreSelection.matches(notSixteen, checkClass = false, checkGrand = true)).isEqualTo(false)
+    }
+
+    @Test
+    fun `an ambiguous slash answer is recorded with no class and the flag`() {
+        val diagnostics = Recording(true)
+        reader(FakeSupportScoreEngine { ambiguousSlash() }, diagnostics).read(bounds, false, true, 1, 0)
+        val record = diagnostics.records.single().json
+        assertThat(record).contains("\"text\":\"+11+16\"")
+        assertThat(record).contains("\"slashCorrected\":true")
+        assertThat(record).contains("\"class\":\"Format\"")
+        assertThat(record).contains("\"grand\":16")
     }
 
     @Test
@@ -260,6 +316,7 @@ class EngineSupportScoreReaderTest {
         for (key in listOf(
             "\"schema\":2", "\"reader\":\"supportScoreEngine\"", "\"answeredBy\":\"engine\"", "\"unknown\":null",
             "\"stopsRun\":false", "\"text\":\"+62/+16\"", "\"engineTimeUs\":27000", "\"signCorrected\":false",
+            "\"slashCorrected\":false",
             "\"engineLoadMs\":120",
             "\"result\":{\"class\":62,\"grand\":16,\"display\":\"Compound\",\"unknownReason\":null}",
             "\"matched\":true",

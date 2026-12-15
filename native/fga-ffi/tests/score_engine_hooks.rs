@@ -37,6 +37,7 @@ mod hooks {
                 grand: Score::Value(7),
                 display: Display::Compound,
                 sign_corrected: false,
+                slash_corrected: false,
                 observation: Observation {
                     text: "+41/+7".to_owned(),
                     confidence: 0.75,

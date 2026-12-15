@@ -14,13 +14,6 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 
-/**
- * Design 0026, D-1: the engine's answer when it decides every condition the caller asked for,
- * otherwise null, and the row is not matched.
- *
- * An ordinary display with a class value is the definite "no Grand score":
- * [SupportScoreSelection.matches] rejects it under a Grand condition.
- */
 object EngineScoreCompleteness {
     fun answer(score: EngineScore, checkClass: Boolean, checkGrand: Boolean): SupportScores? {
         if (!checkClass && !checkGrand) return null
@@ -49,26 +42,7 @@ object EngineScoreCompleteness {
     }
 }
 
-/**
- * The support selection's score reader: the Rust engine alone (issue #811 step 3a; owner, 2026-12-02).
- * Like every reader it reads only within the caller's snapshot.
- *
- * - A row the engine cannot decide (a refusal of the reader, a field of another size, a field the
- *   bottom band can cover) is answered with no values and [SupportScores.unknownReason], so the
- *   selection does not match it and goes on with the next row.
- * - An engine that cannot read ([SupportScoreEngine.unavailableReason], or a read that answers
- *   [EngineUnknownReason.Unavailable] or [EngineUnknownReason.EngineError], whether or not the
- *   engine survives it) ends the run: [read] throws [EngineUnavailableException], which the
- *   support selection turns into its stop before any support is chosen. A missed row only costs a
- *   refresh, but a run that goes on without the engine never matches a row and refreshes the list
- *   to its limit and then falls back to another selection mode.
- *
- * [SupportScoreEngine.unavailableReason] is asked once per row. The engine keeps a failed load and
- * its close as its final state, so after the first row this costs one uncontended lock; the first
- * ask loads the engine, on the script thread.
- *
- * With diagnostics on, each row gets a record under [DIAGNOSTIC_READER], written before a stop.
- */
+// owner 2026-12-02, #811
 @ScriptScope
 class EngineSupportScoreReader @Inject constructor(
     private val api: IFgoAutomataApi,
@@ -79,7 +53,6 @@ class EngineSupportScoreReader @Inject constructor(
         const val DIAGNOSTIC_READER = "support-score-engine"
         const val FIELD_TAG = "support_score_engine_field"
 
-        /** Diagnostics stop recording after this many candidates in one run. */
         const val MAX_DIAGNOSTIC_CANDIDATES = 500
     }
 
@@ -147,11 +120,6 @@ class EngineSupportScoreReader @Inject constructor(
         }
     }
 
-    /**
-     * The selection log's reason for a row the engine did not decide: `crop_size WxH`,
-     * `bottom_band recognisedEndY1440=Y bandTopY1440=Y`, or `engine class=C grand=G display=D`
-     * with each field's value or the engine's reason for it.
-     */
     private fun unknownReason(outcome: Outcome): String = when (outcome) {
         is Outcome.FieldSize -> "crop_size ${outcome.width}x${outcome.height}"
 
@@ -229,6 +197,7 @@ class EngineSupportScoreReader @Inject constructor(
                         "confidence" to it.confidence,
                         "minCharConfidence" to it.minCharConfidence,
                         "signCorrected" to it.signCorrected,
+                        "slashCorrected" to it.slashCorrected,
                         "engineTimeUs" to it.engineTime?.inWholeMicroseconds,
                         "callTimeUs" to it.duration.inWholeMicroseconds,
                         "detail" to it.detail,
@@ -247,7 +216,6 @@ class EngineSupportScoreReader @Inject constructor(
                 "elapsedMs" to elapsedMs,
             ),
         )
-        // The engine's crop goes with every record the engine read, so a refused row can be looked at too.
         val images = if (engineScore != null && field != null) mapOf("" to field) else emptyMap()
         diagnostics.record(DIAGNOSTIC_READER, "$screen-$row", images, json)
         ++diagnosticCandidates

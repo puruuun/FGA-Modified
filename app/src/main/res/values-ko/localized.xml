@@ -23,6 +23,7 @@
     <string name="hakuno_shuffle_read_failed">카드를 읽지 못했습니다.</string>
     <string name="weekly_route_no_quests">실행할 퀘스트가 없습니다</string>
     <string name="p_weekly_route_feature_enabled">주간 미션 자동화 기능 사용</string>
+    <string name="p_weekly_route_shizuku_off">Shizuku 모드에서는 쓸 수 없습니다. Shizuku로는 지도를 축소(핀치)할 수 없습니다.</string>
     <string name="ce_enhancement">개념예장 강화</string>
     <string name="switch_to_ce_enhancement">개념예장 강화로 전환</string>
     <string name="switch_to_servant_enhancement">서번트 레벨업으로 전환</string>
@@ -1067,7 +1068,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="battle_config_list_sort_name">"이름순"</string>
     <string name="battle_config_list_sort_recent">"최근 사용순"</string>
     <string name="battle_config_list_sort_frequent">"자주 쓰는 순"</string>
-    <string name="battle_config_item_edit_name_notes">"이름·메모 수정"</string>
+    <string name="battle_config_item_edit_name">"이름 수정"</string>
     <string name="battle_config_pane_usage">"최근 실행 %1$s · 최근 100번 중 %2$d번"</string>
     <string name="battle_config_pane_no_record">"아직 실행 기록 없음"</string>
     <string name="capture_title">"로그 수집"</string>

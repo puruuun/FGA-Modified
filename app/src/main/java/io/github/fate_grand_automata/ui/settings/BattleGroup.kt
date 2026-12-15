@@ -5,6 +5,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefsCore
@@ -13,7 +16,10 @@ import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.ListPreference
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.SwitchPreference
+import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.stringRes
+
+internal const val WEEKLY_ROUTE_SWITCH_TAG = "weekly-route-switch"
 
 fun LazyListScope.battleGroup(prefs: PrefsCore, goToWeeklySettings: () -> Unit = {}) {
     item {
@@ -85,9 +91,13 @@ fun LazyListScope.battleGroup(prefs: PrefsCore, goToWeeklySettings: () -> Unit =
     }
 
     item {
+        val useShizuku by prefs.useShizuku.remember()
         prefs.weeklyRouteFeatureEnabled.SwitchPreference(
             title = stringResource(R.string.p_weekly_route_feature_enabled),
+            summary = if (useShizuku) stringResource(R.string.p_weekly_route_shizuku_off) else "",
             icon = icon(R.drawable.ic_gift),
+            enabled = !useShizuku,
+            modifier = Modifier.testTag(WEEKLY_ROUTE_SWITCH_TAG),
         )
     }
     item {

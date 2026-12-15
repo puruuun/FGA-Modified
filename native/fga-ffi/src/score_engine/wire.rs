@@ -11,6 +11,8 @@ pub const NO_VALUE: i32 = -1;
 pub const NO_REASON: i32 = 0;
 // docs/qa/0025-stage-0-baseline.md, docs/agents/rust-native.md
 pub const FLAG_SIGN_CORRECTED: i32 = 1;
+// docs/qa/score-slash-repair.md, docs/agents/rust-native.md
+pub const FLAG_SLASH_CORRECTED: i32 = 2;
 // docs/agents/rust-native.md
 pub const MAX_TEXT_CHARS: usize = 64;
 // docs/agents/rust-native.md
@@ -80,6 +82,10 @@ pub fn encode_score(score: &SupportScore, micros: u128) -> Vec<i32> {
             FLAG_SIGN_CORRECTED
         } else {
             0
+        } | if score.slash_corrected {
+            FLAG_SLASH_CORRECTED
+        } else {
+            0
         },
     ]);
     push_text(&mut out, &observation.text, MAX_TEXT_CHARS);
@@ -141,6 +147,7 @@ mod tests {
             grand,
             display,
             sign_corrected: false,
+            slash_corrected: false,
             observation: Observation {
                 text: text.to_owned(),
                 confidence: 0.75,
@@ -312,7 +319,10 @@ mod tests {
         );
         assert_eq!(
             flags,
-            vec![("sign_corrected".to_owned(), FLAG_SIGN_CORRECTED)]
+            vec![
+                ("sign_corrected".to_owned(), FLAG_SIGN_CORRECTED),
+                ("slash_corrected".to_owned(), FLAG_SLASH_CORRECTED),
+            ]
         );
         let mut corrected = score(
             Score::Value(62),
@@ -443,6 +453,46 @@ mod tests {
             ]
         );
         assert_eq!(FLAG_SIGN_CORRECTED, 1);
+    }
+
+    // app/src/test/java/io/github/fate_grand_automata/sensing/ScoreWireTest.kt
+    #[test]
+    fn golden_slash_corrected_reply() {
+        let mut repaired = score(
+            Score::Value(57),
+            Score::Value(16),
+            Display::Compound,
+            "+571+16",
+        );
+        repaired.slash_corrected = true;
+        let wire = encode_score(&repaired, 9);
+        assert_eq!(
+            wire,
+            vec![
+                MAGIC,
+                0,
+                57,
+                16,
+                1,
+                0,
+                0,
+                0x3F40_0000,
+                0x3F00_0000,
+                9,
+                2,
+                7,
+                43,
+                53,
+                55,
+                49,
+                43,
+                49,
+                54
+            ]
+        );
+        assert_eq!(FLAG_SLASH_CORRECTED, 2);
+        repaired.sign_corrected = true;
+        assert_eq!(encode_score(&repaired, 9)[FLAGS_INDEX], 3);
     }
 
     #[test]

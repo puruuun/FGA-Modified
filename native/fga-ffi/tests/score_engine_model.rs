@@ -111,7 +111,16 @@ mod model {
         );
         assert_eq!(text(reply), probe["text"].as_str().unwrap(), "{file}");
         let flags = reply[wire::FLAGS_INDEX];
-        assert_eq!(flags & !wire::FLAG_SIGN_CORRECTED, 0, "{file} flags");
+        assert_eq!(
+            flags & !(wire::FLAG_SIGN_CORRECTED | wire::FLAG_SLASH_CORRECTED),
+            0,
+            "{file} flags"
+        );
+        assert_eq!(
+            flags & wire::FLAG_SLASH_CORRECTED != 0,
+            probe["slashCorrected"].as_bool().unwrap(),
+            "{file} slashCorrected: {probe}"
+        );
         assert_eq!(
             flags & wire::FLAG_SIGN_CORRECTED != 0,
             probe["signCorrected"].as_bool().unwrap(),

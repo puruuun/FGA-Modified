@@ -1,6 +1,6 @@
 package io.github.fate_grand_automata.scripts.weekly
 
-/** D-14: down the content means finger UP. Shared by home and every chapter list. */
+// docs/design/0009-weekly-mission-route.md
 enum class ListSearchDirection {
     Down,
     Up,
@@ -10,7 +10,6 @@ enum class ListSearchDirection {
         if (this == Down) maxOf(start, end) to minOf(start, end) else minOf(start, end) to maxOf(start, end)
 }
 
-/** Only explicit exclusions are stored. New chapters and quests therefore default to enabled. */
 object WeeklyCandidateSettings {
     fun chapterKey(server: String, war: Int) = "$server:war:$war"
     fun questKey(server: String, quest: Int) = "$server:quest:$quest"
@@ -22,6 +21,8 @@ object WeeklyCandidateSettings {
 
 object WeeklyLauncherPolicy {
     enum class Action { Battle, Weekly, Empty }
+    fun offered(featureEnabled: Boolean, useShizuku: Boolean, jpOrKr: Boolean): Boolean =
+        featureEnabled && !useShizuku && jpOrKr
     fun action(panelOpen: Boolean, counts: List<Int>, probe: Boolean = false): Action = when {
         !panelOpen -> Action.Battle
         probe || counts.any { it > 0 } -> Action.Weekly

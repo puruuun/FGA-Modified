@@ -14,13 +14,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -29,8 +32,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -39,9 +42,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -50,7 +56,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -75,7 +85,6 @@ import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.VerticalDivider
 import io.github.fate_grand_automata.ui.card_priority.getColorRes
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
-import io.github.fate_grand_automata.ui.prefs.EditTextPreference
 import io.github.fate_grand_automata.ui.prefs.LocalPreferenceContainerColor
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.remember
@@ -123,7 +132,7 @@ fun BattleConfigPane(
     vm: BattleConfigScreenViewModel,
     onCopied: (String) -> Unit,
     onDeleted: () -> Unit,
-    onNameNotesEdited: () -> Unit,
+    onNameEdited: () -> Unit,
     onServerChanged: () -> Unit,
     paneSubtitle: String?,
     navigate: (BattleConfigDestination) -> Unit,
@@ -150,7 +159,7 @@ fun BattleConfigPane(
         },
         navigate = navigate,
         paneMode = true,
-        onNameNotesEdited = onNameNotesEdited,
+        onNameEdited = onNameEdited,
         paneSubtitle = paneSubtitle,
     )
 }
@@ -173,12 +182,12 @@ internal fun BattleConfigContent(
     onDelete: () -> Unit,
     navigate: (BattleConfigDestination) -> Unit,
     paneMode: Boolean = false,
-    onNameNotesEdited: () -> Unit = {},
+    onNameEdited: () -> Unit = {},
     paneSubtitle: String? = null,
 ) {
     CompositionLocalProvider(LocalPreferenceContainerColor provides Color.Transparent) {
         BattleConfigContentBody(
-            config, maxSkillText, onExport, onCopy, onDelete, navigate, paneMode, onNameNotesEdited, paneSubtitle,
+            config, maxSkillText, onExport, onCopy, onDelete, navigate, paneMode, onNameEdited, paneSubtitle,
         )
     }
 }
@@ -192,7 +201,7 @@ private fun BattleConfigContentBody(
     onDelete: () -> Unit,
     navigate: (BattleConfigDestination) -> Unit,
     paneMode: Boolean = false,
-    onNameNotesEdited: () -> Unit = {},
+    onNameEdited: () -> Unit = {},
     paneSubtitle: String? = null,
 ) {
     val startMode by config.commandStartMode.remember()
@@ -218,28 +227,6 @@ private fun BattleConfigContentBody(
             }
 
             var actionsExpanded by remember { mutableStateOf(false) }
-            var nameNotesOpen by remember { mutableStateOf(false) }
-
-            if (nameNotesOpen) {
-                AlertDialog(
-                    onDismissRequest = {
-                        nameNotesOpen = false
-                        onNameNotesEdited()
-                    },
-                    text = { NameCard(config) },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                nameNotesOpen = false
-                                onNameNotesEdited()
-                            },
-                        ) {
-                            Text(stringResource(android.R.string.ok))
-                        }
-                    },
-                )
-            }
-
             val actionsMenu: @Composable () -> Unit = {
                 Box {
                     IconButton(onClick = { actionsExpanded = true }) {
@@ -300,7 +287,7 @@ private fun BattleConfigContentBody(
                 PaneHeader(
                     config = config,
                     subtitle = listOfNotNull(paneSubtitle, faceText).joinToString(" · "),
-                    onEditNameNotes = { nameNotesOpen = true },
+                    onNameEdited = onNameEdited,
                     actions = actionsMenu,
                 )
             } else {
@@ -324,7 +311,7 @@ private fun BattleConfigContentBody(
                     ) {
                         item {
                             Column {
-                                NameCard(config)
+                                NameCard(config, onNameEdited)
                                 CommandsCard(config, cardCountMode, showSecond, navigate)
                                 SettingsCard(config, navigate)
                                 SummaryCard(config, cardCountMode, showSecond, navigate)
@@ -350,7 +337,7 @@ private fun BattleConfigContentBody(
                         if (paneMode) {
                             item { Spacer(Modifier.height(16.dp)) }
                         } else {
-                            item { NameCard(config) }
+                            item { NameCard(config, onNameEdited) }
                         }
 
                         item { CommandsCard(config, cardCountMode, showSecond, navigate) }
@@ -380,12 +367,15 @@ private fun BattleConfigContentBody(
 internal const val PANE_TITLE_TAG = "pane_title"
 internal const val PANE_SUBTITLE_TAG = "pane_subtitle"
 internal const val PANE_EDIT_NAME_TAG = "pane_edit_name"
+internal const val NAME_FIELD_TAG = "config_name_field"
+internal const val NAME_SAVE_TAG = "config_name_save"
+internal const val NAME_CANCEL_TAG = "config_name_cancel"
 
 @Composable
 private fun PaneHeader(
     config: BattleConfigCore,
     subtitle: String?,
-    onEditNameNotes: () -> Unit,
+    onNameEdited: () -> Unit,
     actions: @Composable () -> Unit,
 ) {
     Column(modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)) {
@@ -395,32 +385,12 @@ private fun PaneHeader(
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 4.dp),
         ) {
-            val name by config.name.remember()
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            ConfigNameEditor(
+                config = config,
+                onNameEdited = onNameEdited,
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    name,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .testTag(PANE_TITLE_TAG),
-                )
-
-                IconButton(
-                    onClick = onEditNameNotes,
-                    modifier = Modifier.testTag(PANE_EDIT_NAME_TAG),
-                ) {
-                    Icon(
-                        Icons.Default.Edit,
-                        contentDescription = stringResource(R.string.battle_config_item_edit_name_notes),
-                    )
-                }
-            }
+            )
 
             actions()
         }
@@ -439,7 +409,90 @@ private fun PaneHeader(
 }
 
 @Composable
-private fun NameCard(config: BattleConfigCore) {
+private fun ConfigNameEditor(
+    config: BattleConfigCore,
+    onNameEdited: () -> Unit,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    val name by config.name.remember()
+    var editing by rememberSaveable { mutableStateOf(false) }
+
+    if (editing) {
+        var draft by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+            mutableStateOf(TextFieldValue(name, TextRange(0, name.length)))
+        }
+        val valid = draft.text.isNotBlank()
+        val focus = remember { FocusRequester() }
+        val save = {
+            if (valid) {
+                config.name.set(draft.text)
+                editing = false
+                onNameEdited()
+            }
+        }
+
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            singleLine = true,
+            isError = !valid,
+            textStyle = style,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { save() }),
+            trailingIcon = {
+                Row {
+                    IconButton(
+                        onClick = save,
+                        enabled = valid,
+                        modifier = Modifier.testTag(NAME_SAVE_TAG),
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = stringResource(R.string.save))
+                    }
+                    IconButton(
+                        onClick = { editing = false },
+                        modifier = Modifier.testTag(NAME_CANCEL_TAG),
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = stringResource(android.R.string.cancel))
+                    }
+                }
+            },
+            modifier = modifier
+                .focusRequester(focus)
+                .testTag(NAME_FIELD_TAG),
+        )
+
+        LaunchedEffect(Unit) { focus.requestFocus() }
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = modifier,
+        ) {
+            Text(
+                name,
+                style = style,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .testTag(PANE_TITLE_TAG),
+            )
+
+            IconButton(
+                onClick = { editing = true },
+                modifier = Modifier.testTag(PANE_EDIT_NAME_TAG),
+            ) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = stringResource(R.string.battle_config_item_edit_name),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NameCard(config: BattleConfigCore, onNameEdited: () -> Unit) {
     Card(
         modifier = Modifier
             .padding(16.dp),
@@ -448,20 +501,21 @@ private fun NameCard(config: BattleConfigCore) {
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
-        Column(modifier = Modifier.editorCardTag()) {
-            config.name.EditTextPreference(
-                title = stringResource(R.string.p_battle_config_name),
-                validate = { it.isNotBlank() },
-                singleLine = true,
+        Column(
+            modifier = Modifier
+                .editorCardTag()
+                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
+        ) {
+            Text(
+                stringResource(R.string.p_battle_config_name),
+                style = MaterialTheme.typography.labelMedium,
             )
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            val notesHint = stringResource(R.string.battle_config_notes_hint)
-
-            config.notes.EditTextPreference(
-                title = stringResource(R.string.p_battle_config_notes),
-                summary = { it.ifBlank { notesHint } },
+            ConfigNameEditor(
+                config = config,
+                onNameEdited = onNameEdited,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

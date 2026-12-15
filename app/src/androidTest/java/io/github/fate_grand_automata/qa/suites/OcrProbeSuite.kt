@@ -851,6 +851,7 @@ private fun differencesFrom(score: EngineScore, probe: JSONObject): List<String>
         "confidence" to (score.confidence to probe.floatOrNull("confidence")),
         "minCharConfidence" to (score.minCharConfidence to probe.floatOrNull("minCharConfidence")),
         "signCorrected" to (score.signCorrected to probe.getBoolean("signCorrected")),
+        "slashCorrected" to (score.slashCorrected to probe.getBoolean("slashCorrected")),
     )
     return pairs.filter { (_, values) -> values.first != values.second }.map { (key, values) ->
         "$key ${values.first} != ${values.second}"

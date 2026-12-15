@@ -9,21 +9,13 @@ import java.io.OutputStreamWriter
 import java.security.MessageDigest
 import java.util.Locale
 
-/**
- * Where the support score scan (issue #568, the beta and rust build types only) keeps its folders. One folder
- * per scan; the format is in docs/agents/rust-native.md, "Rust test APK".
- */
 interface ScoreScanStorage {
-    /** Bytes free where the scans are written. */
     fun freeBytes(): Long
 
-    /** The names of the scan folders that exist now. */
     fun scanNames(): List<String>
 
-    /** Deletes one scan folder and everything in it. */
     fun delete(name: String)
 
-    /** Creates the folder [name] with its `crops/` and `native/` folders. */
     fun create(name: String): ScoreScanFolder
 }
 
@@ -34,31 +26,21 @@ interface ScoreScanFolder : AutoCloseable {
 
     fun writeNativeCrop(fileName: String, png: ByteArray)
 
-    /** Writes into `debug/`, created on first use: only a failed list check after a native capture writes there. */
     fun writeDebug(fileName: String, png: ByteArray)
 
-    /**
-     * Writes into `np/`, created on first use: the NP level part of the scan (a row's JSON and its suffix
-     * crops). It never touches the score files, so those stay as they are without it.
-     */
     fun writeNp(fileName: String, bytes: ByteArray)
 
-    /** Writes `np-summary.json`, replacing an earlier one. */
     fun writeNpSummary(json: String)
 
-    /** Appends one line to `scan.jsonl` and flushes it, so a killed scan keeps what it read. */
     fun appendLine(json: String)
 
-    /** Writes `summary.json`, replacing an earlier one. */
     fun writeSummary(json: String)
 
     override fun close() = Unit
 }
 
-/** What the summary says about the device; the app fills it in. Nothing in it identifies an account. */
 data class ScoreScanDevice(val appVersion: String, val deviceModel: String, val androidVersion: String)
 
-/** The scan folders below [root]. Only names the scan itself gives are listed or deleted. */
 class DirectoryScoreScanStorage(
     private val root: File,
     private val free: () -> Long = { root.usableSpaceOfExistingParent() },
@@ -116,7 +98,6 @@ class DirectoryScoreScanStorage(
 
         override fun writeSummary(json: String) = writeAtomic(ScoreScanLog.SUMMARY, json)
 
-        // Written beside and renamed, so a scan killed while writing never leaves half a summary.
         private fun writeAtomic(fileName: String, json: String) {
             val part = File(dir, "$fileName.part")
             part.writeText(json + "\n", Charsets.UTF_8)
@@ -131,17 +112,12 @@ class DirectoryScoreScanStorage(
     }
 }
 
-/** usableSpace is 0 for a path that does not exist yet, so ask the nearest folder that does. */
 private fun File.usableSpaceOfExistingParent(): Long {
     var dir: File? = absoluteFile
     while (dir != null && !dir.exists()) dir = dir.parentFile
     return dir?.usableSpace ?: 0L
 }
 
-/**
- * One row as the engine saw it. [rust] is null exactly when the scan did not give the field to the
- * engine, and [notAsked] then says why.
- */
 data class ScoreScanRecord(
     val time: Long,
     val server: String,
@@ -158,22 +134,13 @@ data class ScoreScanRecord(
     }
 }
 
-/**
- * Why a scan did not start or how it ended. A scan that started has a folder; one that did not, none.
- * The names follow what the screen checks can tell apart: `SupportScreen.isAnyDialogOpen` is "the
- * SupportExtra tab is not in its region", true on any other screen as well as under a dialog.
- */
 enum class ScoreScanEndReason(val wireName: String) {
-    /** The SupportExtra tab is not in its region: another screen, or a dialog over the list. */
     NotSupportListOrDialog("not_support_list_or_dialog"),
 
-    /** At the start: the tab is there but the list shows neither a support nor its "not found" text. */
     ListNotLoaded("list_not_loaded"),
 
-    /** No row to read: the list's "not found" text, or only a guest row, which has no confirm-setup button. */
     NoRows("no_rows"),
 
-    /** During the scan: the tab is still there but no support is on screen any more. */
     RowsLost("rows_lost"),
 
     EngineUnavailable("engine_unavailable"),
@@ -182,43 +149,28 @@ enum class ScoreScanEndReason(val wireName: String) {
     Bottom("bottom"),
     ScreenLimit("screen_limit"),
 
-    /** The native capture could not put the 720p capture back as it was; the scan ends before any gesture. */
     NativeRestoreFailed("native_restore_failed"),
 }
 
-/** What the owner is shown at the end. [folder] is null when the scan never started. */
 data class ScoreScanResult(
     val reason: ScoreScanEndReason,
     val folder: String?,
     val screens: Int,
     val rows: Int,
-    /** Rows the engine gave a class or Grand value. */
     val read: Int,
-    /** Rows the engine was asked and gave no value (see `rust.classReason`, `rust.grandReason`). */
     val unknown: Int,
-    /**
-     * The engine's unavailableReason for an [ScoreScanEndReason.EngineUnavailable] end, what the capture
-     * said for a [ScoreScanEndReason.NativeRestoreFailed] end, what the last look measured for a
-     * [ScoreScanEndReason.NotSupportListOrDialog] or [ScoreScanEndReason.RowsLost] end after a native
-     * capture attempt, else null; an exception is rethrown and never reaches a result.
-     */
     val detail: String?,
-    /** The NP level part of the scan; null when this scan did not read NP levels or never started. */
     val np: ScoreScanNpCounts? = null,
 )
 
-/** What the NP level part of a scan read, for the result shown to the owner and `np-summary.json`. */
 data class ScoreScanNpCounts(
     val rows: Int = 0,
     val found: Int = 0,
     val notFound: Int = 0,
     val engineAnswered: Int = 0,
     val noAnswer: Int = 0,
-    /** Rows whose NP read threw; their score part is unaffected. */
     val errors: Int = 0,
-    /** NP file writes that failed (a row's crops and JSON, or `np-summary.json`); the score files are unaffected. */
     val writeErrors: Int = 0,
-    /** The last failed write's exception text, null when none failed. */
     val lastWriteError: String? = null,
 )
 
@@ -249,7 +201,6 @@ class ScoreScanNpTally {
     }
 }
 
-/** One row's NP part: [read] is null exactly when the read threw, and [error] says what. */
 data class ScoreScanNpRecord(
     val time: Long,
     val server: String,
@@ -261,7 +212,6 @@ data class ScoreScanNpRecord(
     val error: String? = null,
 )
 
-/** The counts of summary.json. Holds two lists of at most one time per row read, bounded by the screen limit. */
 class ScoreScanTally {
     var rows = 0
         private set
@@ -270,7 +220,6 @@ class ScoreScanTally {
     var unknown = 0
         private set
 
-    /** Rows the engine was not given (issue #657); they are in neither [read] nor [unknown]. */
     var notAsked = 0
         private set
     var classRead = 0
@@ -305,7 +254,6 @@ data class ScoreScanSummary(
     val folder: String,
     val startTime: Long,
     val endTime: Long,
-    /** A [ScoreScanEndReason.wireName], or [ScoreScanLog.ERROR]. */
     val reason: String,
     val detail: String?,
     val screens: Int,
@@ -316,16 +264,6 @@ data class ScoreScanSummary(
 )
 
 object ScoreScanLog {
-    /**
-     * Every line from schema 2 on has a `kind`; schema 1 lines have none and are all rows. Schema 3
-     * (issue #657) adds the row whose field the engine was not given: `rust.status` `not_asked`,
-     * `agree` null, and the summary's `counts.notAsked`. A new version because a schema 2 reader
-     * may take every row's `rust` part for an engine answer and count every row as agree or differ.
-     * Schema 4 (issue #811 step 4) leaves out everything Tesseract: the row's `kotlin` object and `agree`,
-     * and the summary's `agree`, `differ`, `kotlinOnly`, `rustOnly`, `bothUnknown`, `kotlinClass62`,
-     * `kotlinGrand16` and `kotlinMicros`; the summary gains `read`, `unknown`, `classRead` and `grandRead`.
-     * The `rust` object keeps its name and fields.
-     */
     const val SCHEMA = 4
     const val NOT_ASKED = "not_asked"
     const val KIND_ROW = "row"
@@ -338,27 +276,14 @@ object ScoreScanLog {
     const val NP = "np"
     const val NP_SUMMARY = "np-summary.json"
 
-    /** Schema of `np/` and `np-summary.json`, which are separate files from the ones [SCHEMA] describes. */
     const val NP_SCHEMA = 2
     const val KIND_NP = "np"
 
-    /** The summary's reason for an exception the scan did not expect; it is rethrown, so the owner sees the app's error dialog. */
     const val ERROR = "error"
 
-    /**
-     * The 20 newest scans are kept. At the screen bound a scan holds at most about 53 MB on a 3040x1904
-     * display at full screen (about 25 MB in split screen), so 20 stay below about 1.06 GB
-     * (docs/agents/rust-native.md, "Support score scan", "Disk").
-     */
-    const val KEEP_SCANS = 20
+    const val KEEP_SCANS = 20 // docs/agents/rust-native.md
 
-    /**
-     * Checked before every screen, and one screen writes well under 1 MB on 3040x1904 (four native crops
-     * of at most about 158 KB, four 720p crops and lines: about 0.67 MB), so the scan never takes the
-     * device more than one screen below this; 50 MB leaves room for the game, which also writes to
-     * this storage.
-     */
-    const val MIN_FREE_BYTES = 50L * 1024 * 1024
+    const val MIN_FREE_BYTES = 50L * 1024 * 1024 // docs/agents/rust-native.md
 
     private val scanName = Regex("""\d{8}-\d{6}(-\d{1,3})?""")
 
@@ -369,16 +294,11 @@ object ScoreScanLog {
     fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { String.format(Locale.ROOT, "%02x", it) }
 
-    /**
-     * The scan folders to delete so that, with the one just created (not in [existing]), [KEEP_SCANS] remain.
-     * The names are timestamps, so the oldest sort first.
-     */
     fun toDelete(existing: List<String>): List<String> {
         val scans = existing.filter(::isScanName).sorted()
         return scans.take((scans.size - (KEEP_SCANS - 1)).coerceAtLeast(0))
     }
 
-    /** [stamp] is `yyyyMMdd-HHmmss`; a second scan in the same second gets a suffix. */
     fun newName(stamp: String, existing: List<String>): String {
         if (stamp !in existing) return stamp
         return (2..999).map { "$stamp-$it" }.first { it !in existing }
@@ -403,7 +323,6 @@ object ScoreScanLog {
 
     private fun EngineField.reason(): EngineUnknownReason? = (this as? EngineField.Unknown)?.reason
 
-    /** "read" when the engine read the field, else why it could not: "engine_error" or "unavailable". */
     fun status(score: EngineScore): String {
         val reasons = listOfNotNull(score.classScore.reason(), score.grandScore.reason())
         return when {
@@ -443,6 +362,7 @@ object ScoreScanLog {
                     "confidence" to rust.confidence.json(),
                     "minCharConfidence" to rust.minCharConfidence.json(),
                     "signCorrected" to rust.signCorrected,
+                    "slashCorrected" to rust.slashCorrected,
                     "text" to rust.text,
                     "detail" to rust.detail,
                     "micros" to rust.engineTime?.inWholeMicroseconds,
@@ -452,7 +372,6 @@ object ScoreScanLog {
         ),
     )
 
-    /** The same keys as an engine answer, so a reader of the row finds every field it expects. */
     private fun notAsked(why: EngineFieldRefusal?) = linkedMapOf(
         "status" to NOT_ASKED,
         "classScore" to null,
@@ -463,6 +382,7 @@ object ScoreScanLog {
         "confidence" to null,
         "minCharConfidence" to null,
         "signCorrected" to false,
+        "slashCorrected" to false,
         "text" to "",
         "detail" to null,
         "micros" to null,
@@ -473,10 +393,6 @@ object ScoreScanLog {
 
     private fun Double.json(): Double? = takeIf { it.isFinite() }
 
-    /**
-     * The native result of one row, written after its screen's row lines (the reads are on disk before
-     * the capture is tried); join it to its row by `screen` and `row`.
-     */
     fun nativeLine(record: ScoreScanNativeRecord): String = DiagnosticJson.write(
         linkedMapOf(
             "schema" to SCHEMA,
@@ -511,7 +427,6 @@ object ScoreScanLog {
         ),
     )
 
-    /** The lower median, so the value is always one that was measured. */
     private fun times(values: List<Long>) = values.sorted().let { sorted ->
         linkedMapOf(
             "count" to sorted.size,
@@ -520,7 +435,6 @@ object ScoreScanLog {
         )
     }
 
-    /** [values] holds only finite numbers: [ScoreScanNativeTally.match] skips the others. */
     private fun matches(values: List<Double>) = values.sorted().let { sorted ->
         linkedMapOf(
             "count" to sorted.size,
@@ -555,13 +469,8 @@ object ScoreScanLog {
 
     fun npStem(screen: Int, row: Int) = String.format(Locale.ROOT, "s%03d-r%d", screen, row)
 
-    /** The file name of a suffix crop of a row: `<stem>-fast.png` or `<stem>-recovery.png`. */
     fun npCropName(screen: Int, row: Int, path: String) = "${npStem(screen, row)}-$path.png"
 
-    /**
-     * One row's NP part, `np/<stem>.json`, beside its suffix crops. The row id is the score part's
-     * (`screen`, `row`); `scoreCrop` is the score crop of the same row.
-     */
     fun npRow(record: ScoreScanNpRecord): String {
         val read = record.read
         val last = read?.attempts?.lastOrNull()
