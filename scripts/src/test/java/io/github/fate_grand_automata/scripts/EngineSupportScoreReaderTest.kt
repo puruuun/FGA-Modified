@@ -90,6 +90,18 @@ class EngineSupportScoreReaderTest {
     }
 
     @Test
+    fun `a slash corrected engine answer is used like any other and recorded as corrected`() {
+        val repaired = EngineAnswers.compound(57, 16).copy(text = "+571+16", slashCorrected = true)
+        val diagnostics = Recording(true)
+        val scores = reader(FakeSupportScoreEngine { repaired }, diagnostics).read(bounds, true, true, 1, 0)
+        assertThat(scores).isEqualTo(SupportScores(57, 16, SupportScoreDisplay.Compound))
+        val record = diagnostics.records.single().json
+        assertThat(record).contains("\"text\":\"+571+16\"")
+        assertThat(record).contains("\"slashCorrected\":true")
+        assertThat(record).contains("\"signCorrected\":false")
+    }
+
+    @Test
     fun `every refusal of the reader leaves the row without values and with the engine's reason`() {
         for (refusal in EngineAnswers.REFUSALS) {
             val scores = reader(FakeSupportScoreEngine { EngineAnswers.refused(refusal) }).read(bounds, true, true)
@@ -259,7 +271,7 @@ class EngineSupportScoreReaderTest {
         assertThat(answered.images).isEqualTo(mapOf("" to field))
         for (key in listOf(
             "\"schema\":2", "\"reader\":\"supportScoreEngine\"", "\"answeredBy\":\"engine\"", "\"unknown\":null",
-            "\"stopsRun\":false", "\"text\":\"+62/+16\"", "\"engineTimeUs\":27000", "\"signCorrected\":false",
+            "\"stopsRun\":false", "\"text\":\"+62/+16\"", "\"engineTimeUs\":27000", "\"signCorrected\":false", "\"slashCorrected\":false",
             "\"engineLoadMs\":120",
             "\"result\":{\"class\":62,\"grand\":16,\"display\":\"Compound\",\"unknownReason\":null}",
             "\"matched\":true",

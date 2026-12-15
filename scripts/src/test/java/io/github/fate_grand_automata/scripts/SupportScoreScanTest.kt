@@ -997,7 +997,7 @@ class SupportScoreScanTest {
                     crop0,
                 )}",
              "rust":{"status":"read","classScore":62,"grandScore":16,"display":"compound","classReason":null,"grandReason":null,
-                     "confidence":0.98,"minCharConfidence":0.91,"signCorrected":false,"text":"+62/+16","detail":null,"micros":3500,"callMicros":5000}}
+                     "confidence":0.98,"minCharConfidence":0.91,"signCorrected":false,"slashCorrected":false,"text":"+62/+16","detail":null,"micros":3500,"callMicros":5000}}
         """,
             ),
         )
@@ -1099,7 +1099,7 @@ class SupportScoreScanTest {
             Json.parseToJsonElement(
                 """
             {"status":"not_asked","classScore":null,"grandScore":null,"display":"unknown","classReason":"bottom_band",
-             "grandReason":"bottom_band","confidence":null,"minCharConfidence":null,"signCorrected":false,"text":"","detail":null,"micros":null,"callMicros":null}
+             "grandReason":"bottom_band","confidence":null,"minCharConfidence":null,"signCorrected":false,"slashCorrected":false,"text":"","detail":null,"micros":null,"callMicros":null}
         """,
             ),
         )
@@ -1177,6 +1177,18 @@ class SupportScoreScanTest {
         assertThat(parsed.str("detail")).isEqualTo(text)
         assertThat(parsed.getValue("confidence")).isEqualTo(JsonNull)
         assertThat(parsed.getValue("minCharConfidence")).isEqualTo(JsonNull)
+    }
+
+    @Test
+    fun `a slash corrected read is written as such`() {
+        val rust = EngineScore(
+            EngineField.Value(57), EngineField.Value(16), EngineDisplay.Compound, "+571+16", 0.95f, 0.61f,
+            1.milliseconds, 900.microseconds, slashCorrected = true,
+        )
+        val parsed = Json.parseToJsonElement(ScoreScanLog.line(record(rust))).jsonObject.obj("rust")
+        assertThat(parsed.getValue("slashCorrected")).isEqualTo(JsonPrimitive(true))
+        assertThat(parsed.getValue("signCorrected")).isEqualTo(JsonPrimitive(false))
+        assertThat(parsed.str("text")).isEqualTo("+571+16")
     }
 
     @Test

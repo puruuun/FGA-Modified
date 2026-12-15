@@ -5,7 +5,7 @@
 //! cargo run --release -p fga-sensing --features tract --example support_score_eval -- \
 //!     tract <model.onnx> <samples dir> <output.tsv> [--analysis] [--sweep] [--restricted] \
 //!     [--format strict|compound-class-plus|class-plus|plus-optional] [--range independent|joint] [--floor 0.9] \
-//!     [--char-floor 0.5] [--no-clipping] [--trim 3:4]
+//!     [--char-floor 0.5] [--no-clipping] [--no-slash-correction] [--trim 3:4]
 //!
 //! Without `--analysis` it prints the R4 summary for one configuration (the defaults of
 //! `ScoreConfig`, changed by the flags) and writes the TSV. With `--analysis` it prints the
@@ -55,7 +55,7 @@ fn main() -> ExitCode {
 fn parse_args() -> Result<Args, String> {
     let usage = "usage: support_score_eval <tract|ort> <model.onnx> <samples dir> <output.tsv> \
                  [--analysis] [--sweep] [--restricted] [--format strict|compound-class-plus|class-plus|plus-optional] \
-                 [--range independent|joint] [--floor <0..1>] [--char-floor <0..1>] [--no-clipping] [--trim <top>:<bottom>]";
+                 [--range independent|joint] [--floor <0..1>] [--char-floor <0..1>] [--no-clipping] [--no-slash-correction] [--trim <top>:<bottom>]";
     let mut args = std::env::args().skip(1);
     let mut next = || args.next().ok_or_else(|| usage.to_string());
     let backend = next()?;
@@ -77,6 +77,7 @@ fn parse_args() -> Result<Args, String> {
             "--sweep" => parsed.sweep = true,
             "--restricted" => parsed.config.restrict_characters = true,
             "--no-clipping" => parsed.config.check_clipping = false,
+            "--no-slash-correction" => parsed.config.slash_correction = false,
             "--trim" => {
                 let value = next()?;
                 let (top, bottom) = value.split_once(':').ok_or_else(|| usage.to_string())?;
@@ -403,13 +404,14 @@ fn write_tsv(
 
 fn describe(config: &ScoreConfig) -> String {
     format!(
-        "format={:?} range={:?} floor={} char_floor={} restricted={} clipping={} trim={}:{}",
+        "format={:?} range={:?} floor={} char_floor={} restricted={} clipping={} slash={} trim={}:{}",
         config.format,
         config.range_policy,
         config.min_confidence,
         config.min_char_confidence,
         config.restrict_characters,
         config.check_clipping,
+        config.slash_correction,
         config.row_trim.top,
         config.row_trim.bottom
     )
@@ -1077,6 +1079,70 @@ fn analysis(index: &[Sample], restricted: &Observed, unrestricted: &Observed, sa
                 sample.case,
                 o.clip.vertical,
                 o.text,
+                show_label(sample)
+            );
+        }
+    }
+
+    println!(
+        "\n== R2d slash repair: rows whose result the repair changes, and every text with two plus signs and no slash"
+    );
+    let slash_on = decide_all(
+        chosen,
+        &ScoreConfig {
+            slash_correction: true,
+            ..base.clone()
+        },
+    );
+    let slash_off = decide_all(
+        chosen,
+        &ScoreConfig {
+            slash_correction: false,
+            ..base.clone()
+        },
+    );
+    let mut slash_changed = 0;
+    for ((sample, a), b) in index.iter().zip(&slash_on).zip(&slash_off) {
+        let (von, voff) = (
+            (a.class.value(), a.grand.value()),
+            (b.class.value(), b.grand.value()),
+        );
+        if von != voff || a.slash_corrected != b.slash_corrected {
+            slash_changed += 1;
+            println!(
+                "  {} ({}) text={:?} conf={:.5} | off class={} grand={} | on class={} grand={} slash_corrected={} sign_corrected={} [{}/{}] | {}",
+                sample.file,
+                sample.case,
+                a.observation.text,
+                a.observation.confidence,
+                show(voff.0),
+                show(voff.1),
+                show(von.0),
+                show(von.1),
+                a.slash_corrected,
+                a.sign_corrected,
+                class_verdict(sample, von.0).tag(),
+                grand_verdict(sample, von.1).tag(),
+                show_label(sample)
+            );
+        }
+    }
+    println!("  rows changed: {slash_changed}");
+    println!("  texts with two plus signs and no slash (any decision):");
+    for ((sample, a), b) in index.iter().zip(&slash_on).zip(&slash_off) {
+        let text = &a.observation.text;
+        if text.matches('+').count() == 2 && !text.contains('/') {
+            println!(
+                "    {} ({}) text={:?} conf={:.5} | off class={} grand={} | on class={} grand={} slash_corrected={} | {}",
+                sample.file,
+                sample.case,
+                text,
+                a.observation.confidence,
+                show(b.class.value()),
+                show(b.grand.value()),
+                show(a.class.value()),
+                show(a.grand.value()),
+                a.slash_corrected,
                 show_label(sample)
             );
         }

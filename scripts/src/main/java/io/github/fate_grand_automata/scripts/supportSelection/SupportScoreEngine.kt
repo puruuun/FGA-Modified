@@ -153,6 +153,7 @@ data class EngineScore(
      * 4.19). For the log only: the fields mean the same either way.
      */
     val signCorrected: Boolean = false,
+    val slashCorrected: Boolean = false,
 ) {
     companion object {
         fun unknown(reason: EngineUnknownReason, detail: String?, duration: Duration = Duration.ZERO) = EngineScore(

@@ -86,6 +86,24 @@ pub fn correct_signs(text: &str) -> Option<(String, Vec<usize>)> {
     (!corrected.is_empty()).then_some((text, corrected))
 }
 
+pub const SLASH_LOOKALIKE: char = '1';
+
+pub fn repair_slash(text: &str) -> Option<String> {
+    let (class_part, grand_part) = text.strip_prefix('+')?.split_once('+')?;
+    let is_digits = |part: &str, lengths: std::ops::RangeInclusive<usize>| {
+        lengths.contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit())
+    };
+    if !is_digits(class_part, 2..=3) || !is_digits(grand_part, 1..=2) {
+        return None;
+    }
+    let class_digits = class_part.strip_suffix(SLASH_LOOKALIKE)?;
+    let read_as_one_number: u32 = class_part.parse().ok()?;
+    if read_as_one_number <= u32::from(super::MAX_CLASS_SCORE) {
+        return None;
+    }
+    Some(format!("+{class_digits}/+{grand_part}"))
+}
+
 /// One or two digits after an optional or required plus. A two-digit number may not start with
 /// zero: `+05` is a misread, not a score the game shows.
 fn number(part: &str, plus_required: bool) -> Option<u8> {

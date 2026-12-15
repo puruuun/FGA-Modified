@@ -19,7 +19,9 @@ use crate::image::GrayImage;
 use crate::recognizer::Recognizer;
 
 pub use clipping::{ClipReport, inspect as inspect_clipping, is_featureless};
-pub use format::{Format, Parsed, SIGN_LOOKALIKES, correct_signs, parse};
+pub use format::{
+    Format, Parsed, SIGN_LOOKALIKES, SLASH_LOOKALIKE, correct_signs, parse, repair_slash,
+};
 
 pub const MAX_CLASS_SCORE: u8 = 62;
 pub const MAX_GRAND_SCORE: u8 = 16;
@@ -145,6 +147,7 @@ pub struct ScoreConfig {
     pub row_trim: RowTrim,
     /// Reads a [`SIGN_LOOKALIKES`] character in a sign position as `+` (see [`decide`]).
     pub sign_correction: bool,
+    pub slash_correction: bool,
 }
 
 /// Rows removed from the top and the bottom of the crop before the recogniser reads it.
@@ -208,6 +211,8 @@ impl Default for ScoreConfig {
             // exactly the five `+62/-16` and `+58/-16` fields of the tablet into correct answers
             // and no cut field into one.
             sign_correction: true,
+            // owner 2026-12-15, docs/qa/score-slash-repair.md
+            slash_correction: true,
         }
     }
 }
@@ -237,6 +242,7 @@ pub struct SupportScore {
     /// This answer was read from the text with a misread sign read as `+` ([`correct_signs`]);
     /// false whenever no field has a value. `observation.text` keeps what the recogniser read.
     pub sign_corrected: bool,
+    pub slash_corrected: bool,
     pub observation: Observation,
 }
 
@@ -351,6 +357,7 @@ pub fn decide(observation: Observation, config: &ScoreConfig) -> SupportScore {
         grand: Score::Unknown(reason),
         display: Display::Unknown,
         sign_corrected: false,
+        slash_corrected: false,
         observation,
     };
     if observation.crop_size != config.expected_size {
@@ -364,10 +371,10 @@ pub fn decide(observation: Observation, config: &ScoreConfig) -> SupportScore {
     } else {
         Err(Reason::LowConfidence)
     };
-    let (parsed, sign_corrected) = match strict {
-        Ok(parsed) => (parsed, false),
-        Err(reason) => match sign_corrected_parse(&observation, config) {
-            Some(Ok(parsed)) => (parsed, true),
+    let (parsed, sign_corrected, slash_corrected) = match strict {
+        Ok(parsed) => (parsed, false, false),
+        Err(reason) => match corrected_parse(&observation, config) {
+            Some(Ok((parsed, marks))) => (parsed, marks.sign, marks.slash),
             Some(Err(refusal)) => return unknown(refusal, observation),
             None => return unknown(reason, observation),
         },
@@ -389,6 +396,7 @@ pub fn decide(observation: Observation, config: &ScoreConfig) -> SupportScore {
         grand,
         display,
         sign_corrected,
+        slash_corrected,
         observation,
     };
     if config.check_clipping {
@@ -396,8 +404,9 @@ pub fn decide(observation: Observation, config: &ScoreConfig) -> SupportScore {
     }
     // The mark says that an answer was read with a corrected sign; a text the later rules refused
     // gave no answer to mark.
-    score.sign_corrected =
-        sign_corrected && (score.class.value().is_some() || score.grand.value().is_some());
+    let answered = score.class.value().is_some() || score.grand.value().is_some();
+    score.sign_corrected = sign_corrected && answered;
+    score.slash_corrected = slash_corrected && answered;
     score
 }
 
@@ -415,44 +424,66 @@ fn is_confident(observation: &Observation, config: &ScoreConfig) -> bool {
             .is_some_and(|weakest| weakest >= config.min_char_confidence)
 }
 
-/// The owner's decision of 2026-11-25 (QA 0025, section 4.19): a field whose signs alone were
-/// misread is read. The corrected sign is exempt from the character floor, since a stroke lost
-/// under the separator line is what lowers it (0.61 to 0.81 on the tablet's five crops); every
-/// digit, the `/` and a plus that was read as one keep it. The text confidence stays the one the
-/// recogniser reported, sign included.
-///
-/// `None` when no correction applies (the strict refusal stands), `Some(Err(Range))` when the
-/// corrected text has a Grand part other than [`CORRECTED_GRAND_SCORE`].
-fn sign_corrected_parse(
+#[derive(Debug, Clone, Copy)]
+struct Marks {
+    sign: bool,
+    slash: bool,
+}
+
+fn corrected_parse(
     observation: &Observation,
     config: &ScoreConfig,
-) -> Option<Result<Parsed, Reason>> {
-    // Written so that a NaN confidence fails, as in `is_confident`.
+) -> Option<Result<(Parsed, Marks), Reason>> {
     let text_confident = observation.confidence >= config.min_confidence;
-    if !config.sign_correction || !text_confident {
+    if !text_confident || observation.char_confidences.len() != observation.text.chars().count() {
         return None;
     }
-    let (text, corrected) = correct_signs(&observation.text)?;
-    if observation.char_confidences.len() != observation.text.chars().count() {
-        return None;
-    }
+    let signed = if config.sign_correction {
+        correct_signs(&observation.text)
+    } else {
+        None
+    };
+    let sign_applied = signed.is_some();
+    let (text, exempt) = signed.unwrap_or_else(|| (observation.text.clone(), Vec::new()));
     let others_confident = observation
         .char_confidences
         .iter()
         .enumerate()
-        .filter(|(i, _)| !corrected.contains(i))
+        .filter(|(i, _)| !exempt.contains(i))
         .all(|(_, &confidence)| confidence >= config.min_char_confidence);
     if !others_confident {
         return None;
     }
-    let parsed = parse(&text, config.format)?;
-    if parsed
-        .grand
-        .is_some_and(|grand| grand != CORRECTED_GRAND_SCORE)
-    {
-        return Some(Err(Reason::Range));
+    let grand_fits = |parsed: &Parsed| {
+        !sign_applied
+            || parsed
+                .grand
+                .is_none_or(|grand| grand == CORRECTED_GRAND_SCORE)
+    };
+    if sign_applied && let Some(parsed) = parse(&text, config.format) {
+        let marks = Marks {
+            sign: true,
+            slash: false,
+        };
+        return Some(if grand_fits(&parsed) {
+            Ok((parsed, marks))
+        } else {
+            Err(Reason::Range)
+        });
     }
-    Some(Ok(parsed))
+    if !config.slash_correction {
+        return None;
+    }
+    let parsed = parse(&repair_slash(&text)?, config.format)?;
+    let marks = Marks {
+        sign: sign_applied,
+        slash: true,
+    };
+    Some(if grand_fits(&parsed) {
+        Ok((parsed, marks))
+    } else {
+        Err(Reason::Range)
+    })
 }
 
 fn apply_range(parsed: Parsed, policy: RangePolicy) -> (Score, Score) {

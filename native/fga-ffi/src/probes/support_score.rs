@@ -51,7 +51,7 @@ pub(super) fn score_json(score: &SupportScore, micros: u128) -> String {
     format!(
         "{{\"class\":{},\"grand\":{},\"display\":{},\"text\":{},\"confidence\":{confidence},\
          \"minCharConfidence\":{weakest},\"classReason\":{},\"grandReason\":{},\
-         \"signCorrected\":{},\"clipVertical\":{},\"featureless\":{},\"micros\":{micros}}}",
+         \"signCorrected\":{},\"slashCorrected\":{},\"clipVertical\":{},\"featureless\":{},\"micros\":{micros}}}",
         number(score.class.value()),
         number(score.grand.value()),
         json_string(score.display.name()),
@@ -59,6 +59,7 @@ pub(super) fn score_json(score: &SupportScore, micros: u128) -> String {
         reason(score.class.reason().map(|r| r.name())),
         reason(score.grand.reason().map(|r| r.name())),
         score.sign_corrected,
+        score.slash_corrected,
         observation.clip.vertical,
         observation.featureless,
     )
@@ -83,6 +84,7 @@ mod tests {
             grand,
             display: Display::Compound,
             sign_corrected: false,
+            slash_corrected: false,
             observation: Observation {
                 text: text.to_owned(),
                 confidence: 0.99761,
@@ -109,7 +111,8 @@ mod tests {
         assert!(value["classReason"].is_null() && value["grandReason"].is_null());
         assert_eq!(value["micros"], 27000);
         assert_eq!(value["signCorrected"], false);
-        assert_eq!(value.as_object().unwrap().len(), 12);
+        assert_eq!(value["slashCorrected"], false);
+        assert_eq!(value.as_object().unwrap().len(), 13);
     }
 
     #[test]

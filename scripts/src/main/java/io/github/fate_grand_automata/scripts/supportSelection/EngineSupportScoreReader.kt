@@ -229,6 +229,7 @@ class EngineSupportScoreReader @Inject constructor(
                         "confidence" to it.confidence,
                         "minCharConfidence" to it.minCharConfidence,
                         "signCorrected" to it.signCorrected,
+                        "slashCorrected" to it.slashCorrected,
                         "engineTimeUs" to it.engineTime?.inWholeMicroseconds,
                         "callTimeUs" to it.duration.inWholeMicroseconds,
                         "detail" to it.detail,

@@ -38,6 +38,7 @@ class ScoreWireTest {
         assertNull(score.detail)
         assertEquals(1234.microseconds, score.engineTime)
         assertEquals(false, score.signCorrected)
+        assertEquals(false, score.slashCorrected)
     }
 
     @Test fun `golden sign corrected reply from wire_rs decodes`() {
@@ -48,6 +49,26 @@ class ScoreWireTest {
         assertEquals("+62/-16", score.text)
         assertEquals(true, score.signCorrected)
         assertEquals(9.microseconds, score.engineTime)
+    }
+
+    @Test fun `golden slash corrected reply from wire_rs decodes`() {
+        val score = ScoreWire.decode(GOLDEN_SLASH_CORRECTED, 0.milliseconds)
+        assertEquals(EngineField.Value(57), score.classScore)
+        assertEquals(EngineField.Value(16), score.grandScore)
+        assertEquals("+571+16", score.text)
+        assertEquals(true, score.slashCorrected)
+        assertEquals(false, score.signCorrected)
+    }
+
+    @Test fun `the slash bit and the sign bit are read independently`() {
+        val both = GOLDEN_SLASH_CORRECTED.copyOf().also { it[ScoreWire.FLAGS_INDEX] = 3 }
+        val score = ScoreWire.decode(both, 0.milliseconds)
+        assertEquals(true, score.slashCorrected)
+        assertEquals(true, score.signCorrected)
+        val neither = GOLDEN_SLASH_CORRECTED.copyOf().also { it[ScoreWire.FLAGS_INDEX] = 0 }
+        assertEquals(false, ScoreWire.decode(neither, 0.milliseconds).slashCorrected)
+        val unknownBit = GOLDEN_SLASH_CORRECTED.copyOf().also { it[ScoreWire.FLAGS_INDEX] = 4 }
+        assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), ScoreWire.decode(unknownBit, 0.milliseconds).classScore)
     }
 
     @Test fun `golden ordinary reply from wire_rs decodes`() {
@@ -148,7 +169,14 @@ class ScoreWireTest {
             layout,
         )
         val flags = table.filter { it[0] == "flag" }.associate { it[1] to number(it[2]) }
-        assertEquals(mapOf("sign_corrected" to ScoreWire.FLAG_SIGN_CORRECTED), flags)
+        assertEquals(
+            mapOf(
+                "sign_corrected" to ScoreWire.FLAG_SIGN_CORRECTED,
+                "slash_corrected" to ScoreWire.FLAG_SLASH_CORRECTED,
+            ),
+            flags,
+        )
+        assertEquals(ScoreWire.FLAG_SLASH_CORRECTED, GOLDEN_SLASH_CORRECTED[ScoreWire.FLAGS_INDEX])
         assertEquals(ScoreWire.MAGIC, GOLDEN_SIGN_CORRECTED[0])
         assertEquals(ScoreWire.FLAG_SIGN_CORRECTED, GOLDEN_SIGN_CORRECTED[ScoreWire.FLAGS_INDEX])
     }
@@ -272,6 +300,9 @@ class ScoreWireTest {
 
         val GOLDEN_SIGN_CORRECTED =
             intArrayOf(0x46534332, 0, 62, 16, 1, 0, 0, 0x3F400000, 0x3F000000, 9, 1, 7, 43, 54, 50, 47, 45, 49, 54)
+
+        val GOLDEN_SLASH_CORRECTED =
+            intArrayOf(0x46534332, 0, 57, 16, 1, 0, 0, 0x3F400000, 0x3F000000, 9, 2, 7, 43, 53, 55, 49, 43, 49, 54)
     }
 
     @Test fun `a gift box count reply is an engine error for the score parser`() {
