@@ -505,6 +505,20 @@ class CaptureEngineAdapterTest {
         )
     }
 
+    @Test fun aSnapshotReadKeepsNoDashboardCopyButALoadStateReadDoes() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        native.calls.clear()
+        native.queue("readState", r("readState.resident"), r("readState.resident"), r("readState.same"))
+        assertEquals(1800000010L, CaptureTracker.snapshot("70001")!!.second.lastUpdateTime)
+        CaptureTracker.loadState("70001")
+        assertEquals(1800000010L, CaptureTracker.loadState("70001")!!.lastUpdateTime)
+        assertEquals(
+            listOf(listOf("70001", 0L, false), listOf("70001", 0L, false), listOf("70001", 1L, false)),
+            native.calls.filter { it.method == "readState" }.map { it.args },
+        )
+    }
+
     @Test fun stoppingCollectionGoesOnWhenTheRunCallFails() {
         tracker()
         CaptureTracker.setRunning(true)

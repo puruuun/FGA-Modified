@@ -132,7 +132,7 @@ class EventWalkthroughViewModel @Inject constructor(
             target,
             CaptureTracker.accounts,
             readAccount = { id ->
-                withContext(Dispatchers.IO) { CaptureTracker.loadState(id)?.let(::eventMissionRawTables) }
+                withContext(Dispatchers.IO) { CaptureTracker.snapshot(id)?.second?.let(::eventMissionRawTables) }
             },
             load = { server, raw, m, recalculate, now -> loader.load(server, raw, m, recalculate, now) },
             mode = prefs.walkthroughMode.asFlow().map(::walkthroughModeOf),
@@ -144,7 +144,7 @@ class EventWalkthroughViewModel @Inject constructor(
 
     internal fun names(target: WalkthroughTarget): Flow<GameNameMap> = flow {
         val tables = when (target) {
-            is WalkthroughTarget.Account -> CaptureTracker.loadState(target.id)?.let(::DashboardStateTables)
+            is WalkthroughTarget.Account -> CaptureTracker.snapshot(target.id)?.second?.let(::DashboardStateTables)
             is WalkthroughTarget.NoAccount -> null
         }
         emit(names.dashboardTables(listOfNotNull(tables), hasJpAccount = target.server == "JP"))

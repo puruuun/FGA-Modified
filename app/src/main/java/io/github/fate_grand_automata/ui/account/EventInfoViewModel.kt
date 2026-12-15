@@ -84,7 +84,7 @@ class EventInfoViewModel @Inject constructor(@ApplicationContext context: Contex
         loadEventInfo(loader, target.server, eventId) {
             when (target) {
                 is WalkthroughTarget.Account -> withContext(Dispatchers.IO) {
-                    CaptureTracker.loadState(target.id)?.let(::eventInfoRawTables)
+                    CaptureTracker.snapshot(target.id)?.second?.let(::eventInfoRawTables)
                 }
 
                 is WalkthroughTarget.NoAccount -> null
