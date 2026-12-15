@@ -62,6 +62,37 @@ impl<'b> Store<'b> {
         Ok(())
     }
 
+    #[inline]
+    pub fn push_key(&mut self, key: &[u8]) -> Result<(), OutOfMemory> {
+        if self.fits(key.len().saturating_add(5)) {
+            self.tape.extend_from_slice(&LIVE.to_le_bytes());
+            self.tape.extend_from_slice(key);
+            self.tape.push(END);
+            return Ok(());
+        }
+        self.push_u32(LIVE)?;
+        self.push_bytes(key)?;
+        self.push(END)
+    }
+
+    #[inline]
+    pub fn push_scalar(&mut self, tag: u8, value: &[u8]) -> Result<(), OutOfMemory> {
+        if self.fits(value.len().saturating_add(2)) {
+            self.tape.push(tag);
+            self.tape.extend_from_slice(value);
+            self.tape.push(END);
+            return Ok(());
+        }
+        self.push(tag)?;
+        self.push_bytes(value)?;
+        self.push(END)
+    }
+
+    #[inline]
+    fn fits(&self, n: usize) -> bool {
+        self.tape.len().saturating_add(n) <= self.tape.capacity()
+    }
+
     pub fn truncate(&mut self, len: usize) {
         self.tape.truncate(len);
     }
@@ -370,5 +401,84 @@ impl KeyIndex {
         let old = std::mem::replace(&mut self.slots, slots);
         store.budget.free(old);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const START: usize = 256;
+
+    fn with_room(budget: &Budget, room: usize) -> Store<'_> {
+        let mut store = Store::new(budget);
+        budget.reserve_exact(&mut store.tape, START).unwrap();
+        assert_eq!(store.tape.capacity(), START);
+        store.tape.resize(START - room, 7);
+        store
+    }
+
+    fn by_bytes(store: &mut Store<'_>, key: &[u8], value: &[u8]) -> Result<(), OutOfMemory> {
+        store.push_u32(LIVE)?;
+        store.push_bytes(key)?;
+        store.push(END)?;
+        store.push(STR)?;
+        store.push_bytes(value)?;
+        store.push(END)
+    }
+
+    fn whole(store: &mut Store<'_>, key: &[u8], value: &[u8]) -> Result<(), OutOfMemory> {
+        store.push_key(key)?;
+        store.push_scalar(STR, value)
+    }
+
+    fn cases() -> Vec<(Vec<u8>, Vec<u8>, usize)> {
+        let keys: [&[u8]; 3] = [b"", b"id", b"userSvtLeaderHash"];
+        let values: [&[u8]; 3] = [b"", b"1", &[b'x'; 40]];
+        let mut out = Vec::new();
+        for key in keys {
+            for value in values {
+                for room in 0..=key.len() + value.len() + 9 {
+                    out.push((key.to_vec(), value.to_vec(), room));
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn a_member_pushed_whole_grows_and_charges_the_tape_as_byte_pushes_do_at_every_room() {
+        for (key, value, room) in cases() {
+            let expected_budget = Budget::new(usize::MAX);
+            let mut expected = with_room(&expected_budget, room);
+            by_bytes(&mut expected, &key, &value).unwrap();
+            let budget = Budget::new(usize::MAX);
+            let mut store = with_room(&budget, room);
+            whole(&mut store, &key, &value).unwrap();
+            let label = format!("key {} value {} room {room}", key.len(), value.len());
+            assert_eq!(store.tape, expected.tape, "{label}");
+            assert_eq!(store.tape.capacity(), expected.tape.capacity(), "{label}");
+            assert_eq!(budget.peak(), expected_budget.peak(), "{label}");
+        }
+    }
+
+    #[test]
+    fn a_member_that_does_not_fit_under_the_limit_is_refused_as_byte_pushes_refuse_it() {
+        let mut refused = 0;
+        for (key, value, room) in cases() {
+            let expected_budget = Budget::new(START);
+            let mut expected = with_room(&expected_budget, room);
+            let expected_result = by_bytes(&mut expected, &key, &value);
+            let budget = Budget::new(START);
+            let mut store = with_room(&budget, room);
+            let result = whole(&mut store, &key, &value);
+            let label = format!("key {} value {} room {room}", key.len(), value.len());
+            assert_eq!(result, expected_result, "{label}");
+            assert_eq!(store.tape, expected.tape, "{label}");
+            assert_eq!(store.tape.capacity(), expected.tape.capacity(), "{label}");
+            assert_eq!(budget.peak(), expected_budget.peak(), "{label}");
+            refused += usize::from(result.is_err());
+        }
+        assert!(refused > 0, "no member reached the limit");
     }
 }
