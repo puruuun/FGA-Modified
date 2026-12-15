@@ -9,14 +9,12 @@ use crate::recognizer::Recognizer;
 
 pub use clipping::{ClipReport, inspect as inspect_clipping, is_featureless};
 pub use format::{
-    Format, Parsed, SIGN_LOOKALIKES, SLASH_LOOKALIKE, SlashRepair, correct_signs, parse,
-    repair_slash,
+    FLOORED_SIGN_LOOKALIKES, Format, Parsed, SIGN_LOOKALIKES, SLASH_LOOKALIKE, SlashRepair,
+    correct_signs, parse, repair_slash,
 };
 
 pub const MAX_CLASS_SCORE: u8 = 62;
 pub const MAX_GRAND_SCORE: u8 = 16;
-
-pub const CORRECTED_GRAND_SCORE: u8 = 16; // owner 2026-11-25, docs/qa/0025-stage-0-baseline.md
 
 pub const SCORE_CHARACTERS: &str = "+/0123456789";
 
@@ -365,7 +363,9 @@ fn corrected_parse(
         None
     };
     let sign_applied = signed.is_some();
-    let (text, exempt) = signed.unwrap_or_else(|| (observation.text.clone(), Vec::new()));
+    let (text, mut exempt) = signed.unwrap_or_else(|| (observation.text.clone(), Vec::new()));
+    let original: Vec<char> = observation.text.chars().collect();
+    exempt.retain(|&i| !FLOORED_SIGN_LOOKALIKES.contains(&original[i]));
     let others_confident = observation
         .char_confidences
         .iter()
@@ -375,23 +375,13 @@ fn corrected_parse(
     if !others_confident {
         return None;
     }
-    let grand_fits = |parsed: &Parsed| {
-        !sign_applied
-            || parsed
-                .grand
-                .is_none_or(|grand| grand == CORRECTED_GRAND_SCORE)
-    };
     if sign_applied && let Some(parsed) = parse(&text, config.format) {
         let marks = Marks {
             sign: true,
             slash: false,
             class_ambiguous: false,
         };
-        return Some(if grand_fits(&parsed) {
-            Ok((parsed, marks))
-        } else {
-            Err(Reason::Range)
-        });
+        return Some(Ok((parsed, marks)));
     }
     if !config.slash_correction {
         return None;
@@ -399,15 +389,11 @@ fn corrected_parse(
     let repair = repair_slash(&text)?;
     let parsed = parse(&repair.text, config.format)?;
     let marks = Marks {
-        sign: sign_applied,
+        sign: sign_applied || repair.second_sign_corrected,
         slash: true,
         class_ambiguous: repair.class_ambiguous,
     };
-    Some(if grand_fits(&parsed) {
-        Ok((parsed, marks))
-    } else {
-        Err(Reason::Range)
-    })
+    Some(Ok((parsed, marks)))
 }
 
 fn apply_range(parsed: Parsed, policy: RangePolicy) -> (Score, Score) {

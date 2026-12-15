@@ -870,21 +870,36 @@ fn a_corrected_text_out_of_range_is_unknown() {
 }
 
 #[test]
-fn a_corrected_grand_part_must_be_sixteen() {
-    for text in ["+62/-6", "+62/-1", "+62/-0", "-62/+6", "-0/-0", "+58/-15"] {
+fn a_corrected_text_takes_every_grand_score_of_the_strict_path() {
+    for (text, class, grand) in [
+        ("+62/-6", 62, 6),
+        ("+62/-1", 62, 1),
+        ("+62/-0", 62, 0),
+        ("-62/+6", 62, 6),
+        ("-0/-0", 0, 0),
+        ("+58/-15", 58, 15),
+        ("+62/\u{00F7}7", 62, 7),
+    ] {
         let confidences = vec![0.999; text.chars().count()];
         let score = read_as(text, &confidences, 0.99);
-        assert!(refused(&score), "{text}: {score:?}");
-        assert_eq!(score.class, Score::Unknown(Reason::Range), "{text}");
-        assert_eq!(score.grand, Score::Unknown(Reason::Range), "{text}");
-        assert!(!score.sign_corrected, "{text}");
+        assert_eq!(values(&score), (Some(class), Some(grand)), "{text}");
+        assert!(score.sign_corrected, "{text}");
     }
     let independent = ScoreConfig {
         range_policy: RangePolicy::Independent,
         ..ScoreConfig::default()
     };
     let score = decide(sign_observation("+62/-6", &[0.999; 6], 0.99), &independent);
-    assert!(refused(&score), "{score:?}");
+    assert_eq!(values(&score), (Some(62), Some(6)));
+}
+
+#[test]
+fn a_corrected_grand_score_above_16_is_unknown_in_both_fields() {
+    for text in ["+62/-17", "+62/-99"] {
+        let score = read_as(text, &vec![0.999; text.len()], 0.99);
+        assert!(refused(&score), "{text}");
+        assert_eq!(score.grand, Score::Unknown(Reason::Range), "{text}");
+    }
 }
 
 #[test]
@@ -1147,9 +1162,10 @@ fn an_ambiguous_one_combines_with_the_first_sign_correction() {
     assert_eq!(both.class, Score::Unknown(Reason::Format));
     assert_eq!(both.grand, Score::Value(16));
     assert!(both.sign_corrected && both.slash_corrected);
-    let range = read_as("-11+0", &[0.3, 0.99, 0.99, 0.99, 0.99], 0.95);
-    assert!(refused(&range));
-    assert!(!range.sign_corrected && !range.slash_corrected);
+    let zero = read_as("-11+0", &[0.3, 0.99, 0.99, 0.99, 0.99], 0.95);
+    assert_eq!(zero.class, Score::Unknown(Reason::Format));
+    assert_eq!(zero.grand, Score::Value(0));
+    assert!(zero.sign_corrected && zero.slash_corrected);
     assert!(refused(&read_as("+11-16", &[0.99; 6], 0.99)));
 }
 
@@ -1213,10 +1229,9 @@ fn a_repair_combines_with_the_sign_correction_of_the_first_character_only() {
         slash_answer(&both),
         (Some(57), Some(16), Display::Compound, true, true)
     );
-    let range = read_as("-571+0", &[0.3, 0.99, 0.99, 0.99, 0.99, 0.99], 0.95);
-    assert!(refused(&range));
-    assert_eq!(range.class, Score::Unknown(Reason::Range));
-    assert!(!range.sign_corrected && !range.slash_corrected);
+    let any_grand = read_as("-571+0", &[0.3, 0.99, 0.99, 0.99, 0.99, 0.99], 0.95);
+    assert_eq!(values(&any_grand), (Some(57), Some(0)));
+    assert!(any_grand.sign_corrected && any_grand.slash_corrected);
     let second_sign = read_as("+571-16", &[0.99; 7], 0.99);
     assert!(refused(&second_sign));
     assert!(!second_sign.sign_corrected && !second_sign.slash_corrected);
@@ -1275,4 +1290,58 @@ fn the_reader_repairs_a_slash_from_the_recogniser() {
         slash_answer(&score),
         (Some(57), Some(16), Display::Compound, false, true)
     );
+}
+
+#[test]
+fn a_division_sign_is_a_plus_in_every_sign_position_with_the_floors_kept() {
+    let second = read_as("+621\u{00F7}16", &[0.99; 7], 0.92);
+    assert_eq!(
+        slash_answer(&second),
+        (Some(62), Some(16), Display::Compound, true, true)
+    );
+    let seven = read_as("+621\u{00F7}7", &[0.99; 6], 0.92);
+    assert_eq!(values(&seven), (Some(62), Some(7)));
+    assert!(seven.sign_corrected && seven.slash_corrected);
+    let ambiguous = read_as("+11\u{00F7}16", &[0.99; 6], 0.92);
+    assert_eq!(ambiguous.class, Score::Unknown(Reason::Format));
+    assert_eq!(ambiguous.grand, Score::Value(16));
+    let first = read_as("\u{00F7}62/+16", &[0.99; 7], 0.92);
+    assert_eq!(values(&first), (Some(62), Some(16)));
+    assert!(first.sign_corrected && !first.slash_corrected);
+    let after_slash = read_as("+62/\u{00F7}16", &[0.99; 7], 0.92);
+    assert_eq!(values(&after_slash), (Some(62), Some(16)));
+}
+
+#[test]
+fn a_division_sign_keeps_the_character_floor_unlike_the_other_lookalikes() {
+    for (text, weak) in [
+        ("+621\u{00F7}16", 4),
+        ("\u{00F7}62/+16", 0),
+        ("+62/\u{00F7}16", 4),
+    ] {
+        let mut confidences = vec![0.99f32; text.chars().count()];
+        confidences[weak] = 0.4999;
+        assert!(refused(&read_as(text, &confidences, 0.99)), "{text}");
+        confidences[weak] = 0.5;
+        assert!(!refused(&read_as(text, &confidences, 0.99)), "{text}");
+    }
+    let weak_dash = read_as("+62/-16", &[0.99, 0.99, 0.99, 0.99, 0.3, 0.99, 0.99], 0.95);
+    assert_eq!(values(&weak_dash), (Some(62), Some(16)));
+}
+
+#[test]
+fn a_division_sign_at_the_second_sign_needs_the_slash_repair() {
+    let off = ScoreConfig {
+        slash_correction: false,
+        ..ScoreConfig::default()
+    };
+    let score = decide(sign_observation("+621\u{00F7}16", &[0.99; 7], 0.92), &off);
+    assert!(refused(&score));
+    assert!(refused(&read_as("+57\u{00F7}16", &[0.99; 6], 0.92)));
+    assert!(refused(&read_as(
+        "+571\u{00F7}\u{00F7}16",
+        &[0.99; 8],
+        0.92
+    )));
+    assert!(refused(&read_as("+571-16", &[0.99; 7], 0.92)));
 }

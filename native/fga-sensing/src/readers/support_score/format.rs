@@ -33,7 +33,11 @@ pub fn parse(text: &str, format: Format) -> Option<Parsed> {
     Some(Parsed { class, grand })
 }
 
-pub const SIGN_LOOKALIKES: [char; 7] = ['-', '=', '~', '_', '\u{2013}', '\u{2014}', '\u{2212}'];
+pub const SIGN_LOOKALIKES: [char; 8] = [
+    '-', '=', '~', '_', '\u{2013}', '\u{2014}', '\u{2212}', '\u{00F7}',
+];
+
+pub const FLOORED_SIGN_LOOKALIKES: [char; 1] = ['\u{00F7}'];
 
 pub fn correct_signs(text: &str) -> Option<(String, Vec<usize>)> {
     let chars: Vec<char> = text.chars().collect();
@@ -69,10 +73,14 @@ pub const SLASH_LOOKALIKE: char = '1';
 pub struct SlashRepair {
     pub text: String,
     pub class_ambiguous: bool,
+    pub second_sign_corrected: bool,
 }
 
 pub fn repair_slash(text: &str) -> Option<SlashRepair> {
-    let (class_part, grand_part) = text.strip_prefix('+')?.split_once('+')?;
+    let (class_part, grand_part) = text
+        .strip_prefix('+')?
+        .split_once(|c| c == '+' || FLOORED_SIGN_LOOKALIKES.contains(&c))?;
+    let second_sign_corrected = text.contains(FLOORED_SIGN_LOOKALIKES);
     let is_digits = |part: &str, lengths: std::ops::RangeInclusive<usize>| {
         lengths.contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit())
     };
@@ -88,6 +96,7 @@ pub fn repair_slash(text: &str) -> Option<SlashRepair> {
     Some(SlashRepair {
         text: format!("+{class_digits}/+{grand_part}"),
         class_ambiguous,
+        second_sign_corrected,
     })
 }
 
