@@ -133,5 +133,437 @@
   "grandScore": 0,
   "display": "Compound",
   "engineText": "+571+0"
+ },
+ {
+  "file": "015.png",
+  "scan": "20261215-154944",
+  "row": "s000-r0",
+  "classScore": 50,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+50/+0"
+ },
+ {
+  "file": "016.png",
+  "scan": "20261215-154944",
+  "row": "s000-r1",
+  "classScore": 55,
+  "grandScore": 4,
+  "display": "Compound",
+  "engineText": "+55/+4"
+ },
+ {
+  "file": "017.png",
+  "scan": "20261215-161017",
+  "row": "s000-r0",
+  "classScore": 38,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+38/+0"
+ },
+ {
+  "file": "018.png",
+  "scan": "20261215-161017",
+  "row": "s000-r1",
+  "classScore": 35,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+35/+0"
+ },
+ {
+  "file": "019.png",
+  "scan": "20261215-161017",
+  "row": "s001-r0",
+  "classScore": 50,
+  "grandScore": 5,
+  "display": "Compound",
+  "engineText": "+50/+5"
+ },
+ {
+  "file": "020.png",
+  "scan": "20261215-161017",
+  "row": "s001-r1",
+  "classScore": 38,
+  "grandScore": 5,
+  "display": "Compound",
+  "engineText": "+38/+5"
+ },
+ {
+  "file": "021.png",
+  "scan": "20261215-161017",
+  "row": "s002-r0",
+  "classScore": 57,
+  "grandScore": 4,
+  "display": "Compound",
+  "engineText": "+571+4"
+ },
+ {
+  "file": "022.png",
+  "scan": "20261215-161017",
+  "row": "s002-r1",
+  "classScore": 57,
+  "grandScore": 5,
+  "display": "Compound",
+  "engineText": "+571+5"
+ },
+ {
+  "file": "023.png",
+  "scan": "20261215-161017",
+  "row": "s003-r0",
+  "classScore": 62,
+  "grandScore": 4,
+  "display": "Compound",
+  "engineText": "+62/+4"
+ },
+ {
+  "file": "024.png",
+  "scan": "20261215-161017",
+  "row": "s003-r1",
+  "classScore": 48,
+  "grandScore": 1,
+  "display": "Compound",
+  "engineText": "+48/+1"
+ },
+ {
+  "file": "025.png",
+  "scan": "20261215-161017",
+  "row": "s004-r0",
+  "classScore": 48,
+  "grandScore": 1,
+  "display": "Compound",
+  "engineText": "+48/+1"
+ },
+ {
+  "file": "026.png",
+  "scan": "20261215-161017",
+  "row": "s004-r1",
+  "classScore": 21,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+21/+0"
+ },
+ {
+  "file": "027.png",
+  "scan": "20261215-161017",
+  "row": "s005-r0",
+  "classScore": 38,
+  "grandScore": null,
+  "display": "Ordinary",
+  "engineText": "+38"
+ },
+ {
+  "file": "028.png",
+  "scan": "20261215-161017",
+  "row": "s005-r1",
+  "classScore": 35,
+  "grandScore": null,
+  "display": "Ordinary",
+  "engineText": "+35"
+ },
+ {
+  "file": "029.png",
+  "scan": "20261215-161042",
+  "row": "s000-r0",
+  "classScore": 52,
+  "grandScore": 7,
+  "display": "Compound",
+  "engineText": "+52/+7"
+ },
+ {
+  "file": "030.png",
+  "scan": "20261215-161042",
+  "row": "s000-r1",
+  "classScore": 53,
+  "grandScore": 4,
+  "display": "Compound",
+  "engineText": "+53/+4"
+ },
+ {
+  "file": "031.png",
+  "scan": "20261215-161042",
+  "row": "s001-r0",
+  "classScore": 0,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+0/+0"
+ },
+ {
+  "file": "032.png",
+  "scan": "20261215-161042",
+  "row": "s001-r1",
+  "classScore": 48,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+48/+0"
+ },
+ {
+  "file": "033.png",
+  "scan": "20261215-161042",
+  "row": "s002-r0",
+  "classScore": 62,
+  "grandScore": 4,
+  "display": "Compound",
+  "engineText": "+62/+4"
+ },
+ {
+  "file": "034.png",
+  "scan": "20261215-161042",
+  "row": "s002-r1",
+  "classScore": 38,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+38/+0"
+ },
+ {
+  "file": "035.png",
+  "scan": "20261215-161042",
+  "row": "s003-r0",
+  "classScore": 38,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+38/+0"
+ },
+ {
+  "file": "036.png",
+  "scan": "20261215-161042",
+  "row": "s003-r1",
+  "classScore": 11,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+11/+0"
+ },
+ {
+  "file": "037.png",
+  "scan": "20261215-161042",
+  "row": "s004-r0",
+  "classScore": 1,
+  "grandScore": 3,
+  "display": "Compound",
+  "engineText": "+1/+3"
+ },
+ {
+  "file": "038.png",
+  "scan": "20261215-161042",
+  "row": "s004-r1",
+  "classScore": 0,
+  "grandScore": 3,
+  "display": "Compound",
+  "engineText": "+0/+3"
+ },
+ {
+  "file": "039.png",
+  "scan": "20261215-161042",
+  "row": "s005-r0",
+  "classScore": 52,
+  "grandScore": null,
+  "display": "Ordinary",
+  "engineText": "+52"
+ },
+ {
+  "file": "040.png",
+  "scan": "20261215-161042",
+  "row": "s005-r1",
+  "classScore": 53,
+  "grandScore": null,
+  "display": "Ordinary",
+  "engineText": "+53"
+ },
+ {
+  "file": "041.png",
+  "scan": "20261215-161111",
+  "row": "s000-r0",
+  "classScore": 0,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+0/+0"
+ },
+ {
+  "file": "042.png",
+  "scan": "20261215-161111",
+  "row": "s000-r1",
+  "classScore": 62,
+  "grandScore": 8,
+  "display": "Compound",
+  "engineText": "+62/+8"
+ },
+ {
+  "file": "043.png",
+  "scan": "20261215-161111",
+  "row": "s001-r0",
+  "classScore": 50,
+  "grandScore": 5,
+  "display": "Compound",
+  "engineText": "+50/+5"
+ },
+ {
+  "file": "044.png",
+  "scan": "20261215-161111",
+  "row": "s001-r1",
+  "classScore": 53,
+  "grandScore": 5,
+  "display": "Compound",
+  "engineText": "+53/+5"
+ },
+ {
+  "file": "045.png",
+  "scan": "20261215-161111",
+  "row": "s002-r0",
+  "classScore": 24,
+  "grandScore": 2,
+  "display": "Compound",
+  "engineText": "+24/+2"
+ },
+ {
+  "file": "046.png",
+  "scan": "20261215-161111",
+  "row": "s002-r1",
+  "classScore": 0,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+0/+0"
+ },
+ {
+  "file": "047.png",
+  "scan": "20261215-161111",
+  "row": "s003-r0",
+  "classScore": 0,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+0/+0"
+ },
+ {
+  "file": "048.png",
+  "scan": "20261215-161111",
+  "row": "s003-r1",
+  "classScore": 62,
+  "grandScore": null,
+  "display": "Ordinary",
+  "engineText": "+62"
+ },
+ {
+  "file": "049.png",
+  "scan": "20261215-161551",
+  "row": "s000-r0",
+  "classScore": 52,
+  "grandScore": 7,
+  "display": "Compound",
+  "engineText": "+52/+7"
+ },
+ {
+  "file": "050.png",
+  "scan": "20261215-161551",
+  "row": "s000-r1",
+  "classScore": 50,
+  "grandScore": 3,
+  "display": "Compound",
+  "engineText": "+50/+3"
+ },
+ {
+  "file": "051.png",
+  "scan": "20261215-161551",
+  "row": "s001-r0",
+  "classScore": 48,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+48/+0"
+ },
+ {
+  "file": "052.png",
+  "scan": "20261215-161551",
+  "row": "s001-r1",
+  "classScore": 18,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+18/+0"
+ },
+ {
+  "file": "053.png",
+  "scan": "20261215-161551",
+  "row": "s002-r0",
+  "classScore": 53,
+  "grandScore": 5,
+  "display": "Compound",
+  "engineText": "+53/+5"
+ },
+ {
+  "file": "054.png",
+  "scan": "20261215-161551",
+  "row": "s002-r1",
+  "classScore": 2,
+  "grandScore": 4,
+  "display": "Compound",
+  "engineText": "+2/+4"
+ },
+ {
+  "file": "055.png",
+  "scan": "20261215-161551",
+  "row": "s003-r0",
+  "classScore": 18,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+18/+0"
+ },
+ {
+  "file": "056.png",
+  "scan": "20261215-161551",
+  "row": "s003-r1",
+  "classScore": 17,
+  "grandScore": 7,
+  "display": "Compound",
+  "engineText": "+171+7"
+ },
+ {
+  "file": "057.png",
+  "scan": "20261215-161551",
+  "row": "s004-r0",
+  "classScore": 17,
+  "grandScore": 7,
+  "display": "Compound",
+  "engineText": "+171+7"
+ },
+ {
+  "file": "058.png",
+  "scan": "20261215-161551",
+  "row": "s004-r1",
+  "classScore": 38,
+  "grandScore": 3,
+  "display": "Compound",
+  "engineText": "+38/+3"
+ },
+ {
+  "file": "059.png",
+  "scan": "20261215-162117",
+  "row": "s000-r0",
+  "classScore": 11,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+11/+0"
+ },
+ {
+  "file": "060.png",
+  "scan": "20261215-162117",
+  "row": "s000-r1",
+  "classScore": 1,
+  "grandScore": 3,
+  "display": "Compound",
+  "engineText": "+1/+3"
+ },
+ {
+  "file": "061.png",
+  "scan": "20261215-162117",
+  "row": "s001-r0",
+  "classScore": 50,
+  "grandScore": 16,
+  "display": "Compound",
+  "engineText": "+50/+16"
+ },
+ {
+  "file": "062.png",
+  "scan": "20261215-162117",
+  "row": "s001-r1",
+  "classScore": 62,
+  "grandScore": null,
+  "display": "Ordinary",
+  "engineText": "+62"
  }
 ]
