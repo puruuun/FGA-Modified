@@ -577,15 +577,29 @@ class BattleCommandStartTest {
     }
 
     @Test
-    fun `a ready hand with an unknown card among the others is not re-read`() {
+    fun `a ready hand with an unknown card is re-read three times and still starts`() {
         val f = Fixture(required = 2)
         every { f.card.readCommandCards() } returns hand(3).map {
             if (it.card == CommandCard.Face.E) it.copy(servant = TeamSlot.Unknown, fieldSlot = null) else it
         }
 
         f.battle.performBattle()
-        verify(exactly = 2) { f.card.readCommandCards() }
+        verify(exactly = 4) { f.card.readCommandCards() }
         verify(exactly = 1) { f.autoSkill.execute(0, 0) }
+        assertThat(f.execution.selectedIndex).isEqualTo(0)
+    }
+
+    @Test
+    fun `first profile wins after a re-read when only the second condition was met at first`() {
+        val f = Fixture(dual = true)
+        val first = hand(2, 3).mapIndexed { index, card ->
+            if (index == 0) card.copy(servant = TeamSlot.Unknown, fieldSlot = null) else card
+        }
+        every { f.card.readCommandCards() } returnsMany listOf(first, hand(2, 3), hand(2, 3))
+
+        f.battle.performBattle()
+        assertThat(f.execution.selectedIndex).isEqualTo(0)
+        verify { f.api.messages.notify(match<ScriptNotify.CommandStarted> { it.profileIndex == 0 }) }
     }
 
     @Test

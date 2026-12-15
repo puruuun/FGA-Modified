@@ -227,9 +227,7 @@ class Battle @Inject constructor(
         var cards = initialCards
         var result = commandStart.check(cards, servantTracker.deployed.values)
         repeat(2) {
-            if (result == CommandStartGate.Result.RecognitionFailed ||
-                (result.canStillChange() && commandStart.unrecognised(cards).isNotEmpty())
-            ) {
+            if (result == CommandStartGate.Result.RecognitionFailed || commandStart.unrecognised(cards).isNotEmpty()) {
                 prefs.waitBeforeCards.wait()
                 cards = card.readCommandCards()
                 result = commandStart.check(cards, servantTracker.deployed.values)
@@ -241,9 +239,6 @@ class Battle @Inject constructor(
         }
         return cards to result
     }
-
-    private fun CommandStartGate.Result.canStillChange() =
-        this is CommandStartGate.Result.Wait || this is CommandStartGate.Result.WaitLimitReached
 
     private fun shouldShuffle(cards: List<ParsedCard>, npUsage: NPUsage): Boolean {
         if (state.hakunoShuffledThisTurn) return false
