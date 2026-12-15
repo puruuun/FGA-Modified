@@ -17,11 +17,21 @@
 
 1. 엄격 경로(부호 보정 포함)가 거부한 글에만 시도합니다.
 2. 글에 `/`가 없고, `+D1+G` 꼴이어야 합니다. `D`는 ASCII 숫자 1~2자리, `1`은 ASCII 숫자 `1`, `G`는 ASCII 숫자 1~2자리이고 다른 글자는 없습니다. `l`, `I`, `|`, `7` 같은 글자는 슬래시로 보지 않습니다.
-3. 모호함 규칙: `D` 뒤에 `1`을 붙여 한 수로 읽었을 때 62보다 클 때만 고칩니다(`D`가 7, 8, 9 또는 두 자리). 그렇지 않으면 `1`이 클래스의 진짜 끝자리일 수 있으므로(`+11+0`) 그대로 거부합니다. `+21+16`, `+61+16`, `+11+0`은 모름입니다.
+3. 모호함 규칙: `D` 뒤에 `1`을 붙여 한 수로 읽었을 때 62보다 크면(`D`가 7, 8, 9 또는 두 자리) 클래스 `D`, 그랜드 `G`로 전부 고칩니다. 62 이하이면(`D`가 한 자리 1~6) `1`이 클래스의 진짜 끝자리일 수 있으므로 **클래스는 모름, 그랜드는 `G`**로 읽고 `slash_corrected`를 붙입니다(오너 2026-12-15: +16 조건을 고른 사용자는 `+11+16`도 잡아야 합니다). 클래스는 `D`이거나 `D1`이라 62일 수 없으므로 모름인 클래스가 +62를 가리는 일은 없습니다. 그랜드 범위, 글 하한 0.86, 모든 글자 하한 0.5(`1` 포함), 잘림 검사, 첫 부호와의 조합은 그대로입니다. `+1+0`, `+01+0`은 계속 거부합니다.
 4. 고친 `+D/+G`는 형식, 범위(클래스 0~62, Grand 0~16, `RangePolicy::Joint`), 잘림 규칙을 다른 글과 똑같이 거칩니다. 글 전체는 글 하한(0.86)을, 고친 `1`을 포함한 모든 글자는 글자 하한(0.5)을 지켜야 합니다. 부호 보정과 달리 면제되는 글자가 없습니다.
-5. 첫 글자의 부호 보정과만 겹칠 수 있습니다. `-571+16`은 `+57/+16`으로 읽고 두 표시가 모두 붙습니다. 이때 부호 보정의 좁은 범위(고친 글의 Grand는 정확히 16)가 그대로 적용되어 `-571+0`은 모름(`range`)입니다. `+571-16`은 둘째 부호가 `+`가 아니므로 거부합니다.
+5. 첫 글자의 부호 보정과 겹칠 수 있습니다. `-571+16`은 `+57/+16`으로 읽고 두 표시가 모두 붙습니다. 둘째 부호는 `+` 또는 `÷`만 받습니다(아래). `+571-16`은 거부합니다.
 6. 표시: `SupportScore::slash_corrected`, 엔진 응답 flags의 2번 비트(`FLAG_SLASH_CORRECTED`, `wire-codes.txt`의 `flag slash_corrected 2`), `EngineScore.slashCorrected`, probe JSON, 진단 기록 `engine` 객체, 점수 스캔 `rust` 객체. 모든 곳의 글은 인식기가 읽은 그대로입니다. 응답 매직은 `FSC2` 그대로입니다. 응답 모양(헤더 길이, flags 위치)이 바뀌지 않았고, 이 비트를 모르는 옛 해석기는 응답을 잘못된 것으로 거부하기 때문입니다.
 7. `ScoreConfig::slash_correction`(기본 켜짐, 테스트로 고정), `support_score_eval --no-slash-correction`.
+
+## 오너 결정 2026-12-15: 고친 글의 좁은 범위를 없앱니다
+
+2026-11-25의 부호 보정은 고친 글의 그랜드를 정확히 16으로만 받았습니다([QA 0025 4.19](0025-stage-0-baseline.md)). 전제는 "목록의 그랜드 부분은 늘 `+16`"이었습니다. 그랜드 대관식 이후(JP, KR은 2026-12-15부터) 패널은 그랜드 0~16을 모두 보여 줍니다(KR 크롭의 `+62/+7`, `+50/+13`). 그래서 고친 글(부호 보정, 슬래시 고침, 둘의 조합)은 엄격한 경로와 같은 범위를 씁니다: 클래스 0~62, 그랜드 0~16, `RangePolicy::Joint`. 그 밖의 §4.19 규칙(엄격한 글이 거부할 때만, 부호 자리에서만, 고쳐지지 않은 글자는 글자 하한 0.5, 글 하한 0.86, 형식·잘림 다시 검사, 표시)은 그대로입니다. `+62/-6`은 62/6, `+621÷7`은 62/7(`sign_corrected`와 `slash_corrected`)로 읽습니다.
+
+## `÷`(U+00F7)는 부호 자리의 `+` 후보입니다 (오너 2026-12-15)
+
+패널은 부호 자리에 `+`만 보여 주므로 `÷`도 `SIGN_LOOKALIKES`에 넣었습니다: 첫 부호, `/` 뒤의 부호, 슬래시를 고치는 글 `+D1÷G`의 둘째 부호. 다른 후보 글자와 달리 `÷`는 글자 하한(0.5)에서 면제되지 않습니다(`FLOORED_SIGN_LOOKALIKES`). 슬래시 고침의 둘째 부호는 `+`와 `÷`만 받고 `-`, `=` 등은 받지 않습니다.
+
+인식기가 `÷`를 낸 글을 센 결과(고치기 전 모든 자료): 표본 370개 기본 설정 0, `--trim 0:0` 0, 잘라내기 스윕 18,480개 0, §4.19의 3,570칸 0, KR 크롭 127개 1(`066.png` `+621÷16`, 진짜 `+62/+16`). `÷`가 둘째 부호 자리에서 나온 것도 이 한 건뿐이라 좁은 범위가 있었다면 `+621÷7` 같은 글이 모름이 되었을 것이지만, 자료에서 그런 글은 0건입니다(그랜드가 16이 아닌 `÷` 글 0건).
 
 ## 측정 (PC, release, 모델 `PP-OCRv6_rec_small.onnx`, 표본 370개, 같은 모델·같은 표본으로 켬/끔)
 
@@ -72,7 +82,7 @@
 
 F62·F16은 0이라 규칙을 조정하지 않았습니다. 새로 생긴 OTHER 2개는 `+27/+16`, `+57/+16`의 끝 `6`이 잘리고 `/`가 `1`로 읽힌 경우입니다. 엄격 경로가 이미 `+27/+1` 꼴의 잘린 글에서 OTHER를 1,313개 내고 있는 것과 같은 종류(잘린 Grand가 다른 수가 됨)이고, 자동화가 쓰는 62·16은 만들지 못합니다. 오너가 이 종류의 OTHER를 어떻게 볼지는 검증자와 계획자의 판단 사항입니다.
 
-### 4. KR 태블릿 Grand 크롭 63개 (2026-12-15, 60x30)
+### 4a. (이전 측정) KR 태블릿 Grand 크롭 63개 (2026-12-15, 60x30)
 
 제품 경로(`score_engine::read_entry`, 모델 적재 후)로 PC에서 읽고 `manifest.json`의 라벨·스캔 글과 비교했습니다.
 
@@ -86,6 +96,27 @@ F62·F16은 0이라 규칙을 조정하지 않았습니다. 새로 생긴 OTHER 
 
 - 나머지 58개: 글, 클래스, Grand, 표시 형태가 스캔 결과와 모두 같고 flags는 0입니다(일반 `+NN` 6개는 Grand 없음 그대로).
 - `061.png`(KR 첫 `+16`)은 `+50/+16`, 50/16 그대로이고 flags 0입니다.
+
+### 4b. 결정 변경 뒤 전부 다시 잰 결과 (모호함 규칙, 좁은 범위 삭제, `÷`)
+
+- 표본 370개 기본 설정과 `--trim 0:0`, 잘라내기 스윕 18,480개: 결정 변경 전(위 표)과 결정이 모두 같습니다(TSV의 판정 열 동일, F62 0, F16 0, OTHER 1315, 근거 없음 0). 세 변경이 닿는 글(`+D1+G`로 `D1`이 62 이하인 글, `÷`가 든 글, 고친 글의 그랜드가 16이 아닌 글)이 이 자료에는 없습니다.
+- §4.19의 서로 다른 크롭 3,570칸: 바뀐 칸은 엄격한 판독기 대비 5칸뿐이고(`+62/-16` 4, `+58/-16` 1, 모두 `sign_corrected`) 부호 보정만 켠 결과와 같습니다. `÷` 0건, `+`가 둘이고 `/`가 없는 글 0건.
+- KR 크롭 127개(`063.png`~`126.png` 64개 추가, 제품 경로): 127개 모두 라벨과 같은 값을 냅니다. 115개는 flags 0(스캔 결과와 같음), 12개는 표시가 붙습니다.
+
+| 파일 | 글 | 값 (클래스/Grand) | flags |
+|---|---|---|---|
+| `014.png` | `+571+0` | 57/0 | 2 |
+| `021.png` | `+571+4` | 57/4 | 2 |
+| `022.png` | `+571+5` | 57/5 | 2 |
+| `056.png`, `057.png` | `+171+7` | 17/7 | 2 |
+| `066.png` | `+621÷16` | 62/16 | 3 (둘 다) |
+| `096.png` | `+391+7` | 39/7 | 2 |
+| `099.png` | `+371+15` | 37/15 | 2 |
+| `107.png` | `+621+7` | 62/7 | 2 |
+| `110.png`, `111.png` | `+171+0` | 17/0 | 2 |
+| `119.png` | `+471+6` | 47/6 | 2 |
+
+beta.12 스캔 대비 바뀐 것은 이 12개(모두 모름에서 라벨 값으로)뿐이고, 새 64개 중 7개(`066`, `096`, `099`, `107`, `110`, `111`, `119`)가 거기에 속합니다. 나머지 115개는 글, 값, 표시 형태가 같습니다. 모호한 `+D1+G`(클래스 모름) 글은 KR 크롭에도 없어서 그 경로는 단위 테스트와 Kotlin 테스트가 고정합니다.
 
 ### 5. `+`가 둘이고 `/`가 없는 글 (규칙이 다루는 모집단)
 
@@ -104,12 +135,17 @@ F62·F16은 0이라 규칙을 조정하지 않았습니다. 새로 생긴 OTHER 
 
 ## 테스트와 가드 확인
 
-Rust 단위 테스트(`support_score/tests.rs`, `format.rs`, `wire.rs`)와 Kotlin 테스트(`ScoreWireTest`, `EngineSupportScoreReaderTest`, `SupportScoreScanTest`)가 고친 글, 거부하는 글, 하한 경계(0.86, 0.5와 바로 아래), 잘림, 끔 설정, 기본값, 부호 보정과의 조합, flag 비트를 고정합니다.
+Rust 단위 테스트(`support_score/tests.rs`, `format.rs`, `wire.rs`)와 Kotlin 테스트(`ScoreWireTest`, `EngineSupportScoreReaderTest`, `SupportScoreScanTest`)가 고친 글, 거부하는 글, 하한 경계, 잘림, 끔 설정, 기본값, 조합, flag 비트, 클래스 모름·그랜드 16이 +16 조건만 통과하고 +62 조건과 둘 다 조건은 통과하지 못한다는 것(`SupportScoreSelection.matches`), 진단 기록과 스캔 기록의 `class`/`classScore` 없음과 `slashCorrected`를 고정합니다. 와이어 형식은 바꾸지 않았습니다(클래스 모름·그랜드 값은 지금 형식으로 표현됩니다).
 
 가드를 하나씩 끄고 실패하는 테스트를 확인했습니다.
 
 | 끈 것 | 실패한 테스트 |
 |---|---|
-| 모호함 규칙(`read_as_one_number` 검사) | `an_ambiguous_one_stays_unknown` |
-| 고친 글의 범위 검사 | `a_repaired_text_out_of_range_is_unknown_for_range_in_both_fields` |
-| flag 비트(`FLAG_SLASH_CORRECTED` 인코딩) | `golden_slash_corrected_reply` (Rust), Kotlin 쪽은 PR 설명 참고 |
+| 모호함 규칙의 새 갈래(1~6 한 자리 `D`를 읽기) | `an_ambiguous_one_reads_the_grand_score_and_leaves_the_class_unknown`, `an_ambiguous_one_keeps_the_floors_and_the_cut_rule`, `an_ambiguous_one_combines_with_the_first_sign_correction`, `an_ambiguous_one_with_a_grand_score_above_16_is_unknown` |
+| 모호한 글의 클래스를 모름으로 두기 | 위 4개 중 3개와 `an_ambiguous_one_never_gives_a_class_score` |
+| 모호한 글의 그랜드 범위 검사 | `an_ambiguous_one_with_a_grand_score_above_16_is_unknown` |
+| 고친 글의 범위 검사(이전 판) | `a_repaired_text_out_of_range_is_unknown_for_range_in_both_fields` |
+| flag 비트 | `golden_slash_corrected_reply` (Rust), `golden slash corrected reply from wire_rs decodes`, `the slash bit and the sign bit are read independently` (Kotlin) |
+| `÷`의 글자 하한 | `a_division_sign_keeps_the_character_floor_unlike_the_other_lookalikes` |
+| `÷`를 후보에서 뺌 | `a_division_sign_is_a_plus_in_every_sign_position_with_the_floors_kept`, `a_division_sign_keeps_the_character_floor_unlike_the_other_lookalikes`, `a_corrected_text_takes_every_grand_score_of_the_strict_path` |
+| 좁은 범위(그랜드 16만)를 되살림 | `a_corrected_text_takes_every_grand_score_of_the_strict_path` |

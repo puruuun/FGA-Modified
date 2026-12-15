@@ -7429,6 +7429,1606 @@
           }
         }
       ]
+    },
+    {
+      "name": "Kr-grand-score-063.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/063.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 62,
+          "grand": 1,
+          "display": "Compound",
+          "policy": {
+            "classOnly": true,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-064.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/064.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 55,
+          "grand": 6,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-065.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/065.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 0,
+          "grand": 2,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-066.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/066.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 62,
+          "grand": 16,
+          "display": "Compound",
+          "policy": {
+            "classOnly": true,
+            "grandOnly": true,
+            "bothScores": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-067.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/067.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 50,
+          "grand": 13,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-068.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/068.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 48,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-069.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/069.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 50,
+          "grand": 7,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-070.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/070.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 62,
+          "grand": 13,
+          "display": "Compound",
+          "policy": {
+            "classOnly": true,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-071.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/071.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 2,
+          "grand": 6,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-072.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/072.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 55,
+          "grand": 3,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-073.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/073.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 55,
+          "grand": 3,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-074.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/074.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 59,
+          "grand": 15,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-075.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/075.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 0,
+          "grand": 11,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-076.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/076.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 42,
+          "grand": 4,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-077.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/077.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 58,
+          "grand": 15,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-078.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/078.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 58,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-079.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/079.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 44,
+          "grand": 8,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-080.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/080.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 50,
+          "grand": 7,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-081.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/081.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 28,
+          "grand": 11,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-082.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/082.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 0,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-083.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/083.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 0,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-084.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/084.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 59,
+          "grand": 15,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-085.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/085.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 0,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-086.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/086.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 53,
+          "grand": 11,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-087.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/087.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 13,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-088.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/088.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 58,
+          "grand": null,
+          "display": "Ordinary",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-089.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/089.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 62,
+          "grand": 5,
+          "display": "Compound",
+          "policy": {
+            "classOnly": true,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-090.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/090.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 0,
+          "grand": 1,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-091.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/091.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 55,
+          "grand": 6,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-092.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/092.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 9,
+          "grand": 4,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-093.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/093.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 28,
+          "grand": 5,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-094.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/094.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 58,
+          "grand": 2,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-095.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/095.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 43,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-096.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/096.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 39,
+          "grand": 7,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-097.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/097.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 39,
+          "grand": 7,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-098.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/098.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 62,
+          "grand": 16,
+          "display": "Compound",
+          "policy": {
+            "classOnly": true,
+            "grandOnly": true,
+            "bothScores": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-099.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/099.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 37,
+          "grand": 15,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-100.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/100.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 42,
+          "grand": 4,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-101.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/101.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 0,
+          "grand": null,
+          "display": "Ordinary",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-102.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/102.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 39,
+          "grand": null,
+          "display": "Ordinary",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-103.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/103.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 38,
+          "grand": 6,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-104.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/104.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 62,
+          "grand": 9,
+          "display": "Compound",
+          "policy": {
+            "classOnly": true,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-105.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/105.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 50,
+          "grand": 7,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-106.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/106.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 59,
+          "grand": 15,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-107.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/107.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 62,
+          "grand": 7,
+          "display": "Compound",
+          "policy": {
+            "classOnly": true,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-108.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/108.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 43,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-109.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/109.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 0,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-110.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/110.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 17,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-111.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/111.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 17,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-112.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/112.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 29,
+          "grand": 3,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-113.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/113.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 0,
+          "grand": 2,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-114.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/114.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 62,
+          "grand": null,
+          "display": "Ordinary",
+          "policy": {
+            "classOnly": true,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-115.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/115.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 52,
+          "grand": 10,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-116.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/116.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 0,
+          "grand": 2,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-117.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/117.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 44,
+          "grand": 8,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-118.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/118.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 62,
+          "grand": 9,
+          "display": "Compound",
+          "policy": {
+            "classOnly": true,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-119.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/119.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 47,
+          "grand": 6,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-120.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/120.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 0,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-121.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/121.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 9,
+          "grand": 0,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-122.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/122.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 54,
+          "grand": 7,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-123.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/123.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 54,
+          "grand": 7,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-124.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/124.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 8,
+          "grand": 2,
+          "display": "Compound",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-125.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/125.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 62,
+          "grand": 1,
+          "display": "Compound",
+          "policy": {
+            "classOnly": true,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-score-126.png",
+      "server": "Kr",
+      "frame": "crop",
+      "file": "docs/reference-images/Kr/support-scores-grand-20261215/126.png",
+      "region720": [
+        1018,
+        155,
+        60,
+        30
+      ],
+      "rows": [
+        {
+          "rowY720": 0,
+          "class": 0,
+          "grand": null,
+          "display": "Ordinary",
+          "policy": {
+            "classOnly": false,
+            "grandOnly": false,
+            "bothScores": false
+          }
+        }
+      ]
     }
   ]
 }
