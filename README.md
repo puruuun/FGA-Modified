@@ -10,7 +10,7 @@
 
 ## 다운로드·업데이트
 
-**정규판 1.8.5** — 앱을 다섯 탭과 새 홈으로 바꾸고, 이벤트 워크스루와 서포트 목록 필터 조건(의상, 그랜드 클래스 인연 합계, 필수 예장)을 더했으며, 서포트 필터의 재림 모습을 고쳤습니다. [변경 사항](wiki/releases/1.8.5-KR.md).
+**정규판 1.8.6** — 로그 수집의 계정 상태 계산을 Rust 엔진으로 옮기고, 서포트 카드를 `SUPPORT` 표시로만 구분하게 고쳤으며, 약하게 읽힌 +62·+16 서포트를 놓치지 않게 했습니다. [변경 사항](wiki/releases/1.8.6-KR.md).
 
 | 배포판 | APK | Obtainium |
 |---|---|---|
@@ -28,7 +28,7 @@ Android 7 이상 ARM 기기(arm64-v8a / armeabi-v7a)를 지원합니다. 기존 
 
 | 기능 | 설명 |
 |---|---|
-| [로그 수집](wiki/scripts/Gains-Tracker-KR.md) | 게임 서버 응답으로 스크립트별 획득량과 스크립트 밖 변화를 기록합니다(Android 10+, KR·JP). FGA VPN·외부 앱 프록시·루트 중에서 연결 방식을 고릅니다. |
+| [로그 수집](wiki/scripts/Gains-Tracker-KR.md) | 게임 서버 응답으로 스크립트별 획득량과 스크립트 밖 변화를 기록합니다(Android 10+, KR·JP). FGA VPN·외부 앱 프록시·루트 중에서 연결 방식을 고릅니다. 계정 상태 계산은 엔진이 하며, 엔진이 없거나 멈추면 이유를 보여 줍니다. |
 | [계정 대시보드](wiki/scripts/Gains-Tracker-KR.md) | 홈의 계정 카드에서 AP, 재화, 서번트, 아이템, 편성, 퀘스트 기록, 상점, 지난 이벤트를 섹션별로 확인합니다. |
 | [워크스루](wiki/scripts/Event-Progress-KR.md) | 진행 중인 이벤트의 미션 순서와 횟수, 포인트·룰렛 진행을 보여 줍니다. 게임은 조작하지 않습니다. |
 | [프렌드 관리](wiki/scripts/Friend-Manager-KR.md) | 친구 목록의 편성 서번트·예장을 모아 보고 조건으로 거릅니다. |
@@ -53,10 +53,10 @@ Android 7 이상 ARM 기기(arm64-v8a / armeabi-v7a)를 지원합니다. 기존 
 | [원본 FGA 데이터 가져오기](wiki/scripts/Original-FGA-Import-KR.md) | 원본 FGA의 스크립트·서포트 이미지를 가져옵니다. |
 | [FGA 스크립트 관리](wiki/scripts/Script-Management-KR.md) | 오토 스킬 스크립트와 서포트 이미지를 한 화면에서 가져오고 골라서 내보냅니다. |
 | [Chaldea 링크로 커맨드 입력](wiki/scripts/Chaldea-Import-KR.md) | 공유 링크의 전투 행동을 커맨드로 변환하고, 퀘스트의 웨이브 수로 웨이브와 턴을 나눕니다. |
-| [카드 조건으로 커맨드 시작](wiki/scripts/Card-Count-Start-KR.md) | 색별 조건 줄(AND/OR)을 만족할 때만 커맨드를 시작하고, 서번트 조건은 최대 세 대상까지 둡니다. 건너뛴 N번째 턴에 간드로 스턴할 수 있습니다. |
+| [카드 조건으로 커맨드 시작](wiki/scripts/Card-Count-Start-KR.md) | 색별 조건 줄(AND/OR)을 만족할 때만 커맨드를 시작하고, 서번트 조건은 최대 세 대상까지 둡니다. 건너뛴 N번째 턴에 간드로 스턴할 수 있습니다. 인식하지 못한 카드는 조건에서 빼고 알립니다.<!-- TODO #1064 --> |
 | [첫 턴 셔플](wiki/scripts/Modified-Features-KR.md#first-turn-shuffle) | 시작 조건이 부족하면 셔플 후 다시 검사합니다. |
 | [서포트 어펜드 스킬](wiki/scripts/Support-Append-Skills-KR.md) | 어펜드 스킬이 레벨 10인 서포트를 고릅니다. |
-| [서포트 스코어](wiki/scripts/Support-Score-62-KR.md) | 클래스 +62·그랜드 +16 서포트를 고릅니다. 선호 서번트 없이도 쓸 수 있습니다. |
+| [서포트 스코어](wiki/scripts/Support-Score-62-KR.md) | 클래스 +62·그랜드 +16 서포트를 고릅니다. 선호 서번트 없이도 쓸 수 있고, 약하게 읽힌 +62·+16도 놓치지 않습니다. |
 | [서포트 보구 레벨](wiki/scripts/Support-NP-Level-KR.md) | 설정한 최소 보구 레벨 이상의 서포트를 선택합니다. |
 | [서포트 목록 필터](wiki/scripts/Support-List-Filter-KR.md) | 로그 수집 중 게임이 받는 서포트 목록에서 조건(서번트와 재림·의상, 예장, +62, 관위, 그랜드 +16, 그랜드 클래스 인연 합계 등)에 맞지 않는 서포트를 빼고 보여 줍니다. |
 | [재림 구분](wiki/scripts/Ascension-Select-KR.md) | 재림이 다른 서번트를 이름+보구 그림으로 구분해 고릅니다. |
