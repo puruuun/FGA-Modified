@@ -114,7 +114,7 @@ Per-wave Card Priority and Brave Chains of the chosen setting, as well as the sh
 - If the same Servant is selected for two active conditions, an error is shown and the script stops instead of starting.
 - If one target is defeated or leaves the frontline, the script keeps waiting with the remaining condition(s). If none of the configured targets remain deployed, waiting is cancelled and the script stops.
 - Unusable face cards (such as stunned cards) and NP cards are excluded from the count.
-- If card owners or types are unclear, FGA rechecks the same turn up to three times; if it still fails, it stops without attacking. In this case, return from the card screen and restart.
+- If the hand cannot be read as five face cards, FGA rechecks the same turn up to three times; if it still fails, it stops without attacking. In this case, return from the card screen and restart. Cards whose owner or type stays unclear after up to three checks are left out of the check with a notice, and the remaining cards decide.
 - If **Maximum skipped turns** is set and still unmet after waiting that many turns, the script stops. A hand that satisfies a condition immediately after the last allowed skipped turn can still start.
 - If the quest ends before any condition is met, the command is recorded as not started and resets on the next run.
 

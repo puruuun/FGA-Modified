@@ -544,7 +544,7 @@ class BattleCommandStartTest {
     @Test
     fun `unrecognised cards are re-read twice then left out and the turn waits`() {
         val f = Fixture()
-        val unknown = hand(2).map { it.copy(servant = TeamSlot.Unknown) }
+        val unknown = hand(2).map { it.copy(servant = TeamSlot.Unknown, fieldSlot = null) }
         every { f.card.readCommandCards() } returns unknown
         val logged = mutableListOf<ScriptLog>()
         every { f.api.messages.log(capture(logged)) } just Runs
@@ -580,7 +580,7 @@ class BattleCommandStartTest {
     fun `a ready hand with an unknown card among the others is not re-read`() {
         val f = Fixture(required = 2)
         every { f.card.readCommandCards() } returns hand(3).map {
-            if (it.card == CommandCard.Face.E) it.copy(servant = TeamSlot.Unknown) else it
+            if (it.card == CommandCard.Face.E) it.copy(servant = TeamSlot.Unknown, fieldSlot = null) else it
         }
 
         f.battle.performBattle()
@@ -601,6 +601,62 @@ class BattleCommandStartTest {
     }
 
     @Test
+    fun `on the wait limit turn a transient unknown that a re-read recognises starts the command`() {
+        val f = Fixture(maxTurns = 1)
+        val unknown = hand(2).map {
+            if (it.card ==
+                CommandCard.Face.A
+            ) {
+                it.copy(servant = TeamSlot.Unknown, fieldSlot = null)
+            } else {
+                it
+            }
+        }
+        every { f.card.readCommandCards() } returnsMany listOf(hand(1), unknown, hand(2), hand(2))
+
+        f.battle.performBattle()
+        assertThat(f.gate.waitingTurns).isEqualTo(1)
+        f.battle.performBattle()
+        verify(exactly = 1) { f.autoSkill.execute(0, 0) }
+        assertFalse(f.gate.isWaiting)
+    }
+
+    @Test
+    fun `on the wait limit turn a persistent unknown is read three times then ends with the wait limit`() {
+        val f = Fixture(maxTurns = 1)
+        val unknown = hand(2).map {
+            if (it.card ==
+                CommandCard.Face.A
+            ) {
+                it.copy(servant = TeamSlot.Unknown, fieldSlot = null)
+            } else {
+                it
+            }
+        }
+        every { f.card.readCommandCards() } returnsMany listOf(hand(1), unknown, unknown, unknown)
+
+        f.battle.performBattle()
+        val error = assertFailsWith<AutoBattle.BattleExitException> { f.battle.performBattle() }
+        assertThat(error.reason).isInstanceOf(AutoBattle.ExitReason.CommandStartWaitLimit::class)
+        verify(exactly = 4) { f.card.readCommandCards() }
+    }
+
+    @Test
+    fun `the waiting attack clicks the last re-read cards and not the initial ones`() {
+        val f = Fixture()
+        fun unknownOf(type: CardTypeEnum) = hand(2).map {
+            it.copy(servant = TeamSlot.Unknown, fieldSlot = null, type = type)
+        }
+        val first = unknownOf(CardTypeEnum.Buster)
+        val second = unknownOf(CardTypeEnum.Arts)
+        val third = unknownOf(CardTypeEnum.Quick)
+        every { f.card.readCommandCards() } returnsMany listOf(first, second, third)
+
+        f.battle.performBattle()
+        verify(exactly = 1) { f.card.clickCommandCards(third, NPUsage.none, false) }
+    }
+
+    @Test
     fun `a malformed hand is still re-read and stops with a recognition failure`() {
         val f = Fixture()
         every { f.card.readCommandCards() } returns hand(2).take(4)
@@ -616,7 +672,7 @@ class BattleCommandStartTest {
     fun `a transient recognition failure can recover without consuming a waiting turn`() {
         val f = Fixture()
         every { f.card.readCommandCards() } returnsMany listOf(
-            hand(2).map { it.copy(servant = TeamSlot.Unknown) },
+            hand(2).map { it.copy(servant = TeamSlot.Unknown, fieldSlot = null) },
             hand(2),
             hand(2),
         )
@@ -805,7 +861,7 @@ class BattleCommandStartTest {
     @Test
     fun `unrecognised cards after shuffle are re-read then left out and the turn attacks with the new cards`() {
         val f = Fixture(shuffleMode = ShuffleCardsEnum.FirstTurnStartCondition)
-        val unknown = hand(2).map { it.copy(servant = TeamSlot.Unknown) }
+        val unknown = hand(2).map { it.copy(servant = TeamSlot.Unknown, fieldSlot = null) }
         every { f.card.readCommandCards() } returnsMany listOf(hand(1), unknown, unknown, unknown)
         f.battle.performBattle()
         verify(exactly = 4) { f.card.readCommandCards() }
