@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
@@ -58,7 +62,7 @@ class BattleConfigPaneTest {
                     onDelete = {},
                     navigate = {},
                     paneMode = true,
-                    onNameNotesEdited = edited,
+                    onNameEdited = edited,
                     paneSubtitle = subtitle,
                 )
             }
@@ -96,19 +100,78 @@ class BattleConfigPaneTest {
     }
 
     @Test
-    fun `the pencil opens the name and notes dialog`() {
+    fun `the pencil turns the title into a name field and the check saves the new name`() {
+        val config = config()
         val edited = mutableListOf<Unit>()
-        renderPane(config(), edited = { edited += Unit })
+        renderPane(config, edited = { edited += Unit })
 
         composeRule.onNodeWithTag(PANE_EDIT_NAME_TAG).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(str(R.string.p_battle_config_notes)).assertIsDisplayed()
-        composeRule.onNodeWithText(str(android.R.string.ok)).performClick()
+        composeRule.onNodeWithTag(NAME_FIELD_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.p_battle_config_notes)).assertDoesNotExist()
+        composeRule.onNodeWithText(str(android.R.string.ok)).assertDoesNotExist()
+
+        composeRule.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("Renamed")
+        composeRule.onNodeWithTag(NAME_SAVE_TAG).performClick()
         composeRule.waitForIdle()
 
+        assertThat(config.name.get()).isEqualTo("Renamed")
         assertThat(edited.size).isEqualTo(1)
-        composeRule.onNodeWithText(str(R.string.p_battle_config_notes)).assertDoesNotExist()
+        composeRule.onNodeWithTag(NAME_FIELD_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(PANE_TITLE_TAG).assertTextEquals("Renamed")
+    }
+
+    @Test
+    fun `done on the keyboard saves the name`() {
+        val config = config()
+        val edited = mutableListOf<Unit>()
+        renderPane(config, edited = { edited += Unit })
+
+        composeRule.onNodeWithTag(PANE_EDIT_NAME_TAG).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("By keyboard")
+        composeRule.onNodeWithTag(NAME_FIELD_TAG).performImeAction()
+        composeRule.waitForIdle()
+
+        assertThat(config.name.get()).isEqualTo("By keyboard")
+        assertThat(edited.size).isEqualTo(1)
+        composeRule.onNodeWithTag(NAME_FIELD_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `cancel leaves the name as it was`() {
+        val config = config("Kept")
+        val edited = mutableListOf<Unit>()
+        renderPane(config, edited = { edited += Unit })
+
+        composeRule.onNodeWithTag(PANE_EDIT_NAME_TAG).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("Discarded")
+        composeRule.onNodeWithTag(NAME_CANCEL_TAG).performClick()
+        composeRule.waitForIdle()
+
+        assertThat(config.name.get()).isEqualTo("Kept")
+        assertThat(edited.size).isEqualTo(0)
+        composeRule.onNodeWithTag(PANE_TITLE_TAG).assertTextEquals("Kept")
+    }
+
+    @Test
+    fun `a blank name cannot be saved`() {
+        val config = config("Kept")
+        val edited = mutableListOf<Unit>()
+        renderPane(config, edited = { edited += Unit })
+
+        composeRule.onNodeWithTag(PANE_EDIT_NAME_TAG).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(NAME_FIELD_TAG).performTextReplacement("   ")
+        composeRule.onNodeWithTag(NAME_SAVE_TAG).assertIsNotEnabled()
+        composeRule.onNodeWithTag(NAME_FIELD_TAG).performImeAction()
+        composeRule.waitForIdle()
+
+        assertThat(config.name.get()).isEqualTo("Kept")
+        assertThat(edited.size).isEqualTo(0)
+        composeRule.onNodeWithTag(NAME_FIELD_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -121,7 +184,7 @@ class BattleConfigPaneTest {
         composeRule.onNodeWithText(str(R.string.battle_config_item_export)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.battle_config_item_copy)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.battle_config_item_delete)).assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.battle_config_item_edit_name_notes)).assertDoesNotExist()
+        composeRule.onNodeWithText(str(R.string.battle_config_item_edit_name)).assertDoesNotExist()
     }
 
     @Test
@@ -160,7 +223,7 @@ class BattleConfigPaneTest {
 
     @Test
     @Config(qualifiers = "w400dp-h800dp")
-    fun `the narrow editor keeps the heading and the name card`() {
+    fun `the narrow editor keeps the heading and a name card without notes`() {
         val config = config("Narrow config")
         composeRule.setContent {
             FGATheme {
@@ -177,8 +240,10 @@ class BattleConfigPaneTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(str(R.string.battle_config_edit)).assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.p_battle_config_notes)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.p_battle_config_name)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.p_battle_config_notes)).assertDoesNotExist()
         composeRule.onNodeWithText("Narrow config").assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.battle_config_item_edit_name_notes)).assertDoesNotExist()
+        composeRule.onNodeWithTag(PANE_EDIT_NAME_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.battle_config_item_edit_name)).assertDoesNotExist()
     }
 }
