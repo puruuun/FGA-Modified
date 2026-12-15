@@ -36,6 +36,7 @@ import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlin.test.Test
@@ -577,7 +578,7 @@ class BattleCommandStartTest {
     }
 
     @Test
-    fun `a ready hand with an unknown card is re-read three times and still starts`() {
+    fun `a ready hand with an unknown card is read three times and still starts`() {
         val f = Fixture(required = 2)
         every { f.card.readCommandCards() } returns hand(3).map {
             if (it.card == CommandCard.Face.E) it.copy(servant = TeamSlot.Unknown, fieldSlot = null) else it
@@ -665,9 +666,25 @@ class BattleCommandStartTest {
         val second = unknownOf(CardTypeEnum.Arts)
         val third = unknownOf(CardTypeEnum.Quick)
         every { f.card.readCommandCards() } returnsMany listOf(first, second, third)
+        val clicked = slot<List<ParsedCard>>()
+        every { f.card.clickCommandCards(capture(clicked), any(), any()) } returns Unit
 
         f.battle.performBattle()
-        verify(exactly = 1) { f.card.clickCommandCards(third, NPUsage.none, false) }
+        assertThat(clicked.captured.map { it.type }).isEqualTo(third.map { it.type })
+    }
+
+    @Test
+    fun `re-reading stops as soon as no unrecognised card remains`() {
+        val f = Fixture(required = 2)
+        val first = hand(2).map {
+            if (it.card == CommandCard.Face.A) it.copy(servant = TeamSlot.Unknown, fieldSlot = null) else it
+        }
+        every { f.card.readCommandCards() } returnsMany listOf(first, hand(2), first, first)
+
+        f.battle.performBattle()
+        verify(exactly = 3) { f.card.readCommandCards() }
+        assertThat(f.execution.selectedIndex).isEqualTo(0)
+        verify(exactly = 1) { f.autoSkill.execute(0, 0) }
     }
 
     @Test
