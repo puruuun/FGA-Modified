@@ -65,7 +65,13 @@ pub fn correct_signs(text: &str) -> Option<(String, Vec<usize>)> {
 
 pub const SLASH_LOOKALIKE: char = '1';
 
-pub fn repair_slash(text: &str) -> Option<String> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlashRepair {
+    pub text: String,
+    pub class_ambiguous: bool,
+}
+
+pub fn repair_slash(text: &str) -> Option<SlashRepair> {
     let (class_part, grand_part) = text.strip_prefix('+')?.split_once('+')?;
     let is_digits = |part: &str, lengths: std::ops::RangeInclusive<usize>| {
         lengths.contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit())
@@ -75,10 +81,14 @@ pub fn repair_slash(text: &str) -> Option<String> {
     }
     let class_digits = class_part.strip_suffix(SLASH_LOOKALIKE)?;
     let read_as_one_number: u32 = class_part.parse().ok()?;
-    if read_as_one_number <= u32::from(super::MAX_CLASS_SCORE) {
+    let class_ambiguous = read_as_one_number <= u32::from(super::MAX_CLASS_SCORE);
+    if class_ambiguous && !matches!(class_digits.as_bytes(), [b'1'..=b'6']) {
         return None;
     }
-    Some(format!("+{class_digits}/+{grand_part}"))
+    Some(SlashRepair {
+        text: format!("+{class_digits}/+{grand_part}"),
+        class_ambiguous,
+    })
 }
 
 fn number(part: &str, plus_required: bool) -> Option<u8> {

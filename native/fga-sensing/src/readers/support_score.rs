@@ -9,7 +9,8 @@ use crate::recognizer::Recognizer;
 
 pub use clipping::{ClipReport, inspect as inspect_clipping, is_featureless};
 pub use format::{
-    Format, Parsed, SIGN_LOOKALIKES, SLASH_LOOKALIKE, correct_signs, parse, repair_slash,
+    Format, Parsed, SIGN_LOOKALIKES, SLASH_LOOKALIKE, SlashRepair, correct_signs, parse,
+    repair_slash,
 };
 
 pub const MAX_CLASS_SCORE: u8 = 62;
@@ -283,10 +284,10 @@ pub fn decide(observation: Observation, config: &ScoreConfig) -> SupportScore {
     } else {
         Err(Reason::LowConfidence)
     };
-    let (parsed, sign_corrected, slash_corrected) = match strict {
-        Ok(parsed) => (parsed, false, false),
+    let (parsed, sign_corrected, slash_corrected, class_ambiguous) = match strict {
+        Ok(parsed) => (parsed, false, false, false),
         Err(reason) => match corrected_parse(&observation, config) {
-            Some(Ok((parsed, marks))) => (parsed, marks.sign, marks.slash),
+            Some(Ok((parsed, marks))) => (parsed, marks.sign, marks.slash, marks.class_ambiguous),
             Some(Err(refusal)) => return unknown(refusal, observation),
             None => return unknown(reason, observation),
         },
@@ -296,7 +297,11 @@ pub fn decide(observation: Observation, config: &ScoreConfig) -> SupportScore {
     } else {
         Display::Ordinary
     };
-    let (class, grand) = apply_range(parsed, config.range_policy);
+    let (class, grand) = if class_ambiguous {
+        apply_ambiguous_class(parsed)
+    } else {
+        apply_range(parsed, config.range_policy)
+    };
     let display = if class.value().is_none() && grand.value().is_none() {
         Display::Unknown
     } else {
@@ -334,6 +339,16 @@ fn is_confident(observation: &Observation, config: &ScoreConfig) -> bool {
 struct Marks {
     sign: bool,
     slash: bool,
+    class_ambiguous: bool,
+}
+
+fn apply_ambiguous_class(parsed: Parsed) -> (Score, Score) {
+    let grand = match parsed.grand {
+        Some(grand) if grand <= MAX_GRAND_SCORE => Score::Value(grand),
+        Some(_) => Score::Unknown(Reason::Range),
+        None => Score::Unknown(Reason::NotShown),
+    };
+    (Score::Unknown(Reason::Format), grand)
 }
 
 fn corrected_parse(
@@ -370,6 +385,7 @@ fn corrected_parse(
         let marks = Marks {
             sign: true,
             slash: false,
+            class_ambiguous: false,
         };
         return Some(if grand_fits(&parsed) {
             Ok((parsed, marks))
@@ -380,10 +396,12 @@ fn corrected_parse(
     if !config.slash_correction {
         return None;
     }
-    let parsed = parse(&repair_slash(&text)?, config.format)?;
+    let repair = repair_slash(&text)?;
+    let parsed = parse(&repair.text, config.format)?;
     let marks = Marks {
         sign: sign_applied,
         slash: true,
+        class_ambiguous: repair.class_ambiguous,
     };
     Some(if grand_fits(&parsed) {
         Ok((parsed, marks))

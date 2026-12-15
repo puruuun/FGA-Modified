@@ -1073,13 +1073,84 @@ fn a_slash_read_as_a_one_is_repaired_when_the_class_would_be_above_62_otherwise(
 }
 
 #[test]
-fn an_ambiguous_one_stays_unknown() {
-    for text in ["+11+0", "+21+16", "+61+16", "+1+0", "+01+0", "+51+16"] {
+fn an_ambiguous_one_reads_the_grand_score_and_leaves_the_class_unknown() {
+    for (text, grand) in [
+        ("+11+16", 16),
+        ("+21+16", 16),
+        ("+51+16", 16),
+        ("+61+16", 16),
+        ("+61+0", 0),
+        ("+11+0", 0),
+        ("+31+7", 7),
+    ] {
+        let score = slash_read(text);
+        assert_eq!(score.class, Score::Unknown(Reason::Format), "{text}");
+        assert_eq!(score.grand, Score::Value(grand), "{text}");
+        assert_eq!(score.display, Display::Compound, "{text}");
+        assert!(score.slash_corrected && !score.sign_corrected, "{text}");
+        assert_eq!(score.observation.text, text);
+    }
+}
+
+#[test]
+fn an_ambiguous_one_never_gives_a_class_score() {
+    for class in 1..=6 {
+        for grand in [0, 1, 16] {
+            let score = slash_read(&format!("+{class}1+{grand}"));
+            assert_eq!(score.class.value(), None, "{class} {grand}");
+        }
+    }
+}
+
+#[test]
+fn an_ambiguous_one_with_a_grand_score_above_16_is_unknown() {
+    for text in ["+11+17", "+61+99"] {
+        let score = slash_read(text);
+        assert!(refused(&score), "{text}");
+        assert_eq!(score.grand, Score::Unknown(Reason::Range), "{text}");
+        assert!(!score.slash_corrected, "{text}");
+    }
+}
+
+#[test]
+fn an_ambiguous_one_without_a_real_class_digit_stays_unknown() {
+    for text in ["+1+0", "+01+0", "+00+0", "+01+16"] {
         let score = slash_read(text);
         assert!(refused(&score), "{text}");
         assert_eq!(score.class, Score::Unknown(Reason::Format), "{text}");
+        assert_eq!(score.grand, Score::Unknown(Reason::Format), "{text}");
         assert!(!score.slash_corrected, "{text}");
     }
+}
+
+#[test]
+fn an_ambiguous_one_keeps_the_floors_and_the_cut_rule() {
+    let at = read_as("+11+16", &[0.5; 6], 0.86);
+    assert_eq!(at.grand, Score::Value(16));
+    for weak in 0..6 {
+        let mut confidences = [0.99f32; 6];
+        confidences[weak] = 0.4999;
+        assert!(refused(&read_as("+11+16", &confidences, 0.99)), "{weak}");
+    }
+    assert!(refused(&read_as("+11+16", &[0.99; 6], 0.8599)));
+    let mut cut = sign_observation("+11+16", &[0.99; 6], 0.99);
+    cut.clip.vertical = true;
+    let score = decide(cut, &ScoreConfig::default());
+    assert!(refused(&score));
+    assert_eq!(score.grand, Score::Unknown(Reason::Clipped));
+    assert!(!score.slash_corrected);
+}
+
+#[test]
+fn an_ambiguous_one_combines_with_the_first_sign_correction() {
+    let both = read_as("-11+16", &[0.3, 0.99, 0.99, 0.99, 0.99, 0.99], 0.95);
+    assert_eq!(both.class, Score::Unknown(Reason::Format));
+    assert_eq!(both.grand, Score::Value(16));
+    assert!(both.sign_corrected && both.slash_corrected);
+    let range = read_as("-11+0", &[0.3, 0.99, 0.99, 0.99, 0.99], 0.95);
+    assert!(refused(&range));
+    assert!(!range.sign_corrected && !range.slash_corrected);
+    assert!(refused(&read_as("+11-16", &[0.99; 6], 0.99)));
 }
 
 #[test]
@@ -1169,7 +1240,7 @@ fn switched_off_the_slash_repair_reads_nothing() {
         slash_correction: false,
         ..ScoreConfig::default()
     };
-    for text in ["+571+16", "+621+16", "+571+0", "+91+1"] {
+    for text in ["+571+16", "+621+16", "+571+0", "+91+1", "+11+16", "+61+0"] {
         let score = decide(sign_observation(text, &vec![0.99; text.len()], 0.99), &off);
         assert!(refused(&score), "{text}");
         assert_eq!(score.class, Score::Unknown(Reason::Format), "{text}");
