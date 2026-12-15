@@ -363,7 +363,7 @@ fn corrected_parse(
         None
     };
     let sign_applied = signed.is_some();
-    let (text, mut exempt) = signed.unwrap_or_else(|| (observation.text.clone(), Vec::new()));
+    let (text, mut exempt) = signed.unwrap_or_else(|| (observation.text.clone(), Vec::new())); // docs/qa/0025-stage-0-baseline.md
     let original: Vec<char> = observation.text.chars().collect();
     exempt.retain(|&i| !FLOORED_SIGN_LOOKALIKES.contains(&original[i]));
     let others_confident = observation
