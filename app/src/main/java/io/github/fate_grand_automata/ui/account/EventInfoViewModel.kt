@@ -71,10 +71,15 @@ class EventInfoViewModel @Inject constructor(@ApplicationContext context: Contex
     ViewModel() {
     private val appContext = context
     internal val accounts: StateFlow<List<CaptureAccount>> = CaptureTracker.accounts
-    private val loader by lazy { EventInfoLoaders.shared(appContext.cacheDir) }
+    private var customLoader: EventInfoLoader? = null
+    private val loader by lazy { customLoader ?: EventInfoLoaders.shared(appContext.cacheDir) }
 
     init {
         viewModelScope.launch(Dispatchers.IO) { CaptureTracker.init(appContext) }
+    }
+
+    internal constructor(context: Context, prefs: PrefsCore, loader: EventInfoLoader) : this(context, prefs) {
+        customLoader = loader
     }
 
     internal suspend fun running(server: String): RunningListState =
