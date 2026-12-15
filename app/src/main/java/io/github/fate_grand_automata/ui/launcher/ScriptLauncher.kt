@@ -72,6 +72,7 @@ fun ScriptLauncher(
     }
     val weekly = remember { WeeklyPanelState() }
     val weeklyEnabled by prefsCore.weeklyRouteFeatureEnabled.remember()
+    val useShizuku by prefsCore.useShizuku.remember()
     val filterOn by prefsCore.supportFilterOn.remember()
     var selectedConfigId by remember { mutableStateOf<String?>(null) }
     // The filter and the weekly missions share the right side: opening one closes the other (#695).
@@ -160,8 +161,12 @@ fun ScriptLauncher(
                     }
 
                     // The weekly mission route starts from the same screens as a battle, so it is offered next to it.
-                    if (scriptMode == ScriptModeEnum.Battle && weeklyEnabled &&
-                        (prefs.gameServer is GameServer.Jp || prefs.gameServer is GameServer.Kr)
+                    if (scriptMode == ScriptModeEnum.Battle &&
+                        WeeklyLauncherPolicy.offered(
+                            weeklyEnabled,
+                            useShizuku,
+                            prefs.gameServer is GameServer.Jp || prefs.gameServer is GameServer.Kr,
+                        )
                     ) {
                         PanelButton(
                             selected = panel == LauncherPanel.Weekly,

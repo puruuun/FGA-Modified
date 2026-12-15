@@ -117,7 +117,7 @@ Without root, Shizuku stops when the phone restarts. Start it again before using
 
 ## What FGA(mod) can't do through Shizuku yet
 
-- The map zoom-out (a two-finger pinch) of the **Weekly mission route** doesn't work through Shizuku, because Shizuku sends one finger only. The route stops when it moves to a chapter that needs the zoom-out. Use the [Weekly mission route](Weekly-Mission-Route-EN.md) with the Accessibility Service.
+- The map zoom-out (a two-finger pinch) of the **Weekly mission route** doesn't work through Shizuku, because Shizuku sends one finger only. So in Shizuku mode the launcher shows no Weekly mission clear button, and **Options → Battle → Use weekly mission automation** is greyed out. Turn Shizuku off and use the [Weekly mission route](Weekly-Mission-Route-EN.md) with the Accessibility Service.
 - The border of the [game area preview](Game-Area-Preview-EN.md) needs the Accessibility Service.
 - The status row on the main screen keeps showing the Accessibility Service status. While you use Shizuku, it may say the service is off; that is fine.
 
