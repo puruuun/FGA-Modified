@@ -179,7 +179,7 @@ Enabling **Options → Advanced → Check for updates** compares the installed v
 
 ### Two-Column Battle Config Layout
 
-When the screen width is 600 dp or wider (tablets, landscape mode, BlueStacks), the Battle Config edit screen automatically uses a two-column layout: Name/Notes, Command, and summary cards on the left; Support, Command start, and Shuffle cards on the right. Narrower screens keep the single-column layout. There is no toggle; only screen layout changes while automation behavior and saved settings remain identical.
+When the screen width is 600 dp or wider (tablets, landscape mode, BlueStacks), the Battle Config edit screen automatically uses a two-column layout: Name, Command, and summary cards on the left; Support, Command start, and Shuffle cards on the right. Narrower screens keep the single-column layout. There is no toggle; only screen layout changes while automation behavior and saved settings remain identical.
 
 When the window is wider than 1280 dp, content width on Home, Battle Configs, Card Priority, Tools, Options, Weekly route settings, License, Fine-tune, Added features fine tune, Preferred Support, and Spam screens is capped at 1280 dp and centered automatically without any setting.
 

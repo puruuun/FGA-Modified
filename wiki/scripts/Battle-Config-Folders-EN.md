@@ -6,12 +6,12 @@ When you have many battle configs, you can group them into collapsible folders. 
 
 - **Wide screens** (tab content at least 840 dp wide, for example a tablet in landscape): the config list (320 dp wide) is on the left and the editor of the selected config is on the right. Tap a config in the list to show it in the editor.
   - The editor's header shows the config name with a pencil button and the ⋮ menu (export, copy, delete) at the right end. A small line under the name shows the last run time, its result, and "N of the last 100". With no record it says "No run record yet".
-  - The pencil opens an **Edit name and notes** dialog. The pane has no separate name and notes card.
+  - The pencil turns the name into a text field in place. Type the new name and tap ✓ or Done on the keyboard to save it, or ✕ to cancel. A blank name is not saved. There is no notes field.
   - The other cards (command, card priority, support and so on) are the same as in the narrow editor.
   - The **New config** button under the list creates a config and opens it in the editor.
   - Copying a config selects the copy; deleting selects the next config in the list (the previous one if it was last). With no configs left, an empty state with the new-config button is shown.
   - The selection is kept when you switch tabs or rotate the screen.
-- **Narrow screens** (below 840 dp): only the list is shown. Tapping a config opens the editor full screen, unchanged from before (name and notes card included). New configs are created with the button at the bottom right.
+- **Narrow screens** (below 840 dp): only the list is shown. Tapping a config opens the editor full screen, where the name card at the top is renamed the same way with its pencil. New configs are created with the button at the bottom right.
 - **Export / Import**: the list has no import or export buttons; use [FGA Script Management](Script-Management-EN.md). In selection mode the header shows **Move to folder** and **Delete**.
 
 ## Top of the List: Server Chips and Sort
