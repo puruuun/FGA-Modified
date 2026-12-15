@@ -89,6 +89,14 @@ class FaceCardGroupingTest {
     }
 
     @Test
+    fun `the support listed among the owned servants is never a candidate for tagless cards`() {
+        val result = group(ownedOnField = listOf(own, support)) { _, servant -> if (servant == support) 0.99 else 0.8 }
+
+        assertThat(result[support]!!).isEmpty()
+        assertThat(result[own]!!).isEqualTo(cards.toSet())
+    }
+
+    @Test
     fun `support not on the field is not a candidate`() {
         val result = group(supportOnField = false, tagged = setOf(cards[0])) { _, servant ->
             if (servant == support) 0.95 else 0.6
