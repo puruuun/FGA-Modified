@@ -65,13 +65,11 @@ Below Card Priority in the Battle Config editor, the result appears as `Servant 
 
 ### Distinguishing Support cards
 
-Support Servant cards are identified in the following order:
+Support Servant cards are identified only by the `SUPPORT` badge on the card.
 
-1. If the `SUPPORT` badge (the trailing `ORT` portion) is visible on a card, it is treated as a Support card and excluded from face matching.
-2. When a Support Servant appears on the frontline, FGA opens its status details screen and saves its face portrait. If this portrait is virtually identical to one of your own Servants (similarity 0.99 or higher, when two copies of the same Servant are in the party), the Support portrait is not used for face matching in that run and only the badge is checked.
-3. Any card whose badge was missed is assigned to the deployed Servant with the closest face match (0.5 or higher). When usable, the Support face portrait is also included as a candidate, reducing misidentification of Support cards as your own Servants when buff icons cover the badge.
-
-The result is recorded as a single line (`Support face of … `) in the log.
+1. If the `SUPPORT` badge (the trailing `ORT` portion) is visible on a card, it is a Support card and is excluded from face matching.
+2. Any card without the badge is assigned to the deployed Servant of yours with the closest face match (0.5 or higher). If no Servant matches at 0.5 or higher, the card is assigned to nobody.
+3. The Support face portrait is not used to group cards. With the same Servant twice in the party the two faces are nearly identical, so using it made the result depend on chance. The badge stays recognizable even when buff icons cover part of it.
 
 ## Chain Priority
 

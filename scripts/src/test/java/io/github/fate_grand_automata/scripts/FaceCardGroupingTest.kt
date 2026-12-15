@@ -6,7 +6,6 @@ import assertk.assertions.doesNotContainKey
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
-import assertk.assertions.isTrue
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.modules.FaceCardGrouping
@@ -21,14 +20,12 @@ class FaceCardGroupingTest {
         tagged: Set<CommandCard.Face> = emptySet(),
         supportOnField: Boolean = true,
         ownedOnField: List<TeamSlot> = listOf(own),
-        supportFaceUsable: Boolean = true,
         score: (CommandCard.Face, TeamSlot) -> Double,
     ) = FaceCardGrouping.group(
         cards = cards,
         supportSlot = support.takeIf { supportOnField },
         supportTagged = tagged,
         ownedOnField = ownedOnField,
-        supportFaceUsable = supportFaceUsable,
         score = score,
     )
 
@@ -42,35 +39,28 @@ class FaceCardGroupingTest {
     }
 
     @Test
-    fun `an identical face makes the support face unusable`() {
-        assertThat(FaceCardGrouping.supportFaceUsable(listOf(0.3, 0.99))).isFalse()
-        assertThat(FaceCardGrouping.supportFaceUsable(listOf(1.0))).isFalse()
-        assertThat(FaceCardGrouping.supportFaceUsable(listOf(0.3, 0.98))).isTrue()
-        assertThat(FaceCardGrouping.supportFaceUsable(emptyList())).isTrue()
+    fun `tagless card scoring higher against the support still goes to the owned servant`() {
+        val result = group(tagged = setOf(cards[0])) { _, servant -> if (servant == support) 0.99 else 0.8 }
+
+        assertThat(result[support]!!).isEqualTo(setOf(cards[0]))
+        assertThat(result[own]!!).isEqualTo(cards.toSet() - cards[0])
     }
 
     @Test
-    fun `unusable support face is not a candidate`() {
-        val result = group(supportFaceUsable = false) { _, servant -> if (servant == support) 0.9 else 0.6 }
+    fun `tagless card matching no owned servant goes to nobody even if the support face would match`() {
+        val result = group { _, servant -> if (servant == support) 0.95 else 0.49 }
 
         assertThat(result[support]!!).isEmpty()
-        assertThat(result[own]!!).isEqualTo(cards.toSet())
+        assertThat(result).doesNotContainKey(own)
     }
 
     @Test
-    fun `a card with a missed tag goes to the support when its face matches best`() {
-        val missed = cards[2]
-        val result = group { card, servant ->
-            when {
-                card == missed && servant == support -> 0.8
-                card == missed -> 0.6
-                servant == own -> 0.9
-                else -> 0.0
-            }
-        }
+    fun `tagged cards take no part in face matching`() {
+        val scored = mutableListOf<CommandCard.Face>()
+        val tagged = setOf(cards[1])
+        group(tagged) { card, _ -> 0.9.also { scored += card } }
 
-        assertThat(result[support]!!).isEqualTo(setOf(missed))
-        assertThat(result[own]!!).isEqualTo(cards.toSet() - missed)
+        assertThat(scored.contains(cards[1])).isFalse()
     }
 
     @Test

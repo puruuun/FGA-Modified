@@ -200,20 +200,6 @@ class ScriptMessages @Inject constructor(
             Timber.d("Servant: ${item.servant} in Slot: ${item.slot}")
         }
 
-        is ScriptLog.SupportFaceDecision -> {
-            val score = item.bestOwnedScore?.let { "%.2f".format(it) } ?: "n/a"
-            val all = item.ownedScores.joinToString { (servant, s) -> "$servant=%.2f".format(s) }
-            if (item.usable) {
-                Timber.tag(FACE_CARDS_TAG).i(
-                    "Support face of ${item.support} differs from every owned servant (best $score; $all): used for cards without the SUPPORT tag",
-                )
-            } else {
-                Timber.tag(FACE_CARDS_TAG).i(
-                    "Support face of ${item.support} matches owned ${item.sameFaceServant} ($score; $all): SUPPORT tag only",
-                )
-            }
-        }
-
         is ScriptLog.CardDecision -> {
             val read = item.cards.joinToString(" ") { c ->
                 val affinity = if (c.affinity.name == "Normal") "" else "/${c.affinity}"

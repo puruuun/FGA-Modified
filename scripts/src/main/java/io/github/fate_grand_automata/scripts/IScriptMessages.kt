@@ -108,15 +108,6 @@ sealed class ScriptLog {
     class FaceCardGroups(val groups: List<List<CommandCard.Face>>) : ScriptLog()
     class ServantEnteredSlot(val servant: TeamSlot, val slot: FieldSlot) : ScriptLog()
 
-    /** Whether the support face is used to assign cards whose SUPPORT tag was not found. */
-    class SupportFaceDecision(
-        val support: TeamSlot,
-        val usable: Boolean,
-        val sameFaceServant: TeamSlot?,
-        val bestOwnedScore: Double?,
-        val ownedScores: List<Pair<TeamSlot, Double>> = emptyList(),
-    ) : ScriptLog()
-
     /** One command card as read for the servant grouping: tag score, face scores and the result. */
     class FaceCardReading(
         val card: CommandCard.Face,
