@@ -15,7 +15,7 @@ pub use format::{
 pub const MAX_CLASS_SCORE: u8 = 62;
 pub const MAX_GRAND_SCORE: u8 = 16;
 
-pub const CORRECTED_GRAND_SCORE: u8 = 16;
+pub const CORRECTED_GRAND_SCORE: u8 = 16; // owner 2026-11-25, docs/qa/0025-stage-0-baseline.md
 
 pub const SCORE_CHARACTERS: &str = "+/0123456789";
 
@@ -121,7 +121,7 @@ pub struct RowTrim {
 
 impl RowTrim {
     pub const NONE: RowTrim = RowTrim { top: 0, bottom: 0 };
-    pub const MEASURED: RowTrim = RowTrim { top: 3, bottom: 4 };
+    pub const MEASURED: RowTrim = RowTrim { top: 3, bottom: 4 }; // #639, docs/agents/rust-native.md
 
     pub fn apply(self, crop: &GrayImage) -> Result<GrayImage, Error> {
         let bottom = crop.height().saturating_sub(self.bottom);
@@ -131,14 +131,14 @@ impl RowTrim {
 
 pub const EXPECTED_CROP_SIZE: (usize, usize) = (60, 30);
 
-pub const DEFAULT_MIN_CONFIDENCE: f64 = 0.86;
+pub const DEFAULT_MIN_CONFIDENCE: f64 = 0.86; // docs/agents/rust-native.md
 
 pub const DEFAULT_MIN_CHAR_CONFIDENCE: f32 = 0.5;
 
 impl Default for ScoreConfig {
     fn default() -> Self {
         Self {
-            format: Format::Strict,
+            format: Format::Strict, // docs/agents/rust-native.md
             range_policy: RangePolicy::Joint,
             min_confidence: DEFAULT_MIN_CONFIDENCE,
             min_char_confidence: DEFAULT_MIN_CHAR_CONFIDENCE,
@@ -146,7 +146,7 @@ impl Default for ScoreConfig {
             check_clipping: true,
             expected_size: EXPECTED_CROP_SIZE,
             row_trim: RowTrim::MEASURED,
-            sign_correction: true,
+            sign_correction: true, // owner 2026-11-25, docs/qa/0025-stage-0-baseline.md
             // owner 2026-12-15, docs/qa/score-slash-repair.md
             slash_correction: true,
         }
