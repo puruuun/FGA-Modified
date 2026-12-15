@@ -315,14 +315,11 @@ pub fn report(
     let sample_of = |r: &CutRow| index.get(r.sample);
 
     println!(
-        "config: format={:?} floor={} char_floor={} restricted={} target_loose={}",
+        "config: format={:?} floor={} char_floor={} restricted={}",
         config.format,
         config.min_confidence,
         config.min_char_confidence,
-        config.restrict_characters,
-        config
-            .target_loose_floor
-            .map_or("off".to_string(), |floor| floor.to_string())
+        config.restrict_characters
     );
     let sweep_samples = index.iter().filter(|s| has_readable_label(s)).count();
     println!(

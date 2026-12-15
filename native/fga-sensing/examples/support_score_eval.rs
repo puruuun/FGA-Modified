@@ -161,6 +161,7 @@ fn evaluate<B: Backend>(
 ) -> Result<(), String> {
     let index = samples::load_index(&args.samples)?;
     if args.sweep {
+        println!("config: {}", describe(&args.config));
         let rows = sweep::run(args, &index, &load, &args.config)?;
         sweep::report(&index, &rows, &args.config, &args.output)?;
         return Ok(());
