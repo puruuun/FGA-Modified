@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
 import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
@@ -31,12 +32,15 @@ import io.github.fate_grand_automata.scripts.modules.StageTracker
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.Location
 import io.github.lib_automata.Region
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class BattleCommandStartTest {
@@ -201,6 +205,7 @@ class BattleCommandStartTest {
         stun: Boolean = false,
         stunTarget: String = "",
         stunSkip: Int = 1,
+        maxTurns: Int = 0,
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val config = mockk<IBattleConfig>(relaxed = true)
@@ -232,7 +237,7 @@ class BattleCommandStartTest {
             every { config.secondaryStartArts } returns secondColours.arts
             every { config.secondaryStartQuick } returns secondColours.quick
             every { config.secondaryStartCombineMode } returns secondCombine
-            every { config.commandStartMaxTurns } returns 0
+            every { config.commandStartMaxTurns } returns maxTurns
             every { config.commandStartStunEnabled } returns stun
             every { config.commandStartStunTarget } returns stunTarget
             every { config.commandStartStunSkip } returns stunSkip
@@ -537,17 +542,73 @@ class BattleCommandStartTest {
     }
 
     @Test
-    fun `recognition retries on the same turn and stops without using any cards`() {
+    fun `unrecognised cards are re-read twice then left out and the turn waits`() {
         val f = Fixture()
         val unknown = hand(2).map { it.copy(servant = TeamSlot.Unknown) }
         every { f.card.readCommandCards() } returns unknown
+        val logged = mutableListOf<ScriptLog>()
+        every { f.api.messages.log(capture(logged)) } just Runs
+
+        f.battle.performBattle()
+        verify(exactly = 3) { f.card.readCommandCards() }
+        verify(exactly = 1) { f.card.clickCommandCards(any(), NPUsage.none, false) }
+        verify(exactly = 0) { f.autoSkill.execute(any(), any()) }
+        assertThat(
+            logged.filterIsInstance<ScriptLog.CommandStartCardsLeftOut>().map {
+                it.cards.size
+            },
+        ).isEqualTo(listOf(5))
+        assertThat(f.gate.waitingTurns).isEqualTo(1)
+        assertTrue(f.gate.isWaiting)
+    }
+
+    @Test
+    fun `an unknown type card is left out and the recognised cards that meet the condition start the command`() {
+        val f = Fixture(required = 2)
+        val cards = hand(3).mapIndexed { index, card ->
+            if (index == 0) card.copy(type = CardTypeEnum.Unknown) else card
+        }
+        every { f.card.readCommandCards() } returns cards
+
+        f.battle.performBattle()
+        verify(exactly = 1) { f.autoSkill.execute(0, 0) }
+        assertThat(f.gate.waitingTurns).isEqualTo(0)
+        assertFalse(f.gate.isWaiting)
+    }
+
+    @Test
+    fun `a ready hand with an unknown card among the others is not re-read`() {
+        val f = Fixture(required = 2)
+        every { f.card.readCommandCards() } returns hand(3).map {
+            if (it.card == CommandCard.Face.E) it.copy(servant = TeamSlot.Unknown) else it
+        }
+
+        f.battle.performBattle()
+        verify(exactly = 2) { f.card.readCommandCards() }
+        verify(exactly = 1) { f.autoSkill.execute(0, 0) }
+    }
+
+    @Test
+    fun `unrecognised cards keep counting waiting turns and the max wait still ends the run`() {
+        val f = Fixture(maxTurns = 2)
+        every { f.card.readCommandCards() } returns hand(2).map { it.copy(type = CardTypeEnum.Unknown) }
+
+        f.battle.performBattle()
+        f.battle.performBattle()
+        assertThat(f.gate.waitingTurns).isEqualTo(2)
+        val error = assertFailsWith<AutoBattle.BattleExitException> { f.battle.performBattle() }
+        assertThat(error.reason).isInstanceOf(AutoBattle.ExitReason.CommandStartWaitLimit::class)
+    }
+
+    @Test
+    fun `a malformed hand is still re-read and stops with a recognition failure`() {
+        val f = Fixture()
+        every { f.card.readCommandCards() } returns hand(2).take(4)
 
         val error = assertFailsWith<AutoBattle.BattleExitException> { f.battle.performBattle() }
         assertThat(error.reason).isEqualTo(AutoBattle.ExitReason.CommandStartRecognitionFailed)
         verify(exactly = 3) { f.card.readCommandCards() }
-        verify(exactly = 1) { with(f.api) { f.attack.click(any()) } }
         verify(exactly = 0) { f.card.clickCommandCards(any(), any(), any()) }
-        verify(exactly = 0) { f.autoSkill.execute(any(), any()) }
         assertThat(f.gate.waitingTurns).isEqualTo(0)
     }
 
@@ -731,9 +792,9 @@ class BattleCommandStartTest {
     }
 
     @Test
-    fun `recognition failure before shuffle cannot spend the shuffle skill or attack`() {
+    fun `malformed hand before shuffle cannot spend the shuffle skill or attack`() {
         val f = Fixture(shuffleMode = ShuffleCardsEnum.FirstTurnStartCondition)
-        every { f.card.readCommandCards() } returns hand(1).map { it.copy(servant = TeamSlot.Unknown) }
+        every { f.card.readCommandCards() } returns hand(1).take(4)
         val error = assertFailsWith<AutoBattle.BattleExitException> { f.battle.performBattle() }
         assertThat(error.reason).isEqualTo(AutoBattle.ExitReason.CommandStartRecognitionFailed)
         verify(exactly = 3) { f.card.readCommandCards() }
@@ -742,17 +803,16 @@ class BattleCommandStartTest {
     }
 
     @Test
-    fun `recognition failure after shuffle retries the new hand then stops without starting or attacking`() {
+    fun `unrecognised cards after shuffle are re-read then left out and the turn attacks with the new cards`() {
         val f = Fixture(shuffleMode = ShuffleCardsEnum.FirstTurnStartCondition)
         val unknown = hand(2).map { it.copy(servant = TeamSlot.Unknown) }
         every { f.card.readCommandCards() } returnsMany listOf(hand(1), unknown, unknown, unknown)
-        val error = assertFailsWith<AutoBattle.BattleExitException> { f.battle.performBattle() }
-        assertThat(error.reason).isEqualTo(AutoBattle.ExitReason.CommandStartRecognitionFailed)
+        f.battle.performBattle()
         verify(exactly = 4) { f.card.readCommandCards() }
         verify(exactly = 1) { f.caster.castMasterSkill(Skill.Master.C, null) }
-        verify(exactly = 0) { f.card.clickCommandCards(any(), any(), any()) }
+        verify(exactly = 1) { f.card.clickCommandCards(any(), NPUsage.none, false) }
         verify(exactly = 0) { f.autoSkill.execute(any(), any()) }
-        assertThat(f.gate.waitingTurns).isEqualTo(0)
+        assertThat(f.gate.waitingTurns).isEqualTo(1)
         assertTrue(f.gate.isWaiting)
     }
 

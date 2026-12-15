@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.modules
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
+import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.ShuffleCardsEnum
@@ -226,11 +227,17 @@ class Battle @Inject constructor(
         var cards = initialCards
         var result = commandStart.check(cards, servantTracker.deployed.values)
         repeat(2) {
-            if (result == CommandStartGate.Result.RecognitionFailed) {
+            if (result == CommandStartGate.Result.RecognitionFailed ||
+                (result is CommandStartGate.Result.Wait && commandStart.unrecognised(cards).isNotEmpty())
+            ) {
                 prefs.waitBeforeCards.wait()
                 cards = card.readCommandCards()
                 result = commandStart.check(cards, servantTracker.deployed.values)
             }
+        }
+        val leftOut = commandStart.unrecognised(cards)
+        if (leftOut.isNotEmpty() && result !is CommandStartGate.Result.RecognitionFailed) {
+            messages.log(ScriptLog.CommandStartCardsLeftOut(leftOut.map { it.card }))
         }
         return cards to result
     }

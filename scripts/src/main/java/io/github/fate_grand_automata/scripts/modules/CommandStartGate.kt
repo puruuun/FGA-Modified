@@ -109,14 +109,10 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
         if (hasDuplicateTargets) return Result.DuplicateTargets
         if (!hasAvailableTarget(deployed)) return Result.TargetUnavailable
 
-        if (cards.map { it.card }.toSet() != CommandCard.Face.list.toSet() ||
-            cards.size != CommandCard.Face.list.size ||
-            cards.any { !it.isStunned && (it.servant == TeamSlot.Unknown || it.type == CardTypeEnum.Unknown) }
-        ) {
-            return Result.RecognitionFailed
-        }
+        if (isMalformed(cards)) return Result.RecognitionFailed
 
-        fun usableCards(slot: TeamSlot) = cards.filter { slot in deployed && it.servant == slot && !it.isStunned }
+        fun usableCards(slot: TeamSlot) =
+            cards.filter { slot in deployed && it.servant == slot && !it.isStunned && isRecognised(it) }
         val usable = conditions.map { usableCards(it.slot) }
         val colours = usable.map(::countColours)
         conditions.forEachIndexed { index, condition ->
@@ -141,6 +137,13 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
             colours.getOrNull(2),
         )
     }
+
+    fun isMalformed(cards: List<ParsedCard>) =
+        cards.map { it.card }.toSet() != CommandCard.Face.list.toSet() || cards.size != CommandCard.Face.list.size
+
+    private fun isRecognised(card: ParsedCard) = card.servant != TeamSlot.Unknown && card.type != CardTypeEnum.Unknown
+
+    fun unrecognised(cards: List<ParsedCard>) = cards.filter { !it.isStunned && !isRecognised(it) }
 
     private fun effectiveCount(raw: Int, colours: CardColourCounts): Int {
         val count = raw.coerceIn(0..5)

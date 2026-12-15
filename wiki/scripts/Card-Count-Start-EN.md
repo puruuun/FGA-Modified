@@ -41,7 +41,7 @@ Select **Shuffle cards → When → Start condition not met on first turn** in t
 
 The shuffle itself does not add to the waiting turn count—the counter only increments when a turn is actually passed with face-card attacks. It is attempted at most once per battle on the first turn, and resets on the next run. If the hand already qualifies before shuffling, the shuffle is not used. Once a command starts, this option will not shuffle again.
 
-You must equip a Mystic Code whose third Master Skill shuffles cards. If card recognition is unclear, FGA checks the same hand up to three times before shuffling and up to three times after shuffling; if it still fails, the script stops without attacking or running commands. Setting 1 retains priority during the post-shuffle recheck as well.
+You must equip a Mystic Code whose third Master Skill shuffles cards. If card recognition is unclear, FGA checks the same hand up to three times before shuffling and up to three times after shuffling; if the hand still cannot be read as five face cards, the script stops without attacking or running commands. A card whose Servant or colour stays unknown is left out of the check with a notice (it counts toward neither the total nor any colour); the remaining cards are checked, and if no condition is met the script waits a turn as usual and carries on. Setting 1 retains priority during the post-shuffle recheck as well.
 
 Because this option is fixed to the first turn, the wave number selector is hidden. The existing **None**, **No effective cards**, and **No cards matching NP** options remain unchanged, and those two automatic options run on the specified command wave after a command has started. Selecting this new option in Basic mode does not trigger start-condition shuffling.
 
