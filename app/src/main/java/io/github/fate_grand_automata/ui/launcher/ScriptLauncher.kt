@@ -46,21 +46,17 @@ fun ScriptLauncher(
     onResponse: (ScriptLauncherResponse) -> Unit,
     prefs: IPreferences,
     prefsCore: PrefsCore,
-    /** How much wider the window should be for the open right panel: 1 with none. */
     onSidePanelExpanded: (Float) -> Unit = {},
     prepareWeekly: (AtlasRouteRepository.Dataset, List<RouteItem>, List<String>) -> Unit = { _, _, _ -> },
     prepareProbe: (AtlasRouteRepository.Dataset, List<RouteItem>, Boolean) -> Unit = { _, _, _ -> },
     ownerTests: List<OwnerTestScript> = emptyList(),
-    /** A test opens a panel from the start. */
     initialPanel: LauncherPanel = LauncherPanel.None,
 ) {
     var shownMode by remember(scriptMode) { mutableStateOf(scriptMode) }
-    // The launcher that is shown decides, not the detected mode: pressing play on the support selection screen detects
-    // SupportImageMaker but shows the same battle config list, and the enhancement launchers' switch button changes what is
-    // shown. Launchers without a config list look as they did before the filter existed, whatever open state is stored (#719).
+    // #719
     val featureOffered = rememberSupportFilterOffered(prefsCore)
     val filterOffered = featureOffered && shownMode in CONFIG_LIST_MODES
-    // The filter panel comes back open when it was open the last time; only read where the launcher offers the filter (#708).
+    // #708
     var openPanel by remember {
         mutableStateOf(
             when {
@@ -75,15 +71,13 @@ fun ScriptLauncher(
     val useShizuku by prefsCore.useShizuku.remember()
     val filterOn by prefsCore.supportFilterOn.remember()
     var selectedConfigId by remember { mutableStateOf<String?>(null) }
-    // The filter and the weekly missions share the right side: opening one closes the other (#695).
+    // #695
     val panel = if (openPanel == LauncherPanel.SupportFilter && !filterOffered) LauncherPanel.None else openPanel
     fun toggle(target: LauncherPanel) {
         openPanel = if (panel == target) LauncherPanel.None else target
         onSidePanelExpanded(openPanel.widen)
-        // Opening the weekly panel closes the filter panel, and that is what is remembered.
         if (filterOffered) prefsCore.supportFilterPanelOpen.set(openPanel == LauncherPanel.SupportFilter)
     }
-    // A panel that starts open needs the window widened too.
     LaunchedEffect(Unit) { if (panel != LauncherPanel.None) onSidePanelExpanded(panel.widen) }
     val filterPanel: (@Composable (Modifier) -> Unit)? = if (panel == LauncherPanel.SupportFilter) {
         { width -> SupportFilterLauncherPanel(prefsCore, selectedConfigId, width) }
@@ -153,14 +147,13 @@ fun ScriptLauncher(
                             Text(stringResource(R.string.p_script_mode_support_image_maker))
                         }
                     }
-                    // Issue #568: empty outside the beta and rust build types (BuildConfig.SCORE_SCAN).
+                    // #568
                     ownerTests.filter { it.offeredFor(scriptMode) }.forEach { test ->
                         TextButton(onClick = { onResponse(ScriptLauncherResponse.OwnerTest(test)) }) {
                             Text(test.label(LocalContext.current))
                         }
                     }
 
-                    // The weekly mission route starts from the same screens as a battle, so it is offered next to it.
                     if (scriptMode == ScriptModeEnum.Battle &&
                         WeeklyLauncherPolicy.offered(
                             weeklyEnabled,
@@ -204,10 +197,7 @@ fun ScriptLauncher(
     }
 }
 
-/**
- * A button that opens a right panel. Both such buttons look the same, and the one whose panel is open is filled in
- * and reports itself as selected (#708).
- */
+// #708
 @Composable
 private fun PanelButton(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier) {
     TextButton(
@@ -224,18 +214,11 @@ private fun PanelButton(selected: Boolean, onClick: () -> Unit, label: String, m
     ) { Text(label) }
 }
 
-/**
- * The launcher's right side holds at most one of these. [widen] is how much wider the window gets for it: the weekly
- * panel as before; the filter panel by about one config list column (1 of the launcher's 2.5 parts), so the list and
- * the options keep their width.
- */
 enum class LauncherPanel(val widen: Float) { None(1f), Weekly(1.7f), SupportFilter(1.4f) }
 
-/** The script modes whose launcher lists battle configs, and so has a selected one. */
 private val CONFIG_LIST_MODES =
     setOf(ScriptModeEnum.Battle, ScriptModeEnum.SupportImageMaker, ScriptModeEnum.WeeklyRoute)
 
-/** Adds a sibling to the unchanged left launcher; both use its original shared OK/Cancel row. */
 @Composable
 private fun expandedBattleLauncher(
     prefs: IPreferences,
