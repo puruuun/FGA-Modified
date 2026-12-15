@@ -384,6 +384,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_root_screenshot_summary">"画面キャプチャの代わりにRoot権限でスクリーンショットを撮影します。Nox (Android 7)などで有効です。変更後はサービスを一度停止して再度開始してください。"</string>
     <string name="p_use_shizuku">"ユーザー補助と画面キャプチャの代わりにShizukuを使う"</string>
     <string name="p_use_shizuku_summary">"スクリーンショット、タップ、スワイプ、ゲームサーバーの自動判定をShizukuで行います。ユーザー補助サービスと画面キャプチャの許可は不要です。変更した後、サービスを一度停止して再度実行してください。"</string>
+    <string name="p_weekly_route_feature_enabled">ウィークリーミッション自動化機能を使用</string>
     <string name="p_weekly_route_shizuku_off">Shizuku モードでは使えません。Shizuku では地図の縮小（ピンチ）ができません。</string>
     <string name="p_runs">"回数"</string>
 
