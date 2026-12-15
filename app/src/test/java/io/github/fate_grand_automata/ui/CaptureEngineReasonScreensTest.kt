@@ -92,13 +92,15 @@ class CaptureEngineReasonScreensTest {
     private fun stateText(case: Case) =
         context.getString(R.string.capture_state_engine_unavailable) + "\n" + case.reason
 
-    private fun eachReason(screen: @Composable (Case) -> Unit, text: (Case) -> String) {
-        var current by mutableStateOf<Case?>(null)
-        compose.setContent { FGATheme { current?.let { case -> key(case) { screen(case) } } } }
+    private class Shown(val case: Case, val state: CaptureEngineUnavailable?, val recording: CaptureEngineUnavailable?)
+
+    private fun eachReason(screen: @Composable (Shown) -> Unit, text: (Case) -> String) {
+        var current by mutableStateOf<Shown?>(null)
+        compose.setContent { FGATheme { current?.let { shown -> key(shown) { screen(shown) } } } }
         for (case in cases()) {
             CaptureTracker.core = CaptureCore.Engine(case.engine)
             assertEquals(case.expected, case.engine.unavailable.value)
-            current = case
+            current = Shown(case, CaptureTracker.stateUnavailable.value, CaptureTracker.engineUnavailable.value)
             compose.waitForIdle()
             compose.onNodeWithText(text(case)).assertExists()
         }
@@ -119,7 +121,7 @@ class CaptureEngineReasonScreensTest {
             null,
             {},
             {},
-            engine = CaptureTracker.stateUnavailable.value,
+            engine = it.state,
         )
     }, ::stateText)
 
@@ -128,7 +130,7 @@ class CaptureEngineReasonScreensTest {
     }, ::stateText)
 
     @Test fun theChaldeaSyncStatusShowsTheEngineReason() = eachReason({
-        val ui = ChaldeaSyncUi(enabled = true, loggingOn = true, engine = CaptureTracker.stateUnavailable.value)
+        val ui = ChaldeaSyncUi(enabled = true, loggingOn = true, engine = it.state)
         Column { chaldeaStatusLines(ui).forEach { Text(it) } }
     }, ::stateText)
 
@@ -139,7 +141,7 @@ class CaptureEngineReasonScreensTest {
                 certExists = true,
                 certInstalled = true,
                 running = true,
-                engineUnavailable = CaptureTracker.engineUnavailable.value,
+                engineUnavailable = it.recording,
             ),
             onEnabled = {},
             onStopWithService = {},
