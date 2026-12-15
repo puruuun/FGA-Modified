@@ -64,6 +64,31 @@ class FaceCardGroupingTest {
     }
 
     @Test
+    fun `the tablet hand with the same servant owned and as support groups card 5 to the owned copy`() {
+        val first = TeamSlot.A
+        val sup = TeamSlot.B
+        val third = TeamSlot.C
+        val faces = mapOf(
+            cards[0] to mapOf(first to 0.0, third to 0.0, sup to 0.0),
+            cards[1] to mapOf(first to 0.41, third to 0.93, sup to 0.42),
+            cards[2] to mapOf(first to 0.42, third to 0.97, sup to 0.44),
+            cards[3] to mapOf(first to 0.40, third to 0.92, sup to 0.42),
+            cards[4] to mapOf(first to 0.94, third to 0.52, sup to 0.96),
+        )
+
+        val result = FaceCardGrouping.group(
+            cards = cards,
+            supportSlot = sup,
+            supportTagged = setOf(cards[0]),
+            ownedOnField = listOf(first, third),
+        ) { card, servant -> faces.getValue(card).getValue(servant) }
+
+        assertThat(result[sup]!!).isEqualTo(setOf(cards[0]))
+        assertThat(result[third]!!).isEqualTo(setOf(cards[1], cards[2], cards[3]))
+        assertThat(result[first]!!).isEqualTo(setOf(cards[4]))
+    }
+
+    @Test
     fun `support not on the field is not a candidate`() {
         val result = group(supportOnField = false, tagged = setOf(cards[0])) { _, servant ->
             if (servant == support) 0.95 else 0.6
