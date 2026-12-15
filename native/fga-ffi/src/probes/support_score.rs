@@ -1,7 +1,3 @@
-//! Issue #555: the support-score reader of `fga-sensing` on a device, next to the Kotlin reader.
-//! It reads through the recogniser that `ocrLoad` (or `ocrLoadTract`) already loaded, so it needs
-//! no load call of its own, and `ocrUnload` serves it too. The reader is not connected to the app.
-
 use std::time::Instant;
 
 use fga_sensing::preprocess::{MAX_CROP_HEIGHT, MAX_CROP_WIDTH};
@@ -9,7 +5,6 @@ use fga_sensing::readers::support_score::{ScoreConfig, SupportScore, read_with};
 
 use super::ocr::{NOT_LOADED, crop_from, json_string, recognizer};
 
-/// `width` and `height` arrive as JNI ints and are bounded here, before the lock is taken.
 pub fn support_score_read(pixels: Vec<u8>, width: i32, height: i32) -> Result<String, String> {
     let bounded = |value: i32, max: usize| usize::try_from(value).is_ok_and(|v| v <= max);
     if !bounded(width, MAX_CROP_WIDTH) || !bounded(height, MAX_CROP_HEIGHT) {
@@ -20,8 +15,6 @@ pub fn support_score_read(pixels: Vec<u8>, width: i32, height: i32) -> Result<St
     let crop = crop_from(pixels, width, height)?;
     let mut slot = recognizer();
     let loaded = slot.as_mut().ok_or(NOT_LOADED)?;
-    // The recogniser, the pixel checks and the rules, as the device case compares them with the
-    // Kotlin reader; the JNI copies are not reader cost.
     let started = Instant::now();
     let score = read_with(loaded, &ScoreConfig::default(), &crop).map_err(|e| e.to_string())?;
     let micros = started.elapsed().as_micros();
@@ -38,7 +31,6 @@ fn reason(value: Option<&str>) -> String {
 
 pub(super) fn score_json(score: &SupportScore, micros: u128) -> String {
     let observation = &score.observation;
-    // JSON has no NaN or infinity; the decoder never produces them, but the format must hold anyway.
     let confidence = if observation.confidence.is_finite() {
         observation.confidence.to_string()
     } else {

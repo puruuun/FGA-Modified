@@ -5,10 +5,8 @@ use crate::charset::CharacterList;
 use crate::ctc::Probabilities;
 use crate::preprocess::InputTensor;
 
-/// Classes: 0 blank, 1 "+", 2 "/", 3..=12 "0".."9", 13 "A", 14 "-", 15 space.
 const CHARACTERS: &str = "+\n/\n0\n1\n2\n3\n4\n5\n6\n7\n8\n9\nA\n-";
 
-/// Stands for the blank class in a script entry.
 const BLANK_STEP: char = '\u{0}';
 
 fn class_of(c: char) -> usize {
@@ -22,9 +20,6 @@ fn class_of(c: char) -> usize {
     }
 }
 
-/// A backend that outputs what the test scripted: one entry per emitted character, each a list of
-/// (character, probability) for that step; the rest of the probability is spread over the other
-/// classes. Between two characters there is a blank step.
 struct Scripted {
     characters: CharacterList,
     script: Vec<Vec<(char, f32)>>,
@@ -38,7 +33,6 @@ impl Scripted {
         }
     }
 
-    /// Every character with the same probability, as the common case needs.
     fn text(text: &str, probability: f32) -> Self {
         Self::new(text.chars().map(|c| vec![(c, probability)]).collect())
     }
@@ -271,7 +265,6 @@ fn a_cut_takes_an_ordinary_field_and_its_display() {
     cut.clip.vertical = true;
     let score = decide(cut, &config());
     assert_eq!(score.class, Score::Unknown(Reason::Clipped));
-    // A cut field cannot know that it has no Grand score.
     assert_eq!(score.grand, Score::Unknown(Reason::Clipped));
     assert_eq!(score.display, Display::Unknown);
 }
@@ -389,7 +382,6 @@ fn the_reader_reads_through_any_backend() {
     assert_eq!(score.observation.min_char_confidence, Some(0.99));
 }
 
-/// A crop with dark outline in `columns` over the text rows, on a textured panel.
 fn crop_with_outline(columns: &[usize]) -> GrayImage {
     let mut pixels = panel();
     for &x in columns {
@@ -430,7 +422,6 @@ fn a_field_cut_at_the_bottom_is_unknown_whatever_the_text() {
 
 #[test]
 fn ink_at_the_left_and_right_edges_is_not_a_cut() {
-    // Real `+62/+16` fields fill the crop edge to edge.
     let mut reader = reader(Scripted::text("+62/+16", 0.99), ScoreConfig::default());
     let score = reader.read(&crop_with_outline(&[0, 30, W - 1])).unwrap();
     assert_eq!(values(&score), (Some(62), Some(16)));
@@ -455,8 +446,6 @@ fn nothing_recognised_is_blank() {
 
 #[test]
 fn the_character_restriction_turns_a_letter_into_a_weak_digit() {
-    // The letter wins by far, but a digit has the second best probability: unrestricted the text
-    // is the letter, restricted it is that digit with its low confidence.
     let script = || Scripted::new(vec![vec![('A', 0.7), ('1', 0.2)]]);
     let mut free = reader(script(), config());
     assert_eq!(free.observe(&crop(panel())).unwrap().text, "A");
@@ -468,7 +457,6 @@ fn the_character_restriction_turns_a_letter_into_a_weak_digit() {
     let seen = restricted.observe(&crop(panel())).unwrap();
     assert_eq!(seen.text, "1");
     assert!(seen.confidence < 0.3);
-    // The floor then keeps that digit from being a class score, under any format.
     let lax = ScoreConfig {
         format: Format::PlusOptional,
         ..config()
@@ -530,8 +518,6 @@ fn the_weakest_character_is_the_minimum_of_the_text() {
     let weakest = seen.min_char_confidence.unwrap();
     assert!((weakest - 0.55).abs() < 1e-6, "{weakest}");
 
-    // Through `read_with`: the floor sits between the weakest character and the others, so
-    // anything but the minimum would let the read through.
     let mut recognizer = Recognizer::new(script()).unwrap();
     let floor = |min_char_confidence| ScoreConfig {
         min_confidence: 0.5,
@@ -555,8 +541,6 @@ fn a_text_without_character_confidences_is_not_confident() {
     }
 }
 
-/// Records every tensor it is given and reads nothing, so a test can see which rows of the crop
-/// reached the model.
 struct Recording {
     characters: CharacterList,
     seen: std::rc::Rc<std::cell::RefCell<Vec<Vec<f32>>>>,
@@ -598,7 +582,6 @@ fn recording() -> (Recognizer<Recording>, Seen) {
     (Recognizer::new(backend).unwrap(), seen)
 }
 
-/// Rows differ from each other, so a model that is given other rows gets another tensor.
 fn striped() -> GrayImage {
     crop((0..W * H).map(|i| (20 + (i / W) * 7) as u8).collect())
 }
@@ -640,7 +623,6 @@ fn no_trim_gives_the_model_the_whole_crop() {
 
 #[test]
 fn the_pixel_rules_still_judge_the_whole_crop() {
-    // The flat band lies only in rows 26..30, which the model is not given.
     let mut pixels = panel();
     for y in 10..26 {
         pixels[y * W + 30] = 40;
@@ -681,7 +663,6 @@ fn a_trim_that_leaves_no_rows_is_an_error() {
 
 #[test]
 fn texture_only_in_the_trimmed_rows_is_not_blank_by_the_pixel_rule() {
-    // Rows 3..26 are flat, so the model's image alone would be featureless; the crop is not.
     let mut pixels = vec![146u8; W * H];
     for (i, p) in panel().iter().enumerate() {
         if i / W < 3 || i / W >= 26 {
@@ -732,8 +713,6 @@ fn a_trim_larger_than_the_crop_is_an_error_not_a_panic() {
     );
 }
 
-/// The tablet's crop `+62/-16` of QA 0025, section 4.19 (digits 0.99 and above, the sign 0.61 to
-/// 0.81, the whole text 0.944 to 0.972), with every confidence settable.
 fn read_as(text: &str, char_confidences: &[f32], confidence: f64) -> SupportScore {
     assert_eq!(text.chars().count(), char_confidences.len(), "{text}");
     decide(
@@ -1049,8 +1028,6 @@ fn the_reader_corrects_a_sign_from_the_recogniser() {
 
 #[test]
 fn a_weak_digit_whose_rest_went_to_the_blank_still_counts_against_the_text() {
-    // The among-digits rule of the bond, NP level and skill level readers is not used for the
-    // score (docs/qa/engine-digit-recovery.md).
     let script = Scripted::new(vec![
         vec![('+', 1.0)],
         vec![('6', 1.0)],

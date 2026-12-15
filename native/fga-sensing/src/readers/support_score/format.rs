@@ -1,32 +1,17 @@
-//! The text forms of a support score: `+NN` and `+NN/+MM`.
-
-/// How strictly the plus signs are demanded. Tesseract loses a plus now and then, which is why
-/// the Kotlin reader tolerates a missing one; the default here is `Strict`, because the plus is the
-/// leftmost glyph, so a field cut at the left loses it first and must then be refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
-    /// `+NN` and `+NN/+MM`.
     Strict,
-    /// As `Strict`, but the plus in front of the class score may be missing when a Grand score
-    /// follows. A lone digit string is still refused: a blank field read as a digit would be one.
     CompoundClassPlusOptional,
-    /// As `Strict`, but the plus in front of the class score may be missing.
     ClassPlusOptional,
-    /// Every plus may be missing.
     PlusOptional,
 }
 
-/// The numbers of a text that matches the format, before any range is applied.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Parsed {
     pub class: u8,
-    /// `None` for the ordinary `+NN` form.
     pub grand: Option<u8>,
 }
 
-/// Anything else is `None`: extra digits, a doubled sign, other characters, spaces, an empty
-/// text. Nothing is repaired here (`+571+16` stays unknown) and no full-width sign is folded; the
-/// one repair the reader makes, a misread sign, is [`correct_signs`] in front of this.
 pub fn parse(text: &str, format: Format) -> Option<Parsed> {
     let mut parts = text.split('/');
     let class_part = parts.next()?;
@@ -48,16 +33,8 @@ pub fn parse(text: &str, format: Format) -> Option<Parsed> {
     Some(Parsed { class, grand })
 }
 
-/// What the recogniser has been seen to read, or could read, for a plus whose vertical stroke it
-/// lost: on the owner's tablet the separator line of the support list crosses the plus before
-/// `16`, and `+62/+16` came out as `+62/-16` (QA 0025, section 4.19). Only these: accepting any
-/// character in a sign position turned cut KR fields into answers in that measurement.
 pub const SIGN_LOOKALIKES: [char; 7] = ['-', '=', '~', '_', '\u{2013}', '\u{2014}', '\u{2212}'];
 
-/// The text with each [`SIGN_LOOKALIKES`] character in a sign position (the first character, and
-/// the one right after the only `/`) read as `+`, and the character indices that were changed.
-/// `None` when nothing was changed. The result is not checked here: it must pass [`parse`] like any
-/// other text, so a missing plus or a `/` read as a digit stays refused.
 pub fn correct_signs(text: &str) -> Option<(String, Vec<usize>)> {
     let chars: Vec<char> = text.chars().collect();
     let slashes: Vec<usize> = chars
@@ -104,8 +81,6 @@ pub fn repair_slash(text: &str) -> Option<String> {
     Some(format!("+{class_digits}/+{grand_part}"))
 }
 
-/// One or two digits after an optional or required plus. A two-digit number may not start with
-/// zero: `+05` is a misread, not a score the game shows.
 fn number(part: &str, plus_required: bool) -> Option<u8> {
     let digits = match part.strip_prefix('+') {
         Some(rest) => rest,

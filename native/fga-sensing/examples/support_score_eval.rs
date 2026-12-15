@@ -1,17 +1,3 @@
-//! Runs the support-score reader (issue #555) over the local labelled samples and prints the
-//! tallies of the acceptance line of design 0025, section 5, against the labels and against the
-//! Kotlin reader's stage 0 results.
-//!
-//! cargo run --release -p fga-sensing --features tract --example support_score_eval -- \
-//!     tract <model.onnx> <samples dir> <output.tsv> [--analysis] [--sweep] [--restricted] \
-//!     [--format strict|compound-class-plus|class-plus|plus-optional] [--range independent|joint] [--floor 0.9] \
-//!     [--char-floor 0.5] [--no-clipping] [--no-slash-correction] [--trim 3:4]
-//!
-//! Without `--analysis` it prints the R4 summary for one configuration (the defaults of
-//! `ScoreConfig`, changed by the flags) and writes the TSV. With `--analysis` it prints the
-//! tables that the thresholds were chosen from: the format, the character restriction, the two
-//! confidence floors, the clipping check, with sensitivity and cross-checks.
-
 #[path = "../tests/support/samples.rs"]
 mod samples;
 #[path = "support_score_eval/sweep.rs"]
@@ -128,7 +114,6 @@ fn run(args: &Args) -> Result<(), String> {
     }
 }
 
-/// Everything the model and the pixels said about each sample in one recognition mode.
 struct Observed {
     rows: Vec<Observation>,
     micros: Vec<u128>,
@@ -203,7 +188,6 @@ enum Verdict {
     Ok,
     Wrong,
     Unknown,
-    /// A value that the labels do not decide.
     Unlabelled,
 }
 
@@ -218,8 +202,6 @@ impl Verdict {
     }
 }
 
-/// `exact` is the labelled number, `flag` the labelled "is it the wanted special value" of the
-/// same field, `special` that value (62 or 16).
 fn verdict(value: Option<u8>, exact: Option<u8>, flag: Option<bool>, special: u8) -> Verdict {
     match (value, exact, flag) {
         (None, ..) => Verdict::Unknown,
@@ -266,10 +248,7 @@ struct Tally {
     grand_equal: usize,
     grand_unknown: usize,
     grand_wrong: usize,
-    /// `is62` true and a class value other than 62 on a row without a `cls` label; a row with one
-    /// is judged by that label in `class_wrong`.
     flag_wrong_class: usize,
-    /// `is16` true and a Grand value other than 16 on a row without a `grand` label.
     flag_wrong_grand: usize,
 }
 
@@ -300,7 +279,6 @@ fn tally<'a>(rows: impl Iterator<Item = (&'a Sample, &'a SupportScore)>) -> Tall
             Some(true) => {
                 t.positives62 += 1;
                 t.read62 += usize::from(class == Some(62));
-                // Counted once: a row with a `cls` label is judged by that label below.
                 t.flag_wrong_class +=
                     usize::from(sample.cls.is_none() && class.is_some_and(|v| v != 62));
             }
@@ -389,7 +367,6 @@ fn write_tsv(
             sample.kt_grand.map_or(String::new(), |v| v.to_string()),
             micros
         );
-        // The ninth column is the text and must hold it exactly, whatever precision the other columns use.
         if row.split('\t').nth(8) != Some(o.text.as_str()) {
             return Err(format!(
                 "{}: the text column does not hold {:?}",
@@ -468,7 +445,6 @@ fn summary(args: &Args, index: &[Sample], observed: &Observed, results: &[Suppor
     println!("unknown reasons, class field: {}", list(&class_reasons));
     println!("unknown reasons, grand field: {}", list(&grand_reasons));
 
-    // The Kotlin comparison.
     let mut reader_only = Vec::new();
     let mut kotlin_only = Vec::new();
     let mut both_differ = Vec::new();
@@ -494,7 +470,6 @@ fn summary(args: &Args, index: &[Sample], observed: &Observed, results: &[Suppor
             grand_verdict(sample, theirs.1).tag(),
             show_label(sample)
         );
-        // A field-wise view: one field may gain while the other is lost.
         let gained =
             (ours.0.is_some() && theirs.0.is_none()) || (ours.1.is_some() && theirs.1.is_none());
         let lost =
@@ -508,7 +483,6 @@ fn summary(args: &Args, index: &[Sample], observed: &Observed, results: &[Suppor
         } else if lost && !gained {
             kotlin_only.push(line);
         } else {
-            // Gains in one field and losses in the other.
             both_differ.push(format!("{line} (mixed)"));
         }
     }
@@ -529,9 +503,6 @@ fn summary(args: &Args, index: &[Sample], observed: &Observed, results: &[Suppor
         }
     }
 
-    // The Kotlin reader only returns the scores its policy asks for (62 and 16), so the list above
-    // is long by design. The question that matters to the automation is the decision on those two.
-    // Index: (reader accepts ? 0 : 1) * 3 + label (yes 0, NO 1, no label 2).
     let mut decision_lines: [Vec<String>; 6] = Default::default();
     for (sample, score) in index.iter().zip(results) {
         for (name, ours, theirs, flag, wanted) in [
@@ -610,9 +581,6 @@ fn summary(args: &Args, index: &[Sample], observed: &Observed, results: &[Suppor
     );
 }
 
-// ---------------------------------------------------------------------------------------------
-// Analysis: the tables the thresholds are chosen from.
-
 fn percentile(sorted: &[f64], q: f64) -> Option<f64> {
     if sorted.is_empty() {
         return None;
@@ -637,8 +605,6 @@ fn distribution(values: &[f64]) -> String {
     )
 }
 
-/// A read at floor 0 whose every returned field the labels agree with (and at least one is
-/// confirmed) is a correct read; one with a field the labels contradict is a wrong read.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Correct,
@@ -668,8 +634,6 @@ struct Split {
     other: usize,
 }
 
-/// The two distributions a floor separates, over the rows `keep` selects, with the other
-/// thresholds at zero and the format, range and clipping rules as in `config`.
 fn split(
     index: &[Sample],
     observed: &Observed,
@@ -693,8 +657,6 @@ fn split(
             continue;
         }
         let weakest = row.min_char_confidence.map(f64::from);
-        // A value read out of a crop with no texture is a wrong read by construction, which the
-        // labels cannot say (they carry no value for such a crop).
         if row.featureless {
             let reads_as_score = parse(&row.text, config.format).is_some_and(|p| {
                 p.class <= MAX_CLASS_SCORE && p.grand.is_none_or(|g| g <= MAX_GRAND_SCORE)
@@ -729,10 +691,6 @@ fn max_of(values: &[f64]) -> Option<f64> {
     values.iter().copied().reduce(f64::max)
 }
 
-/// The rule, fixed before any pass count was looked at: with wrong reads present, the midpoint
-/// of the gap between the highest wrong and the lowest correct confidence, and no floor if the
-/// two overlap; with none, the lowest correct confidence minus 0.05, rounded down to 0.01. A
-/// floor is never negative.
 #[derive(Debug, Clone, Copy)]
 struct Floor {
     value: Option<f64>,
@@ -825,7 +783,6 @@ fn analysis(index: &[Sample], restricted: &Observed, unrestricted: &Observed, sa
             let t = tally_with(index, observed, &config, |_| true);
             println!("{mode:12} {format:?}: {}", line_for(&t));
         }
-        // Rows the laxest format reads and a stricter one does not, and the reverse.
         let lax_config = ScoreConfig {
             format: Format::PlusOptional,
             ..open.clone()
@@ -1204,9 +1161,7 @@ fn analysis(index: &[Sample], restricted: &Observed, unrestricted: &Observed, sa
     edge_ink(index, samples_dir);
 }
 
-/// Counts, over the whole set, how many crops carry dark outline pixels on each edge of the crop.
 fn edge_ink(index: &[Sample], dir: &Path) {
-    // The crops are read again here so the counts do not depend on the reader.
     let mut counts = [0usize; 4];
     let mut positive = [0usize; 4];
     for sample in index {
