@@ -1,0 +1,7 @@
+# Korean support score panels with a Grand score
+
+63 grayscale 60x30 crops at 720p, cut by the support score scan of 1.8.5-beta.12 on the owner's tablet (LENOVO TB322FC, 3040x1904) in nine scans of the KR support list on 2026-12-15, the first day of the KR Grand Coronation event. Each crop is the scan's own 720p field (`SupportScoreLayout.numberRegion`), so it holds only the score panel: no player name, portrait or account data. Crops with the same pixels are kept once.
+
+57 show the compound display `+class/+Grand` (Grand 0, 1, 2, 3, 4, 5, 7, 8 and one `+50/+16`) and 6 the ordinary `+class`. The planner checked every label against the crop.
+
+`manifest.json` lists each file with its scan, row, label and the text the engine read in the scan. Five crops were read with the `/` taken for a `1` after a `7` (`014.png` `+571+0`, `021.png` `+571+4`, `022.png` `+571+5`, `056.png` and `057.png` `+171+7`), which the format rule refuses, so those fields stayed unknown and no value was given. The same miss was measured on JP (`owner-199-row-1`, `docs/qa/0025-stage-0-baseline.md`). Their cases carry the true labels, which an unknown read passes, as for any label other than 62 and 16.
