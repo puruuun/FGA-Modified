@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.SupportImageKind
 import io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum
+import io.github.fate_grand_automata.scripts.enums.GameServer
+import io.github.fate_grand_automata.scripts.locations.IScriptAreaTransforms
 import io.github.fate_grand_automata.scripts.locations.SupportScreenLocations
 import io.github.fate_grand_automata.scripts.prefs.ISupportPreferences
 import io.github.fate_grand_automata.scripts.supportSelection.CESelection
@@ -20,13 +22,17 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CESelectionTest {
-    private class Fixture {
+    private class Fixture(server: GameServer? = null) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val messages = mockk<IScriptMessages>(relaxed = true)
         val prefs = mockk<ISupportPreferences>()
         val star = mockk<SupportSelectionStarChecker>()
         val grand = mockk<SupportSelectionGrandChecker>()
-        val loc = SupportScreenLocations(mockk(relaxed = true))
+        val loc = SupportScreenLocations(
+            mockk<IScriptAreaTransforms>(relaxed = true).also { transforms ->
+                if (server != null) every { transforms.gameServer } returns server
+            },
+        )
         val bounds = SupportBounds(loc.defaultBounds.copy(y = 358))
         val normal = loc.grandCeRegion1.copy(y = 358 + loc.grandCeRegion1.y)
         val reward = loc.grandCeRegion3.copy(y = 358 + loc.grandCeRegion3.y)
@@ -460,5 +466,82 @@ class CESelectionTest {
                 },
             )
         }
+    }
+
+    private fun Fixture.ceAt(relY: Int, width: Int = 312) = Region(444, 358 + relY, width, 50)
+
+    private fun krFixture() = Fixture(GameServer.Kr)
+
+    private fun jpFixture() = Fixture(GameServer.Jp.Original)
+
+    private val krBuiltInNormal = 92
+    private val krBuiltInReward = 280
+    private val krMadeNormal = 102
+    private val krMadeReward = 286
+    private val jpNormal = 102
+    private val jpReward = 288
+
+    @Test fun `on KR built-in CEs found at the KR position fill both slots`() {
+        val f = krFixture()
+        f.arrange(f.grail to f.ceAt(krBuiltInNormal), f.third to f.ceAt(krBuiltInReward, 294))
+        assertTrue(f.checkThree())
+        f.requireBoth = false
+        f.arrange(f.grail to f.ceAt(krBuiltInNormal), null)
+        assertTrue(f.checkThree())
+        f.arrange(null, f.third to f.ceAt(krBuiltInReward, 294))
+        assertTrue(f.checkThree())
+    }
+
+    @Test fun `on KR image maker CEs cut lower still fill both slots`() {
+        val f = krFixture()
+        f.arrange(f.grail to f.ceAt(krMadeNormal), f.third to f.ceAt(krMadeReward))
+        assertTrue(f.checkThree())
+    }
+
+    @Test fun `on JP the slots do not move and KR positions do not match`() {
+        val f = jpFixture()
+        f.arrange(f.grail to f.ceAt(jpNormal), f.third to f.ceAt(jpReward, 294))
+        assertTrue(f.checkThree())
+        f.arrange(f.grail to f.ceAt(krBuiltInNormal), f.third to f.ceAt(krBuiltInReward, 294))
+        assertFalse(f.checkThree())
+    }
+
+    @Test fun `the KR shift moves only the normal and reward slots`() {
+        val kr = krFixture().loc
+        val jp = jpFixture().loc
+        assertEquals(jp.grandCeRegion1.y - 10, kr.grandCeRegion1.y)
+        assertEquals(jp.grandCeRegion3.y - 10, kr.grandCeRegion3.y)
+        assertEquals(jp.grandCeRegion2.y, kr.grandCeRegion2.y)
+        assertEquals(jp.bondCeRegion, kr.bondCeRegion)
+        assertEquals(jp.grandCeListRegion, kr.grandCeListRegion)
+    }
+
+    @Test fun `on KR a CE in the bond slot counts for neither slot`() {
+        val f = krFixture()
+        f.requireBoth = false
+        f.arrange(f.grail to f.ceAt(200), null)
+        assertFalse(f.checkThree())
+        f.arrange(null, f.third to f.ceAt(200, 294))
+        assertFalse(f.checkThree())
+    }
+
+    @Test fun `on KR the required CE path takes the shifted slots`() {
+        val f = krFixture()
+        f.required = "Black Grail"
+        f.arrange(f.grail to f.ceAt(krBuiltInNormal), f.third to f.ceAt(krBuiltInReward, 294))
+        assertTrue(f.checkThree())
+        f.arrange(f.third to f.ceAt(krBuiltInNormal, 294), f.grail to f.ceAt(krBuiltInReward))
+        assertTrue(f.checkThree())
+        f.arrange(f.grail to f.ceAt(krMadeNormal), f.third to f.ceAt(krMadeReward))
+        assertTrue(f.checkThree())
+        f.arrange(f.grail to f.ceAt(200), f.third to f.ceAt(krBuiltInReward, 294))
+        assertFalse(f.checkThree())
+    }
+
+    @Test fun `on JP the required CE path does not take KR positions`() {
+        val f = jpFixture()
+        f.required = "Black Grail"
+        f.arrange(f.grail to f.ceAt(krBuiltInNormal), f.third to f.ceAt(krBuiltInReward, 294))
+        assertFalse(f.checkThree())
     }
 }

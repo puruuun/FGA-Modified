@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.scripts.locations
 
+import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.lib_automata.Location
 import io.github.lib_automata.Region
@@ -45,9 +46,10 @@ class SupportScreenLocations @Inject constructor(scriptAreaTransforms: IScriptAr
     val grandCeListRegion = Region(335, 332, 342, 1091) + supportOffset
     val bondCeRegion = Region(348, 192, 53, 55) + supportOffset
     val grandCeLabelRegion = Region(335, 0, 60, 60) + supportOffset
-    val grandCeRegion1 = Region(346, 100, 320, 94) + supportOffset
+    private val grandCeSlotShift = if (gameServer is GameServer.Kr) KR_GRAND_CE_SLOT_SHIFT else 0
+    val grandCeRegion1 = Region(346, 100 + grandCeSlotShift, 320, 94) + supportOffset
     val grandCeRegion2 = Region(346, 192, 320, 94) + supportOffset
-    val grandCeRegion3 = Region(346, 284, 320, 94) + supportOffset
+    val grandCeRegion3 = Region(346, 284 + grandCeSlotShift, 320, 94) + supportOffset
     val grandCeClipRegion = Region(354, -34, 284, 270) + supportOffset
     val grandLimitBreakRegion = Region(611, 0, 40, 90) + supportOffset
     val friendRegion = Region(
@@ -70,8 +72,6 @@ class SupportScreenLocations @Inject constructor(scriptAreaTransforms: IScriptAr
     val listSwipeStart = Location(-59, if (canLongSwipe) 1000 else 1190) + supportOffset
     val listSwipeEnd = Location(-89, if (canLongSwipe) 300 else 660) + supportOffset
 
-    // Quests with the Recommended (オススメ) tab at index 0 fit 11 scaled-down tabs into the same header span
-    // as the usual 10 tabs, shifting every class tab center rightward (pitch 135 -> ~122 px at 1440p).
     fun locate(supportClass: SupportClass, hasRecommendedTab: Boolean = false) = when (supportClass) {
         SupportClass.None -> 0
         SupportClass.All -> if (hasRecommendedTab) 300 else 184
@@ -99,17 +99,8 @@ class SupportScreenLocations @Inject constructor(scriptAreaTransforms: IScriptAr
     val refreshRegion = Region(1770, 195, 175, 165) + headerOffset
 
     companion object {
-        /**
-         * The top edge of the band across the bottom of the support screen, which covers the lower
-         * part of a row scrolled under it. Issue #657 measured it on 65 crops (tablet 3040x1904 and
-         * MuMu 1920x1080, JP and KR) at 1418 to 1422, mode 1420; this is the lowest value, so a rule
-         * built on it errs towards "covered". It is kept although it also refuses whole JP fields at
-         * bounds.y 1058 (planner, 2026-11-24): bounds.y carries about one 720p pixel of match error,
-         * and a limit at 1058 would leave no margin before the first cut JP position (1060). Only y: script y spans 0..1440 of the game area on every
-         * aspect ratio (FgoGameAreaManager scales a screen wider than 16:9 by its height and a
-         * narrower one by its width, with bars above and below), so it needs no wide value and no X
-         * anchor. Wide aspect ratios and devices other than those two were not measured.
-         */
+        // #657
         const val BOTTOM_BAND_TOP_Y = 1418
+        const val KR_GRAND_CE_SLOT_SHIFT = -10 // owner 2026-12-15
     }
 }

@@ -5802,6 +5802,161 @@
       ]
     },
     {
+      "name": "Kr-grand-saber-tablet-20261215-CE-selection-both-slots",
+      "server": "Kr",
+      "view": "CESelection",
+      "file": "docs/reference-images/Kr/support/kr-grand-saber-tablet-20261215.webp",
+      "builtInCes": [
+        "Black Grail",
+        "Chaldea Teatime"
+      ],
+      "mlb": true,
+      "bothSlots": true,
+      "masked720": [
+        [
+          383,
+          195,
+          347,
+          85
+        ],
+        [
+          383,
+          395,
+          347,
+          85
+        ],
+        [
+          383,
+          595,
+          347,
+          85
+        ]
+      ],
+      "rows": [
+        {
+          "y": 183,
+          "bondIcon": "Default",
+          "effects": {
+            "Ignore": true,
+            "Default": true,
+            "NP": false
+          }
+        },
+        {
+          "y": 383,
+          "bondIcon": "Default",
+          "effects": {
+            "Ignore": false,
+            "Default": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-saber-tablet-20261215-CE-selection-one-slot",
+      "server": "Kr",
+      "view": "CESelection",
+      "file": "docs/reference-images/Kr/support/kr-grand-saber-tablet-20261215.webp",
+      "builtInCes": [
+        "Black Grail",
+        "Chaldea Teatime"
+      ],
+      "mlb": true,
+      "bothSlots": false,
+      "masked720": [
+        [
+          383,
+          195,
+          347,
+          85
+        ],
+        [
+          383,
+          395,
+          347,
+          85
+        ],
+        [
+          383,
+          595,
+          347,
+          85
+        ]
+      ],
+      "rows": [
+        {
+          "y": 183,
+          "bondIcon": "Default",
+          "effects": {
+            "Ignore": true,
+            "Default": true,
+            "NP": false
+          }
+        },
+        {
+          "y": 383,
+          "bondIcon": "Default",
+          "effects": {
+            "Ignore": true,
+            "Default": true,
+            "NP": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-saber-tablet-20261215-normal",
+      "server": "Kr",
+      "view": "Normal",
+      "file": "docs/reference-images/Kr/support/kr-grand-saber-tablet-20261215.webp",
+      "masked720": [
+        [
+          383,
+          195,
+          347,
+          85
+        ],
+        [
+          383,
+          395,
+          347,
+          85
+        ],
+        [
+          383,
+          595,
+          347,
+          85
+        ]
+      ],
+      "rows": [
+        {
+          "y": 183,
+          "np": 3,
+          "class": 62,
+          "grand": 1,
+          "display": "Compound",
+          "skills": [
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "y": 383,
+          "np": 5,
+          "class": 55,
+          "grand": 6,
+          "display": "Compound",
+          "skills": [
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
       "name": "Jp-np-tablet-20261117-logress-row0 (TB322FC 3040x1904, #495)",
       "server": "Jp",
       "frame": "crop",
