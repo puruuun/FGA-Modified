@@ -14,6 +14,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.CaptureServiceLifecycle
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.ui.prefs.AppLanguageStore
 import io.github.fate_grand_automata.widget.ServiceWidget
 import javax.inject.Inject
 
@@ -106,6 +107,10 @@ class ScriptRunnerService : Service() {
         // outright, because startForeground() with the mediaProjection type throws a
         // SecurityException once the android:project_media app-op is gone.
         return START_NOT_STICKY
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguageStore.wrap(newBase))
     }
 
     override fun onCreate() {

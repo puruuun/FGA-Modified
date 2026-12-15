@@ -153,7 +153,7 @@ When a master skill (or Order Change) is used, the wait after pressing the Maste
 
 ## Other Features
 
-App language selection moved to **Options → Advanced → App Language**. Under **Options → Advanced → Dark mode**, you can pick **Follow system** (default), **Light**, or **Dark**, taking effect immediately across the app. In-battle overlays always stay dark, and the AP widget follows Widget settings.
+App language selection moved to **Options → Advanced → App Language**. The app applies the chosen language itself, so script messages, notifications and toasts follow it. System dialogs (permission and screen capture prompts) follow the system language. Under **Options → Advanced → Dark mode**, you can pick **Follow system** (default), **Light**, or **Dark**, taking effect immediately across the app. In-battle overlays always stay dark, and the AP widget follows Widget settings.
 
 View and delete finished battle records and outside-script changes in the **Log** tab (supports 50 / 100 / 200 entry retention and filters by date, profile, source, and resource gains). [Details](Battle-Log-EN.md)
 

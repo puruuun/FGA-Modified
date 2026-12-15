@@ -29,6 +29,7 @@ fun systemApplicationLanguage(): String = resolveApplicationLanguage(Resources.g
 /** Called after AppCompat has restored any saved locale, so an existing choice is preserved. */
 fun initializeApplicationLanguage() {
     if (AppCompatDelegate.getApplicationLocales().isEmpty) {
-        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(systemApplicationLanguage()))
+        val language = AppLanguageStore.stored() ?: systemApplicationLanguage()
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language))
     }
 }

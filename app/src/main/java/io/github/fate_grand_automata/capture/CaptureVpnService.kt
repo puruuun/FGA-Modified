@@ -22,6 +22,7 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.capture.DnsPackets
 import io.github.fate_grand_automata.ui.main.MainActivity
+import io.github.fate_grand_automata.ui.prefs.AppLanguageStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,6 +51,10 @@ class CaptureVpnService : VpnService() {
     private var drain: Thread? = null
     private val dnsPool = Executors.newCachedThreadPool()
     private var stopReason = CaptureStopReason.User
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguageStore.wrap(newBase))
+    }
 
     override fun onCreate() {
         super.onCreate()
