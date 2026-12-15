@@ -10,7 +10,7 @@
 
 ## ダウンロード・アップデート
 
-**正式版 1.8.4** — クエスト後のコマンドコード獲得画面で止まらなくなり、サポート一覧フィルターでの停止を修正し、名前の色コードとシステムのテーマに従うウィジェットを追加しました。[変更内容（韓国語）](wiki/releases/1.8.4-KR.md)
+**正式版 1.8.5** — アプリを5つのタブと新しいホームに変え、イベントのウォークスルーとサポート一覧フィルターの条件（霊衣、グランドクラス絆合計、必須の礼装）を追加し、サポートフィルターの霊基の見た目を修正しました。[変更内容（韓国語）](wiki/releases/1.8.5-KR.md)
 
 | 配布版 | APK | Obtainium |
 |---|---|---|
@@ -29,7 +29,8 @@ Android 7以降のARM端末（arm64-v8a / armeabi-v7a）に対応しています
 | 機能 | 説明 |
 |---|---|
 | [ログ収集](wiki/scripts/Gains-Tracker-JA.md) | ゲームサーバーの応答から、スクリプトごとの獲得量とスクリプト外の変化を記録します（Android 10+、KR・JP）。接続方式は FGA VPN・外部アプリのプロキシ・ルートから選びます。 |
-| [アカウントダッシュボード](wiki/scripts/Gains-Tracker-JA.md) | メイン画面のアカウントカードから AP・通貨・サーヴァント・アイテム・編成・クエスト記録・ショップをセクションごとに確認します。 |
+| [アカウントダッシュボード](wiki/scripts/Gains-Tracker-JA.md) | ホームのアカウントカードから AP・通貨・サーヴァント・アイテム・編成・クエスト記録・ショップ・過去のイベントをセクションごとに確認します。 |
+| [ウォークスルー](wiki/scripts/Event-Progress-JA.md) | 開催中のイベントのミッションの順番と周回数、ポイント・ルーレットの進み具合を表示します。ゲームは操作しません。 |
 | [フレンド管理](wiki/scripts/Friend-Manager-JA.md) | フレンドの編成サーヴァント・礼装をまとめて表示し、条件で絞り込みます。 |
 | [Chaldea 自動反映](wiki/scripts/Chaldea-Sync-JA.md) | 収集したアカウントデータを Shizuku・root で Chaldea に自動で書き込みます。 |
 | [ホーム画面ウィジェット](wiki/scripts/Widgets-JA.md) | サービス開始・停止ウィジェットとアカウントごとの AP ウィジェットを置けます。初期設定ではシステムのテーマに従います。 |
@@ -47,16 +48,17 @@ Android 7以降のARM端末（arm64-v8a / armeabi-v7a）に対応しています
 | [ゲームエリア](wiki/scripts/Game-Area-Preview-JA.md) | 分割画面のゲームエリアをプレビューしながら調整し、スクリーンショットから自動調整します。 |
 | [追加機能の微調整](wiki/scripts/Added-Features-Fine-Tune-JA.md) | 修正版機能の待機時間と認識の類似度を機能ごとに調整します。 |
 | [クエスト後のフレンド申請](wiki/scripts/Modified-Features-JA.md#auto-friend-request) | フレンド以外のサポートを使用した後、フレンド申請を送ります。 |
-| [グランドサポート礼装](wiki/scripts/Support-Grand-CE-JA.md) | 優先サーヴァントなしで概念礼装だけでグランドサポートを選び、通常枠・報酬枠の概念礼装と絆礼装の効果を確認します。 |
+| [グランドサポート礼装](wiki/scripts/Support-Grand-CE-JA.md) | 優先サーヴァントなしで概念礼装だけでグランドサポートを選び、通常枠・報酬枠の概念礼装と絆礼装の効果を確認します。必須の礼装を決められます。 |
 | [サーヴァント図鑑番号での画像作成](wiki/scripts/Servant-Number-Portraits-JA.md) | 図鑑番号・名前からサポート画像を作成して保存し、選択するサーヴァント・礼装の選択画面から直接取得でき、長押しで保存した画像を削除できます。 |
 | [オリジナルFGAのデータを取り込む](wiki/scripts/Original-FGA-Import-JA.md) | オリジナルFGAのスクリプトとサポート画像を取り込みます。 |
+| [FGAスクリプト管理](wiki/scripts/Script-Management-JA.md) | バトルの設定のスクリプトとサポート画像の取り込みと、選んだスクリプトの書き出しを1つの画面で行います。 |
 | [Chaldeaリンクからコマンド入力](wiki/scripts/Chaldea-Import-JA.md) | 共有リンクの戦闘行動をコマンドに変換し、クエストのウェーブ数に応じてウェーブとターンを分割します。 |
-| [カード条件でコマンド開始](wiki/scripts/Card-Count-Start-JA.md) | カード色別の条件行（AND/OR）を満たしたときのみコマンドを開始し、サーヴァント条件は最大3対象まで設定できます。 |
+| [カード条件でコマンド開始](wiki/scripts/Card-Count-Start-JA.md) | カード色別の条件行（AND/OR）を満たしたときのみコマンドを開始し、サーヴァント条件は最大3対象まで設定できます。N回目にスキップするターンにガンドでスタンさせられます。 |
 | [1ターン目シャッフル](wiki/scripts/Modified-Features-JA.md#first-turn-shuffle) | 開始条件を満たしていない場合、シャッフルしてから再判定します。 |
 | [サポートのアペンドスキル](wiki/scripts/Support-Append-Skills-JA.md) | アペンドスキルがLv.10のサポートを選択します。 |
 | [サポートのスコア判定](wiki/scripts/Support-Score-62-JA.md) | クラス +62・グランド +16のサポートを選択します。優先サーヴァントなしでも使えます。 |
 | [サポートの宝具レベル](wiki/scripts/Support-NP-Level-JA.md) | 設定した最小宝具レベル以上のサポートを選択します。 |
-| [サポート一覧フィルター](wiki/scripts/Support-List-Filter-JA.md) | ログ収集中、ゲームが受け取るサポート一覧から、条件（サーヴァント・礼装・+62・グランド・グランド +16 など）に合わないサポートを除いて表示します。 |
+| [サポート一覧フィルター](wiki/scripts/Support-List-Filter-JA.md) | ログ収集中、ゲームが受け取るサポート一覧から、条件（サーヴァントと霊基・霊衣、礼装・+62・グランド・グランド +16・グランドクラス絆合計 など）に合わないサポートを除いて表示します。 |
 | [再臨の区別](wiki/scripts/Ascension-Select-JA.md) | 再臨段階が異なるサーヴァントを「サーヴァント名＋宝具」画像で区別して選択します。 |
 | [攻撃順の直接指定](wiki/scripts/Direct-Cards-JA.md) | そのターンのカードと宝具の攻撃順を直接指定します。 |
 | [ティーポット・ストームポッド](wiki/scripts/Quest-Items-JA.md) | クエスト開始前にON/OFFを設定します。 |
@@ -75,6 +77,6 @@ FGA(mod)が役に立ちましたら、[Ko-fi](https://ko-fi.com/puruuun)から�
 
 [オリジナルリポジトリ](https://github.com/Fate-Grand-Automata/FGA) · [オリジナル版ガイド](https://github.com/Fate-Grand-Automata/FGA/wiki) · [MITライセンス](LICENSE)
 
-ベースバージョン: 公式 FGA v3088 ([基準コミット](https://github.com/Fate-Grand-Automata/FGA/commit/52367e5956bb1d9f77a25c9e4f9e94c49eb04dfe))。オリジナル開発チームの著作権表示を保持しています。追加・修正部分の著作権は puruuun に帰属し、同じ MIT ライセンスで配布されます。
+ベースバージョン: 公式 FGA v3094 ([基準コミット](https://github.com/Fate-Grand-Automata/FGA/commit/972ff4c3469a2122da49054bb7210c29f15aa994))。オリジナル開発チームの著作権表示を保持しています。追加・修正部分の著作権は puruuun に帰属し、同じ MIT ライセンスで配布されます。
 
 参照: 「Chaldeaリンクからコマンド入力」の変換ルールは [Unic31/fgo-converter](https://github.com/Unic31/fgo-converter)（コミット `c4b6571`）の変換ロジックを参考に Kotlin へ移植しています。
