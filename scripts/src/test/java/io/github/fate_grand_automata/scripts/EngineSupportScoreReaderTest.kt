@@ -271,7 +271,8 @@ class EngineSupportScoreReaderTest {
         assertThat(answered.images).isEqualTo(mapOf("" to field))
         for (key in listOf(
             "\"schema\":2", "\"reader\":\"supportScoreEngine\"", "\"answeredBy\":\"engine\"", "\"unknown\":null",
-            "\"stopsRun\":false", "\"text\":\"+62/+16\"", "\"engineTimeUs\":27000", "\"signCorrected\":false", "\"slashCorrected\":false",
+            "\"stopsRun\":false", "\"text\":\"+62/+16\"", "\"engineTimeUs\":27000", "\"signCorrected\":false",
+            "\"slashCorrected\":false",
             "\"engineLoadMs\":120",
             "\"result\":{\"class\":62,\"grand\":16,\"display\":\"Compound\",\"unknownReason\":null}",
             "\"matched\":true",

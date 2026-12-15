@@ -68,7 +68,10 @@ class ScoreWireTest {
         val neither = GOLDEN_SLASH_CORRECTED.copyOf().also { it[ScoreWire.FLAGS_INDEX] = 0 }
         assertEquals(false, ScoreWire.decode(neither, 0.milliseconds).slashCorrected)
         val unknownBit = GOLDEN_SLASH_CORRECTED.copyOf().also { it[ScoreWire.FLAGS_INDEX] = 4 }
-        assertEquals(EngineField.Unknown(EngineUnknownReason.EngineError), ScoreWire.decode(unknownBit, 0.milliseconds).classScore)
+        assertEquals(
+            EngineField.Unknown(EngineUnknownReason.EngineError),
+            ScoreWire.decode(unknownBit, 0.milliseconds).classScore,
+        )
     }
 
     @Test fun `golden ordinary reply from wire_rs decodes`() {
@@ -267,7 +270,7 @@ class ScoreWireTest {
         )
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[11] = 6 })
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[11] = -1 })
-        assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[10] = 2 })
+        assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[10] = 4 })
         assertEngineError(GOLDEN_COMPOUND.copyOf().also { it[10] = -1 })
         assertEngineError(GOLDEN_COMPOUND + 43)
         assertEngineError(GOLDEN_COMPOUND.copyOf(GOLDEN_COMPOUND.size - 1))

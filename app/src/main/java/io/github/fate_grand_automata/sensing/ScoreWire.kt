@@ -79,7 +79,11 @@ object ScoreWire {
         val grandScore = field("grand", reply[3], reply[6], MAX_GRAND)
         val display = DISPLAYS.getOrNull(reply[4]) ?: throw Malformed("display ${reply[4]}")
         if (reply[9] < 0) throw Malformed("engine time ${reply[9]}")
-        if (reply[FLAGS_INDEX] and (FLAG_SIGN_CORRECTED or FLAG_SLASH_CORRECTED).inv() != 0) throw Malformed("flags ${reply[FLAGS_INDEX]}")
+        if (reply[FLAGS_INDEX] and (FLAG_SIGN_CORRECTED or FLAG_SLASH_CORRECTED).inv() !=
+            0
+        ) {
+            throw Malformed("flags ${reply[FLAGS_INDEX]}")
+        }
         return EngineScore(
             classScore = classScore,
             grandScore = grandScore,
