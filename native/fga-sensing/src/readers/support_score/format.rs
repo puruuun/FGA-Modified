@@ -33,6 +33,7 @@ pub fn parse(text: &str, format: Format) -> Option<Parsed> {
     Some(Parsed { class, grand })
 }
 
+// docs/qa/0025-stage-0-baseline.md, docs/qa/score-slash-repair.md
 pub const SIGN_LOOKALIKES: [char; 8] = [
     '-', '=', '~', '_', '\u{2013}', '\u{2014}', '\u{2212}', '\u{00F7}',
 ];
@@ -76,11 +77,11 @@ pub struct SlashRepair {
     pub second_sign_corrected: bool,
 }
 
-pub fn repair_slash(text: &str) -> Option<SlashRepair> {
-    let (class_part, grand_part) = text
-        .strip_prefix('+')?
-        .split_once(|c| c == '+' || FLOORED_SIGN_LOOKALIKES.contains(&c))?;
-    let second_sign_corrected = text.contains(FLOORED_SIGN_LOOKALIKES);
+pub fn repair_slash(text: &str, second_sign_lookalikes: bool) -> Option<SlashRepair> {
+    let (class_part, grand_part) = text.strip_prefix('+')?.split_once(|c| {
+        c == '+' || (second_sign_lookalikes && FLOORED_SIGN_LOOKALIKES.contains(&c))
+    })?;
+    let second_sign_corrected = second_sign_lookalikes && text.contains(FLOORED_SIGN_LOOKALIKES);
     let is_digits = |part: &str, lengths: std::ops::RangeInclusive<usize>| {
         lengths.contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit())
     };

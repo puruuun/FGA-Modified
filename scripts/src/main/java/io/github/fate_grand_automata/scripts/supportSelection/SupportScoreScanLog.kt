@@ -281,9 +281,9 @@ object ScoreScanLog {
 
     const val ERROR = "error"
 
-    const val KEEP_SCANS = 20
+    const val KEEP_SCANS = 20 // docs/agents/rust-native.md
 
-    const val MIN_FREE_BYTES = 50L * 1024 * 1024
+    const val MIN_FREE_BYTES = 50L * 1024 * 1024 // docs/agents/rust-native.md
 
     private val scanName = Regex("""\d{8}-\d{6}(-\d{1,3})?""")
 

@@ -1345,3 +1345,23 @@ fn a_division_sign_at_the_second_sign_needs_the_slash_repair() {
     )));
     assert!(refused(&read_as("+571-16", &[0.99; 7], 0.92)));
 }
+
+#[test]
+fn without_the_sign_correction_the_repair_takes_only_a_plus_as_second_sign() {
+    let off = ScoreConfig {
+        sign_correction: false,
+        ..ScoreConfig::default()
+    };
+    let division = decide(sign_observation("+621\u{00F7}16", &[0.99; 7], 0.92), &off);
+    assert!(refused(&division));
+    assert!(!division.sign_corrected && !division.slash_corrected);
+    let plus = decide(sign_observation("+621+16", &[0.99; 7], 0.92), &off);
+    assert_eq!(values(&plus), (Some(62), Some(16)));
+    assert!(plus.slash_corrected && !plus.sign_corrected);
+    let on = decide(
+        sign_observation("+621\u{00F7}16", &[0.99; 7], 0.92),
+        &ScoreConfig::default(),
+    );
+    assert_eq!(values(&on), (Some(62), Some(16)));
+    assert!(on.slash_corrected && on.sign_corrected);
+}

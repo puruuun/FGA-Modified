@@ -471,7 +471,7 @@ mod tract {
     #[test]
     // docs/agents/rust-native.md
     fn cut_sweep_has_no_wrong_pick() {
-        super::checks::cut_sweep_has_no_wrong_pick::<TractBackend>("tract cut sweep", 48);
+        super::checks::cut_sweep_has_no_wrong_pick::<TractBackend>("tract cut sweep", 49); // owner 2026-12-15, docs/qa/score-slash-repair.md
     }
 
     #[test]
@@ -587,7 +587,7 @@ mod ort {
     #[test]
     // docs/agents/rust-native.md
     fn cut_sweep_has_no_wrong_pick() {
-        super::checks::cut_sweep_has_no_wrong_pick::<OrtBackend>("ort cut sweep", 48);
+        super::checks::cut_sweep_has_no_wrong_pick::<OrtBackend>("ort cut sweep", 49); // owner 2026-12-15, docs/qa/score-slash-repair.md
     }
 
     #[test]

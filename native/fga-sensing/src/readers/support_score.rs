@@ -132,7 +132,7 @@ pub const EXPECTED_CROP_SIZE: (usize, usize) = (60, 30);
 
 pub const DEFAULT_MIN_CONFIDENCE: f64 = 0.86; // docs/agents/rust-native.md
 
-pub const DEFAULT_MIN_CHAR_CONFIDENCE: f32 = 0.5;
+pub const DEFAULT_MIN_CHAR_CONFIDENCE: f32 = 0.5; // owner 2026-11-19, docs/qa/0025-stage-0-baseline.md
 
 impl Default for ScoreConfig {
     fn default() -> Self {
@@ -386,7 +386,7 @@ fn corrected_parse(
     if !config.slash_correction {
         return None;
     }
-    let repair = repair_slash(&text)?;
+    let repair = repair_slash(&text, config.sign_correction)?;
     let parsed = parse(&repair.text, config.format)?;
     let marks = Marks {
         sign: sign_applied || repair.second_sign_corrected,

@@ -33,6 +33,7 @@ object SupportScoreEngineField {
     fun recognisedEndY(bounds: SupportBounds): Int =
         bounds.region.y + SupportScoreLayout.SCORE_Y + RECOGNISED_ROWS_END * (SupportScoreLayout.SCORE_HEIGHT / HEIGHT)
 
+    // #657, docs/agents/rust-native.md
     fun coveredByBottomBand(bounds: SupportBounds): Boolean =
         recognisedEndY(bounds) > SupportScreenLocations.BOTTOM_BAND_TOP_Y
 

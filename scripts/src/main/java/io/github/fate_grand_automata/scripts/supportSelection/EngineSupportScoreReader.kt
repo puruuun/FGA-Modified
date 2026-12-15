@@ -42,6 +42,7 @@ object EngineScoreCompleteness {
     }
 }
 
+// owner 2026-12-02, #811
 @ScriptScope
 class EngineSupportScoreReader @Inject constructor(
     private val api: IFgoAutomataApi,

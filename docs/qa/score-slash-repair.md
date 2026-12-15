@@ -149,3 +149,11 @@ Rust 단위 테스트(`support_score/tests.rs`, `format.rs`, `wire.rs`)와 Kotli
 | `÷`의 글자 하한 | `a_division_sign_keeps_the_character_floor_unlike_the_other_lookalikes` |
 | `÷`를 후보에서 뺌 | `a_division_sign_is_a_plus_in_every_sign_position_with_the_floors_kept`, `a_division_sign_keeps_the_character_floor_unlike_the_other_lookalikes`, `a_corrected_text_takes_every_grand_score_of_the_strict_path` |
 | 좁은 범위(그랜드 16만)를 되살림 | `a_corrected_text_takes_every_grand_score_of_the_strict_path` |
+
+## 컷 스윕 테스트의 OTHER 한도 48에서 49로 (오너 2026-12-15)
+
+모델 환경 변수로 도는 `cut_sweep_has_no_wrong_pick`(`native/fga-sensing/tests/model.rs`, tract와 ort)은 고정 표본의 컷에서 나온 OTHER(다른 틀린 수)를 판독기를 마지막으로 바꿀 때 잰 개수로 묶어 둡니다(목표가 아니라 회귀 한도). 슬래시 고침을 켜면 이 값이 48에서 49가 됩니다. 늘어난 1개는 `0299.png`를 오른쪽으로 19칸 민 크롭입니다: 글 `+571+1`이 57/1로 읽힙니다(정답 57/16, 고침 전에는 모름). F62와 F16은 0 그대로이고, 두 검증자 모두 이것이 자동화가 쓰는 62·16의 틀린 선택이 될 수 없다고 판단했습니다. 그래서 한도를 49로 올렸고 한도 옆에 출처 표시(`// owner 2026-12-15, docs/qa/score-slash-repair.md`)를 달았습니다. 모델 환경 변수를 두고 `cargo test --release -p fga-sensing --features tract --test model`을 돌리면 10개 모두 통과합니다(`cut_sweep_has_no_wrong_pick` 포함).
+
+## 부호 보정을 끄면 슬래시 고침의 `÷`도 끕니다
+
+`ScoreConfig::sign_correction`이 꺼져 있으면 슬래시 고침의 둘째 부호는 `+`만 받고 `sign_corrected`도 붙지 않습니다(`without_the_sign_correction_the_repair_takes_only_a_plus_as_second_sign`; 가드를 `true`로 되돌리면 이 테스트가 실패합니다).
