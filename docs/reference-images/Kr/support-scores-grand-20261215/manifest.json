@@ -1,0 +1,137 @@
+[
+ {
+  "file": "000.png",
+  "scan": "20261215-153134",
+  "row": "s000-r0",
+  "classScore": 62,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+62/+0"
+ },
+ {
+  "file": "001.png",
+  "scan": "20261215-153134",
+  "row": "s000-r1",
+  "classScore": 55,
+  "grandScore": 2,
+  "display": "Compound",
+  "engineText": "+55/+2"
+ },
+ {
+  "file": "002.png",
+  "scan": "20261215-153134",
+  "row": "s001-r0",
+  "classScore": 18,
+  "grandScore": 1,
+  "display": "Compound",
+  "engineText": "+18/+1"
+ },
+ {
+  "file": "003.png",
+  "scan": "20261215-153204",
+  "row": "s000-r0",
+  "classScore": 62,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+62/+0"
+ },
+ {
+  "file": "004.png",
+  "scan": "20261215-153204",
+  "row": "s000-r1",
+  "classScore": 50,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+50/+0"
+ },
+ {
+  "file": "005.png",
+  "scan": "20261215-153204",
+  "row": "s001-r0",
+  "classScore": 2,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+2/+0"
+ },
+ {
+  "file": "006.png",
+  "scan": "20261215-153204",
+  "row": "s001-r1",
+  "classScore": 24,
+  "grandScore": 1,
+  "display": "Compound",
+  "engineText": "+24/+1"
+ },
+ {
+  "file": "007.png",
+  "scan": "20261215-153204",
+  "row": "s002-r0",
+  "classScore": 62,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+62/+0"
+ },
+ {
+  "file": "008.png",
+  "scan": "20261215-153204",
+  "row": "s002-r1",
+  "classScore": 55,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+55/+0"
+ },
+ {
+  "file": "009.png",
+  "scan": "20261215-153204",
+  "row": "s003-r0",
+  "classScore": 55,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+55/+0"
+ },
+ {
+  "file": "010.png",
+  "scan": "20261215-153223",
+  "row": "s000-r0",
+  "classScore": 18,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+18/+0"
+ },
+ {
+  "file": "011.png",
+  "scan": "20261215-153223",
+  "row": "s000-r1",
+  "classScore": 57,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+57/+0"
+ },
+ {
+  "file": "012.png",
+  "scan": "20261215-153223",
+  "row": "s001-r0",
+  "classScore": 24,
+  "grandScore": 1,
+  "display": "Compound",
+  "engineText": "+24/+1"
+ },
+ {
+  "file": "013.png",
+  "scan": "20261215-153223",
+  "row": "s001-r1",
+  "classScore": 8,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+8/+0"
+ },
+ {
+  "file": "014.png",
+  "scan": "20261215-153223",
+  "row": "s002-r0",
+  "classScore": 57,
+  "grandScore": 0,
+  "display": "Compound",
+  "engineText": "+571+0"
+ }
+]
