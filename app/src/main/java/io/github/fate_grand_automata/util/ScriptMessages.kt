@@ -17,28 +17,21 @@ import timber.log.Timber
 import javax.inject.Inject
 import kotlin.time.DurationUnit
 
-/** Fixed logcat tag of the FP auto-sell run: `adb logcat -s FpSell`. */
 const val FP_SELL_TAG = "FpSell"
 
-/** Fixed logcat tag of the weekly mission route: `adb logcat -s WeeklyRoute`. */
 const val WEEKLY_ROUTE_TAG = "WeeklyRoute"
 
-/** Fixed logcat tag of the skill / append level run: `adb logcat -s SkillLevel`. */
 const val SKILL_LEVEL_TAG = "SkillLevel"
 
 const val BOND_TAG = "Bond"
 
-/** Fixed logcat tag of the gift box run: `adb logcat -s GiftBox`. */
 const val GIFT_BOX_TAG = "GiftBox"
 
-/** Logcat tag of the command card to servant grouping, INFO in beta only and WARN in every build: `adb logcat -s FaceCards`. */
 const val FACE_CARDS_TAG = "FaceCards"
 const val SUPPORT_CE_TAG = "FGA.SupportCe"
 
-/** The support score and NP level condition lines, INFO in every build ([isFgaLoggable]); unknown rows carry their reason (issue #811). */
 const val SUPPORT_SCORE_TAG = "FGA.SupportScore"
 
-/** The NP level condition line; shares [SUPPORT_SCORE_TAG] so its reason reaches beta and release logs. */
 internal fun logSupportNpLevel(item: ScriptLog.SupportNpLevel) = Timber.tag(SUPPORT_SCORE_TAG).i(
     "Support NP: %s, minimum: %d, matched: %s%s",
     item.detected ?: "unreadable",
@@ -208,7 +201,6 @@ class ScriptMessages @Inject constructor(
             }
             val mode = item.style + if (item.servantPriority) "+servantPriority" else ""
             val direct = item.direct?.let { " direct=$it" } ?: ""
-            // Only entries with Chain Priority on get this field; the line stays as before otherwise (#654).
             val chain = item.chain?.let { c ->
                 val nps = c.npTypes.entries.joinToString(",") { (slot, type) -> "${slot.position}:$type" }
                 " chain=${c.formed ?: "none"} order=${c.order.joinToString(">")} npTypes=[$nps]"
@@ -228,7 +220,6 @@ class ScriptMessages @Inject constructor(
             } else {
                 ""
             }
-            // Warning level when nothing matched, so it also shows up in release builds, as upstream.
             val needs = "%.2f".format(item.minSimilarity)
             val line =
                 "NP type ${item.servant} (${item.reason}): ${item.type ?: "none"} | $scores | needs $needs$turns"

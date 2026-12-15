@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-// #1058, scripts/.../locations/AttackScreenLocations.kt supportCheckRegion
+// #1058, scripts/src/main/java/io/github/fate_grand_automata/scripts/locations/AttackScreenLocations.kt
 class SupportTagTemplateReferenceTest {
     private val cardX = mapOf("A" to -985, "B" to -470, "C" to 41, "D" to 554, "E" to 1068)
 
