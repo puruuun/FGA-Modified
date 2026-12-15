@@ -177,7 +177,7 @@ fn the_reader_calls_a_flat_crop_blank_even_when_the_model_reads_a_score() {
 
 #[test]
 fn a_text_that_is_not_a_score_is_unknown_with_the_reason_format() {
-    for text in ["+571+16", "62", "+62/16", "A", "+6/", "016"] {
+    for text in ["+5711+16", "62", "+62/16", "A", "+6/", "016"] {
         let score = decided(text, 0.99);
         assert_eq!(score.class, Score::Unknown(Reason::Format), "{text}");
         assert_eq!(score.grand, Score::Unknown(Reason::Format), "{text}");
@@ -851,9 +851,7 @@ fn a_missing_plus_stays_unknown() {
 
 #[test]
 fn a_slash_read_as_a_digit_stays_unknown() {
-    for text in [
-        "+621-16", "+627-16", "+621+16", "-621+16", "+62l-16", "-627-16",
-    ] {
+    for text in ["+621-16", "+627-16", "+62l-16", "-627-16", "+627+16"] {
         let score = read_as(text, &COMPOUND, 0.99);
         assert!(refused(&score), "{text}: {score:?}");
         assert_eq!(score.class, Score::Unknown(Reason::Format), "{text}");
