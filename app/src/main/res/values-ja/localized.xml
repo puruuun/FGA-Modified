@@ -1562,7 +1562,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="support_list_filter_part_grand_bond">"グランド絆合計%1$d以上"</string>
     <string name="support_list_filter_part_bond_ce">"絆礼装: %1$s"</string>
     <string name="support_list_filter_part_both_ces">"通常・報酬礼装の両方に一致"</string>
-    <string name="support_list_filter_summary_profile">"再生ボタンのメニューでこのプロファイルを読み込むか「有効なフィルターにする」を押すと、サポート一覧フィルターにコピーされます。「フィルター適用」の付いた条件だけが適用されます。後でプロファイルを変えても有効なフィルターは変わらないので、もう一度読み込んでください。"</string>
+    <string name="support_list_filter_summary_profile">"再生ボタンのメニューでこのプロファイルを読み込むか「有効なフィルターにする」を押すと、サポート一覧フィルターにコピーされます。「画面判定のみ」の付いた条件は一覧に適用されません。後でプロファイルを変えても有効なフィルターは変わらないので、もう一度読み込んでください。"</string>
     <string name="support_filter_profiles">"プロファイル"</string>
     <string name="support_filter_profiles_none">"プロファイルはまだありません。"</string>
     <string name="support_filter_profile_add">"プロファイルを追加"</string>
@@ -1780,11 +1780,15 @@ Shizukuアプリでサービスを開始してください。
     <string name="command_start_move_down">"下へ"</string>
     <string name="command_start_copy">"コピー"</string>
     <string name="command_start_delete">"削除"</string>
+    <string name="command_start_condition_badge">"条件 %1$d"</string>
+    <string name="command_start_label_target">"対象サーヴァント"</string>
+    <string name="command_start_label_cards">"カード"</string>
+    <string name="command_start_label_combine">"組み合わせ"</string>
     <string name="command_start_cond_any">"全体"</string>
     <string name="command_start_add_condition">"条件を追加"</string>
     <string name="command_start_remove_condition">"条件を削除"</string>
-    <string name="command_start_combine_and">"AND"</string>
-    <string name="command_start_combine_or">"OR"</string>
+    <string name="command_start_combine_and">"すべて満たす"</string>
+    <string name="command_start_combine_or">"どれか一つ"</string>
     <string name="command_start_join_and">" かつ "</string>
     <string name="command_start_join_or">" または "</string>
     <string name="command_start_targets_unavailable">"条件の対象位置にサーヴァントがいません。コマンド開始の待機を中止しました。"</string>

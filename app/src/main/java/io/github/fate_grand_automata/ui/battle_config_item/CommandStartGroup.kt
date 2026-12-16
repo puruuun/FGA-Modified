@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.battle_config_item
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,8 +9,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -19,15 +24,21 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,9 +49,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
@@ -114,9 +132,16 @@ private fun LineRow(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         var kindMenu by androidx.compose.runtime.remember { mutableStateOf(false) }
         Box {
+            val tint = kindColors(line.kind)
             AssistChip(
                 onClick = { kindMenu = true },
-                label = { Text(kindText(context, line.kind)) },
+                label = { Text(kindText(context, line.kind), fontWeight = FontWeight.SemiBold) },
+                colors = if (tint == null) {
+                    AssistChipDefaults.assistChipColors()
+                } else {
+                    AssistChipDefaults.assistChipColors(containerColor = tint.first, labelColor = tint.second)
+                },
+                border = if (tint == null) AssistChipDefaults.assistChipBorder(true) else null,
                 modifier = Modifier.testTag(lineKindTag(index, position)),
             )
             DropdownMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
@@ -191,6 +216,83 @@ private fun LineRow(
     }
 }
 
+private fun kindColors(kind: StartCardKind): Pair<Color, Color>? = when (kind) {
+    StartCardKind.Buster -> Color(0xFFFCE4E4) to Color(0xFF8A1C1C)
+    StartCardKind.Arts -> Color(0xFFE3EEFB) to Color(0xFF0C447C)
+    StartCardKind.Quick -> Color(0xFFE6F2DA) to Color(0xFF2B5A0B)
+    StartCardKind.Any -> null
+}
+
+private val RowLabelWidth = 72.dp
+
+@Composable
+private fun RowLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.width(RowLabelWidth),
+    )
+}
+
+@Composable
+private fun StepHeader(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+    )
+}
+
+private fun Modifier.dashedBorder(color: Color, radius: Dp) = drawBehind {
+    drawRoundRect(
+        color = color,
+        style = Stroke(
+            width = 1.5.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+        ),
+        cornerRadius = CornerRadius(radius.toPx()),
+    )
+}
+
+@Composable
+private fun PreCommandBox(preCommand: String, onEdit: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .padding(horizontal = 12.dp)
+            .fillMaxWidth()
+            .dashedBorder(MaterialTheme.colorScheme.outline, 12.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit).testTag(PRE_COMMAND_TAG),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.command_start_pre_command),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    preCommand.ifBlank { stringResource(R.string.command_start_pre_command_none) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = onEdit) { Text(stringResource(R.string.command_start_pre_command_edit)) }
+        }
+        Text(
+            stringResource(R.string.command_start_pre_command_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
 @Composable
 private fun ConditionCard(
     index: Int,
@@ -202,6 +304,7 @@ private fun ConditionCard(
     onCopied: () -> Unit,
     onDeleted: () -> Unit,
 ) {
+    val context = LocalContext.current
     val slot = slots.slot(index)
     val condition = slotCondition(slot)
     val shown = condition.lines.ifEmpty { listOf(CommandStartLine(StartCardKind.Any, StartDirection.AtLeast, 1)) }
@@ -212,18 +315,32 @@ private fun ConditionCard(
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag(conditionTag(index)),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle).testTag(conditionHeaderTag(index)),
             ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.command_start_condition_badge, index + 1),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
                 Text(
-                    conditionTitle(index, condition),
-                    style = MaterialTheme.typography.titleSmall,
+                    conditionSummaryText(context, condition),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(vertical = 8.dp),
                 )
                 Icon(
@@ -232,48 +349,69 @@ private fun ConditionCard(
                 )
             }
             if (expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        for (position in 1..3) {
-                            FilterChip(
-                                selected = condition.position == position,
-                                onClick = { servant = position },
-                                label = { Text(stringResource(R.string.command_start_position_label, position)) },
-                                modifier = Modifier.testTag(conditionPositionTag(index, position)),
-                            )
-                        }
-                    }
-                    shown.forEachIndexed { position, _ ->
-                        LineRow(index, position, shown, ::write)
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        val addable = nextFreeLine(shown)
-                        TextButton(
-                            onClick = { addable?.let { write(shown + it) } },
-                            enabled = addable != null,
-                            modifier = Modifier.testTag(addLineTag(index)),
-                        ) { Text(stringResource(R.string.command_start_add_line)) }
-                        Spacer(Modifier.weight(1f))
-                        if (shown.size >= 2) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                FilterChip(
-                                    selected = combine == CommandStartCombineMode.And,
-                                    onClick = { combine = CommandStartCombineMode.And },
-                                    label = { Text(stringResource(R.string.command_start_combine_and)) },
-                                    modifier = Modifier.testTag(combineTag(index, CommandStartCombineMode.And)),
-                                )
-                                FilterChip(
-                                    selected = combine == CommandStartCombineMode.Or,
-                                    onClick = { combine = CommandStartCombineMode.Or },
-                                    label = { Text(stringResource(R.string.command_start_combine_or)) },
-                                    modifier = Modifier.testTag(combineTag(index, CommandStartCombineMode.Or)),
+                        RowLabel(stringResource(R.string.command_start_label_target))
+                        SingleChoiceSegmentedButtonRow {
+                            for (position in 1..3) {
+                                SegmentedButton(
+                                    selected = condition.position == position,
+                                    onClick = { servant = position },
+                                    shape = SegmentedButtonDefaults.itemShape(position - 1, 3),
+                                    icon = {},
+                                    label = { Text(stringResource(R.string.command_start_position_label, position)) },
+                                    modifier = Modifier.testTag(conditionPositionTag(index, position)),
                                 )
                             }
                         }
                     }
+                    if (shown.size >= 2) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RowLabel(stringResource(R.string.command_start_label_combine))
+                            SingleChoiceSegmentedButtonRow {
+                                listOf(CommandStartCombineMode.And, CommandStartCombineMode.Or).forEachIndexed {
+                                        i,
+                                        mode,
+                                    ->
+                                    SegmentedButton(
+                                        selected = combine == mode,
+                                        onClick = { combine = mode },
+                                        shape = SegmentedButtonDefaults.itemShape(i, 2),
+                                        icon = {},
+                                        label = {
+                                            Text(
+                                                stringResource(
+                                                    if (mode == CommandStartCombineMode.And) {
+                                                        R.string.command_start_combine_and
+                                                    } else {
+                                                        R.string.command_start_combine_or
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                        modifier = Modifier.testTag(combineTag(index, mode)),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    shown.forEachIndexed { position, _ ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (position == 0) {
+                                RowLabel(stringResource(R.string.command_start_label_cards))
+                            } else {
+                                Spacer(Modifier.width(RowLabelWidth))
+                            }
+                            Box(Modifier.weight(1f)) { LineRow(index, position, shown, ::write) }
+                        }
+                    }
+                    val addable = nextFreeLine(shown)
+                    TextButton(
+                        onClick = { addable?.let { write(shown + it) } },
+                        enabled = addable != null,
+                        modifier = Modifier.padding(start = RowLabelWidth - 12.dp).testTag(addLineTag(index)),
+                    ) { Text("+ " + stringResource(R.string.command_start_add_line)) }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
                             onClick = {
@@ -336,16 +474,6 @@ private fun ConditionCard(
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
-}
-
-@Composable
 fun CommandStartGroup(config: BattleConfigCore, navigate: (BattleConfigDestination) -> Unit = {}) {
     Card(
         modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp),
@@ -373,25 +501,14 @@ fun CommandStartGroup(config: BattleConfigCore, navigate: (BattleConfigDestinati
                 val count by slots.countFlow().collectAsState(initial = slots.count)
                 var expanded by androidx.compose.runtime.remember { mutableStateOf(setOf(0)) }
 
-                SectionLabel(stringResource(R.string.command_start_section_before))
+                Spacer(Modifier.height(8.dp))
                 val preCommand by slots.preCommand.remember()
-                Preference(
-                    title = stringResource(R.string.command_start_pre_command),
-                    summary = preCommand.ifBlank { stringResource(R.string.command_start_pre_command_none) },
-                    onClick = { navigate(BattleConfigDestination.SkillMaker(IBattleConfig.PRE_COMMAND_PROFILE)) },
-                    modifier = Modifier.testTag(PRE_COMMAND_TAG),
-                ) {
-                    TextButton(
-                        onClick = { navigate(BattleConfigDestination.SkillMaker(IBattleConfig.PRE_COMMAND_PROFILE)) },
-                    ) { Text(stringResource(R.string.command_start_pre_command_edit)) }
+                PreCommandBox(preCommand) {
+                    navigate(BattleConfigDestination.SkillMaker(IBattleConfig.PRE_COMMAND_PROFILE))
                 }
-                Text(
-                    stringResource(R.string.command_start_pre_command_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
 
-                SectionLabel(stringResource(R.string.command_start_section_conditions))
+                HorizontalDivider(Modifier.padding(top = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(12.dp))
                 Column(modifier = Modifier.padding(horizontal = 12.dp)) {
                     for (index in 0 until count) {
                         ConditionCard(
@@ -411,10 +528,11 @@ fun CommandStartGroup(config: BattleConfigCore, navigate: (BattleConfigDestinati
                             expanded = expanded + count
                         },
                         modifier = Modifier.testTag(CONDITION_ADD_TAG),
-                    ) { Text(stringResource(R.string.command_start_add_condition)) }
+                    ) { Text("+ " + stringResource(R.string.command_start_add_condition)) }
                 }
 
-                SectionLabel(stringResource(R.string.command_start_section_otherwise))
+                HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                StepHeader(stringResource(R.string.command_start_section_otherwise))
                 val unlimited = stringResource(R.string.command_start_unlimited)
                 val turns = stringResource(R.string.command_start_turns)
                 config.commandStartMaxTurns.StepperPreference(

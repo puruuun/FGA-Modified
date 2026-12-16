@@ -1038,8 +1038,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_cond_any">Any</string>
     <string name="command_start_add_condition">Add condition</string>
     <string name="command_start_remove_condition">Remove condition</string>
-    <string name="command_start_combine_and">AND</string>
-    <string name="command_start_combine_or">OR</string>
+    <string name="command_start_combine_and">All met</string>
+    <string name="command_start_combine_or">Any one met</string>
     <string name="command_start_join_and"> and </string>
     <string name="command_start_join_or"> or </string>
     <string name="p_game_area_calibrate">Calibrate from screenshot</string>
@@ -1758,7 +1758,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_list_filter_part_grand_bond">"grand bond total %1$d+"</string>
     <string name="support_list_filter_part_bond_ce">"bond CE: %1$s"</string>
     <string name="support_list_filter_part_both_ces">"both CE slots match"</string>
-    <string name="support_list_filter_summary_profile">"Copied into the support list filter when you load this profile in the play button menu or choose \"Use as active filter\". Only the conditions marked \"Filtered\" are applied. Changing the profile later does not change the active filter: load it again."</string>
+    <string name="support_list_filter_summary_profile">"Copied into the support list filter when you load this profile in the play button menu or choose \"Use as active filter\". Conditions marked \"Screen reading only\" are not applied to the list. Changing the profile later does not change the active filter: load it again."</string>
     <string name="support_filter_profiles">"Profiles"</string>
     <string name="support_filter_profiles_none">"No profiles yet."</string>
     <string name="support_filter_profile_add">"Add profile"</string>
@@ -1986,4 +1986,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_move_down">Move down</string>
     <string name="command_start_copy">Copy</string>
     <string name="command_start_delete">Delete</string>
+    <string name="command_start_condition_badge">Condition %1$d</string>
+    <string name="command_start_label_target">Target servant</string>
+    <string name="command_start_label_cards">Cards</string>
+    <string name="command_start_label_combine">Match</string>
 </resources>

@@ -70,8 +70,9 @@ internal fun slotCondition(slot: ConditionSlotCore): CommandStartCondition {
     val arts by slot.colours.arts.remember()
     val quick by slot.colours.quick.remember()
     val combine by slot.colours.combineMode.remember()
+    val savedLines = linesText
     val lines = if (slot.lines.isSet()) {
-        CommandStartLines.parse(linesText)
+        CommandStartLines.parse(savedLines)
     } else {
         CommandStartLines.fromLegacy(cardCount, buster, arts, quick)
     }

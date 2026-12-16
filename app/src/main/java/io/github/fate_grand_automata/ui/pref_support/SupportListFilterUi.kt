@@ -117,11 +117,12 @@ internal fun supportFilterStopReason(build: SupportFilterBuild?): String? = when
 
 @Composable
 internal fun FilterScopeLabel(applied: Boolean) {
+    if (applied) return
     Text(
-        stringResource(if (applied) R.string.support_list_filter_applied else R.string.support_list_filter_screen_only),
+        stringResource(R.string.support_list_filter_screen_only),
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Medium,
-        color = if (applied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp),
     )
 }

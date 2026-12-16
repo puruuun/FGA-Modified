@@ -188,11 +188,8 @@ fun LazyListScope.advancedGroup(
     }
 
     item {
-        val period by prefs.recentChange.periodDays.remember()
-        val days = RecentChangePrefsCore.normalize(period)
         Preference(
             title = stringResource(R.string.home_settings_title),
-            summary = pluralStringResource(R.plurals.home_recent_change_period_summary, days, days),
             icon = icon(Icons.Default.Home),
             onClick = goToHomeSettings,
             modifier = Modifier.testTag("home-settings-row"),

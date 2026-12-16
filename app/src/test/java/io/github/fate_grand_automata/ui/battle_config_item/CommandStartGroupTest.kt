@@ -157,6 +157,15 @@ class CommandStartGroupTest {
     }
 
     @Test
+    fun addingACardLineToAConditionWithNoSavedLinesShowsTheNewLineAtOnce() {
+        val config = config("group_unsaved_lines")
+        renderGroup(config)
+        assertEquals(false, exists(lineKindTag(0, 1)))
+        click(addLineTag(0))
+        assertEquals(true, exists(lineKindTag(0, 1)))
+    }
+
+    @Test
     fun andOrAppearsOnlyWithTwoLinesAndEachKindAndDirectionIsUsedOnce() {
         val config = config("group_combine")
         config.commandStartSlots.slot(0).lines.set("Any>=2")
