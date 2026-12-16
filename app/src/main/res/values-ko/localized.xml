@@ -1203,7 +1203,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="capture_source_other">기타</string>
     <string name="capture_source_external_payment">트럭</string>
     <string name="capture_log_confirm_clear">모든 기록을 삭제할까요?</string>
-    <string name="tools_chaldea_export">Chaldea 파일 내보내기</string>
+    <string name="tools_chaldea_export">Chaldea로 계정정보 내보내기</string>
     <string name="tools_choose_account">계정 선택</string>
     <string name="accessibility_status_enabled">접근성 서비스: 활성화됨</string>
     <string name="accessibility_status_disabled">접근성 서비스: 비활성화됨</string>
@@ -1866,6 +1866,10 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="event_progress_spins">돌릴 수 있는 횟수: %1$d회</string>
     <string name="event_progress_roulette_no_account">계정 데이터가 없어 보유 코인은 보여 주지 않습니다.</string>
     <string name="event_progress_box_pending">상자 진행: 확인 후 표시</string>
+    <string name="event_progress_rounds">돌릴 수 있는 회차: %1$s회차 + %2$s회</string>
+    <string name="event_progress_rounds_even">돌릴 수 있는 회차: %1$s회차</string>
+    <string name="event_progress_box_size">1회차 %1$s회</string>
+    <string name="event_progress_rounds_note">지금 상자에서 이미 돌린 횟수는 빼지 않고 새 상자부터 셉니다.</string>
     <string name="past_events_empty">지난 이벤트가 없습니다.</string>
     <string name="past_events_recorded">기록 %1$s</string>
     <string name="past_events_running">진행 중인 이벤트 %1$d개 · 워크스루 열기</string>

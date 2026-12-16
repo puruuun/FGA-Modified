@@ -29,7 +29,7 @@ class FineTuneSettingsViewModel @Inject constructor(val prefs: PrefsCore) : View
                     pref = prefs.supportMaxUpdates,
                     name = R.string.p_fine_tune_support_max_updates,
                     icon = icon(R.drawable.ic_refresh),
-                    valueRange = 0..50,
+                    valueRange = 0..300,
                     hint = R.string.p_fine_tune_support_max_updates_hint,
                 ),
             ),
