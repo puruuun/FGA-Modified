@@ -176,38 +176,40 @@ private fun ItemChangeCell(row: DailyChange, names: GameNameMap, teapotIcon: Lon
     val language = LocalConfiguration.current.locales[0].language
     val compact = usesCompactUnits(row.key, row.current)
     var iconShown by remember(id) { mutableStateOf(false) }
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(name) } },
-        state = rememberTooltipState(),
-        modifier = modifier,
-    ) {
-        Row(
-            Modifier.fillMaxWidth().testTag(changesItemTag(row.key)),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Box(modifier) {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+            tooltip = { PlainTooltip { Text(name) } },
+            state = rememberTooltipState(),
+            modifier = Modifier.fillMaxWidth().testTag(changesItemTag(row.key)),
         ) {
-            Box(Modifier.semantics { contentDescription = name }) {
-                id?.let { ResourceIcon(2, it, names) { shown -> iconShown = shown } }
-            }
-            if (!iconShown) {
-                Text(
-                    name,
-                    Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text(
-                    row.current?.let { if (compact) compactCount(it, language) else it.grouped() } ?: DASH,
-                    style = MaterialTheme.typography.bodyMedium.tabular(),
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                )
-                ChangeMark(row.key, row.change, Modifier, compact = compact, language = language)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(Modifier.semantics { contentDescription = name }) {
+                    id?.let { ResourceIcon(2, it, names) { shown -> iconShown = shown } }
+                }
+                if (!iconShown) {
+                    Text(
+                        name,
+                        Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Text(
+                        row.current?.let { if (compact) compactCount(it, language) else it.grouped() } ?: DASH,
+                        style = MaterialTheme.typography.bodyMedium.tabular(),
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                    )
+                    ChangeMark(row.key, row.change, Modifier, compact = compact, language = language)
+                }
             }
         }
     }

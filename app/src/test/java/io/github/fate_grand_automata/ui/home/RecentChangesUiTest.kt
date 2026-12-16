@@ -128,22 +128,22 @@ class RecentChangesUiTest {
         assertEquals(listOf("b"), picked)
     }
 
-    private fun description(tag: String) = composeRule.onNodeWithTag(tag).fetchSemanticsNode()
+    private fun description(tag: String) = composeRule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
         .config[SemanticsProperties.ContentDescription].single()
 
     @Test
     fun theMarkersTellRiseFallAndNoChangeApart() {
         show(accounts.take(1)) { changes(1000) }
-        composeRule.onNodeWithTag(changesMarkTag("2")).assertIsDisplayed()
+        composeRule.onNodeWithTag(changesMarkTag("2"), useUnmergedTree = true).assertIsDisplayed()
         assertEquals("Up 30", description(changesMarkTag("2")))
         assertEquals("Down 5", description(changesMarkTag("16")))
         assertEquals("No change", description(changesMarkTag("4001")))
         assertEquals("Change unknown", description(changesMarkTag("1")))
         assertEquals("Down 1", description(changesMarkTag("104")))
         assertEquals("Up 4", description(changesMarkTag("star5Np")))
-        composeRule.onNodeWithTag(changesMarkTag("2")).assertTextContains("▲ 30")
-        composeRule.onNodeWithTag(changesMarkTag("16")).assertTextContains("▼ 5")
-        composeRule.onNodeWithTag(changesMarkTag("4001")).assertTextContains("–")
+        composeRule.onNodeWithTag(changesMarkTag("2"), useUnmergedTree = true).assertTextContains("▲ 30")
+        composeRule.onNodeWithTag(changesMarkTag("16"), useUnmergedTree = true).assertTextContains("▼ 5")
+        composeRule.onNodeWithTag(changesMarkTag("4001"), useUnmergedTree = true).assertTextContains("–")
     }
 
     private fun bounds(key: String) = composeRule.onNodeWithTag(changesItemTag(key)).fetchSemanticsNode().boundsInRoot
@@ -211,11 +211,11 @@ class RecentChangesUiTest {
         )
         show(accounts.take(1)) { data }
         composeRule.onNodeWithTag(changesItemTag("1")).assertTextContains("123M", substring = true)
-        composeRule.onNodeWithTag(changesMarkTag("1")).assertTextContains("▲ 4M")
+        composeRule.onNodeWithTag(changesMarkTag("1"), useUnmergedTree = true).assertTextContains("▲ 4M")
         composeRule.onNodeWithTag(changesItemTag("6001")).assertTextContains("250M", substring = true)
-        composeRule.onNodeWithTag(changesMarkTag("6001")).assertTextContains("▼ 12.3M")
+        composeRule.onNodeWithTag(changesMarkTag("6001"), useUnmergedTree = true).assertTextContains("▼ 12.3M")
         composeRule.onNodeWithTag(changesItemTag("6002")).assertTextContains("5,000,000", substring = true)
-        composeRule.onNodeWithTag(changesMarkTag("6002")).assertTextContains("▲ 20,000")
+        composeRule.onNodeWithTag(changesMarkTag("6002"), useUnmergedTree = true).assertTextContains("▲ 20,000")
     }
 
     @Test

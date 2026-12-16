@@ -44,43 +44,49 @@ class RunningEventProgressUiTest {
     @Test
     fun aRecordShowsPointsBarAndPercent() {
         show(listOf(account("KR", "a", 5, points(250, 1000))))
-        composeRule.onNodeWithTag("home-event-progress:KR:11").assertIsDisplayed()
-        composeRule.onNodeWithTag("home-event-progress:KR:11").assertTextContains("포인트 250 / 1,000", substring = true)
+        composeRule.onNodeWithTag("home-event-progress:KR:11", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag(
+            "home-event-points:KR:11",
+            useUnmergedTree = true,
+        ).assertTextContains("포인트 250 / 1,000", substring = true)
         composeRule.onNodeWithTag("home-event-bar:KR:11", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("home-event-percent:KR:11").assertTextContains("25%")
-        composeRule.onNodeWithTag("home-event-account:KR:11").assertDoesNotExist()
-        composeRule.onNodeWithTag("home-event-no-record:KR:11").assertDoesNotExist()
+        composeRule.onNodeWithTag("home-event-percent:KR:11", useUnmergedTree = true).assertTextContains("25%")
+        composeRule.onNodeWithTag("home-event-account:KR:11", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("home-event-no-record:KR:11", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
     fun withoutAMaximumOnlyThePointsShowWithNoBarOrPercent() {
         show(listOf(account("KR", "a", 5, points(777, null))))
-        composeRule.onNodeWithTag("home-event-progress:KR:11").assertTextContains("포인트 777", substring = true)
+        composeRule.onNodeWithTag(
+            "home-event-points:KR:11",
+            useUnmergedTree = true,
+        ).assertTextContains("포인트 777", substring = true)
         composeRule.onNodeWithTag("home-event-bar:KR:11", useUnmergedTree = true).assertDoesNotExist()
-        composeRule.onNodeWithTag("home-event-percent:KR:11").assertDoesNotExist()
+        composeRule.onNodeWithTag("home-event-percent:KR:11", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
     fun anAccountWithoutARecordShowsNoRecordYet() {
         show(listOf(account("KR", "a", 5)))
-        composeRule.onNodeWithTag("home-event-no-record:KR:11").assertIsDisplayed()
-        composeRule.onNodeWithTag("home-event-no-record:KR:11").assertTextContains("아직 기록 없음")
-        composeRule.onNodeWithTag("home-event-progress:KR:11").assertDoesNotExist()
+        composeRule.onNodeWithTag("home-event-no-record:KR:11", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("home-event-no-record:KR:11", useUnmergedTree = true).assertTextContains("아직 기록 없음")
+        composeRule.onNodeWithTag("home-event-progress:KR:11", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
     fun noAccountOnTheServerShowsNoProgressLine() {
         show(listOf(account("JP", "j", 5, points(10, 100))))
-        composeRule.onNodeWithTag("home-event-progress:KR:11").assertDoesNotExist()
-        composeRule.onNodeWithTag("home-event-no-record:KR:11").assertDoesNotExist()
-        composeRule.onNodeWithTag("home-event-left:11").assertIsDisplayed()
+        composeRule.onNodeWithTag("home-event-progress:KR:11", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("home-event-no-record:KR:11", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("home-event-left:11", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
     fun logCollectionOffMeansNoAccountsAndNoLine() {
         show(emptyList())
-        composeRule.onNodeWithTag("home-event-progress:KR:11").assertDoesNotExist()
-        composeRule.onNodeWithTag("home-event-no-record:KR:11").assertDoesNotExist()
+        composeRule.onNodeWithTag("home-event-progress:KR:11", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("home-event-no-record:KR:11", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -91,8 +97,11 @@ class RunningEventProgressUiTest {
                 account("KR", "new", 9, points(100, 1000)),
             ),
         )
-        composeRule.onNodeWithTag("home-event-progress:KR:11").assertTextContains("포인트 100 / 1,000", substring = true)
-        composeRule.onNodeWithTag("home-event-account:KR:11").assertTextContains("계정-new")
+        composeRule.onNodeWithTag(
+            "home-event-points:KR:11",
+            useUnmergedTree = true,
+        ).assertTextContains("포인트 100 / 1,000", substring = true)
+        composeRule.onNodeWithTag("home-event-account:KR:11", useUnmergedTree = true).assertTextContains("계정-new")
     }
 
     @Test
@@ -100,8 +109,14 @@ class RunningEventProgressUiTest {
         val taps = mutableListOf<Pair<String, Int>>()
         show(listOf(account("KR", "a", 5, points(1, 2)))) { server, id -> taps += server to id }
         val row = composeRule.onNodeWithTag("home-event:KR:11").fetchSemanticsNode().boundsInRoot
-        val left = composeRule.onNodeWithTag("home-event-left:11").fetchSemanticsNode().boundsInRoot
-        val bar = composeRule.onNodeWithTag("home-event-progress:KR:11").fetchSemanticsNode().boundsInRoot
+        val left = composeRule.onNodeWithTag(
+            "home-event-left:11",
+            useUnmergedTree = true,
+        ).fetchSemanticsNode().boundsInRoot
+        val bar = composeRule.onNodeWithTag(
+            "home-event-progress:KR:11",
+            useUnmergedTree = true,
+        ).fetchSemanticsNode().boundsInRoot
         assert(left.right > row.right - 40f * 4)
         assert(left.bottom <= bar.top)
         composeRule.onNodeWithTag("home-event:KR:11").performClick()

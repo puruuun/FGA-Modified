@@ -156,20 +156,23 @@ private fun EventProgressContent(server: String, eventId: Int, line: EventProgre
                     } else {
                         stringResource(R.string.home_event_points_only, line.points.grouped())
                     },
-                    Modifier.weight(1f, fill = false),
+                    Modifier.testTag("home-event-points:$server:$eventId"),
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    softWrap = false,
                 )
-                line.accountName?.let {
+                if (line.accountName != null) {
                     Text(
-                        it,
-                        Modifier.weight(1f, fill = false).testTag("home-event-account:$server:$eventId"),
+                        line.accountName,
+                        Modifier.weight(1f).testTag("home-event-account:$server:$eventId"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
-                Spacer(Modifier.weight(1f))
                 line.percent?.let {
                     Text(
                         stringResource(R.string.home_event_percent, it),

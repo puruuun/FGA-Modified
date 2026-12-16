@@ -47,6 +47,19 @@ class HomeBlocksScreenshotTest {
     private val krNext = EventColumn("KR", emptyList(), event(4, "다음에 열릴 이벤트", now + 4 * 86400, now + 20 * 86400))
     private val krNone = EventColumn("KR", emptyList(), null)
 
+    private val progress = listOf(
+        AccountEventProgress(
+            "KR",
+            "a",
+            "마스터 1",
+            1,
+            listOf(
+                io.github.fate_grand_automata.capture.EventProgress(1, "이벤트 하나", 18_400, 40_000, now - 5 * 86400, now),
+            ),
+        ),
+        AccountEventProgress("KR", "b", "마스터 2", 2, emptyList()),
+    )
+
     private val runEntries = listOf(
         battleLogFixture(
             "one",
@@ -103,7 +116,9 @@ class HomeBlocksScreenshotTest {
             accessibilityServiceStarted = true,
             toggleAccessibilityService = {},
             capture = CaptureMainState(showButton = true, profiles = mainProfiles(profiles)),
-            events = { RunningEventsBlockContent(HomeEventsState(listOf(krRunning, jpRunning), now), { _, _ -> }) },
+            events = {
+                RunningEventsBlockContent(HomeEventsState(listOf(krRunning, jpRunning), now, progress), { _, _ -> })
+            },
             recentRuns = { RecentRunsBlockContent(recentRunsState(runEntries)) },
             topScripts = { TopScriptsBlockContent(recentRunsState(runEntries)) },
             recentChanges = {
@@ -192,7 +207,9 @@ class HomeBlocksScreenshotTest {
 
     @Test
     fun twoColumns() = composeRule.shoot("home-blocks", "events-two", 360, 360, locale = "ko") {
-        HomePadded { RunningEventsBlockContent(HomeEventsState(listOf(krRunning, jpRunning), now), { _, _ -> }) }
+        HomePadded {
+            RunningEventsBlockContent(HomeEventsState(listOf(krRunning, jpRunning), now, progress), { _, _ -> })
+        }
     }
 
     @Test
