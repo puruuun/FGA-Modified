@@ -38,10 +38,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.minutes
 
-/**
- * Local proxy service supporting both AdGuard mode (resident listener on 127.0.0.1:<port>)
- * and Root mode (per-app transparent TLS redirect listening only while reading is active).
- */
 @RequiresApi(Build.VERSION_CODES.Q)
 @AndroidEntryPoint
 class CaptureProxyService : Service() {
@@ -51,16 +47,12 @@ class CaptureProxyService : Service() {
     private val jpScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    // Written on the root serial executor and read on the main thread (and the other way round): volatile.
     @Volatile
     private var proxy: ProxyServer? = null
 
     @Volatile
     private var boundPort: Int? = null
 
-    // In root mode the guard is taken and released only on the root serial executor (also from onDestroy), so an
-    // async release from an old listener cannot release the guard of the new one (G5). AdGuard mode stays on the
-    // main thread.
     private val ownsSaveGuard = AtomicBoolean(false)
     private var readingActive = false
     private var shuttingDown = false
@@ -106,7 +98,6 @@ class CaptureProxyService : Service() {
         ensureCleanupRanThisStart = false
         CaptureController.init(applicationContext)
         CaptureTracker.init(applicationContext)
-        // G1: in root mode the status left by the previous run (error, port error, counters) stays visible.
         if (prefs.captureConnectionMode.get() != CaptureConnectionMode.Root) {
             CaptureProxyStatus.reset()
         }
@@ -153,7 +144,6 @@ class CaptureProxyService : Service() {
         val targetPort = prefs.captureProxyPort.get()
         when (action) {
             null -> {
-                // Service restarted by START_STICKY: rebind the listener with reading left off.
                 turnReadingOff(CaptureStopReason.User)
                 dispatchAdGuardSwitch(AdGuardSwitchEvent.ServiceStartEnsureOrSticky, targetPort)
                 ensureListening(targetPort)
@@ -230,7 +220,6 @@ class CaptureProxyService : Service() {
 
         when (action) {
             null, ACTION_ENSURE -> {
-                // R2 & B8: ENSURE or null intent in root mode does NOT listen; only runs R5 cleanup once.
                 if (!ensureCleanupRanThisStart) {
                     ensureCleanupRanThisStart = true
                     if (!readingActive && !rootRunner.isReadingWanted()) {
@@ -326,29 +315,23 @@ class CaptureProxyService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // In AdGuard mode, AdGuard keeps pointing at FGA even after swiping FGA away from Recents; stay alive.
-        // In Root mode, the root watchdog cleans up if the process dies; if only the task is removed, keep reading.
     }
 
     override fun onDestroy() {
         val ranAsRoot = (activeServiceMode ?: prefs.captureConnectionMode.get()) == CaptureConnectionMode.Root ||
             rootShuttingDown
-        // H5: a newer service instance owns the global status and the tracker; an old one leaves them alone.
         val wasLive = instanceGate.isLive(this)
         shuttingDown = true
         unregisterNetworkCallback()
         serviceScope.cancel()
         jpScope.cancel()
-        // B6: onDestroy starts cleanup on the serial executor and waits at most 2 s.
         rootRunner.onDestroyCleanup(maxWaitMs = 2_000L)
         if (ranAsRoot) {
-            // G5/H8: the guard of a root listener is only released on the serial executor.
             ROOT_SERIAL_EXECUTOR.execute { releaseSaveGuard() }
         }
         if (wasLive) turnReadingOff(CaptureStopReason.User, releaseGuard = !ranAsRoot)
         stopCurrentProxy()
         if (wasLive) {
-            // G1: root mode keeps the last error, port error and counters after the service stops.
             CaptureProxyStatus.onServiceDestroyed(ranAsRoot)
         }
         instanceGate.release(this)
@@ -406,7 +389,6 @@ class CaptureProxyService : Service() {
 
             override fun closeProxy() {
                 mainHandler.post { unregisterNetworkCallback() }
-                // Called on the root serial executor, the same thread that took the guard.
                 releaseSaveGuard()
                 stopCurrentProxy()
             }
@@ -476,7 +458,6 @@ class CaptureProxyService : Service() {
 
             override fun onRulesRemoved() {
                 postLive {
-                    // G2: reading is off as soon as the rules are gone; the listener only drains.
                     readingActive = false
                     unregisterNetworkCallback()
                     if (CaptureTracker.running.value || CaptureTracker.starting) {
@@ -489,7 +470,6 @@ class CaptureProxyService : Service() {
 
             override fun onCleanupSucceeded(generation: Long) {
                 postLive {
-                    // H2: a completion from a stop that a newer start replaced must not stop the service.
                     if (!RootCaptureRunner.shouldStopServiceAfterCleanup(
                             generation,
                             rootRunner.lastStartGeneration(),
@@ -509,7 +489,6 @@ class CaptureProxyService : Service() {
                     if (activeServiceMode != CaptureConnectionMode.Root) {
                         CaptureProxyStatus.reset()
                     } else {
-                        // G1: keep the last error and counters for the status card.
                         CaptureProxyStatus.setRootCleanedUp(preserveError = true)
                     }
                     updateNotification()
@@ -670,7 +649,6 @@ class CaptureProxyService : Service() {
         getSystemService(NotificationManager::class.java).notify(RETREAT_NOTIFICATION_ID, n)
     }
 
-    /** H5: runs on the main thread only while this is still the live service instance. */
     private fun postLive(block: () -> Unit) {
         mainHandler.post {
             if (instanceGate.isLive(this)) block()
@@ -867,7 +845,6 @@ class CaptureProxyService : Service() {
             }
             CaptureProxyStatus.setReading(false)
             if (rootRunner.isIdle()) {
-                // Nothing left to take away (no listener, rules, flag or retry): the service can go at once.
                 rootShuttingDown = false
                 if (activeServiceMode == CaptureConnectionMode.Root) {
                     CaptureProxyStatus.setRootCleanedUp(preserveError = true)
@@ -1072,11 +1049,6 @@ class CaptureProxyService : Service() {
             tunnelIdleTimeout = 10.minutes,
         )
 
-        /**
-         * R5 / B8 startup cleanup helper: checks [RootRulesActiveFlag] synchronously and,
-         * only when the flag is set, queues cleanup onto [ROOT_SERIAL_EXECUTOR].
-         * Never calls `su` when the flag is clear.
-         */
         internal fun cleanupLeftoverRootRulesAsync(context: Context, shell: RootShell = ProcessRootShell()) {
             val flag = RootRulesActiveFlag.from(context)
             if (!flag.isSet()) return

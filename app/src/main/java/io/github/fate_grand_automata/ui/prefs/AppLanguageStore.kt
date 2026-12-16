@@ -60,7 +60,7 @@ object AppLanguageStore {
     fun wrap(base: Context): Context {
         val language = resolve(base) ?: return base
         val locale = localeFor(language)
-        val configuration = Configuration(base.resources.configuration)
+        val configuration = Configuration()
         configuration.setLocales(LocaleList(locale))
         return base.createConfigurationContext(configuration)
     }

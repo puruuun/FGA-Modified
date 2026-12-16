@@ -4,21 +4,26 @@ import android.app.Activity
 import android.app.Application
 import android.app.LocaleManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.LocaleList
+import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.ui.main.MainActivity
 import io.github.fate_grand_automata.ui.prefs.AppLanguageStore
 import io.github.fate_grand_automata.ui.prefs.LanguagePref
+import io.github.fate_grand_automata.ui.skill_maker.SkillMakerActivity
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.Locale
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -70,5 +75,36 @@ class AppLanguageStoreApi34Test {
         setSystemPerAppLocale("ja")
         assertEquals("アプリ言語", AppLanguageStore.wrap(context).getString(R.string.p_app_language))
         assertEquals("ja", AppLanguageStore.stored())
+    }
+
+    @Test
+    fun `unsupported system per-app locale does not override the stored language`() {
+        LanguagePref().set("ko")
+        setSystemPerAppLocale("fr")
+        assertEquals("언어 선택", AppLanguageStore.wrap(context).getString(R.string.p_app_language))
+        assertEquals("ko", AppLanguageStore.stored())
+    }
+
+    @Test
+    fun `skill maker activity attaches the chosen language`() {
+        LanguagePref().set("ko")
+        setSystemPerAppLocale("")
+        val activity = Robolectric.buildActivity(SkillMakerActivity::class.java).get()
+        assertEquals("언어 선택", activity.getString(R.string.p_app_language))
+    }
+
+    @Test
+    fun `wrapped application context follows a later rotation and keeps the chosen locale`() {
+        LanguagePref().set("ko")
+        setSystemPerAppLocale("")
+        RuntimeEnvironment.setQualifiers("+port")
+        val wrapped = AppLanguageStore.wrap(context)
+        RuntimeEnvironment.setQualifiers("+land")
+        assertEquals(Configuration.ORIENTATION_LANDSCAPE, wrapped.resources.configuration.orientation)
+        val metrics = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        wrapped.getSystemService(WindowManager::class.java).defaultDisplay.getRealMetrics(metrics)
+        assertTrue(metrics.widthPixels > metrics.heightPixels)
+        assertEquals("언어 선택", wrapped.getString(R.string.p_app_language))
     }
 }

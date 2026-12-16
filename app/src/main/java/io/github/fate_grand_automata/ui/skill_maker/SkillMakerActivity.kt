@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.skill_maker
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -19,6 +20,7 @@ import io.github.fate_grand_automata.ui.OnPause
 import io.github.fate_grand_automata.ui.PreventRtl
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.main.Route
+import io.github.fate_grand_automata.ui.prefs.AppLanguageStore
 import io.github.fate_grand_automata.ui.skill_maker.special.SkillMakerChangeNpType2
 import io.github.fate_grand_automata.ui.skill_maker.special.SkillMakerChangeNpType3
 import io.github.fate_grand_automata.ui.skill_maker.special.SkillMakerChoice2
@@ -27,6 +29,10 @@ import io.github.fate_grand_automata.ui.skill_maker.special.SkillMakerChoice3
 
 @AndroidEntryPoint
 class SkillMakerActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguageStore.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

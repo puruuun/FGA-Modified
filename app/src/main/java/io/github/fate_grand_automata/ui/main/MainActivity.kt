@@ -30,7 +30,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         initializeApplicationLanguage()
-        // A recreated activity keeps its original intent, which already ran once.
         vm.widgetRequests.consume(intent, restored = savedInstanceState != null)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
