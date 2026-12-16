@@ -205,9 +205,7 @@ private fun BattleConfigContentBody(
     paneSubtitle: String? = null,
 ) {
     val startMode by config.commandStartMode.remember()
-    val secondEnabled by config.secondaryStartEnabled.remember()
     val cardCountMode = startMode == CommandStartMode.CardCount
-    val showSecond = cardCountMode && secondEnabled
 
     AdaptiveColumns { adaptiveTwoColumns ->
         val twoColumns = adaptiveTwoColumns && !paneMode
@@ -312,9 +310,9 @@ private fun BattleConfigContentBody(
                         item {
                             Column {
                                 NameCard(config, onNameEdited)
-                                CommandsCard(config, cardCountMode, showSecond, navigate)
+                                CommandsCard(config, cardCountMode, navigate)
                                 SettingsCard(config, navigate)
-                                SummaryCard(config, cardCountMode, showSecond, navigate)
+                                SummaryCard(config, cardCountMode, navigate)
                             }
                         }
 
@@ -325,7 +323,7 @@ private fun BattleConfigContentBody(
                                     goToPreferred = { navigate(BattleConfigDestination.PreferredSupport) },
                                     maxSkillText = maxSkillText,
                                 )
-                                CommandStartGroup(config)
+                                CommandStartGroup(config, navigate)
                                 ShuffleCardsGroup(config)
                             }
                         }
@@ -340,11 +338,11 @@ private fun BattleConfigContentBody(
                             item { NameCard(config, onNameEdited) }
                         }
 
-                        item { CommandsCard(config, cardCountMode, showSecond, navigate) }
+                        item { CommandsCard(config, cardCountMode, navigate) }
 
                         item { SettingsCard(config, navigate) }
 
-                        item { SummaryCard(config, cardCountMode, showSecond, navigate) }
+                        item { SummaryCard(config, cardCountMode, navigate) }
 
                         item {
                             SupportGroup(
@@ -354,7 +352,7 @@ private fun BattleConfigContentBody(
                             )
                         }
 
-                        item { CommandStartGroup(config) }
+                        item { CommandStartGroup(config, navigate) }
 
                         item { ShuffleCardsGroup(config) }
                     }
@@ -525,11 +523,10 @@ private fun NameCard(config: BattleConfigCore, onNameEdited: () -> Unit) {
 private fun CommandsCard(
     config: BattleConfigCore,
     cardCountMode: Boolean,
-    showSecond: Boolean,
     navigate: (BattleConfigDestination) -> Unit,
 ) {
-    val thirdEnabled by config.tertiaryStartEnabled.remember()
-    val showThird = showSecond && thirdEnabled
+    val slots = config.commandStartSlots
+    val count by slots.countFlow().collectAsState(initial = slots.count)
     Card(
         modifier = Modifier
             .padding(horizontal = 16.dp)
@@ -541,32 +538,22 @@ private fun CommandsCard(
         ),
     ) {
         Column(modifier = Modifier.editorCardTag()) {
-            SkillCommandGroup(
-                config = config.execution,
-                supportPrefs = config.support,
-                title = if (cardCountMode) {
-                    stringResource(R.string.command_start_edit_command, 1)
-                } else {
-                    stringResource(R.string.p_battle_config_cmd)
-                },
-                openSkillMaker = { navigate(BattleConfigDestination.SkillMaker()) },
-            )
-            if (showSecond) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (cardCountMode) {
+                for (index in 0 until count) {
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SkillCommandGroup(
+                        config = config.executionProfile(index),
+                        supportPrefs = config.support,
+                        title = conditionTitle(index, slotCondition(slots.slot(index))),
+                        openSkillMaker = { navigate(BattleConfigDestination.SkillMaker(index)) },
+                    )
+                }
+            } else {
                 SkillCommandGroup(
-                    config = config.secondaryExecution,
+                    config = config.execution,
                     supportPrefs = config.support,
-                    title = stringResource(R.string.command_start_edit_command, 2),
-                    openSkillMaker = { navigate(BattleConfigDestination.SkillMaker(1)) },
-                )
-            }
-            if (showThird) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SkillCommandGroup(
-                    config = config.tertiaryExecution,
-                    supportPrefs = config.support,
-                    title = stringResource(R.string.command_start_edit_command, 3),
-                    openSkillMaker = { navigate(BattleConfigDestination.SkillMaker(2)) },
+                    title = stringResource(R.string.p_battle_config_cmd),
+                    openSkillMaker = { navigate(BattleConfigDestination.SkillMaker()) },
                 )
             }
         }
@@ -580,11 +567,10 @@ internal const val SUMMARY_CARD_TAG = "summary-card"
 private fun SummaryCard(
     config: BattleConfigCore,
     cardCountMode: Boolean,
-    showSecond: Boolean,
     navigate: (BattleConfigDestination) -> Unit,
 ) {
-    val thirdEnabled by config.tertiaryStartEnabled.remember()
-    val showThird = showSecond && thirdEnabled
+    val slots = config.commandStartSlots
+    val count by slots.countFlow().collectAsState(initial = slots.count)
     Card(
         modifier = Modifier
             .padding(horizontal = 16.dp)
@@ -597,21 +583,21 @@ private fun SummaryCard(
     ) {
         Column(modifier = Modifier.editorCardTag()) {
             if (cardCountMode) {
-                ProfilePriorityPreference(config.execution, 0, navigate)
+                for (index in 0 until count) {
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    ProfilePriorityPreference(
+                        profile = config.executionProfile(index),
+                        title = conditionTitle(index, slotCondition(slots.slot(index))),
+                        index = index,
+                        navigate = navigate,
+                    )
+                }
             } else {
                 Preference(
                     title = { EditorSectionTitle(stringResource(R.string.p_battle_config_card_priority)) },
                     summary = { CardPrioritySummary(config.execution) },
                     onClick = { navigate(BattleConfigDestination.CardPriority()) },
                 )
-            }
-            if (showSecond) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                ProfilePriorityPreference(config.secondaryExecution, 1, navigate)
-            }
-            if (showThird) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                ProfilePriorityPreference(config.tertiaryExecution, 2, navigate)
             }
         }
     }
@@ -620,11 +606,12 @@ private fun SummaryCard(
 @Composable
 private fun ProfilePriorityPreference(
     profile: ExecutionProfileCore,
+    title: String,
     index: Int,
     navigate: (BattleConfigDestination) -> Unit,
 ) {
     Preference(
-        title = { EditorSectionTitle(stringResource(R.string.command_start_edit_priority, index + 1)) },
+        title = { EditorSectionTitle(title) },
         summary = { CardPrioritySummary(profile) },
         onClick = { navigate(BattleConfigDestination.CardPriority(index)) },
     )
@@ -657,16 +644,14 @@ private fun profileInput(profile: ExecutionProfileCore): FaceCardCheckPolicy.Pro
 @Composable
 internal fun faceCardCheckText(config: BattleConfigCore): String {
     val startMode by config.commandStartMode.remember()
-    val secondEnabled by config.secondaryStartEnabled.remember()
     val shuffle by config.shuffleCards.remember()
-    val primary = profileInput(config.execution)
-    val secondary = profileInput(config.secondaryExecution)
-    val thirdEnabled by config.tertiaryStartEnabled.remember()
-    val tertiary = profileInput(config.tertiaryExecution)
+    val slots = config.commandStartSlots
+    val count by slots.countFlow().collectAsState(initial = slots.count)
+    val profiles = List(if (startMode == CommandStartMode.CardCount) count else 1) {
+        profileInput(config.executionProfile(it))
+    }
 
-    val decision = FaceCardCheckPolicy.decide(
-        FaceCardCheckPolicy.Input(startMode, secondEnabled, shuffle, primary, secondary, thirdEnabled, tertiary),
-    )
+    val decision = FaceCardCheckPolicy.decide(FaceCardCheckPolicy.Input(startMode, shuffle, profiles))
     val text = decision.reason?.takeIf { decision.enabled }?.let {
         stringResource(R.string.face_card_check_auto_on, faceCardReasonText(it))
     } ?: stringResource(R.string.face_card_check_auto_off)

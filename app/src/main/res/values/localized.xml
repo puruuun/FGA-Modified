@@ -747,7 +747,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_mode_basic">Basic mode</string>
     <string name="command_start_mode_card_count">Command card count mode</string>
     <string name="p_command_start_servant">Target Servant</string>
-    <string name="command_start_servant_slot">Starting party slot %1$d</string>
     <string name="p_command_start_max_turns">Maximum skipped turns</string>
     <string name="command_start_unlimited">Unlimited</string>
     <string name="command_start_turns">turns</string>
@@ -758,24 +757,14 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_stun_target">Stun target</string>
     <string name="command_start_stun_target_none">None</string>
     <string name="command_start_description">Wait with face cards only until the target has at least this many usable face cards. Then start the existing command once, shifting its waves and turns to the start position. Waiting continues across waves. Servant face-card checks are enabled for this config; skills, NPs and automatic shuffle are held while waiting.</string>
-    <string name="command_start_waiting">Waiting for cards: Servant %1$d, %2$d / at least %3$d</string>
     <string name="command_started">Command started at actual wave %1$d, turn %2$d</string>
     <string name="command_start_skipped">Quest ended before the command started (%1$d turns skipped).</string>
     <string name="command_start_recognition_failed">Cannot reliably recognize the face cards after three checks. Stopped without consuming another turn.</string>
     <string name="command_start_target_unavailable">Target Servant %1$d is no longer on the field. Command start cancelled.</string>
     <string name="command_start_wait_limit">Card condition not met after %1$d skipped turns.</string>
     <string name="command_start_return_failed">Cannot return to the skill screen. Stopped before starting the command.</string>
-    <string name="command_start_first_servant">First condition: target Servant</string>
-    <string name="command_start_second_servant">Second condition: target Servant</string>
-    <string name="command_start_second_enabled">Enable second condition and separate settings</string>
-    <string name="command_start_edit_command">Edit command for setting %1$d</string>
-    <string name="command_start_edit_priority">Card and Servant priorities for setting %1$d</string>
     <string name="command_start_profile_caption">Setting %1$d</string>
-    <string name="command_start_waiting_both">Waiting: Servant %1$d %2$d/%3$d; Servant %4$d %5$d/%6$d (at least)</string>
-    <string name="command_started_profile">Setting %1$d started at actual wave %2$d, turn %3$d</string>
-    <string name="command_start_duplicate_targets">Choose different Servants for the first and second conditions.</string>
     <string name="command_start_targets_unavailable">Neither configured target is deployed. Command start cancelled.</string>
-    <string name="command_start_second_disabled">Not used</string>
 
     <!-- Launcher item controls; Korean labels requested for this modified build. -->
     <string name="p_quest_item_usage">Item auto-use</string>
@@ -1043,14 +1032,9 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="added_tuning_quest_hint">Base wait before the feature multiplier. Tap settling uses only this feature’s multiplier; polling also uses the global multiplier. The retry count remains 10.</string>
     <string name="added_tuning_reset_section">Reset section</string>
     <string name="added_tuning_reset_all">Reset all sections</string>
-    <string name="command_start_waiting_colours">Waiting: Servant %1$d, cards %2$d (minimum %3$s), %4$s</string>
-    <string name="command_start_waiting_both_colours">Waiting: Servant %1$d, cards %2$d (minimum %3$s), %7$s; Servant %4$d, cards %5$d (minimum %6$s), %8$s</string>
     <string name="command_start_waiting_many">Waiting: %1$s</string>
-    <string name="command_start_waiting_many_item">Servant %1$d, cards %2$d (minimum %3$s), %4$s</string>
-    <string name="command_start_third_servant">Third condition: target Servant</string>
-    <string name="command_start_duplicate_targets_all">Choose a different Servant for each condition.</string>
+    <string name="command_start_waiting_many_item">Condition %1$d (position %2$d): cards %3$d (%4$s), needs %5$s</string>
     <string name="command_started_profile_colours">Command profile %1$d started at wave %2$d, turn %3$d (%4$s)</string>
-    <string name="command_start_conditions">Start conditions</string>
     <string name="command_start_cond_any">Any</string>
     <string name="command_start_add_condition">Add condition</string>
     <string name="command_start_remove_condition">Remove condition</string>
@@ -1058,11 +1042,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_combine_or">OR</string>
     <string name="command_start_join_and"> and </string>
     <string name="command_start_join_or"> or </string>
-    <string name="command_start_sum_any">any cards %1$d+</string>
-    <string name="command_start_sum_buster">Buster %1$d+</string>
-    <string name="command_start_sum_arts">Arts %1$d+</string>
-    <string name="command_start_sum_quick">Quick %1$d+</string>
-    <string name="command_start_summary">Start when %1$s</string>
     <string name="p_game_area_calibrate">Calibrate from screenshot</string>
     <string name="p_game_area_calibrate_summary">Open the JP or KR main screen and close popups. Check the preview before saving.</string>
     <string name="game_area_calibrating">Calibrating…</string>
@@ -1965,4 +1944,22 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="home_change_down">Down %1$s</string>
     <string name="home_change_none">No change</string>
     <string name="home_change_unknown">Change unknown</string>
+    <string name="command_start_section_before">Before the conditions</string>
+    <string name="command_start_pre_command">Command before the conditions</string>
+    <string name="command_start_pre_command_none">Not set</string>
+    <string name="command_start_pre_command_edit">Edit</string>
+    <string name="command_start_pre_command_note">The attack of its last turn (NP and cards before NP) is not used. The check decides that attack.</string>
+    <string name="command_start_section_conditions">Checked from the top; the first met condition starts</string>
+    <string name="command_start_section_otherwise">When no condition is met</string>
+    <string name="command_start_entry_title">Condition %1$d · %2$s</string>
+    <string name="command_start_position_label">Position %1$d</string>
+    <string name="command_start_direction_at_least">or more</string>
+    <string name="command_start_direction_at_most">or fewer</string>
+    <string name="command_start_line_at_least">%1$s %2$d or more</string>
+    <string name="command_start_line_at_most">%1$s %2$d or fewer</string>
+    <string name="command_start_add_line">Add card condition</string>
+    <string name="command_start_move_up">Move up</string>
+    <string name="command_start_move_down">Move down</string>
+    <string name="command_start_copy">Copy</string>
+    <string name="command_start_delete">Delete</string>
 </resources>

@@ -10,8 +10,8 @@ import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
 import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.ShuffleCardsEnum
 import io.github.fate_grand_automata.scripts.models.CardColourCounts
-import io.github.fate_grand_automata.scripts.models.CommandStartCondition
 import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.github.fate_grand_automata.scripts.models.CommandStartCondition
 import io.github.fate_grand_automata.scripts.models.EnemyTarget
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.NPUsage
@@ -86,7 +86,14 @@ class BattleCommandStartTest {
         every { f.card.readCommandCards() } returns hand(2)
         f.battle.performBattle()
         verify(exactly = 0) { f.autoSkill.execute(any(), any()) }
-        verify { f.api.messages.notify(match<ScriptNotify.CommandStartWaitingMany> { it.targets.single().colours == CardColourCounts(2) }) }
+        verify {
+            f.api.messages.notify(
+                match<ScriptNotify.CommandStartWaitingMany> {
+                    it.targets.single().colours ==
+                        CardColourCounts(2)
+                },
+            )
+        }
         val mixed = hand(2).mapIndexed { index, card -> if (index == 0) card.copy(type = CardTypeEnum.Arts) else card }
         every { f.card.readCommandCards() } returns mixed
         f.battle.performBattle()

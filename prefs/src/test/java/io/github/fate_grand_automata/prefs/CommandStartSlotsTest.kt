@@ -180,7 +180,9 @@ class CommandStartSlotsTest {
     @Test
     fun `the schema knows the new keys so a wrong type in an imported file is refused`() {
         val types = BattleConfigCore.prefTypes
-        assertThat(types["command_start_condition_count"]).isEqualTo(io.github.fate_grand_automata.prefs.core.PrefType.Int)
+        assertThat(
+            types["command_start_condition_count"],
+        ).isEqualTo(io.github.fate_grand_automata.prefs.core.PrefType.Int)
         assertThat(types["command_start_pre_cmd"]).isEqualTo(io.github.fate_grand_automata.prefs.core.PrefType.String)
         assertThat(types["secondary_start_lines"]).isEqualTo(io.github.fate_grand_automata.prefs.core.PrefType.String)
     }

@@ -22,7 +22,12 @@ internal class BattleConfig(override val id: String, prefsCore: PrefsCore) : IBa
 
     override fun executionProfile(index: Int): IExecutionProfile = when (index) {
         0 -> this
-        IBattleConfig.PRE_COMMAND_PROFILE -> PreCommandProfile(ExecutionProfile(prefs.execution), prefs.commandStartSlots.preCommand)
+
+        IBattleConfig.PRE_COMMAND_PROFILE -> PreCommandProfile(
+            ExecutionProfile(prefs.execution),
+            prefs.commandStartSlots.preCommand,
+        )
+
         else -> ExecutionProfile(prefs.executionProfile(index))
     }
 

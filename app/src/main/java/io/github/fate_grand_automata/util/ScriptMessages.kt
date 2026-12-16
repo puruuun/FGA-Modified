@@ -13,6 +13,7 @@ import io.github.fate_grand_automata.scripts.IScriptMessages
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.ui.battle_config_item.linesText
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.time.DurationUnit
@@ -300,36 +301,17 @@ class ScriptMessages @Inject constructor(
             )
         }
 
-        is ScriptNotify.CommandStartWaiting -> notification.status(
-            context.getString(
-                R.string.command_start_waiting_colours,
-                action.servant,
-                action.count,
-                requiredText(action.required),
-                action.colours.toString(),
-            )
-                .also { Timber.i(it) },
-        )
-
-        is ScriptNotify.CommandStartWaitingBoth -> notification.status(
-            context.getString(
-                R.string.command_start_waiting_both_colours,
-                action.firstServant, action.firstCount, requiredText(action.firstRequired),
-                action.secondServant, action.secondCount, requiredText(action.secondRequired),
-                action.firstColours.toString(), action.secondColours.toString(),
-            ).also { Timber.i(it) },
-        )
-
         is ScriptNotify.CommandStartWaitingMany -> notification.status(
             context.getString(
                 R.string.command_start_waiting_many,
                 action.targets.joinToString(" · ") {
                     context.getString(
                         R.string.command_start_waiting_many_item,
-                        it.servant,
+                        it.condition,
+                        it.position,
                         it.count,
-                        requiredText(it.required),
                         it.colours.toString(),
+                        linesText(context, it.lines, it.combine),
                     )
                 },
             ).also { Timber.i(it) },
@@ -377,6 +359,4 @@ class ScriptMessages @Inject constructor(
             }
         }
     }.trimEnd()
-
-    private fun requiredText(required: Int) = if (required > 0) required.toString() else "-"
 }

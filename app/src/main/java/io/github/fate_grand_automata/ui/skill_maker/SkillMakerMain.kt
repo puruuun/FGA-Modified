@@ -60,7 +60,13 @@ fun SkillMakerMain(
             .padding(vertical = 16.dp)
             .fillMaxSize(),
     ) {
-        Text(stringResource(R.string.command_start_profile_caption, vm.profileIndex + 1))
+        Text(
+            if (vm.profileIndex < 0) {
+                stringResource(R.string.command_start_pre_command)
+            } else {
+                stringResource(R.string.command_start_profile_caption, vm.profileIndex + 1)
+            },
+        )
         val commandSpellRemaining by vm.commandSpellRemaining
         val wave by vm.wave
         val turn by vm.turn

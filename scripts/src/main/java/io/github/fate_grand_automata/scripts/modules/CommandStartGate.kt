@@ -113,7 +113,10 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
             val unknown = if (servant == null) {
                 0
             } else {
-                cards.count { !it.isStunned && !isRecognised(it) && (it.servant == servant || it.servant == TeamSlot.Unknown) }
+                cards.count {
+                    !it.isStunned && !isRecognised(it) &&
+                        (it.servant == servant || it.servant == TeamSlot.Unknown)
+                }
             }
             if (condition.matches(colours, usable.size, unknown)) {
                 matched = Result.Ready(usable.size, index, colours)
