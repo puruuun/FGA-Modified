@@ -53,7 +53,7 @@ Android 7 이상 ARM 기기(arm64-v8a / armeabi-v7a)를 지원합니다. 기존 
 | [원본 FGA 데이터 가져오기](wiki/scripts/Original-FGA-Import-KR.md) | 원본 FGA의 스크립트·서포트 이미지를 가져옵니다. |
 | [FGA 스크립트 관리](wiki/scripts/Script-Management-KR.md) | 오토 스킬 스크립트와 서포트 이미지를 한 화면에서 가져오고 골라서 내보냅니다. |
 | [Chaldea 링크로 커맨드 입력](wiki/scripts/Chaldea-Import-KR.md) | 공유 링크의 전투 행동을 커맨드로 변환하고, 퀘스트의 웨이브 수로 웨이브와 턴을 나눕니다. |
-| [카드 조건으로 커맨드 시작](wiki/scripts/Card-Count-Start-KR.md) | 색별 조건 줄(AND/OR)을 만족할 때만 커맨드를 시작하고, 서번트 조건은 최대 세 대상까지 둡니다. 건너뛴 N번째 턴에 간드로 스턴할 수 있습니다. 인식하지 못한 카드는 조건에서 빼고 알립니다.<!-- TODO #1064 --> |
+| [카드 조건으로 커맨드 시작](wiki/scripts/Card-Count-Start-KR.md) | 색별 조건 줄(AND/OR)을 만족할 때만 커맨드를 시작하고, 서번트 조건은 최대 세 대상까지 둡니다. 건너뛴 N번째 턴에 간드로 스턴할 수 있습니다. 인식하지 못한 카드는 조건에서 빼고 알립니다. |
 | [첫 턴 셔플](wiki/scripts/Modified-Features-KR.md#first-turn-shuffle) | 시작 조건이 부족하면 셔플 후 다시 검사합니다. |
 | [서포트 어펜드 스킬](wiki/scripts/Support-Append-Skills-KR.md) | 어펜드 스킬이 레벨 10인 서포트를 고릅니다. |
 | [서포트 스코어](wiki/scripts/Support-Score-62-KR.md) | 클래스 +62·그랜드 +16 서포트를 고릅니다. 선호 서번트 없이도 쓸 수 있고, 약하게 읽힌 +62·+16도 놓치지 않습니다. |

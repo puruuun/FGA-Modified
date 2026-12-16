@@ -53,7 +53,7 @@ Android 7以降のARM端末（arm64-v8a / armeabi-v7a）に対応しています
 | [オリジナルFGAのデータを取り込む](wiki/scripts/Original-FGA-Import-JA.md) | オリジナルFGAのスクリプトとサポート画像を取り込みます。 |
 | [FGAスクリプト管理](wiki/scripts/Script-Management-JA.md) | バトルの設定のスクリプトとサポート画像の取り込みと、選んだスクリプトの書き出しを1つの画面で行います。 |
 | [Chaldeaリンクからコマンド入力](wiki/scripts/Chaldea-Import-JA.md) | 共有リンクの戦闘行動をコマンドに変換し、クエストのウェーブ数に応じてウェーブとターンを分割します。 |
-| [カード条件でコマンド開始](wiki/scripts/Card-Count-Start-JA.md) | カード色別の条件行（AND/OR）を満たしたときのみコマンドを開始し、サーヴァント条件は最大3対象まで設定できます。N回目にスキップするターンにガンドでスタンさせられます。認識できなかったカードは条件から外して通知します。<!-- TODO #1064 --> |
+| [カード条件でコマンド開始](wiki/scripts/Card-Count-Start-JA.md) | カード色別の条件行（AND/OR）を満たしたときのみコマンドを開始し、サーヴァント条件は最大3対象まで設定できます。N回目にスキップするターンにガンドでスタンさせられます。認識できなかったカードは条件から外して通知します。 |
 | [1ターン目シャッフル](wiki/scripts/Modified-Features-JA.md#first-turn-shuffle) | 開始条件を満たしていない場合、シャッフルしてから再判定します。 |
 | [サポートのアペンドスキル](wiki/scripts/Support-Append-Skills-JA.md) | アペンドスキルがLv.10のサポートを選択します。 |
 | [サポートのスコア判定](wiki/scripts/Support-Score-62-JA.md) | クラス +62・グランド +16のサポートを選択します。優先サーヴァントなしでも使え、読み取りが弱い +62・+16 も見逃しません。 |

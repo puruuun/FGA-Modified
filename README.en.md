@@ -46,7 +46,7 @@ Install source: do not install APKs from anywhere other than GitHub Releases and
 | [Import original FGA data](wiki/scripts/Original-FGA-Import-EN.md) | Imports scripts and support images from the original FGA. |
 | [FGA script management](wiki/scripts/Script-Management-EN.md) | Imports battle config scripts and support images, and exports chosen scripts, on one screen. |
 | [Chaldea command import](wiki/scripts/Chaldea-Import-EN.md) | Converts a Chaldea share link into script commands, splitting waves and turns by the quest's wave count. |
-| [Card-count command start](wiki/scripts/Card-Count-Start-EN.md) | Starts the command only when the per-colour condition rows (AND/OR) are met; Servant conditions take up to three targets. It can stun with Gandr on the Nth skipped turn. Cards that cannot be recognised are left out of the check with a notice.<!-- TODO #1064 --> |
+| [Card-count command start](wiki/scripts/Card-Count-Start-EN.md) | Starts the command only when the per-colour condition rows (AND/OR) are met; Servant conditions take up to three targets. It can stun with Gandr on the Nth skipped turn. Cards that cannot be recognised are left out of the check with a notice. |
 | [First-turn shuffle](wiki/scripts/Modified-Features-EN.md#first-turn-shuffle) | Shuffles and rechecks when first-turn conditions are not met. |
 | [Support Append Skills](wiki/scripts/Support-Append-Skills-EN.md) | Picks supports whose Append Skills are level 10. |
 | [Support scores](wiki/scripts/Support-Score-62-EN.md) | Picks Class +62 / Grand +16 supports, also without a preferred servant, and keeps a weakly read +62 or +16. |
