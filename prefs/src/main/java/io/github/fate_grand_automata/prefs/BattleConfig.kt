@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.prefs
 
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
+import io.github.fate_grand_automata.prefs.core.Pref
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.map
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
@@ -19,8 +20,11 @@ internal class BattleConfig(override val id: String, prefsCore: PrefsCore) : IBa
     override val commandStartStunSkip by prefs.commandStartStunSkip
     override val commandStartStunTarget by prefs.commandStartStunTarget
 
-    override fun executionProfile(index: Int): IExecutionProfile =
-        if (index == 0) this else ExecutionProfile(prefs.executionProfile(index))
+    override fun executionProfile(index: Int): IExecutionProfile = when (index) {
+        0 -> this
+        IBattleConfig.PRE_COMMAND_PROFILE -> PreCommandProfile(ExecutionProfile(prefs.execution), prefs.commandStartSlots.preCommand)
+        else -> ExecutionProfile(prefs.executionProfile(index))
+    }
 
     override var cardPriority by prefs.cardPriority
     override val cardPrioritySplit by prefs.cardPrioritySplit
@@ -89,4 +93,8 @@ internal class BattleConfig(override val id: String, prefsCore: PrefsCore) : IBa
     }
 
     override fun hashCode() = id.hashCode()
+}
+
+private class PreCommandProfile(base: IExecutionProfile, command: Pref<String>) : IExecutionProfile by base {
+    override var skillCommand by command
 }

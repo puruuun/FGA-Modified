@@ -27,6 +27,10 @@ interface IBattleConfig : IExecutionProfile {
 
     fun executionProfile(index: Int): IExecutionProfile
 
+    companion object {
+        const val PRE_COMMAND_PROFILE = -1
+    }
+
     val party: Int
     val materials: Set<MaterialEnum>
     val support: ISupportPreferences

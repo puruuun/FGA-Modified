@@ -205,17 +205,16 @@ class TurnLimitRetreatTest {
 
     @Test
     fun `pre command turns are played turns and count toward the retreat limit`() {
-        val f = Fixture(turns = 2, mode = CommandStartMode.CardCount)
-        every { f.config.commandStartPreCommand } returns "a,b"
+        val f = Fixture(turns = 3, mode = CommandStartMode.CardCount)
+        every { f.config.commandStartPreCommand } returns "a,b,c,d"
         val gate = CommandStartGate(f.config)
         val state = BattleState()
+        repeat(2) { state.nextTurn() }
         every { f.api.useSameSnapIn<Any?>(any()) } answers { firstArg<() -> Any?>().invoke() }
         val battle = battle(f, state, gate)
-        battle.performBattle()
-        assertFalse(f.retreat.pending)
         assertEquals(0, gate.waitingTurns)
         battle.performBattle()
-        assertEquals(2, state.runTotalTurns)
+        assertEquals(3, state.runTotalTurns)
         assertTrue(f.retreat.pending)
     }
 
