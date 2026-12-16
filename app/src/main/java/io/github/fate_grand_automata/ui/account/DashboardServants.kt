@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,18 +56,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.capture.BondNext
 import io.github.fate_grand_automata.capture.DashboardData
 import io.github.fate_grand_automata.capture.DashboardServant
+import io.github.fate_grand_automata.capture.ServantBondTable
 import io.github.fate_grand_automata.capture.ServantSort
+import io.github.fate_grand_automata.capture.bondNext
 import io.github.fate_grand_automata.capture.selectServants
 import io.github.fate_grand_automata.util.grouped
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Servants section. Its content and helpers stay inside this file so the servant rewrite touches nothing else. */
 @Composable
 internal fun DashboardServantsSection(data: DashboardData) {
-    // The list is lazy and fills the pane, so the pane must not scroll this section (see SectionPane).
     DashboardBlock(DashboardBlockId.SERVANTS, stringResource(R.string.dashboard_servants), Modifier.fillMaxSize()) {
         Servants(data)
     }
@@ -85,20 +87,16 @@ internal fun skillCell(value: Long?): ServantCell = when {
     else -> ServantCell(value.toString(), CellKind.Normal)
 }
 
-/** An append that is not unlocked is stored as null or 0; both read as "not unlocked". */
 internal fun appendCell(value: Long?): ServantCell =
     if (value == null || value == 0L) ServantCell(LOCKED_TEXT, CellKind.Locked) else skillCell(value)
 
-/** "2 / 5": filled slots of the unlocked ones. Null for a servant without a command code row. */
 internal fun DashboardServant.codesText(): String? = commandCodes?.let { "${it.filled} / ${it.unlocked}" }
 
-/** "+1,000 (2)": the summed enhancement and the number of enhanced cards. Null when nothing is enhanced. */
 internal fun DashboardServant.boostText(): String? = cardBoost?.let { "+${it.sum.grouped()} (${it.cards})" }
 
 internal fun DashboardServant.skillCells() = (0..2).map { skillCell(skills.getOrNull(it)) }
 internal fun DashboardServant.appendCells() = (0..4).map { appendCell(appends.getOrNull(it)) }
 
-/** Gold marks maxed values only; a locked value is muted. */
 internal fun CellKind.color(scheme: ColorScheme): Color = when (this) {
     CellKind.Maxed -> scheme.tertiary
     CellKind.Locked -> scheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -119,12 +117,28 @@ internal fun joinSegments(parts: List<AnnotatedString>, separatorColor: Color): 
     }
 }
 
-internal fun levelText(level: Long?, maxLevel: Long?): String = when {
-    level == null && maxLevel == null -> LOCKED_TEXT
-    else -> "${level ?: LOCKED_TEXT}/${maxLevel ?: LOCKED_TEXT}"
-}
+internal fun levelText(level: Long?): String = level?.toString() ?: LOCKED_TEXT
 
-/** Owned / total with its percentage, then the two NP sums. On narrow screens the line wraps between the parts, never inside one. */
+internal const val BOND_MAX_TEXT = "MAX"
+
+internal fun bondCell(servant: DashboardServant, table: ServantBondTable?, mutedColor: Color): AnnotatedString =
+    buildAnnotatedString {
+        val level = servant.bond
+        if (level == null) {
+            append(LOCKED_TEXT)
+            return@buildAnnotatedString
+        }
+        append(level.toString())
+        val next = when (val n = servant.bondNext(table)) {
+            BondNext.Max -> BOND_MAX_TEXT
+            is BondNext.Points -> n.value.grouped()
+            null -> null
+        }
+        if (next != null) {
+            withStyle(SpanStyle(color = mutedColor)) { append(" · $next") }
+        }
+    }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ServantSummaryLine(summary: ServantSummary, modifier: Modifier) {
@@ -147,6 +161,10 @@ private fun ServantSummaryLine(summary: ServantSummary, modifier: Modifier) {
             summary.star5Np.toString(),
         ),
         "dashboard-servant-all-np" to part(stringResource(R.string.dashboard_stat_all_np), summary.allNp.toString()),
+        "dashboard-servant-bond-sum" to part(
+            stringResource(R.string.dashboard_stat_bond_sum),
+            summary.bondSum.grouped(),
+        ),
     )
     FlowRow(modifier.testTag("dashboard-servant-count"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         parts.forEachIndexed { index, (tag, text) ->
@@ -167,13 +185,11 @@ private fun ServantSummaryLine(summary: ServantSummary, modifier: Modifier) {
     }
 }
 
-/** The game's class order. Beast classes and anything unknown follow, alphabetically. */
 private val CLASS_ORDER = listOf(
     "saber", "archer", "lancer", "rider", "caster", "assassin", "berserker", "shielder",
     "ruler", "alterEgo", "avenger", "moonCancer", "foreigner", "pretender",
 )
 
-/** Class chips deduplicated by the displayed label, so beast variants and raw fallback names share one chip. */
 internal fun classGroups(servantClasses: List<String>, label: (String) -> String): Map<String, Set<String>> {
     val ordered = servantClasses.sortedWith(
         compareBy<String> { CLASS_ORDER.indexOf(it).let { i -> if (i < 0) CLASS_ORDER.size else i } }.thenBy { it },
@@ -183,17 +199,15 @@ internal fun classGroups(servantClasses: List<String>, label: (String) -> String
     return groups
 }
 
-/** The face, the seven sortable columns and the gaps take 508dp; this leaves the name column at least 170dp. */
-private val TABLE_MIN_WIDTH = 680.dp
+private val TABLE_MIN_WIDTH = 748.dp
 
-/** Below this the two extra columns (command codes, card boost) do not leave the name enough room and join the class line. */
-private val EXTRA_COLUMNS_MIN_WIDTH = 880.dp
+private val EXTRA_COLUMNS_MIN_WIDTH = 948.dp
 private val CodesWidth = 52.dp
 private val BoostWidth = 92.dp
 private val FaceSize = 40.dp
 private val CostWidth = 52.dp
 private val LevelWidth = 68.dp
-private val BondWidth = 52.dp
+private val BondWidth = 120.dp
 private val NpWidth = 48.dp
 private val HeaderHeight = 48.dp
 private val SkillsWidth = 76.dp
@@ -219,8 +233,10 @@ internal fun ColumnScope.Servants(data: DashboardData) {
     val classes = classGroups(data.servantClasses) { labels.getValue(it) }
     val selectedClasses = classes[classLabel]?.toSet()
     var selected by remember { mutableStateOf(emptyList<DashboardServant>()) }
-    LaunchedEffect(servants, sort, descending, selectedClasses) {
-        selected = withContext(Dispatchers.Default) { servants.selectServants(sort, descending, selectedClasses) }
+    LaunchedEffect(servants, sort, descending, selectedClasses, data.bondTable) {
+        selected = withContext(Dispatchers.Default) {
+            servants.selectServants(sort, descending, selectedClasses, data.bondTable)
+        }
     }
     val summary = remember(servants, data.servantCatalog, selectedClasses) {
         servantSummary(servants, data.servantCatalog, selectedClasses)
@@ -229,12 +245,10 @@ internal fun ColumnScope.Servants(data: DashboardData) {
 
     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
         val table = maxWidth >= TABLE_MIN_WIDTH
-        // The columns are only worth their width when some servant has a value for them.
         val extraColumns =
             maxWidth >= EXTRA_COLUMNS_MIN_WIDTH && servants.any { it.commandCodes != null || it.cardBoost != null }
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ServantSummaryLine(summary, Modifier)
-            // The wide table sorts through its header cells; the narrow rows have no header, so they keep a chip row.
             if (!table) SortChips(sort, descending, onSort)
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("dashboard-class-chips"),
@@ -259,7 +273,7 @@ internal fun ColumnScope.Servants(data: DashboardData) {
             HorizontalDivider(color = scheme.outlineVariant)
             LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("dashboard-servant-list")) {
                 items(selected, key = { it.id }) { servant ->
-                    if (table) TableRow(servant, extraColumns) else NarrowRow(servant)
+                    if (table) TableRow(servant, extraColumns, data.bondTable) else NarrowRow(servant, data.bondTable)
                     HorizontalDivider(color = scheme.outlineVariant)
                 }
             }
@@ -280,7 +294,6 @@ private fun ServantSort.label(): String = stringResource(
     },
 )
 
-/** The column and, for the active one, its direction; this is what a screen reader announces. */
 @Composable
 private fun sortDescription(column: ServantSort, active: Boolean, descending: Boolean): String = when {
     !active -> stringResource(R.string.dashboard_sort_by, column.label())
@@ -289,16 +302,20 @@ private fun sortDescription(column: ServantSort, active: Boolean, descending: Bo
 }
 
 @Composable
-private fun SortArrow(descending: Boolean, tint: Color) {
+private fun SortArrow(descending: Boolean, tint: Color, modifier: Modifier = Modifier) {
     Icon(
         if (descending) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
         null,
-        Modifier.size(14.dp).testTag("dashboard-sort-arrow"),
+        modifier.size(14.dp).testTag("dashboard-sort-arrow"),
         tint = tint,
     )
 }
 
-/** One tappable header cell. The arrow sits before the text of right-aligned cells so the text keeps lining up with the numbers below. */
+private fun Modifier.overhangStart() = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(0, placeable.height) { placeable.place(-placeable.width, 0) }
+}
+
 @Composable
 private fun HeaderCell(
     column: ServantSort,
@@ -307,7 +324,7 @@ private fun HeaderCell(
     onSort: (ServantSort) -> Unit,
     modifier: Modifier,
 ) {
-    val alignEnd = column != ServantSort.Name
+    val arrowBefore = column != ServantSort.Name
     val color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     val description = sortDescription(column, active, descending)
     Row(
@@ -318,11 +335,10 @@ private fun HeaderCell(
                 role = Role.Button
             }
             .clickable { onSort(column) },
-        horizontalArrangement =
-        if (alignEnd) Arrangement.End else Arrangement.Start,
+        horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (active && alignEnd) SortArrow(descending, color)
+        if (active && arrowBefore) SortArrow(descending, color, Modifier.overhangStart())
         Text(
             column.label(),
             style = MaterialTheme.typography.labelMedium,
@@ -330,11 +346,10 @@ private fun HeaderCell(
             maxLines = 1,
             softWrap = false,
         )
-        if (active && !alignEnd) SortArrow(descending, color)
+        if (active && !arrowBefore) SortArrow(descending, color)
     }
 }
 
-/** The narrow layout's stand-in for the header: the same seven columns, the active chip shows the arrow, tapping it again reverses. */
 @Composable
 private fun SortChips(sort: ServantSort, descending: Boolean, onSort: (ServantSort) -> Unit) {
     Row(
@@ -383,7 +398,6 @@ private fun TableHeader(extraColumns: Boolean, sort: ServantSort, descending: Bo
                 Modifier.width(CodesWidth),
                 style = style,
                 color = color,
-                textAlign = TextAlign.End,
                 maxLines = 1,
             )
             Text(
@@ -391,7 +405,6 @@ private fun TableHeader(extraColumns: Boolean, sort: ServantSort, descending: Bo
                 Modifier.width(BoostWidth),
                 style = style,
                 color = color,
-                textAlign = TextAlign.End,
                 maxLines = 1,
             )
         }
@@ -405,7 +418,7 @@ private fun classAndRarity(servant: DashboardServant): String = listOfNotNull(
 ).joinToString(" · ")
 
 @Composable
-private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
+private fun TableRow(servant: DashboardServant, extraColumns: Boolean, bondTable: ServantBondTable?) {
     val scheme = MaterialTheme.colorScheme
     val body = MaterialTheme.typography.bodyMedium.merge(numeric)
     Row(
@@ -439,35 +452,31 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
             servant.cost?.toString() ?: LOCKED_TEXT,
             Modifier.width(CostWidth).testTag("dashboard-servant-cost"),
             style = body,
-            textAlign = TextAlign.End,
             maxLines = 1,
         )
         Text(
-            levelText(servant.level, servant.maxLevel),
-            Modifier.width(LevelWidth),
+            levelText(servant.level),
+            Modifier.width(LevelWidth).testTag("dashboard-servant-level"),
             style = body,
-            textAlign = TextAlign.End,
             maxLines = 1,
         )
         Text(
-            servant.bond?.toString() ?: LOCKED_TEXT,
-            Modifier.width(BondWidth),
+            bondCell(servant, bondTable, scheme.onSurfaceVariant),
+            Modifier.width(BondWidth).testTag("dashboard-servant-bond"),
             style = body,
-            textAlign = TextAlign.End,
             maxLines = 1,
+            softWrap = false,
         )
         Text(
             servant.np?.toString() ?: LOCKED_TEXT,
-            Modifier.width(NpWidth),
+            Modifier.width(NpWidth).testTag("dashboard-servant-np"),
             style = body,
-            textAlign = TextAlign.End,
             maxLines = 1,
         )
         Text(
             annotatedCells(servant.skillCells(), scheme),
             Modifier.width(SkillsWidth).testTag("dashboard-servant-skills"),
             style = body,
-            textAlign = TextAlign.End,
             maxLines = 1,
             softWrap = false,
         )
@@ -475,7 +484,6 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
             annotatedCells(servant.appendCells(), scheme),
             Modifier.width(AppendsWidth).testTag("dashboard-servant-appends"),
             style = body,
-            textAlign = TextAlign.End,
             maxLines = 1,
             softWrap = false,
         )
@@ -484,7 +492,6 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
                 servant.codesText() ?: "",
                 Modifier.width(CodesWidth).testTag("dashboard-servant-codes"),
                 style = body,
-                textAlign = TextAlign.End,
                 maxLines = 1,
                 softWrap = false,
             )
@@ -492,7 +499,6 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
                 servant.boostText() ?: "",
                 Modifier.width(BoostWidth).testTag("dashboard-servant-boost"),
                 style = body,
-                textAlign = TextAlign.End,
                 maxLines = 1,
                 softWrap = false,
             )
@@ -500,16 +506,24 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean) {
     }
 }
 
-/** Command codes and card boost as the sentences of the narrow rows; a part without data is left out. */
 @Composable
 private fun servantExtras(servant: DashboardServant): List<String> = listOfNotNull(
     servant.commandCodes?.let { stringResource(R.string.dashboard_servant_codes, it.filled, it.unlocked) },
     servant.cardBoost?.let { stringResource(R.string.dashboard_servant_card_boost, it.sum.grouped(), it.cards) },
 )
 
-/** Three lines, because two do not fit at 360dp: face, name and class; then the Lv, bond and NP; then skills and appends. A fourth line holds command codes and card boost. */
 @Composable
-private fun NarrowRow(servant: DashboardServant) {
+private fun narrowBondText(servant: DashboardServant, table: ServantBondTable?): String {
+    val level = servant.bond ?: return stringResource(R.string.dashboard_sort_bond) + " " + LOCKED_TEXT
+    return when (val next = servant.bondNext(table)) {
+        BondNext.Max -> stringResource(R.string.dashboard_servant_bond_max, level)
+        is BondNext.Points -> stringResource(R.string.dashboard_servant_bond_next, level, next.value.grouped())
+        null -> stringResource(R.string.dashboard_sort_bond) + " " + level
+    }
+}
+
+@Composable
+private fun NarrowRow(servant: DashboardServant, bondTable: ServantBondTable?) {
     val scheme = MaterialTheme.colorScheme
     val muted = scheme.onSurfaceVariant
     val stats = joinSegments(
@@ -518,11 +532,9 @@ private fun NarrowRow(servant: DashboardServant) {
                 stringResource(R.string.dashboard_sort_cost) + " " + (servant.cost?.toString() ?: LOCKED_TEXT),
             ),
             AnnotatedString(
-                stringResource(R.string.dashboard_sort_level) + " " + levelText(servant.level, servant.maxLevel),
+                stringResource(R.string.dashboard_sort_level) + " " + levelText(servant.level),
             ),
-            AnnotatedString(
-                stringResource(R.string.dashboard_sort_bond) + " " + (servant.bond?.toString() ?: LOCKED_TEXT),
-            ),
+            AnnotatedString(narrowBondText(servant, bondTable)),
             AnnotatedString(stringResource(R.string.dashboard_col_np) + " " + (servant.np?.toString() ?: LOCKED_TEXT)),
         ),
         muted,
@@ -570,7 +582,7 @@ private fun NarrowRow(servant: DashboardServant) {
                 Modifier.testTag("dashboard-servant-detail"),
                 style = detail,
                 color = scheme.onSurface,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -581,7 +593,6 @@ private fun NarrowRow(servant: DashboardServant) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // Command codes and card boost do not fit the third line at 360dp, so servants that have them get a fourth.
             if (extras.isNotEmpty()) {
                 Text(
                     extras,

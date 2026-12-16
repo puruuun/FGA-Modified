@@ -67,6 +67,7 @@ class EventProgressScreenshotTest(private val width: Int, private val dark: Bool
             onSelect = {},
             running = running,
             pickedId = pickedId,
+            openedFromPicker = true,
             onPick = {},
             onBackToList = {},
             info = info,

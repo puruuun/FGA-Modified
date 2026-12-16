@@ -38,6 +38,8 @@ internal data class PastEventDetailResult(
     val questsIncomplete: Boolean,
 )
 
+internal data class ServantBondResult(val table: ServantBondTable?, val degraded: Boolean)
+
 private class PastSource(val detail: EventDetail, val wars: List<EventWar>)
 
 internal class EventInfoLoader(private val store: EventMissionStore) {
@@ -79,6 +81,24 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
         }
     }
 
+    private fun bondExportPath(server: String) = "export/$server/nice_servant.json"
+    private fun bondStoredPath(server: String) = "index/$server/servant_bond"
+
+    private fun validBond(text: String) = ServantBondTable.decode(text) != null
+
+    private fun obtainBond(server: String): EventMissionObtained {
+        val nowMs = store.nowMs()
+        return store.obtainDerived(
+            bondExportPath(server),
+            bondStoredPath(server),
+            EventMissionStore.SERVANT_EXPORT_LIMIT,
+            ::validBond,
+            { input -> ServantBondTable.parse(input)?.takeIf { it.growth.isNotEmpty() }?.encode() },
+        ) { _, modified ->
+            modified > nowMs || nowMs - modified > EventMissionLoader.LIST_MAX_AGE_MS
+        }
+    }
+
     private fun degraded(r: EventMissionObtained) = r.blocked || r.failed || r.notFound
 
     private suspend fun <T> guarded(block: () -> T): T = withContext(Dispatchers.IO) {
@@ -107,6 +127,20 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
             throw e
         } catch (e: Exception) {
             RunningEventsResult(server, null, false)
+        }
+    }
+
+    suspend fun bondTable(server: String): ServantBondResult {
+        if (server != "KR" && server != "JP") return ServantBondResult(null, false)
+        return try {
+            guarded {
+                val obtained = obtainBond(server)
+                ServantBondResult(obtained.text?.let { ServantBondTable.decode(it) }, degraded(obtained))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ServantBondResult(null, false)
         }
     }
 

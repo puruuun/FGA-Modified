@@ -44,12 +44,6 @@ class EventDetailTest {
     }
 
     @Test
-    fun eachRouletteBoxHoldsThreeHundredDraws() {
-        val l = EventInfoFixtures.detail(80586).lotteries.single()
-        assertEquals((0..10).associateWith { 300 }, l.boxSizes)
-    }
-
-    @Test
     fun pointGroupNamesComeFromPointGroups() {
         val d = EventInfoFixtures.detail(80511)
         assertEquals(setOf(8051101, 8051102, 8051103), d.pointGroupNames.keys)

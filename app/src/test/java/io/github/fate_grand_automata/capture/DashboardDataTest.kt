@@ -878,4 +878,43 @@ class DashboardDataTest {
         assertTrue(logOnly.otherSummons.isEmpty())
         assertEquals(1, logOnly.recentLog.size)
     }
+
+    private val bondCurve = listOf(
+        3000L, 9125L, 15250L, 21375L, 27500L, 310000L, 610000L, 930000L, 1270000L, 1640000L, 2730000L, 3960000L,
+        5320000L, 6820000L, 8460000L, 13460000L,
+    )
+    private val bondTable = ServantBondTable(listOf(1L, 2L, 4L, 5L, 7L).associateWith { bondCurve })
+    private val bondRows get() = listOf(
+        servant(1, 3, 10, 2_700_000, 100),
+        servant(2, 3, 10, 2_000_000, 100),
+        servant(99, 3, 10, 2_500_000, 100),
+        servant(4, 3, 15, 13_460_000, 100),
+        servant(5, 3, 14, 8_000_000, 100),
+        servant(98, 3, 14, 8_300_000, 100),
+        servant(7, 3, null, null, 100),
+    )
+
+    @Test fun bondSortDescendingIsLevelThenClosestToNextLevelWithMaxAndUnknownLast() {
+        assertEquals(
+            listOf(4L, 5L, 98L, 1L, 2L, 99L, 7L),
+            bondRows.reversed().selectServants(ServantSort.Bond, true, null, bondTable).map { it.id },
+        )
+    }
+
+    @Test fun bondSortAscendingIsTheExactReverseWithinEachLevel() {
+        assertEquals(
+            listOf(99L, 2L, 1L, 98L, 5L, 4L, 7L),
+            bondRows.selectServants(ServantSort.Bond, false, null, bondTable).map { it.id },
+        )
+    }
+
+    @Test fun bondSortKeepsEqualRemainingPointsInTheSharedTieOrder() {
+        val tied = listOf(
+            servant(2, 3, 10, 2_700_000, 100),
+            servant(1, 5, 10, 2_700_000, 100),
+        )
+        val table = ServantBondTable(mapOf(1L to bondCurve, 2L to bondCurve))
+        assertEquals(listOf(1L, 2L), tied.selectServants(ServantSort.Bond, true, null, table).map { it.id })
+        assertEquals(listOf(1L, 2L), tied.selectServants(ServantSort.Bond, false, null, table).map { it.id })
+    }
 }

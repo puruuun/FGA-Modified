@@ -239,6 +239,7 @@ data class DashboardData(
     val hasShopRecords: Boolean = false,
     val hasEventRecords: Boolean = false,
     val hasEventMissions: Boolean = false,
+    val bondTable: ServantBondTable? = null,
 ) {
     val servantClasses = servants.orEmpty().mapNotNull { it.atlas?.className }.distinct().sorted()
 }
@@ -728,23 +729,53 @@ private fun <T : Comparable<T>> byValue(descending: Boolean, select: (DashboardS
         }
     }
 
-private fun ServantSort.valueOrder(descending: Boolean): Comparator<DashboardServant> = when (this) {
-    ServantSort.Name -> byValue(descending) { it.name.lowercase() }
-    ServantSort.Cost -> byValue(descending) { it.cost }
-    ServantSort.Level -> byValue(descending) { it.maxLevel }
-    ServantSort.Bond -> byValue<Long>(descending) { it.bond }.then(byValue(descending) { it.friendship })
-    ServantSort.Np -> byValue(descending) { it.np }
-    ServantSort.Skills -> byValue(descending) { it.skillSum }
-    ServantSort.Appends -> byValue(descending) { it.appendSum }
+private fun bondOrder(descending: Boolean, table: ServantBondTable?) = Comparator<DashboardServant> { a, b ->
+    val x = a.bond
+    val y = b.bond
+    when {
+        x == null && y == null -> 0
+
+        x == null -> 1
+
+        y == null -> -1
+
+        x != y -> if (descending) y.compareTo(x) else x.compareTo(y)
+
+        else -> {
+            val ra = table?.remaining(a)
+            val rb = table?.remaining(b)
+            val closestFirst = when {
+                ra != null && rb != null -> ra.compareTo(rb)
+                ra != null -> -1
+                rb != null -> 1
+                else -> (b.friendship ?: 0L).compareTo(a.friendship ?: 0L)
+            }
+            if (descending) closestFirst else -closestFirst
+        }
+    }
 }
+
+private fun ServantSort.valueOrder(descending: Boolean, table: ServantBondTable?): Comparator<DashboardServant> =
+    when (this) {
+        ServantSort.Name -> byValue(descending) { it.name.lowercase() }
+        ServantSort.Cost -> byValue(descending) { it.cost }
+        ServantSort.Level -> byValue(descending) { it.maxLevel }
+        ServantSort.Bond -> bondOrder(descending, table)
+        ServantSort.Np -> byValue(descending) { it.np }
+        ServantSort.Skills -> byValue(descending) { it.skillSum }
+        ServantSort.Appends -> byValue(descending) { it.appendSum }
+    }
 
 internal fun List<DashboardServant>.selectServants(
     sort: ServantSort,
     descending: Boolean,
     classes: Set<String>?,
+    bondTable: ServantBondTable? = null,
 ): List<DashboardServant> {
     val ties = listOf(ServantSort.Bond, ServantSort.Cost, ServantSort.Level).filter { it != sort }
-    val order = ties.fold(sort.valueOrder(descending)) { acc, tie -> acc.then(tie.valueOrder(true)) }.thenBy { it.id }
+    val order = ties.fold(sort.valueOrder(descending, bondTable)) { acc, tie ->
+        acc.then(tie.valueOrder(true, bondTable))
+    }.thenBy { it.id }
     return filter { classes == null || it.atlas?.className in classes }.sortedWith(order)
 }
 

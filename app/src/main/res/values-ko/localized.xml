@@ -1291,6 +1291,9 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="dashboard_stat_owned">보유</string>
     <string name="dashboard_stat_star5_np">★5 보합</string>
     <string name="dashboard_stat_all_np">전체 보합</string>
+    <string name="dashboard_stat_bond_sum">인연 합</string>
+    <string name="dashboard_servant_bond_next">인연 %1$d · 다음까지 %2$s</string>
+    <string name="dashboard_servant_bond_max">인연 %1$d · MAX</string>
     <string name="dashboard_items_no_match">일치하는 아이템이 없습니다</string>
     <string name="dashboard_items_show_more">더 보기 (%1$d종)</string>
     <string name="dashboard_items_none">없음</string>
@@ -1866,10 +1869,6 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="event_progress_spins">돌릴 수 있는 횟수: %1$d회</string>
     <string name="event_progress_roulette_no_account">계정 데이터가 없어 보유 코인은 보여 주지 않습니다.</string>
     <string name="event_progress_box_pending">상자 진행: 확인 후 표시</string>
-    <string name="event_progress_rounds">돌릴 수 있는 회차: %1$s회차 + %2$s회</string>
-    <string name="event_progress_rounds_even">돌릴 수 있는 회차: %1$s회차</string>
-    <string name="event_progress_box_size">1회차 %1$s회</string>
-    <string name="event_progress_rounds_note">지금 상자에서 이미 돌린 횟수는 빼지 않고 새 상자부터 셉니다.</string>
     <string name="past_events_empty">지난 이벤트가 없습니다.</string>
     <string name="past_events_recorded">기록 %1$s</string>
     <string name="past_events_running">진행 중인 이벤트 %1$d개 · 워크스루 열기</string>

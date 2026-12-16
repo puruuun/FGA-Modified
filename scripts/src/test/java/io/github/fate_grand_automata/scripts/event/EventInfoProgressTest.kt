@@ -120,40 +120,6 @@ class EventInfoProgressTest {
     }
 
     @Test
-    fun drawsAreSplitIntoFullBoxesAndARemainder() {
-        val l = EventInfo.lotteries(lottery, coins(4321)).single()
-        assertEquals(2160L, l.draws)
-        assertEquals(300, l.drawsPerBox)
-        assertEquals(7L, l.boxes)
-        assertEquals(60L, l.extraDraws)
-    }
-
-    @Test
-    fun drawsForExactlyTwoBoxesLeaveNoRemainder() {
-        val l = EventInfo.lotteries(lottery, coins(1200)).single()
-        assertEquals(2L, l.boxes)
-        assertEquals(0L, l.extraDraws)
-    }
-
-    @Test
-    fun withoutAccountDataTheBoxSizeIsKnownButNotTheRounds() {
-        val l = EventInfo.lotteries(lottery, null).single()
-        assertEquals(300, l.drawsPerBox)
-        assertEquals(null, l.boxes)
-        assertEquals(null, l.extraDraws)
-    }
-
-    @Test
-    fun aLimitedRouletteNeverCountsMoreBoxesThanItHas() {
-        val limited = lottery.copy(
-            lotteries = listOf(DetailLottery(1, coin, 1, true, listOf(1, 2), mapOf(1 to 10, 2 to 10))),
-        )
-        val l = EventInfo.lotteries(limited, coins(100)).single()
-        assertEquals(2L, l.boxes)
-        assertEquals(0L, l.extraDraws)
-    }
-
-    @Test
     fun oneCoinIsNotEnoughForADraw() {
         assertEquals(0L, EventInfo.lotteries(lottery, coins(1)).single().draws)
     }

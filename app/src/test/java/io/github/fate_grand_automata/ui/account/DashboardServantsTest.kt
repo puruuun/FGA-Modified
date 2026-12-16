@@ -26,6 +26,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.capture.AtlasBasic
 import io.github.fate_grand_automata.capture.DashboardServant
+import io.github.fate_grand_automata.capture.ServantBondTable
 import io.github.fate_grand_automata.capture.ServantSort
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
@@ -86,8 +87,8 @@ class DashboardServantsTest {
         val groups = classGroups(listOf("beast", "beastEresh", "saber")) { if (it.startsWith("beast")) "Beast" else it }
         assertEquals(listOf("saber", "Beast"), groups.keys.toList())
         assertEquals(setOf("beast", "beastEresh"), groups["Beast"])
-        assertEquals("120/120", levelText(120, 120))
-        assertEquals("–/120", levelText(null, 120))
+        assertEquals("120", levelText(120))
+        assertEquals("–", levelText(null))
     }
 
     @Test fun classChipsFollowTheGameOrderWithBeastsAndUnknownLast() {
@@ -176,14 +177,14 @@ class DashboardServantsTest {
         ),
     )
 
-    private fun show(width: Int, servants: List<DashboardServant> = rows()) {
+    private fun show(width: Int, servants: List<DashboardServant> = rows(), bondTable: ServantBondTable? = null) {
         RuntimeEnvironment.setQualifiers("ko-w${width}dp-h800dp-hdpi")
         compose.setContent {
             FGATheme {
                 CompositionLocalProvider(LocalNavigateBack provides {}) {
                     fixture.Icons {
                         AccountDashboardContent(
-                            fixture.data.copy(servants = servants, inventory = null),
+                            fixture.data.copy(servants = servants, inventory = null, bondTable = bondTable),
                             fixture.names,
                             "샘플",
                             {},
@@ -308,7 +309,7 @@ class DashboardServantsTest {
             .map { node -> node.config.getOrNull(SemanticsProperties.Text)!!.joinToString("") { it.text } }
         assertTrue(
             texts("dashboard-servant-detail").toString(),
-            "코스트 16 · Lv 50/90 · 인연 5 · 보구 2" in texts("dashboard-servant-detail"),
+            "코스트 16 · Lv 50 · 인연 5 · 보구 2" in texts("dashboard-servant-detail"),
         )
         assertTrue(
             texts("dashboard-servant-levels").toString(),
@@ -330,5 +331,91 @@ class DashboardServantsTest {
             }
         assertEquals(1, layout!!.lineCount)
         assertFalse(layout.hasVisualOverflow)
+    }
+
+    private val curve = listOf(
+        3000L, 9125L, 15250L, 21375L, 27500L, 310000L, 610000L, 930000L, 1270000L, 1640000L, 2730000L, 3960000L,
+        5320000L, 6820000L, 8460000L, 13460000L,
+    )
+    private val table = ServantBondTable(mapOf(1L to curve, 2L to curve, 3L to curve))
+
+    private fun bondRows() = listOf(
+        rows()[0].copy(bond = 9, friendship = 0),
+        rows()[1].copy(bond = 14, friendship = 6_820_000),
+        rows()[2].copy(bond = 15, friendship = 13_460_000),
+    )
+
+    private fun textOf(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes()
+        .map { node -> node.config.getOrNull(SemanticsProperties.Text)!!.joinToString("") { it.text } }
+
+    @Test fun wideBondColumnShowsLevelAndRemainingPointsOnOneLine() {
+        show(1280, bondRows(), table)
+        assertEquals(setOf("9 · 1,640,000", "14 · 1,640,000", "15 · MAX"), textOf("dashboard-servant-bond").toSet())
+    }
+
+    @Test fun wideBondColumnShowsTheLevelOnlyWithoutATable() {
+        show(1280, bondRows(), null)
+        assertEquals(setOf("9", "14", "15 · MAX"), textOf("dashboard-servant-bond").toSet())
+    }
+
+    @Test fun theWidestBondCellFitsOnOneLineWithoutOverflow() {
+        val widest = listOf(rows()[1].copy(bond = 14, friendship = 0))
+        show(1280, widest, table)
+        assertEquals(listOf("14 · 8,460,000"), textOf("dashboard-servant-bond"))
+        val layout = compose.onNodeWithTag("dashboard-servant-bond").fetchSemanticsNode().config
+            .getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.let { f ->
+                val out = mutableListOf<TextLayoutResult>()
+                f(out)
+                out.first()
+            }
+        assertEquals(1, layout!!.lineCount)
+        assertFalse(layout.hasVisualOverflow)
+    }
+
+    @Test fun narrowRowsReadBondAndPointsToTheNextLevel() {
+        show(360, bondRows(), table)
+        val detail = textOf("dashboard-servant-detail")
+        assertTrue(detail.toString(), detail.any { "인연 9 · 다음까지 1,640,000" in it })
+        assertTrue(detail.toString(), detail.any { "인연 14 · 다음까지 1,640,000" in it })
+        assertTrue(detail.toString(), detail.any { "인연 15 · MAX" in it })
+    }
+
+    @Test fun wideLevelColumnShowsTheCurrentLevelOnly() {
+        show(1280)
+        assertEquals(setOf("50", "80", "120"), textOf("dashboard-servant-level").toSet())
+    }
+
+    @Test fun narrowLevelShowsTheCurrentLevelOnly() {
+        show(360)
+        val detail = textOf("dashboard-servant-detail")
+        assertTrue(detail.toString(), detail.any { "Lv 50 · " in it })
+        assertTrue(detail.toString(), detail.none { "50/90" in it || "/120" in it })
+    }
+
+    @Test fun everyColumnStartsWhereItsHeaderLabelStarts() {
+        show(1280, bondRows(), table)
+        listOf(
+            ServantSort.Cost to "dashboard-servant-cost",
+            ServantSort.Level to "dashboard-servant-level",
+            ServantSort.Bond to "dashboard-servant-bond",
+            ServantSort.Np to "dashboard-servant-np",
+            ServantSort.Skills to "dashboard-servant-skills",
+            ServantSort.Appends to "dashboard-servant-appends",
+        ).forEach { (column, tag) ->
+            val headerLeft = header(column).fetchSemanticsNode().boundsInRoot.left
+            compose.onAllNodesWithTag(tag).fetchSemanticsNodes().forEach {
+                val out = mutableListOf<TextLayoutResult>()
+                it.config.getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!(out)
+                assertEquals(column.name, headerLeft, it.boundsInRoot.left + out.first().getLineLeft(0), 0.5f)
+            }
+        }
+    }
+
+    @Test fun bondSumFollowsTheClassChip() {
+        show(1280, bondRows(), table)
+        compose.onNodeWithTag("dashboard-servant-bond-sum").assertTextContains("인연 합 38", substring = true)
+        compose.onNodeWithTag("dashboard-class:세이버").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Beta").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("dashboard-servant-bond-sum").assertTextContains("인연 합 24", substring = true)
     }
 }

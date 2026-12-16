@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,7 +52,6 @@ import io.github.fate_grand_automata.scripts.event.PointGroupProgress
 import io.github.fate_grand_automata.scripts.event.RewardGift
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
-import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.home.timeLeft
 import io.github.fate_grand_automata.ui.home.timeLeftText
 import kotlinx.coroutines.delay
@@ -103,8 +101,7 @@ fun EventProgressScreen(
         value = RunningListState.Loading
         value = vm.running(target.server)
     }
-    val chosenId = pickedId.takeIf { it > 0 && (pickedServer == null || pickedServer == target.server) } ?: 0
-    val activeId = activeEventId(chosenId, running)
+    val activeId = pickedId.takeIf { it > 0 && (pickedServer == null || pickedServer == target.server) } ?: 0
     val info by produceState<EventInfoState>(
         EventInfoState.Loading,
         target,
@@ -133,27 +130,18 @@ fun EventProgressScreen(
         },
         running = running,
         pickedId = activeId,
+        openedFromPicker = eventId == 0,
         onPick = {
             pickedId = it
             pickedServer = target.server
         },
-        onBackToList = if (canGoBackToList(eventId == 0, chosenId, running)) {
-            { pickedId = 0 }
-        } else {
-            null
-        },
+        onBackToList = { pickedId = 0 },
         info = info,
         onRetry = { attempt++ },
         missionSource = missionSource,
         names = names,
     )
 }
-
-internal fun activeEventId(chosenId: Int, running: RunningListState): Int =
-    if (chosenId > 0) chosenId else (running as? RunningListState.Ready)?.events?.singleOrNull()?.id ?: 0
-
-internal fun canGoBackToList(openedFromList: Boolean, chosenId: Int, running: RunningListState): Boolean =
-    openedFromList && chosenId > 0 && (running as? RunningListState.Ready)?.events?.singleOrNull() == null
 
 internal fun EventMissionsSource.forEvent(eventId: Int) = EventMissionsSource(
     state.map { s ->
@@ -177,8 +165,9 @@ internal fun EventProgressContent(
     onSelect: (String) -> Unit,
     running: RunningListState,
     pickedId: Int,
+    openedFromPicker: Boolean,
     onPick: (Int) -> Unit,
-    onBackToList: (() -> Unit)?,
+    onBackToList: () -> Unit,
     info: EventInfoState,
     onRetry: () -> Unit,
     missionSource: EventMissionsSource?,
@@ -191,14 +180,11 @@ internal fun EventProgressContent(
             delay(60_000)
         }
     }
-    val backToList = onBackToList.takeIf { pickedId > 0 }
-    backToList?.let { BackHandler(onBack = it) }
+    if (pickedId > 0 && openedFromPicker) BackHandler(onBack = onBackToList)
 
     CappedWidth {
         Column(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalNavigateBack provides (backToList ?: LocalNavigateBack.current)) {
-                Heading(stringResource(R.string.tools_event_walkthrough))
-            }
+            Heading(stringResource(R.string.tools_event_walkthrough))
 
             if (accounts.isNotEmpty()) {
                 LazyRow(
@@ -227,6 +213,7 @@ internal fun EventProgressContent(
                         info = info,
                         now = now,
                         onRetry = onRetry,
+                        onBackToList = if (openedFromPicker) onBackToList else null,
                         missionSource = missionSource,
                         names = names,
                     )
@@ -308,6 +295,7 @@ private fun EventBody(
     info: EventInfoState,
     now: Long,
     onRetry: () -> Unit,
+    onBackToList: (() -> Unit)?,
     missionSource: EventMissionsSource?,
     names: GameNameMap,
 ) {
@@ -320,6 +308,11 @@ private fun EventBody(
     fun Cards() {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.testTag(EVENT_PROGRESS_HEADER_TAG), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                onBackToList?.let {
+                    OutlinedButton(onClick = it, modifier = Modifier.testTag("event-progress-back")) {
+                        Text(stringResource(R.string.event_progress_back_to_list))
+                    }
+                }
                 EventHeaderText(headerName, event, now)
             }
             when (info) {
@@ -495,33 +488,6 @@ private fun RouletteCard(lotteries: List<LotteryProgress>, hasAccount: Boolean, 
                         Modifier.testTag("event-progress-spins:${lottery.lotteryId}"),
                         fontWeight = FontWeight.Bold,
                     )
-                }
-                lottery.drawsPerBox?.let { perBox ->
-                    val boxes = lottery.boxes
-                    val extra = lottery.extraDraws
-                    if (boxes != null && extra != null) {
-                        Text(
-                            if (extra > 0) {
-                                stringResource(R.string.event_progress_rounds, formatCount(boxes), formatCount(extra))
-                            } else {
-                                stringResource(R.string.event_progress_rounds_even, formatCount(boxes))
-                            },
-                            Modifier.testTag("event-progress-rounds:${lottery.lotteryId}"),
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.event_progress_box_size, formatCount(perBox.toLong())),
-                        Modifier.testTag("event-progress-box-size:${lottery.lotteryId}"),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (boxes != null) {
-                        Text(
-                            stringResource(R.string.event_progress_rounds_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
             }
         }

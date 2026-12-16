@@ -4,7 +4,7 @@
 
 ## The walkthrough screen
 
-1. **Tools → Walkthrough** lists the events that are running now. Tap an event to open its screen; the ← button at the top or Back returns to the list. When only one event is running, it opens directly without the list. Tapping a running event on the home screen opens the same screen.
+1. **Tools → Walkthrough** lists the events that are running now. Tap an event to open its screen. Tapping a running event on the home screen opens the same screen.
 2. If you have a KR or JP log collection account, pick it with the chips at the top. Without one the screen is shown without an account (the server follows the app language: Korean uses KR, others use JP).
 3. Every section that applies to the event is shown, in the order mission, point, roulette.
 
@@ -12,12 +12,10 @@
 | --- | --- |
 | Mission | The [event walkthrough](Event-Mission-Route-EN.md), unchanged |
 | Point | Current / last reward points with a bar, reached reward steps / total steps, the next reward and the points left. One line per point group when there are several |
-| Roulette | Tickets (coins) held, the number used per spin, the spins you can do now and the boxes they cover (for example "7 + 60 draws"), and the draws per box. Box progress stays as "shown after it is confirmed" and is not shown yet |
+| Roulette | Coins held, coins used per spin, and the number of spins you can do now. Box progress stays as "shown after it is confirmed" and is not shown yet |
 
 - Reached rewards are counted as `points >= reward points`. The data cannot tell whether the reward was actually received in the game, so the app says "reached", not "received".
-- The draws per box come from Atlas's box data (the sum of the item counts in each box). When boxes differ in size, the last (repeating) box is used.
-- Boxes are counted from a fresh box: draws already made in the current box are not subtracted. A roulette with a fixed number of boxes is never counted past that number.
-- Without account data, the point section shows only the total steps and the last reward points, and the roulette section shows only the number per spin and the draws per box.
+- Without account data, the point section shows only the total steps and the last reward points, and the roulette section shows only the coins per spin.
 - An event that has no mission, point or roulette (exchange or raid-only events) shows one line, "no progress can be shown for this event", with the period and the time left.
 - When the event information cannot be downloaded and nothing is saved, the screen shows "Event information could not be loaded." with a **Retry** button.
 - While a script is running, no event information is downloaded; only saved data is used.

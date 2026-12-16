@@ -1100,6 +1100,9 @@ Shizukuアプリでサービスを開始してください。
     <string name="dashboard_stat_owned">所持</string>
     <string name="dashboard_stat_star5_np">★5 宝具Lv合計</string>
     <string name="dashboard_stat_all_np">全体 宝具Lv合計</string>
+    <string name="dashboard_stat_bond_sum">絆Lv合計</string>
+    <string name="dashboard_servant_bond_next">絆 %1$d · 次まで %2$s</string>
+    <string name="dashboard_servant_bond_max">絆 %1$d · MAX</string>
     <string name="dashboard_items_no_match">一致するアイテムがありません</string>
     <string name="dashboard_items_show_more">もっと見る (%1$d種)</string>
     <string name="dashboard_items_none">なし</string>
@@ -1680,10 +1683,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="event_progress_spins">回せる回数: %1$d回</string>
     <string name="event_progress_roulette_no_account">アカウントデータがないため、所持コインは表示しません。</string>
     <string name="event_progress_box_pending">ボックス進行: 確認後に表示</string>
-    <string name="event_progress_rounds">回せるボックス数: %1$sボックス + %2$s回</string>
-    <string name="event_progress_rounds_even">回せるボックス数: %1$sボックス</string>
-    <string name="event_progress_box_size">1ボックス %1$s回</string>
-    <string name="event_progress_rounds_note">今のボックスで回した分は引かず、新しいボックスから数えます。</string>
     <string name="past_events_empty">過去のイベントはありません。</string>
     <string name="past_events_recorded">記録 %1$s</string>
     <string name="past_events_running">開催中のイベント %1$d件 · ウォークスルーを開く</string>
