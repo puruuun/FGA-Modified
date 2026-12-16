@@ -1967,6 +1967,23 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
         <item quantity="one">Recent changes period: %1$d day</item>
         <item quantity="other">Recent changes period: %1$d days</item>
     </plurals>
+    <string name="home_recent_change_items">Recent changes items</string>
+    <plurals name="home_recent_change_items_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="home_items_group_resources">Resources and apples</string>
+    <string name="home_items_reset">Reset to default</string>
+    <string name="home_items_close">Close</string>
+    <string name="home_events_server">Running events server</string>
+    <string name="home_events_server_kr">KR</string>
+    <string name="home_events_server_jp">JP</string>
+    <string name="home_events_server_both">KR and JP</string>
+    <string name="home_event_points">Points %1$s / %2$s</string>
+    <string name="home_event_points_only">Points %1$s</string>
+    <string name="home_event_no_record">No record yet</string>
+    <string name="home_event_percent">%1$d%%</string>
+    <string name="home_stat_bond_sum">Total bond level</string>
     <string name="home_changes_title">Recent changes</string>
     <string name="home_change_up">Up %1$s</string>
     <string name="home_change_down">Down %1$s</string>

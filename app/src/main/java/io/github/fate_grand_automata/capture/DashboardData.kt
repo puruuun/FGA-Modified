@@ -240,6 +240,7 @@ data class DashboardData(
     val hasEventRecords: Boolean = false,
     val hasEventMissions: Boolean = false,
     val bondTable: ServantBondTable? = null,
+    val userItems: Map<Long, Long> = emptyMap(),
 ) {
     val servantClasses = servants.orEmpty().mapNotNull { it.atlas?.className }.distinct().sorted()
 }
@@ -300,12 +301,7 @@ internal fun dashboardData(
     )
         .takeIf { svts != null || it.commandCodes != null || it.secondStorage != null }
     val servants = dashboardServants(tables, names)
-    val aliases = mapOf(5L to 1L, 6L to 2L, 7L to 2L, 11L to 16L)
-    val userItems = items?.filter { (id, count) ->
-        count > 0 && id !in resources && aliases[id] !in resources && id !in teapotIds
-    }?.map { (id, count) ->
-        DashboardItem(id, count, inventoryGroup(id, names.itemData[id]?.type, names.itemData[id]?.name))
-    }
+    val userItems = dashboardUserItems(items, resources, teapotIds, names)
     val coins = rows("userSvtCoin")?.mapNotNull { row ->
         val svtId = row.number("svtId") ?: return@mapNotNull null
         row.number("num")?.let { svtId to it }
@@ -352,7 +348,22 @@ internal fun dashboardData(
         hasShopRecords = "userShop" in state.rawTables,
         hasEventRecords = "userEvent" in state.rawTables,
         hasEventMissions = "userEventMission" in state.rawTables,
+        userItems = items.orEmpty(),
     )
+}
+
+internal fun dashboardUserItems(
+    items: Map<Long, Long>?,
+    resources: Map<Long, Long>,
+    teapotIds: Set<Long>,
+    names: GameNameMap,
+): List<DashboardItem>? {
+    val aliases = mapOf(5L to 1L, 6L to 2L, 7L to 2L, 11L to 16L)
+    return items?.filter { (id, count) ->
+        count > 0 && id !in resources && aliases[id] !in resources && id !in teapotIds
+    }?.map { (id, count) ->
+        DashboardItem(id, count, inventoryGroup(id, names.itemData[id]?.type, names.itemData[id]?.name))
+    }
 }
 
 internal fun dashboardItems(tables: DashboardStateTables): Map<Long, Long>? =

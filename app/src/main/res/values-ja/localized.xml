@@ -1742,6 +1742,23 @@ Shizukuアプリでサービスを開始してください。
     <plurals name="home_recent_change_period_summary">
         <item quantity="other">最近の変化の期間 %1$d日</item>
     </plurals>
+    <string name="home_recent_change_items">最近の変化の項目</string>
+    <plurals name="home_recent_change_items_count">
+        <item quantity="one">%1$d件</item>
+        <item quantity="other">%1$d件</item>
+    </plurals>
+    <string name="home_items_group_resources">資源・リンゴ</string>
+    <string name="home_items_reset">初期設定に戻す</string>
+    <string name="home_items_close">閉じる</string>
+    <string name="home_events_server">開催中イベントのサーバー</string>
+    <string name="home_events_server_kr">KR</string>
+    <string name="home_events_server_jp">JP</string>
+    <string name="home_events_server_both">KR・JP 両方</string>
+    <string name="home_event_points">ポイント %1$s / %2$s</string>
+    <string name="home_event_points_only">ポイント %1$s</string>
+    <string name="home_event_no_record">まだ記録なし</string>
+    <string name="home_event_percent">%1$d%%</string>
+    <string name="home_stat_bond_sum">絆レベル合計</string>
     <string name="home_changes_title">最近の変化</string>
     <string name="home_change_up">%1$s 増加</string>
     <string name="home_change_down">%1$s 減少</string>

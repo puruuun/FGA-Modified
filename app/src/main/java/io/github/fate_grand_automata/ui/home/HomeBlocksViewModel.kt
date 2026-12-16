@@ -9,24 +9,30 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.battlelog.BattleLogRepository
 import io.github.fate_grand_automata.capture.AtlasBasic
+import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.DailyChanges
+import io.github.fate_grand_automata.capture.DashboardProgressLoader
+import io.github.fate_grand_automata.capture.DashboardStateTables
 import io.github.fate_grand_automata.capture.EventInfoLoader
+import io.github.fate_grand_automata.capture.EventInfoStore
 import io.github.fate_grand_automata.capture.EventMissionStore
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.GameNames
 import io.github.fate_grand_automata.capture.RunningEventsResult
 import io.github.fate_grand_automata.capture.captureFeaturesAvailable
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
+import io.github.fate_grand_automata.capture.projectProgressInput
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.RecentChangePrefsCore
-import io.github.fate_grand_automata.ui.prefs.LanguagePref
+import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -45,12 +51,14 @@ import javax.inject.Inject
 internal class HomeBlocksViewModel internal constructor(
     private val loadRunning: suspend (String, Long) -> RunningEventsResult,
     accountServers: Flow<List<String>>,
-    private val appLanguage: () -> String,
+    eventServers: Flow<List<String>>,
+    accountEvents: Flow<List<AccountEventProgress>>,
+    itemKeys: Flow<List<String>>,
     private val nowSeconds: () -> Long,
     entries: Flow<List<BattleLogEntry>>,
     changeAccounts: Flow<List<ChangesAccount>>,
     periodDays: Flow<Int>,
-    private val loadChanges: (userId: String, period: Int) -> DailyChanges,
+    private val loadChanges: (userId: String, period: Int, keys: List<String>) -> DailyChanges,
     private val itemRows: (list: String, server: String) -> Map<Long, AtlasBasic>,
 ) : ViewModel() {
     @Inject
@@ -67,7 +75,17 @@ internal class HomeBlocksViewModel internal constructor(
         CaptureTracker.accounts
             .onStart { withContext(Dispatchers.IO) { CaptureTracker.init(context) } }
             .map { accounts -> accounts.map { it.server } },
-        { LanguagePref().get() },
+        prefs.recentChange.eventServer.asFlow().map(RecentChangePrefsCore::eventServers),
+        homeAccountEvents(
+            CaptureTracker.accounts.onStart { withContext(Dispatchers.IO) { CaptureTracker.init(context) } },
+            prefs.captureTrackerEnabled.asFlow(),
+            DashboardProgressLoader(
+                AtlasRouteRepository(File(context.cacheDir, "atlas-weekly")),
+                EventInfoStore(File(context.cacheDir, "dashboard-events")),
+                allowDownload = { !ChaldeaSyncManager.isScriptRunning },
+            ),
+        ),
+        prefs.recentChange.items.asFlow().map(::homeItemKeys),
         { System.currentTimeMillis() / 1000 },
         repository.entries,
         combine(
@@ -81,7 +99,7 @@ internal class HomeBlocksViewModel internal constructor(
             }
         },
         prefs.recentChange.periodDays.asFlow().map(RecentChangePrefsCore::normalize),
-        { id, period -> CaptureTracker.recentChanges(id, period) },
+        { id, period, keys -> CaptureTracker.recentChanges(id, period, keys = keys) },
         GameNames(File(context.filesDir, "capture/names"))::cachedRows,
     )
 
@@ -89,11 +107,19 @@ internal class HomeBlocksViewModel internal constructor(
 
     fun refresh() = refreshes.update { it + 1 }
 
+    private val progress: StateFlow<List<AccountEventProgress>> = accountEvents
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val events: StateFlow<HomeEventsState?> = combine(
-        accountServers.distinctUntilChanged(),
-        refreshes.filter { it >= 0 },
-    ) { servers, _ -> servers }
-        .mapLatest { servers -> loadHomeEvents(appLanguage(), servers, nowSeconds(), loadRunning) }
+        combine(
+            accountServers.distinctUntilChanged(),
+            eventServers.distinctUntilChanged(),
+            refreshes.filter { it >= 0 },
+        ) { servers, chosen, _ -> chosen to servers }
+            .mapLatest { (chosen, servers) -> loadHomeEvents(chosen, servers, nowSeconds(), loadRunning) },
+        progress,
+    ) { state, accounts -> state.copy(progress = accounts) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val recent: StateFlow<RecentRunsState?> = entries
@@ -108,8 +134,11 @@ internal class HomeBlocksViewModel internal constructor(
     val period: StateFlow<Int> = periodDays
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecentChangePrefsCore.DEFAULT)
 
-    suspend fun changes(userId: String, period: Int): DailyChanges =
-        withContext(Dispatchers.IO) { loadChanges(userId, period) }
+    val keys: StateFlow<List<String>> = itemKeys
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HOME_DEFAULT_ITEM_KEYS)
+
+    suspend fun changes(userId: String, period: Int, keys: List<String>): DailyChanges =
+        withContext(Dispatchers.IO) { loadChanges(userId, period, keys) }
 
     suspend fun itemNames(): GameNameMap = withContext(Dispatchers.IO) { homeItemNames(itemRows) }
 }
@@ -122,3 +151,35 @@ internal fun homeItemNames(rows: (list: String, server: String) -> Map<Long, Atl
         itemData = merged,
     )
 }
+
+internal fun homeAccountEvents(
+    accounts: Flow<List<CaptureAccount>>,
+    enabled: Flow<Boolean>,
+    loader: DashboardProgressLoader,
+): Flow<List<AccountEventProgress>> = combine(accounts, enabled) { list, on ->
+    if (captureFeaturesAvailable(on, Build.VERSION.SDK_INT)) {
+        list.filter { it.server == "KR" || it.server == "JP" }
+    } else {
+        emptyList()
+    }
+}
+    .distinctUntilChanged { old, new ->
+        old.map { listOf(it.id, it.revision, it.server, it.lastUpdateTime, it.displayName) } ==
+            new.map { listOf(it.id, it.revision, it.server, it.lastUpdateTime, it.displayName) }
+    }
+    .mapLatest { list ->
+        list.map { account ->
+            val input = CaptureTracker.loadState(account.id)?.let { state ->
+                val tables = DashboardStateTables(state)
+                projectProgressInput(
+                    state.snapshotTime,
+                    tables.rows("userEventMission"),
+                    tables.rows("userEventPoint"),
+                )
+            }
+            val events = input?.let { loader.eventLines(it, account.server, network = true) }.orEmpty()
+            AccountEventProgress(account.server, account.id, account.displayName, account.lastUpdateTime, events)
+        }
+    }
+    .catch { emit(emptyList()) }
+    .flowOn(Dispatchers.IO)
