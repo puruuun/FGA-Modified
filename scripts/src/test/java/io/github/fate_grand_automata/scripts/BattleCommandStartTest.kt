@@ -30,6 +30,7 @@ import io.github.fate_grand_automata.scripts.modules.ServantTracker
 import io.github.fate_grand_automata.scripts.modules.ShuffleChecker
 import io.github.fate_grand_automata.scripts.modules.SkillSpam
 import io.github.fate_grand_automata.scripts.modules.StageTracker
+import io.github.fate_grand_automata.scripts.modules.TurnLimitRetreat
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.Location
 import io.github.lib_automata.Region
@@ -277,6 +278,19 @@ class BattleCommandStartTest {
     }
 
     @Test
+    fun `pre command turns count toward the turn limit and not as waiting turns`() {
+        val f = Fixture(preCommand = "a,b,c")
+        every { f.card.readCommandCards() } returns hand(1)
+        repeat(3) { f.battle.performBattle() }
+        verify(exactly = 1) { f.turnLimit.shouldRetreat(1) }
+        verify(exactly = 1) { f.turnLimit.shouldRetreat(2) }
+        verify(exactly = 1) { f.turnLimit.shouldRetreat(3) }
+        assertThat(f.gate.waitingTurns).isEqualTo(1)
+        f.battle.performBattle()
+        verify(exactly = 2) { f.turnLimit.shouldRetreat(3) }
+    }
+
+    @Test
     fun `a quest that ends during the pre command reports the command as not started`() {
         val f = Fixture(preCommand = "a,b")
         every { f.card.readCommandCards() } returns hand(1)
@@ -329,6 +343,7 @@ class BattleCommandStartTest {
         val spam = mockk<SkillSpam>(relaxed = true)
         val shuffle = mockk<ShuffleChecker>(relaxed = true)
         val stage = mockk<StageTracker>(relaxed = true)
+        val turnLimit = mockk<TurnLimitRetreat>(relaxed = true)
         val target = mockk<AutoChooseTarget>(relaxed = true)
         val screen = Region(0, 0, 10, 10)
         val back = Location(20, 20)
@@ -405,7 +420,7 @@ class BattleCommandStartTest {
                 target,
                 gate,
                 execution,
-                mockk(relaxed = true),
+                turnLimit,
             )
         }
     }
