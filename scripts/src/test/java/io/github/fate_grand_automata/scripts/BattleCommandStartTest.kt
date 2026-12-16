@@ -307,8 +307,13 @@ class BattleCommandStartTest {
             FieldSlot.B to TeamSlot.B,
             FieldSlot.C to TeamSlot.D,
         )
-        every { f.card.readCommandCards() } returns hand(3, 0).map { it.copy(servant = TeamSlot.D) }.take(2) +
-            hand(3, 0).drop(2)
+        every { f.card.readCommandCards() } returns hand(3, 0).mapIndexed { index, card ->
+            when {
+                index < 2 -> card.copy(servant = TeamSlot.D)
+                card.servant == TeamSlot.C -> card.copy(servant = TeamSlot.B)
+                else -> card
+            }
+        }
         f.battle.performBattle()
         verify(exactly = 1) { f.autoSkill.execute(0, 0) }
     }

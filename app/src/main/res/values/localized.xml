@@ -764,7 +764,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_wait_limit">Card condition not met after %1$d skipped turns.</string>
     <string name="command_start_return_failed">Cannot return to the skill screen. Stopped before starting the command.</string>
     <string name="command_start_profile_caption">Setting %1$d</string>
-    <string name="command_start_targets_unavailable">Neither configured target is deployed. Command start cancelled.</string>
+    <string name="command_start_targets_unavailable">None of the condition positions has a Servant on the field. Command start cancelled.</string>
 
     <!-- Launcher item controls; Korean labels requested for this modified build. -->
     <string name="p_quest_item_usage">Item auto-use</string>

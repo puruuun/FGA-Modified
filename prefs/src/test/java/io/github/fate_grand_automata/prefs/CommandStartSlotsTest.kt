@@ -127,6 +127,63 @@ class CommandStartSlotsTest {
         assertThat(slots.conditions()[3]).isEqualTo(slots.conditions()[0])
     }
 
+    private fun legacyThree(): Pair<MemoryPrefs, CommandStartSlotsCore> {
+        val store = MemoryPrefs()
+        store.data["secondary_start_enabled"] = true
+        store.data["tertiary_start_enabled"] = true
+        return store to slots(store)
+    }
+
+    @Test
+    fun `copying a condition whose target was never saved keeps the shown target`() {
+        val store = MemoryPrefs()
+        val slots = slots(store)
+        slots.copy(0)
+        assertThat(slots.conditions().map { it.position }).isEqualTo(listOf(1, 1))
+    }
+
+    @Test
+    fun `moving conditions with unsaved targets keeps each target`() {
+        val (_, slots) = legacyThree()
+        assertThat(slots.conditions().map { it.position }).isEqualTo(listOf(1, 2, 3))
+        slots.move(0, 1)
+        assertThat(slots.conditions().map { it.position }).isEqualTo(listOf(2, 1, 3))
+        slots.move(1, 0)
+        assertThat(slots.conditions().map { it.position }).isEqualTo(listOf(1, 2, 3))
+        slots.move(2, 1)
+        assertThat(slots.conditions().map { it.position }).isEqualTo(listOf(1, 3, 2))
+    }
+
+    @Test
+    fun `deleting the first of three conditions with unsaved targets keeps the others targets`() {
+        val (_, slots) = legacyThree()
+        slots.delete(0)
+        assertThat(slots.conditions().map { it.position }).isEqualTo(listOf(2, 3))
+    }
+
+    @Test
+    fun `copying a later condition with an unsaved target keeps its target`() {
+        val (_, slots) = legacyThree()
+        slots.copy(2)
+        assertThat(slots.conditions().map { it.position }).isEqualTo(listOf(1, 2, 3, 3))
+    }
+
+    @Test
+    fun `old switched off flags win over the stored count`() {
+        val store = MemoryPrefs()
+        store.data["command_start_condition_count"] = 3
+        store.data["secondary_start_enabled"] = true
+        store.data["tertiary_start_enabled"] = false
+        assertThat(slots(store).count).isEqualTo(2)
+        store.data["secondary_start_enabled"] = false
+        store.data["tertiary_start_enabled"] = true
+        assertThat(slots(store).count).isEqualTo(1)
+        store.data["secondary_start_enabled"] = true
+        store.data["tertiary_start_enabled"] = true
+        store.data["command_start_condition_count"] = 4
+        assertThat(slots(store).count).isEqualTo(4)
+    }
+
     @Test
     fun `a new condition does not inherit values left behind by a switched off old one`() {
         val store = MemoryPrefs()

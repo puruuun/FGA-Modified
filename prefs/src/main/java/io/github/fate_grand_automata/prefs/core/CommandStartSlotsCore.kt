@@ -60,19 +60,28 @@ class CommandStartSlotsCore(private val maker: PrefMaker) {
     private fun derivedCount(secondary: Boolean, tertiary: Boolean) =
         1 + (if (secondary) 1 else 0) + (if (secondary && tertiary) 1 else 0)
 
-    val count: Int
-        get() = if (countPref.isSet()) {
-            countPref.get().coerceAtLeast(1)
-        } else {
-            derivedCount(secondaryEnabled.get(), tertiaryEnabled.get())
+    private fun effectiveCount(stored: Int?, secondary: Boolean, tertiary: Boolean): Int {
+        val cap = when {
+            !secondary -> 1
+            !tertiary -> 2
+            else -> Int.MAX_VALUE
         }
+        return minOf(stored?.coerceAtLeast(1) ?: derivedCount(secondary, tertiary), cap)
+    }
+
+    val count: Int
+        get() = effectiveCount(
+            countPref.get().takeIf { countPref.isSet() },
+            secondaryEnabled.get(),
+            tertiaryEnabled.get(),
+        )
 
     fun countFlow(): Flow<Int> = combine(
         countPref.asFlow(),
         secondaryEnabled.asFlow(),
         tertiaryEnabled.asFlow(),
     ) { stored, secondary, tertiary ->
-        if (countPref.isSet()) stored.coerceAtLeast(1) else derivedCount(secondary, tertiary)
+        effectiveCount(stored.takeIf { countPref.isSet() }, secondary, tertiary)
     }
 
     fun conditions(): List<CommandStartCondition> = (0 until count).map { slot(it).condition() }
@@ -85,7 +94,8 @@ class CommandStartSlotsCore(private val maker: PrefMaker) {
 
     private fun read(index: Int): List<Any?> {
         val all = prefs.all
-        return slotKeys(index).map { all[it.key] }
+        val servantKey = slot(index).conditionPrefix + "servant"
+        return slotKeys(index).map { if (it.key == servantKey) slot(index).servant.get() else all[it.key] }
     }
 
     private fun SharedPreferences.Editor.write(index: Int, values: List<Any?>) {

@@ -758,7 +758,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="command_start_wait_limit">%1$d턴을 기다렸지만 카드 수 조건을 충족하지 못했습니다.</string>
     <string name="command_start_return_failed">스킬 화면으로 돌아가지 못했습니다. 커맨드를 시작하기 전에 중단했습니다.</string>
     <string name="command_start_profile_caption">%1$d번째 실행 설정</string>
-    <string name="command_start_targets_unavailable">설정한 두 대상 서번트가 모두 전열에 없습니다. 시작 대기를 중단했습니다.</string>
+    <string name="command_start_targets_unavailable">조건의 대상 자리에 서번트가 하나도 없습니다. 시작 대기를 중단했습니다.</string>
 
     <!-- Launcher item controls; Korean labels requested for this modified build. -->
     <string name="p_quest_item_usage">아이템 자동 사용</string>

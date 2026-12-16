@@ -193,9 +193,9 @@ class CommandStartGateTest {
     @Test
     fun `a servant swapped into the position is judged by its own cards`() {
         val swapped = mapOf(FieldSlot.A to TeamSlot.D, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C)
-        assertThat(gate().check(hand(2), swapped)).isEqualTo(waitResult(0))
-        val cards = hand(2).map { it.copy(servant = TeamSlot.D) }
-        assertThat(gate().check(cards, swapped)).isEqualTo(readyResult(5))
+        assertThat(gate().check(dualHand(0, 5), swapped)).isEqualTo(waitResult(0))
+        val cards = hand(2).map { if (it.servant == TeamSlot.A) it.copy(servant = TeamSlot.D) else it }
+        assertThat(gate().check(cards, swapped)).isEqualTo(readyResult(2))
     }
 
     @Test
@@ -634,8 +634,13 @@ class CommandStartGateTest {
     fun `any number of conditions are judged in order and the fourth can start`() {
         val gate = gateOf(lined("Any>=5", "Any>=5", "Any>=5", "Any>=1"))
         assertThat(gate.check(hand(1), deployed)).isEqualTo(readyResult(1, 3))
-        assertThat(gate.check(hand(0).map { it.copy(servant = TeamSlot.D) }, deployed)).isEqualTo(
-            CommandStartGate.Result.Wait(List(4) { CommandStartGate.WaitEntry(0, CardColourCounts()) }),
+        assertThat(gate.check(dualHand(0, 2), deployed)).isEqualTo(
+            wait(
+                0 to CardColourCounts(),
+                2 to CardColourCounts(buster = 2),
+                3 to CardColourCounts(buster = 3),
+                0 to CardColourCounts(),
+            ),
         )
     }
 
@@ -728,5 +733,21 @@ class CommandStartGateTest {
         gate.nextRun()
         assertThat(gate.phase).isEqualTo(CommandStartPhase.PreCommand)
         assertFalse(gate.shouldStunNow)
+    }
+
+    @Test
+    fun `a position whose servant is unknown neither matches nor stops the wait`() {
+        val field = mapOf<FieldSlot, TeamSlot>(FieldSlot.A to TeamSlot.Unknown, FieldSlot.B to TeamSlot.B)
+        val result = gateOf(lined("Any<=5")).check(hand(2), field)
+        assertThat(result).isInstanceOf(CommandStartGate.Result.Wait::class)
+    }
+
+    @Test
+    fun `a stunned card with an unknown servant leaves the at most conditions out`() {
+        val cards = hand(2).mapIndexed { index, card ->
+            if (index == 0) card.copy(servant = TeamSlot.Unknown, isStunned = true, type = CardTypeEnum.Unknown) else card
+        }
+        assertThat(gateOf(lined("B<=5")).check(cards, deployed)).isInstanceOf(CommandStartGate.Result.Wait::class)
+        assertThat(gateOf(lined("B<=5")).check(hand(2), deployed)).isInstanceOf(CommandStartGate.Result.Ready::class)
     }
 }

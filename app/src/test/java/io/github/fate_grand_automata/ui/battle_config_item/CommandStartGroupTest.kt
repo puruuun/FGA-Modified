@@ -130,6 +130,15 @@ class CommandStartGroupTest {
     }
 
     @Test
+    fun aCopyOfAConditionWithAnUnsavedTargetKeepsTheTarget() {
+        val config = config("group_copy_target")
+        renderGroup(config)
+        click(conditionActionTag(0, "copy"))
+        assertEquals(1, config.commandStartSlots.slot(1).servant.get())
+        assertEquals(1, config.commandStartSlots.conditions()[1].position)
+    }
+
+    @Test
     fun atLeastStopsAtOneAndAtMostReachesZero() {
         val config = config("group_steppers")
         config.commandStartSlots.slot(0).lines.set("Any>=1")

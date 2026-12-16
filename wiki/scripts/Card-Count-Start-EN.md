@@ -1,101 +1,109 @@
 # Servant Condition Mode
 
-Starts commands only when the hand satisfies the face-card conditions configured for up to three target frontline Servants.
+Starts commands only when the frontline Servants' face cards satisfy your conditions. You can create any number of conditions, run a command before the conditions are judged, and use both "at least" and "at most" card counts.
 
 ## How to configure
 
-1. Under **Battle Configs → <config> → Command start**, turn on the **Command card count mode** toggle. Turning it off runs **Basic mode**.
-2. In card-count mode, select the first target Servant and add **Start conditions** rows to build the condition. Each row has the form `[Any/B/A/Q ▾] − N +`, where `N` is 1–5 cards.
-   - **Any** counts all usable face cards belonging to that Servant; `B/A/Q` count Buster, Arts, and Quick cards respectively. Each color can only be added once, and tapping the color chip (`B` red, `A` blue, `Q` green) switches it to an unused color.
-   - **Add condition** appends the first unused color with a count of 1. Tap `✕` to remove a row (`✕` is hidden when only one row remains).
-   - The **AND / OR** toggle appears in the header only when there are 2 or more rows. Below the rows, a one-line summary such as `"Start when Buster 2+ and Arts 1+"` is displayed.
-3. To also use a second target, select a Servant under **Second condition: target Servant** and configure its condition rows independently in the same way. Choosing **Not used** runs with a single condition.
-   - A third target option (**Third condition: target Servant**) appears **only while the second condition is in use**. Configure its rows the same way; if the second condition is switched back to **Not used**, the third condition row is hidden and treated as off during execution (saved values are preserved).
-   - Conditions are checked in the order **1st → 2nd → 3rd**, starting with the first setting whose condition is met. If any two active targets are set to the same Servant, the script stops instead of starting.
-   - Enabling the third target also reveals Command 3 and Card Priority 3 (including the Skill Maker). When disabled, existing behavior and notifications remain unchanged.
-4. Set **Maximum skipped turns**. **0 = Unlimited**.
-5. The **Command start** box shows only the items above. Per-branch commands and priorities are edited in the original config boxes. **Spam mode (automatic Skill/NP use) is edited in one shared location** and applies identically regardless of which condition triggers.
+Under **Auto Skill → config → Command start**, turn on the **Command card count mode** toggle. Turning it off runs **Basic mode**; Basic mode behaves and looks the same as before. With the toggle on you see, in order:
 
-| Setting location | Display in card-count mode |
+1. **Before the conditions**: one row for a command to run before any condition is judged. **Edit** opens the Skill Maker. Leave it empty to judge from the first turn of battle (see "Command before the conditions" below).
+2. **Checked from the top; the first met condition starts**: the list of condition cards. There is no upper limit.
+   - A collapsed card is one line, such as "Condition 2 · Position 1 B 1 or more and Q 1 or more". Tap it to expand or collapse.
+   - An expanded card shows the **target** (Position 1/2/3), the card condition rows, **Add card condition**, the **AND / OR** toggle only when there are 2 or more rows, and Move up, Move down, Copy and Delete. Delete is hidden when only one condition exists.
+   - **Add condition** at the bottom creates a new condition: target position 1, Any 2 or more, AND, with an empty command and card priority.
+   - Moving, copying or deleting a condition moves, copies or deletes its command and card priority with it. A copy is added at the bottom.
+3. **When no condition is met**: the maximum skipped turns (**0 = Unlimited**) and the stun settings for skipped turns.
+
+Commands and card priorities are edited in their original boxes. In card-count mode those boxes grow with the number of conditions, and each entry title carries the condition number and summary (for example "Condition 2 · Position 1 B 1 or more and Q 1 or more"). **Spam mode** and **Shuffle cards** are shared by all conditions. The basic setting and condition 1 use the same stored values. Turning off the mode toggle keeps the saved conditions.
+
+## Command before the conditions
+
+When battle starts, the command before the conditions runs on the real wave and turn, with no shifting. When the wave changes, the remaining turn steps are skipped as they are today.
+
+- **The attack part of its last turn (NP and cards before NP) is not used.** On the turn that holds its last step, only skills are used, and the first judgement is made on that turn's card screen. The judgement result decides that turn's attack. The edit screen shows the same note.
+- Turns before the last one attack as written.
+- If a wave change makes it end after it has already attacked that turn, the first judgement is made on the next turn's card screen, with no actions from this command on that turn.
+- When a condition is met, its command starts from the beginning **on the same turn**. If none is met, FGA attacks normally and from the next turn only the conditions are judged again. This command never runs again in the run.
+- Turns of this command are **not counted as waiting turns**; waiting turns count from the first judgement. The **turn-limit retreat** does count them, because they are turns actually played (only waiting turns are subtracted).
+- Normal attacks during this command and while waiting use condition 1's card priority. Scheduled skills, NPs, Spam and the old automatic shuffle are held while it runs.
+- If the battle ends before it finishes, "command not executed" is recorded. Basic mode ignores the stored command.
+
+## Card condition rows
+
+A row has the form `[Any/B/A/Q ▾] [at least / at most ▾] − N +`. **At least** takes N of 1–5, **at most** takes N of 0–5.
+
+- **Any** is the target's total usable card count; B/A/Q are Buster, Arts and Quick counts. The same kind can be used once per direction, so you can make a range such as "B 1 or more and B 2 or fewer". A condition has at most 8 rows.
+- **AND** needs every row, **OR** needs one or more. If the rows are all empty, it counts as **Any 1 or more**. The last remaining row cannot be removed.
+
+| Rows | Start condition |
 |---|---|
-| Existing Command box | Displays the existing entry as **Edit command for setting 1**, with **Edit command for setting 2** added below |
-| Existing Card Priority entry | Displays the existing entry as **Card and Servant priorities for setting 1**, with setting 2 added below |
-| Existing Spam mode | Shows one shared setting |
-| Existing Shuffle cards box | Shows one shared card-shuffle setting for all conditions |
+| Any 2 or more | The target has 2 or more cards |
+| B 1 or more + Q 1 or more (AND) | At least one Buster and one Quick |
+| B 2 or more + Q 2 or more (OR) | 2 or more Busters, or 2 or more Quicks |
+| B 1 or more + B 2 or fewer | 1 to 2 Busters |
+| Q 0 or fewer | The target has no Quick |
 
-The basic setting and setting 1 are not shown twice. Setting 2 appears when a second target is selected. In Basic mode, only the original settings appear. You can check each command's summary and priority state at its respective location.
+Waiting notifications and logs show each condition's number, target position and actual color counts (for example **B1 A0 Q0**).
 
-The original basic setting and setting 1 share the same stored data. Setting 2 and 3 commands and priorities are stored separately, and setting 1's command is not copied automatically. Turning off the mode toggle or switching a target to **Not used** preserves your saved settings.
+## Targets are frontline positions
 
-Face-card attacks while waiting use setting 1's priority. Party, Server, Support, Auto choose target, Spam mode, and Shuffle cards are all shared.
+"Position 1/2/3" is the Servant standing in the first, second or third frontline position, from the left, at the moment of the check. It is not the Servant of the original party slot.
 
-## Shuffle and recheck when the first-turn condition is not met
+- If an order change in the command before the conditions swaps position 3 with backline Servant 4, "position 3" then reads Servant 4's cards. If a target dies while waiting and a backline Servant comes in, judgement continues with the new Servant. The arrangement at the time of each check is used, including every waiting turn and the recheck after the first-judgement shuffle. FGA follows the order changes and swaps it performed itself.
+- The same Servant can be targeted by several conditions. They are judged from the top, so the first met condition wins.
+- **Empty position**: if the party has fewer than 3 Servants or the backline is also dead, that position's cards count as 0. An "at most" row (for example "position 3, Any 0 or fewer") is met then; an "at least" row is not.
+- **Cards that cannot be used (stun and so on)**: a condition with an "at most" row is left out of that turn's judgement if the hand holds even one unusable card of its target (also when only some colors are blocked). A condition with only "at least" rows counts usable cards only, as before.
+- **Cards that cannot be read**: cards whose Servant or color is unknown are re-read up to two more times, and the ones still unknown are left out. "At least" rows count only the cards that were read. "At most" rows assume every unknown card could be that target's card of that color: the row is met only if cards read + unknown cards is N or less. An unknown card never makes a condition match wrongly; judgement can only be one turn late.
+- If every condition's target position is empty and no condition is met, the script stops. A party of one or two Servants with only "at least" conditions on the empty position also stops this way even without a wipe. An "at most" condition on the empty position can still be met and start.
 
-Select **Shuffle cards → When → Start condition not met on first turn** in the shared settings. **Command card count mode** must be enabled for this to run.
+For existing configs, results differ only when a target dies or is swapped while waiting: before, the script stopped or could not use that condition; now it judges with the new Servant. Configs with up to three conditions and files exported earlier otherwise behave exactly as before.
 
-1. On the first turn of battle (Wave 1, Turn 1), FGA recognizes the face cards and checks the configured start conditions.
-2. If the first, second, or third condition is met, it starts that setting's command without shuffling. If multiple are met at the same time, the lowest-numbered setting wins.
-3. If none of the conditions are met, FGA returns to the skill screen and attempts one card shuffle using the third Master Skill. When the second condition is not used, only the first condition is checked.
-4. After shuffling, all conditions are rechecked against the new hand. If a condition is now met, its command starts **from the beginning on that same turn**.
-5. If the new hand still does not meet any condition, FGA attacks with the new face cards and advances to the next turn. Subsequent turns keep checking the start conditions without shuffling again.
+## Shuffle and recheck when the first judgement is not met
 
-The shuffle itself does not add to the waiting turn count—the counter only increments when a turn is actually passed with face-card attacks. It is attempted at most once per battle on the first turn, and resets on the next run. If the hand already qualifies before shuffling, the shuffle is not used. Once a command starts, this option will not shuffle again.
+Select **Shuffle cards → When → Start condition not met on first turn** in the shared settings (the place and the name are unchanged). **Command card count mode** must be enabled for this to run.
 
-You must equip a Mystic Code whose third Master Skill shuffles cards. If card recognition is unclear, FGA checks the same hand up to three times before shuffling and up to three times after shuffling; if the hand still cannot be read as five face cards, the script stops without attacking or running commands. If any card's Servant or color cannot be read, the hand is read again up to three times in all; a card that stays unknown is left out of the check with a notice (it counts toward neither the total nor any color). The remaining cards decide the conditions, and if none is met the script waits a turn as usual and carries on. Setting 1 retains priority during the post-shuffle recheck as well.
+1. On the **first judgement**, FGA recognizes the face cards and checks every condition. Without a command before the conditions, the first judgement is the first turn of battle; with one, it is that command's last turn (or the next turn if a wave change skipped it).
+2. If any condition is met, there is no shuffle and that condition's command starts. If several are met, the upper one wins.
+3. If none is met, FGA returns to the skill screen and tries a single shuffle with Mystic Code skill 3.
+4. With the shuffled cards every condition is checked again, and the met condition's command starts **from the beginning on the same turn**.
+5. If the new cards are still short, FGA attacks with them and passes the turn. After that, conditions keep being checked without shuffling.
 
-Because this option is fixed to the first turn, the wave number selector is hidden. The existing **None**, **No effective cards**, and **No cards matching NP** options remain unchanged, and those two automatic options run on the specified command wave after a command has started. Selecting this new option in Basic mode does not trigger start-condition shuffling.
+The shuffle itself is not added to the waiting turn count. It is tried at most once per battle, at the first judgement, and resets on the next run. After the command has started this option does not shuffle again.
+
+You must equip a Mystic Code whose skill 3 shuffles cards. If the command before the conditions already used Mystic Code skill 3, it may be on cooldown and the shuffle may not happen. FGA does not check the Mystic Code. The same hand is read up to three times before and after the shuffle; if it is not read as five cards the third time, FGA stops without attacking or starting the command. Unreadable cards follow the rules in "Targets are frontline positions". After the shuffle the recheck keeps condition 1's priority.
+
+This option is fixed to the first judgement, so the wave number selector is hidden. The existing **None**, **No effective cards**, and **No cards matching NP** are unchanged. The two older automatic conditions act after the command has started, at the command wave you specify. Selecting the new option in Basic mode does not use the start-condition shuffle.
 
 ## Stun on a skipped turn
 
 Turning on **Stun on a skipped turn** makes FGA stun an enemy with Mystic Code **skill 2 (Gandr)** on the skipped turn you choose. The switch is shown and used only in **Command card count mode**, and is off by default.
 
-1. **Skipped turn to stun on** (1-99, default 1) means "the Nth skipped turn". With 1 it is used on the first skipped turn. With 2 it is used only when a second turn has to be skipped, so nothing happens if only one turn is skipped before the command starts. If maximum skipped turns is set to 1 or more, a value above it never fires (0 = unlimited sets no limit).
+1. **Skipped turn to stun on** (1-99, default 1) means "the Nth skipped turn", counting only turns passed with a normal attack after the first judgement (turns of the command before the conditions are not counted). With 1 it is used on the first skipped turn. With 2 it is used only when a second turn has to be skipped, so nothing happens if only one turn is skipped before the command starts. If maximum skipped turns is set to 1 or more, a value above it never fires (0 = unlimited sets no limit).
 2. On that turn FGA returns from the card screen to the skill screen, uses Mystic Code skill 2, reopens the cards, and attacks with face cards from the new hand. Using the skill does not count as a separate waiting turn.
 3. Tapping **Stun target** opens the same enemy target screen as the skill maker (3 enemies, 6 enemies, Raid); the chosen enemy is selected before the skill is used. **None** keeps the current target.
 4. It is used once per run. If the command starts before the Nth skipped turn, it is not used. The next run, or a run restarted after a turn-limit retreat, counts again from the beginning.
-5. Combined with **Start condition not met on first turn** shuffling, the shuffle happens only on turn 1. With N = 1 the order is shuffle, recheck, then stun, and if the shuffled hand meets a condition no stun is used. With N of 2 or more the shuffle is unchanged and the stun happens on the Nth skipped turn.
+5. Combined with **Start condition not met on first turn** shuffling, the shuffle happens only at the first judgement. With N = 1 the order is shuffle, recheck, then stun, and if the shuffled hand meets a condition no stun is used. With N of 2 or more the shuffle is unchanged and the stun happens on the Nth skipped turn.
 6. If FGA cannot return to the skill screen, the script stops without using the skill or attacking.
 
 FGA does not check the Mystic Code and **casts whatever skill 2 is**. Equip a Mystic Code whose skill 2 is Gandr (for example the Chaldea Combat Uniform). The skill's cooldown then applies, so a later `k` in your own command may still be on cooldown. In Basic mode it is never used even if the stored switch is on, and turning the switch or the mode off keeps the stored values.
 
+
 ## Selection rules
 
-Both the total card count and per-color counts count **only usable face cards belonging to that condition's target Servant**. Other Servants' cards, unusable cards such as stunned cards, and Noble Phantasm cards are excluded. Checks use the existing card-recognition results without adding new screen checks or taps.
+Card counts and per-color counts only include **the usable face cards of the condition's target Servant**. Cards of other Servants, unusable cards such as stunned ones, and NP cards are excluded. Existing card recognition results are used; no new screen recognition or taps are added.
 
-Each condition applies a single **AND** or **OR** operator across the total card count and all color minimums greater than 0.
+All conditions are checked from the top on the recognition result of the same card screen, and the first met condition's command and card priority start. If both are met, only the upper condition starts.
 
-- **AND**: Requires both the total card count and every active color minimum to be met.
-- **OR**: Starts as soon as either the total card count or any active color minimum is met.
-- If all rows are removed, it is treated as **1 Any card**. If the `Any` row is removed and only color rows exist, only those color conditions are checked. If no color rows exist, both AND and OR check only the total card count. Because the default is **B/A/Q all 0 with AND**, existing configs and older exported files behave the same as before.
-
-| Any | Combine | B / A / Q minimum | Start condition |
-|---|---|---|---|
-| 2 | AND | 1 / 0 / 0 | At least 2 target cards AND at least 1 Buster |
-| 2 | OR | 1 / 0 / 0 | At least 2 target cards OR at least 1 Buster |
-| 1 | AND | 1 / 0 / 0 | **Starts whenever the target has a Buster card** |
-| 2 | AND | 1 / 1 / 0 | Meets all of: 2+ target cards, 1+ Buster, and 1+ Arts |
-| 3 | OR | 1 / 1 / 0 | Meets any of: 3+ target cards, 1+ Buster, or 1+ Arts |
-| None | AND | 2 / 0 / 0 | No `Any` row; starts with 2+ Buster cards |
-| None | OR | 2 / 0 / 2 | Starts with 2+ Buster cards OR 2+ Quick cards |
-
-**Any 1 + AND + Buster 1** requires only a Buster card, since having 1 Buster automatically satisfies `Any 1`. Arts and Quick work the same way. Deleting the `Any` row removes the total card count requirement.
-
-Waiting notifications and logs display each target's actual per-color counts (for example, `B1 A0 Q0`, with `-` as the minimum total when there is no `Any` row), and start notifications and logs show the selected target's color counts. With **OR**, commands can start from a color condition even when the total card count is below the shown minimum.
-
-Both conditions are evaluated against the same card-screen recognition result, and each condition can use a different card count.
-
-Example when both conditions require 2 or more cards:
-
-| First target (A) | Second target (B) | Behavior |
+| Condition A (first) | Condition B (second) | Behavior |
 |---|---|---|
-| 2 or more | Fewer than 2 | Starts command and priority for A |
-| Fewer than 2 | 2 or more | Starts command and priority for B |
-| 2 or more | 2 or more | Starts only the first setting (A) |
-| Fewer than 2 | Fewer than 2 | Advances with face-card attacks and checks next turn |
+| Met | Not met | Start A's command and priority |
+| Not met | Met | Start B's command and priority |
+| Met | Met | Start only condition A |
+| Not met | Not met | Attack normally, check again next turn |
 
-Even if B has more cards, A is chosen whenever A meets its condition. **Once a setting is chosen, it stays locked until the battle ends**—if you start with B and A gets more cards on a later turn, it does not switch. On the next run, all conditions are checked again.
+**Once one is chosen it is fixed until the battle ends.** If condition A becomes met on a later turn after B started, it does not switch. The next run checks every condition again.
 
-While waiting, scripted skills, NPs, Spam mode, and standard automatic shuffles are held. Only the new first-turn shuffle option applies as an exception in the order above. Waiting continues across wave changes. On the same turn a condition is met, FGA returns to the skill screen and runs the chosen command from the beginning.
+While waiting, scheduled skills, NP, Spam and the old automatic shuffle are held. Only the first-judgement shuffle option is an exception, in the order above. Waiting continues across waves. On the turn a condition is met, FGA returns to the skill screen and runs the selected command from its beginning.
 
 ## Shifting waves and turns
 
@@ -107,16 +115,17 @@ Example when a condition is met at **actual Wave 2, Turn 3**:
 | Wave 1, Turn 2 | Wave 2, Turn 4 |
 | Wave 2, Turn 1 | Wave 3, Turn 1 |
 
-Per-wave Card Priority and Brave Chains of the chosen setting, as well as the shared Spam and standard auto-shuffle wave settings, follow the shifted command waves. The new first-turn shuffle option applies only on the actual first turn of battle before waiting. Actual turn statistics include waited turns. Because shifting does not add extra waves to the quest, later waves in the command may not be reached.
+Per-wave Card Priority and Brave Chains of the chosen setting, as well as the shared Spam and standard auto-shuffle wave settings, follow the shifted command waves. The new shuffle option applies only at the first judgement. Actual turn statistics include waited turns. Because shifting does not add extra waves to the quest, later waves in the command may not be reached.
+
 
 ## Edge cases and exception handling
 
-- If the same Servant is selected for two active conditions, an error is shown and the script stops instead of starting.
-- If one target is defeated or leaves the frontline, the script keeps waiting with the remaining condition(s). If none of the configured targets remain deployed, waiting is cancelled and the script stops.
-- Unusable face cards (such as stunned cards) and NP cards are excluded from the count.
-- If the hand cannot be read as five face cards, FGA rechecks the same turn up to three times; if it still fails, it stops without attacking. In this case, return from the card screen and restart. If a card's owner or type cannot be read, the hand is read again up to three times in all; cards that stay unknown are left out with a notice, and the remaining cards decide.
-- If **Maximum skipped turns** is set and still unmet after waiting that many turns, the script stops. A hand that satisfies a condition immediately after the last allowed skipped turn can still start.
-- If the quest ends before any condition is met, the command is recorded as not started and resets on the next run.
+- The same Servant can be set in several conditions without an error; they are judged from the top.
+- An empty target position counts as 0 cards. The script stops only when every condition's target position is empty and no condition is met.
+- Unusable cards such as stunned ones and NP cards are excluded from counts. A condition with an "at most" row is left out of the turn when its target has an unusable card.
+- If the face cards are not read as five cards, FGA reads up to three times in the same turn, and if that still fails it stops without any further attack. Go back from the card screen and run it again.
+- If a wait limit is set and the condition is still not met after passing that many attacks, FGA stops. A hand that meets a condition after the last allowed wait can still start.
+- If the battle ends before a condition is met, "command not executed" is recorded and reset for the next run. The same applies when it ends before the command before the conditions finishes.
 
 ## Tip: NP + 2 face cards
 
