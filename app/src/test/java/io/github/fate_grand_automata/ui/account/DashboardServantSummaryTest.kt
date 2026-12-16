@@ -100,4 +100,46 @@ class DashboardServantSummaryTest {
         assertEquals(9L + 3L, servantSummary(withBond, catalog, setOf("archer", "caster")).bondSum)
         assertEquals(0L, servantSummary(servants, null).bondSum)
     }
+
+    private val extraI = listOf("shielder", "ruler", "avenger", "moonCancer")
+    private val extraII = listOf("alterEgo", "foreigner", "pretender", "beast", "beastEresh", "unBeastOlgaMarie")
+
+    private fun withBonds(classes: List<String>) = classes.mapIndexed { i, cls ->
+        owned(100L + i, 5, cls, null).copy(bond = 1L + i)
+    }
+
+    @Test fun anExtraClassChipSumsTheWholeGrandGroupOfThatClass() {
+        val all = withBonds(extraI + extraII) + owned(1, 5, "saber", null).copy(bond = 50)
+        val bondsI = (1L..4L).sum()
+        val bondsII = (5L..10L).sum()
+        extraI.forEach {
+            val s = servantSummary(all, null, setOf(it))
+            assertEquals(bondsI, s.bondSum)
+            assertEquals(ExtraGroup.I, s.bondGroup)
+            assertEquals(1, s.owned)
+        }
+        extraII.forEach {
+            val s = servantSummary(all, null, setOf(it))
+            assertEquals(bondsII, s.bondSum)
+            assertEquals(ExtraGroup.II, s.bondGroup)
+        }
+        assertEquals(bondsII, servantSummary(all, null, setOf("beast", "beastEresh")).bondSum)
+    }
+
+    @Test fun aNormalClassChipAndTheAllChipKeepTheirOwnSums() {
+        val all = withBonds(extraI) + owned(1, 5, "saber", null).copy(bond = 50)
+        val saber = servantSummary(all, null, setOf("saber"))
+        assertEquals(50L, saber.bondSum)
+        assertNull(saber.bondGroup)
+        assertEquals(50L + 10L, servantSummary(all, null).bondSum)
+        assertNull(servantSummary(all, null).bondGroup)
+    }
+
+    @Test fun theNameMappingFollowsTheGrandGroupsOfDesign0033() {
+        extraI.forEach { assertEquals(ExtraGroup.I, extraGroupOf(it)) }
+        extraII.forEach { assertEquals(ExtraGroup.II, extraGroupOf(it)) }
+        listOf("saber", "archer", "lancer", "rider", "caster", "assassin", "berserker", "cccFinaleEmiya").forEach {
+            assertNull(extraGroupOf(it))
+        }
+    }
 }

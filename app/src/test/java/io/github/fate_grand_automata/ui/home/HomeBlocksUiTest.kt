@@ -116,7 +116,7 @@ class HomeBlocksUiTest {
     }
 
     @Test
-    fun recentRunsShowCompletedCountAndStopReason() {
+    fun recentRunsShowCompletedCountAndTheReasonExceptTheUserStop() {
         val done = battleLogFixture(
             "done",
         ).copy(configName = "Farm", endedAt = 3_000_000, timesRan = 8, reasonKey = LIMIT_RUNS_KEY)
@@ -137,8 +137,68 @@ class HomeBlocksUiTest {
             }
         }
         composeRule.onNodeWithText("8 runs completed", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Stopped by user", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Stopped by user", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("1 session · 8 runs").assertIsDisplayed()
+    }
+
+    private fun showRuns(vararg entries: io.github.fate_grand_automata.battlelog.BattleLogEntry) {
+        val state = recentRunsState(entries.toList())
+        composeRule.setContent { FGATheme { RecentRunsBlockContent(state) } }
+    }
+
+    @Test
+    fun aRunRowShowsCountAverageTurnsTimeAndApples() {
+        showRuns(
+            battleLogFixture("a").copy(
+                timesRan = 12,
+                averageTurnsPerRun = 3.46,
+                totalTime = 3_725_000,
+                timesRefilled = 2,
+                gains = io.github.fate_grand_automata.scripts.capture.RunGains(
+                    fruitUsed = mapOf(
+                        100L to 3L,
+                        101L to null,
+                    ),
+                ),
+            ),
+        )
+        composeRule.onNodeWithTag(
+            "home-recent-run-result:a",
+        ).assertTextEquals("12 runs · avg 3.5 turns · 01:02:05 · Apples 3")
+    }
+
+    @Test
+    fun aRunRowWithoutApplesShowsNoApplePart() {
+        showRuns(
+            battleLogFixture("b").copy(timesRan = 4, averageTurnsPerRun = 2.0, totalTime = 65_000, timesRefilled = 0),
+        )
+        composeRule.onNodeWithTag("home-recent-run-result:b").assertTextEquals("4 runs · avg 2.0 turns · 01:05")
+    }
+
+    @Test
+    fun theRefillCountStandsInForApplesWhenNoFruitWasRecorded() {
+        showRuns(
+            battleLogFixture("c").copy(timesRan = 4, averageTurnsPerRun = 2.0, totalTime = 65_000, timesRefilled = 2),
+        )
+        composeRule.onNodeWithTag("home-recent-run-result:c").assertTextContains("Apples 2", substring = true)
+    }
+
+    @Test
+    fun aRunRowWithNoRunsHidesTheAverageTurns() {
+        showRuns(
+            battleLogFixture("d").copy(timesRan = 0, averageTurnsPerRun = 0.0, totalTime = 5_000, timesRefilled = 0),
+        )
+        composeRule.onNodeWithTag("home-recent-run-result:d").assertTextEquals("0 runs · 00:05")
+    }
+
+    @Test
+    fun theUserStopReasonIsHiddenAndOtherReasonsAreShown() {
+        showRuns(
+            battleLogFixture("e").copy(timesRan = 3, reasonKey = "abort", reasonText = "Script stopped by user"),
+            battleLogFixture("f").copy(timesRan = 3, reasonKey = "ap_ran_out", reasonText = "AP ran out"),
+        )
+        composeRule.onNodeWithText("Script stopped by user", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("AP ran out", substring = true).assertIsDisplayed()
     }
 
     @Test

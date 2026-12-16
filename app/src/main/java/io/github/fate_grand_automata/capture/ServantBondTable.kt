@@ -10,6 +10,8 @@ import java.io.InputStream
 
 internal const val MAX_BOND_LEVEL = 15L
 
+internal const val MASH_SVT_ID = 800100L
+
 sealed interface BondNext {
     data object Max : BondNext
 
@@ -27,12 +29,13 @@ private class StoredBondTableDto(val version: Int = 0, val servants: List<Stored
 
 // owner 2026-12-17
 class ServantBondTable(val growth: Map<Long, List<Long>>) {
-    fun remaining(servant: DashboardServant): Long? {
+    fun inLevel(servant: DashboardServant): Long? {
         val level = servant.bond ?: return null
         val points = servant.friendship ?: return null
         if (level < 0 || level >= MAX_BOND_LEVEL) return null
-        val total = growth[servant.id]?.getOrNull(level.toInt()) ?: return null
-        return (total - points).takeIf { it >= 0 }
+        if (level == 0L) return points.takeIf { it >= 0 }
+        val start = growth[servant.id]?.getOrNull(level.toInt() - 1) ?: return null
+        return (points - start).takeIf { it >= 0 }
     }
 
     fun encode(): String = json.encodeToString(
@@ -87,6 +90,6 @@ class ServantBondTable(val growth: Map<Long, List<Long>>) {
 
 internal fun DashboardServant.bondNext(table: ServantBondTable?): BondNext? = when {
     bond == null -> null
-    bond >= MAX_BOND_LEVEL -> BondNext.Max
-    else -> table?.remaining(this)?.let { BondNext.Points(it) }
+    bondMax -> BondNext.Max
+    else -> table?.inLevel(this)?.let { BondNext.Points(it) }
 }

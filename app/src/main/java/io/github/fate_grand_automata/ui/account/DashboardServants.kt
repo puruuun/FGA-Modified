@@ -162,7 +162,13 @@ private fun ServantSummaryLine(summary: ServantSummary, modifier: Modifier) {
         ),
         "dashboard-servant-all-np" to part(stringResource(R.string.dashboard_stat_all_np), summary.allNp.toString()),
         "dashboard-servant-bond-sum" to part(
-            stringResource(R.string.dashboard_stat_bond_sum),
+            stringResource(
+                when (summary.bondGroup) {
+                    ExtraGroup.I -> R.string.dashboard_stat_bond_sum_extra_1
+                    ExtraGroup.II -> R.string.dashboard_stat_bond_sum_extra_2
+                    null -> R.string.dashboard_stat_bond_sum
+                },
+            ),
             summary.bondSum.grouped(),
         ),
     )
@@ -517,7 +523,7 @@ private fun narrowBondText(servant: DashboardServant, table: ServantBondTable?):
     val level = servant.bond ?: return stringResource(R.string.dashboard_sort_bond) + " " + LOCKED_TEXT
     return when (val next = servant.bondNext(table)) {
         BondNext.Max -> stringResource(R.string.dashboard_servant_bond_max, level)
-        is BondNext.Points -> stringResource(R.string.dashboard_servant_bond_next, level, next.value.grouped())
+        is BondNext.Points -> stringResource(R.string.dashboard_servant_bond_points, level, next.value.grouped())
         null -> stringResource(R.string.dashboard_sort_bond) + " " + level
     }
 }

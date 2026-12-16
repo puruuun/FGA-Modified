@@ -671,4 +671,39 @@ class DailySummaryTest {
         val changes = dailyChanges(saved.values, listOf(base), 7, kst0400, emptyList())
         assertEquals(DailyChange("bondSum", 77, 7), changes.servants.last())
     }
+
+    private fun stateWithItemsAndTeapots() = dashboardState(
+        "userGame" to """[{"userId":1,"stone":300,"qp":123456,"mana":800,"rarePri":40}]""",
+        "userItem" to """[{"itemId":103,"num":6},{"itemId":94065901,"num":4}]""",
+        "userSvtCollection" to """[{"svtId":10,"status":2,"friendshipRank":5}]""",
+        "userSvt" to """[{"id":1,"svtId":10,"lv":90,"treasureDeviceLv1":3}]""",
+    )
+
+    private fun teapotNames() = dashboardNames().copy(
+        itemData = mapOf(94_065_901L to AtlasBasic(94_065_901, "Teapot", "friendshipUpItem")),
+    )
+
+    @Test fun homeChangesTakeCurrentValuesFromTheStateWhenTheStoredRowsPredateTheKeys() {
+        val old = DailySummaryRow(dateBefore(7), 0, mapOf("2" to 100L), emptyMap(), DailyServants(5, 2, 9))
+        val changes = dailyRecentChangesOf(
+            listOf(old),
+            7,
+            kst0400,
+            stateWithItemsAndTeapots(),
+            teapotNames(),
+            listOf("103", "2"),
+        )
+        assertEquals(DailyChange("103", 6, null), changes.items.single { it.key == "103" })
+        assertEquals(94_065_901L, changes.teapotIcon)
+        assertEquals(DailyChange("bondSum", 5, null), changes.servants.single { it.key == "bondSum" })
+    }
+
+    @Test fun homeChangesWithoutAStateComeFromTheNewestStoredRowOnly() {
+        val old = DailySummaryRow(dateBefore(7), 0, mapOf("2" to 100L), emptyMap(), DailyServants(5, 2, 9))
+        val changes = dailyRecentChangesOf(listOf(old), 7, kst0400, null, teapotNames(), listOf("103", "2"))
+        assertNull(changes.items.singleOrNull { it.key == "103" })
+        assertNull(changes.teapotIcon)
+        assertNull(changes.servants.singleOrNull { it.key == "bondSum" })
+        assertEquals(changes, dailyRecentChanges(listOf(old), 7, kst0400, null, listOf("103", "2")))
+    }
 }

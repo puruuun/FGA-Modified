@@ -12,6 +12,7 @@ internal const val RANKING_WINDOW = 100
 internal const val RANKING_SIZE = 3
 internal const val LATEST_RUNS = 3
 internal const val LIMIT_RUNS_KEY = "limit_runs"
+internal const val ABORT_KEY = "abort"
 
 internal data class TimeLeft(val days: Int, val hours: Int) {
     val underOneHour get() = days == 0 && hours == 0
@@ -105,3 +106,13 @@ internal fun recentRunsState(entries: List<BattleLogEntry>): RecentRunsState? {
 }
 
 internal fun BattleLogEntry.completedRuns(): Int? = timesRan.takeIf { reasonKey == LIMIT_RUNS_KEY }
+
+internal data class RecentRunResult(val runs: Int, val averageTurns: Double?, val totalMs: Long, val apples: Int?)
+
+internal fun BattleLogEntry.recentRunResult(): RecentRunResult {
+    val fruit = gains?.fruitUsed.orEmpty().values.sumOf { (it ?: 0L).coerceAtLeast(0L) }.toInt()
+    val apples = if (fruit > 0) fruit else timesRefilled.takeIf { it > 0 }
+    return RecentRunResult(timesRan, averageTurnsPerRun.takeIf { timesRan > 0 }, totalTime, apples)
+}
+
+internal fun BattleLogEntry.shownReason(): String? = reasonText.takeIf { reasonKey != ABORT_KEY && it.isNotBlank() }
