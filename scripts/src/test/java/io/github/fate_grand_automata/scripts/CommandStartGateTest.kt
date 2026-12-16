@@ -718,7 +718,7 @@ class CommandStartGateTest {
     @Test
     fun `an unusable card of the target is not counted and the at most condition is still judged`() {
         val stunned = hand(2).mapIndexed { index, card ->
-            if (index == 0) card.copy(isStunned = true) else card
+            if (index == 0) unusable(card) else card
         }
         assertThat(gateOf(lined("B<=5", "Any>=1")).check(stunned, deployed)).isEqualTo(readyResult(1))
         assertThat(gateOf(lined("B<=1")).check(stunned, deployed)).isEqualTo(readyResult(1))
@@ -759,16 +759,41 @@ class CommandStartGateTest {
 
     @Test
     fun `five unusable or unrecognised cards meet a zero card condition`() {
-        val cards = hand(3).mapIndexed { index, card ->
-            if (index <
-                3
-            ) {
-                card.copy(isStunned = true)
-            } else {
-                card.copy(servant = TeamSlot.Unknown, type = CardTypeEnum.Unknown)
-            }
-        }
+        val cards = hand(3).mapIndexed { index, card -> if (index < 3) unusable(card) else unread(card) }
         assertThat(gateOf(lined("Any<=0")).check(cards, deployed)).isEqualTo(readyResult(0))
         assertThat(gateOf(lined("Any>=1")).check(cards, deployed)).isEqualTo(waitResult(0))
     }
+
+    @Test
+    fun `a target card whose colour was not read is not counted`() {
+        val cards = hand(2).mapIndexed { index, card ->
+            if (index ==
+                0
+            ) {
+                card.copy(type = CardTypeEnum.Unknown)
+            } else {
+                card
+            }
+        }
+        assertThat(gateOf(lined("Any<=1")).check(cards, deployed)).isEqualTo(readyResult(1))
+        assertThat(gateOf(lined("Any>=2")).check(cards, deployed)).isEqualTo(waitResult(1))
+    }
+
+    @Test
+    fun `a card whose servant was not read is not counted even with its colour read`() {
+        val cards = hand(2).mapIndexed { index, card ->
+            if (index ==
+                0
+            ) {
+                card.copy(servant = TeamSlot.Unknown)
+            } else {
+                card
+            }
+        }
+        assertThat(gateOf(lined("B<=1")).check(cards, deployed)).isEqualTo(readyResult(1))
+    }
+
+    private fun unusable(card: ParsedCard) = card.copy(isStunned = true, type = CardTypeEnum.Unknown)
+
+    private fun unread(card: ParsedCard) = card.copy(servant = TeamSlot.Unknown, type = CardTypeEnum.Unknown)
 }
