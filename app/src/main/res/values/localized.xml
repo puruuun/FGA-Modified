@@ -1898,6 +1898,10 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="event_progress_spins">Spins available: %1$d</string>
     <string name="event_progress_roulette_no_account">No account data, so held coins are not shown.</string>
     <string name="event_progress_box_pending">Box progress: shown after it is confirmed</string>
+    <string name="event_progress_rounds">Boxes you can clear: %1$s + %2$s draws</string>
+    <string name="event_progress_rounds_even">Boxes you can clear: %1$s</string>
+    <string name="event_progress_box_size">%1$s draws per box</string>
+    <string name="event_progress_rounds_note">Counted from a fresh box: draws already made in the current box are not subtracted.</string>
     <string name="past_events_empty">No past events.</string>
     <string name="past_events_recorded">Recorded %1$s</string>
     <string name="past_events_running">Running events: %1$d · open walkthrough</string>
