@@ -1100,6 +1100,9 @@ Shizukuアプリでサービスを開始してください。
     <string name="dashboard_stat_owned">所持</string>
     <string name="dashboard_stat_star5_np">★5 宝具Lv合計</string>
     <string name="dashboard_stat_all_np">全体 宝具Lv合計</string>
+    <string name="dashboard_stat_bond_sum">絆Lv合計</string>
+    <string name="dashboard_servant_bond_next">絆 %1$d · 次まで %2$s</string>
+    <string name="dashboard_servant_bond_max">絆 %1$d · MAX</string>
     <string name="dashboard_items_no_match">一致するアイテムがありません</string>
     <string name="dashboard_items_show_more">もっと見る (%1$d種)</string>
     <string name="dashboard_items_none">なし</string>

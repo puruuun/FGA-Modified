@@ -6,26 +6,19 @@ import kotlin.math.roundToInt
 
 internal data class RaritySummary(val rarity: Long, val owned: Int, val total: Int?, val np: Long)
 
-/**
- * [total] is null when the account's server list is not loaded; nothing is then guessed from the other server's list.
- * NP sums use the value the Servants rows show, and a servant without a stored NP level counts as 0.
- */
 internal data class ServantSummary(
     val owned: Int,
     val total: Int?,
     val star5Np: Long,
     val allNp: Long,
     val rarities: List<RaritySummary>,
+    val bondSum: Long = 0,
 ) {
     val percent: Int? get() = total?.takeIf { it > 0 }?.let { (owned * 100f / it).roundToInt() }
 }
 
 private const val TOP_RARITY = 5L
 
-/**
- * @param classes the raw class names a class chip selects; null counts everything.
- * @param catalog the playable servants of the account's own server, see `DashboardData.servantCatalog`.
- */
 internal fun servantSummary(
     servants: List<DashboardServant>,
     catalog: List<AtlasBasic>?,
@@ -38,7 +31,6 @@ internal fun servantSummary(
     val totalByRarity = all?.filter { it.rarity != null }?.groupBy { it.rarity!! }
     val lowest =
         listOfNotNull(totalByRarity?.keys?.minOrNull(), ownedByRarity.keys.minOrNull()).minOrNull() ?: TOP_RARITY
-    // With a known catalog every rarity down to the lowest one on the server gets a row, even one with nothing owned.
     val rarities = if (totalByRarity ==
         null
     ) {
@@ -51,6 +43,7 @@ internal fun servantSummary(
         total = all?.size,
         star5Np = np(ownedByRarity[TOP_RARITY].orEmpty()),
         allNp = np(own),
+        bondSum = own.sumOf { it.bond ?: 0L },
         rarities = rarities.map { r ->
             RaritySummary(
                 r,

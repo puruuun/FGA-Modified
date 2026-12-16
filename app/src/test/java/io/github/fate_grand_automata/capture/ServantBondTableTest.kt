@@ -1,0 +1,145 @@
+package io.github.fate_grand_automata.capture
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ServantBondTableTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val artoria = listOf(
+        3000L, 9125L, 15250L, 21375L, 27500L, 310000L, 610000L, 930000L, 1270000L, 1640000L, 2730000L, 3960000L,
+        5320000L, 6820000L, 8460000L, 13460000L,
+    )
+    private val other = listOf(4000L, 12000L, 20000L, 28000L)
+    private val export = """[
+        {"id":100100,"name":"Artoria","type":"normal","className":"saber","bondGrowth":${artoria.joinToString(
+        ",",
+        "[",
+        "]",
+    )},"skills":[{"id":1,"detail":"ignored"}]},
+        {"id":200100,"bondGrowth":${other.joinToString(",", "[", "]")}},
+        {"id":300100,"name":"No bond table","bondGrowth":[]}
+    ]"""
+
+    private fun servant(id: Long, level: Long?, points: Long?) =
+        DashboardServant(id, null, level, points, null, emptyList(), null)
+
+    private fun table() = ServantBondTable.parse(export.byteInputStream())!!
+
+    @Test fun extractionKeepsOnlyTheIdAndItsBondGrowth() {
+        val t = table()
+        assertEquals(setOf(100100L, 200100L), t.growth.keys)
+        assertEquals(artoria, t.growth[100100L])
+        assertEquals(other, t.growth[200100L])
+    }
+
+    @Test fun remainingPointsAtLevelZeroAMiddleLevelAndLevel14() {
+        val t = table()
+        assertEquals(3000L, t.remaining(servant(100100, 0, 0)))
+        assertEquals(2500L, t.remaining(servant(100100, 0, 500)))
+        assertEquals(1640000L - 1000000L, t.remaining(servant(100100, 9, 1000000)))
+        assertEquals(8460000L - 8000000L, t.remaining(servant(100100, 14, 8000000)))
+    }
+
+    @Test fun levelFifteenIsMaxWhateverTheTable() {
+        val s = servant(100100, 15, 13460000)
+        assertEquals(BondNext.Max, s.bondNext(table()))
+        assertEquals(BondNext.Max, s.bondNext(null))
+        assertNull(table().remaining(s))
+    }
+
+    @Test fun anUnknownOrOutOfRangeServantGivesTheLevelOnly() {
+        val t = table()
+        assertNull(servant(999, 3, 100).bondNext(t))
+        assertNull(servant(200100, 9, 100).bondNext(t))
+        assertNull(servant(100100, 9, 2_000_000).bondNext(t))
+        assertNull(servant(100100, null, 10).bondNext(t))
+        assertNull(servant(100100, 3, null).bondNext(t))
+        assertNull(servant(100100, 3, 100).bondNext(null))
+        assertEquals(BondNext.Points(21375L - 100), servant(100100, 3, 100).bondNext(t))
+    }
+
+    @Test fun theStoredTableReadsBackTheSame() {
+        val text = table().encode()
+        val back = assertNotNull(ServantBondTable.decode(text))
+        assertEquals(table().growth, back.growth)
+        assertTrue(text.length < 1000)
+    }
+
+    @Test fun aStoredTableOfAnotherVersionOrWithoutServantsIsRefused() {
+        assertNull(ServantBondTable.decode("""{"version":99,"servants":[{"id":1,"growth":[1]}]}"""))
+        assertNull(ServantBondTable.decode("""{"version":1,"servants":[]}"""))
+        assertNull(ServantBondTable.decode("not json"))
+    }
+
+    private class Source(val bodies: Map<String, String>) : EventMissionSource {
+        val requests = mutableListOf<String>()
+        var failing = false
+        override fun open(path: String): InputStream? {
+            requests += path
+            if (failing) throw IOException("network")
+            return bodies[path]?.byteInputStream()
+        }
+    }
+
+    private val exportPath = "export/JP/nice_servant.json"
+    private val storedFile get() = EventMissionStore.fileName("index/JP/servant_bond")
+    private val hour = 3600L * 1000
+
+    @Test fun theLoaderStoresOnlyTheSmallTableAndNeverTheExport() {
+        val dir = tmp.newFolder()
+        val source = Source(mapOf(exportPath to export))
+        val loader = EventInfoLoader(EventMissionStore(dir, source, { true }) { 1_000_000L })
+        val result = runBlocking { loader.bondTable("JP") }
+        assertEquals(artoria, result.table?.growth?.get(100100L))
+        assertEquals(listOf(storedFile), dir.list()!!.toList())
+        assertTrue(File(dir, storedFile).length() < export.length)
+    }
+
+    @Test fun aFreshStoredTableIsReadWithoutDownloadingAgain() {
+        val dir = tmp.newFolder()
+        val source = Source(mapOf(exportPath to export))
+        var clock = 1_000_000L
+        val loader = EventInfoLoader(EventMissionStore(dir, source, { true }) { clock })
+        runBlocking { loader.bondTable("JP") }
+        clock += hour
+        val again = runBlocking { loader.bondTable("JP") }
+        assertEquals(artoria, again.table?.growth?.get(100100L))
+        assertEquals(1, source.requests.size)
+    }
+
+    @Test fun aFailedRefreshFallsBackToTheStoredTable() {
+        val dir = tmp.newFolder()
+        val source = Source(mapOf(exportPath to export))
+        var clock = 1_000_000L
+        val loader = EventInfoLoader(EventMissionStore(dir, source, { true }) { clock })
+        runBlocking { loader.bondTable("JP") }
+        clock += 24 * hour
+        source.failing = true
+        val again = runBlocking { loader.bondTable("JP") }
+        assertEquals(artoria, again.table?.growth?.get(100100L))
+        assertTrue(again.degraded)
+    }
+
+    @Test fun withoutAnyTableTheResultIsNullAndNothingIsFetchedWhileAScriptRuns() {
+        val source = Source(mapOf(exportPath to export))
+        val blocked = EventInfoLoader(EventMissionStore(tmp.newFolder(), source, { false }) { 1_000_000L })
+        val result = runBlocking { blocked.bondTable("JP") }
+        assertNull(result.table)
+        assertTrue(source.requests.isEmpty())
+        source.requests.clear()
+        val missing = EventInfoLoader(EventMissionStore(tmp.newFolder(), Source(emptyMap()), { true }) { 1L })
+        assertNull(runBlocking { missing.bondTable("JP") }.table)
+        assertNull(runBlocking { missing.bondTable("NA") }.table)
+    }
+}

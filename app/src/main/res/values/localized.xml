@@ -1318,6 +1318,9 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="dashboard_stat_owned">Owned</string>
     <string name="dashboard_stat_star5_np">★5 NP total</string>
     <string name="dashboard_stat_all_np">All NP total</string>
+    <string name="dashboard_stat_bond_sum">Bond total</string>
+    <string name="dashboard_servant_bond_next">Bond %1$d · %2$s to next</string>
+    <string name="dashboard_servant_bond_max">Bond %1$d · MAX</string>
     <string name="dashboard_items_no_match">No matching items</string>
     <string name="dashboard_items_show_more">Show more (%1$d)</string>
     <string name="dashboard_items_none">none</string>

@@ -103,6 +103,7 @@ internal class EventMissionStore(
         const val EVENT_LIMIT = 8L * 1024 * 1024
         const val QUEST_LIMIT = 2L * 1024 * 1024
         const val WAR_EXPORT_LIMIT = 96L * 1024 * 1024
+        const val SERVANT_EXPORT_LIMIT = 192L * 1024 * 1024
         const val MAX_QUEST_FILES = 500
         const val EVENT_KEEP_SECONDS = 14L * 24 * 3600
 

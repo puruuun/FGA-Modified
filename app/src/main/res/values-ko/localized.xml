@@ -1291,6 +1291,9 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="dashboard_stat_owned">보유</string>
     <string name="dashboard_stat_star5_np">★5 보합</string>
     <string name="dashboard_stat_all_np">전체 보합</string>
+    <string name="dashboard_stat_bond_sum">인연 합</string>
+    <string name="dashboard_servant_bond_next">인연 %1$d · 다음까지 %2$s</string>
+    <string name="dashboard_servant_bond_max">인연 %1$d · MAX</string>
     <string name="dashboard_items_no_match">일치하는 아이템이 없습니다</string>
     <string name="dashboard_items_show_more">더 보기 (%1$d종)</string>
     <string name="dashboard_items_none">없음</string>

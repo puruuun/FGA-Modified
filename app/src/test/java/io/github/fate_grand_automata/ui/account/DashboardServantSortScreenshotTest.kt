@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import io.github.fate_grand_automata.capture.ServantBondTable
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
 import org.junit.Rule
@@ -23,6 +24,13 @@ class DashboardServantSortScreenshotTest {
 
     @get:Rule val rules = screenshotRules(compose)
     private val fixture by lazy { DashboardUiFixture() }
+    private val curve = listOf(
+        3000L, 9125L, 15250L, 21375L, 27500L, 310000L, 610000L, 930000L, 1270000L, 1640000L, 2730000L, 3960000L,
+        5320000L, 6820000L, 8460000L, 13460000L,
+    )
+    private val data by lazy {
+        fixture.data.copy(bondTable = ServantBondTable((1L..35L).associateWith { curve }))
+    }
 
     private fun shot(name: String, width: Int, height: Int, tap: List<String> = emptyList()) =
         compose.shoot("dashboard-sort-754", name, width, height, locale = "ko", beforeCapture = {
@@ -38,7 +46,7 @@ class DashboardServantSortScreenshotTest {
                 compose.waitForIdle()
             }
         }) {
-            fixture.Icons { AccountDashboardContent(fixture.data, fixture.names, "샘플 별명", {}, {}, initialSection = 3) }
+            fixture.Icons { AccountDashboardContent(data, fixture.names, "샘플 별명", {}, {}, initialSection = 3) }
         }
 
     @Test fun wideDefault() = shot("WideDefault", 1280, 800)
@@ -46,6 +54,10 @@ class DashboardServantSortScreenshotTest {
     @Test fun wideSkillsDescending() = shot("WideSkills", 1280, 800, listOf("dashboard-sort:Skills"))
 
     @Test fun wideNameAscendingNearTheMinimum() = shot("WideName960", 960, 800, listOf("dashboard-sort:Name"))
+
+    @Test fun wideTablet1020() = shot("WideTablet1020", 1020, 800)
+
+    @Test fun wideAtTheTableMinimum() = shot("WideMinimum", 812, 800)
 
     @Test fun narrowDefault() = shot("NarrowDefault", 360, 800)
 
