@@ -27,12 +27,22 @@ class AutoSkillPreCommandTest {
     @Test
     fun `the last pre command turn casts its skills but reports no attack`() {
         assertThat(autoSkill.executePre(command, 0, 0, withAttack = false)).isEqualTo(NPUsage.none)
-        verify(exactly = 1) { caster.castServantSkill(Skill.Servant.A1, any<List<io.github.fate_grand_automata.scripts.models.ServantTarget>>()) }
+        verify(exactly = 1) {
+            caster.castServantSkill(
+                Skill.Servant.A1,
+                any<List<io.github.fate_grand_automata.scripts.models.ServantTarget>>(),
+            )
+        }
     }
 
     @Test
     fun `an earlier pre command turn reports the attack as written`() {
         assertThat(autoSkill.executePre(command, 0, 0, withAttack = true)).isNotEqualTo(NPUsage.none)
-        verify(exactly = 1) { caster.castServantSkill(Skill.Servant.A1, any<List<io.github.fate_grand_automata.scripts.models.ServantTarget>>()) }
+        verify(exactly = 1) {
+            caster.castServantSkill(
+                Skill.Servant.A1,
+                any<List<io.github.fate_grand_automata.scripts.models.ServantTarget>>(),
+            )
+        }
     }
 }
