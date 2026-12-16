@@ -1751,6 +1751,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="home_event_points_only">ポイント %1$s</string>
     <string name="home_event_no_record">まだ記録なし</string>
     <string name="home_event_percent">%1$d%%</string>
+    <string name="home_stat_bond_sum">絆レベル合計</string>
     <string name="home_changes_title">最近の変化</string>
     <string name="home_change_up">%1$s 増加</string>
     <string name="home_change_down">%1$s 減少</string>

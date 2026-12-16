@@ -49,7 +49,12 @@ class RecentChangesUiTest {
             DailyChange("101", 5, 0),
             DailyChange("104", 7, -1),
         ),
-        servants = listOf(DailyChange("owned", 300, 1), DailyChange("star5Np", 200, 4), DailyChange("allNp", 900, 0)),
+        servants = listOf(
+            DailyChange("owned", 300, 1),
+            DailyChange("star5Np", 200, 4),
+            DailyChange("allNp", 900, 0),
+            DailyChange("bondSum", 2840, 12),
+        ),
     )
 
     private val empty = DailyChanges(7, null, emptyList(), emptyList())
@@ -174,7 +179,10 @@ class RecentChangesUiTest {
     @Test
     fun servantsStayAtTheBottomAndBelowTheItems() {
         show(accounts.take(1)) { changes(1000) }
-        listOf("owned", "star5Np", "allNp").forEach { composeRule.onNodeWithTag(changesServantTag(it)).assertExists() }
+        listOf("owned", "star5Np", "allNp", "bondSum").forEach {
+            composeRule.onNodeWithTag(changesServantTag(it)).assertExists()
+        }
+        composeRule.onNodeWithText("Total bond level").assertIsDisplayed()
         val servants = composeRule.onNodeWithTag(changesServantTag("owned")).fetchSemanticsNode().boundsInRoot
         assertTrue(servants.top >= bounds("104").bottom)
     }

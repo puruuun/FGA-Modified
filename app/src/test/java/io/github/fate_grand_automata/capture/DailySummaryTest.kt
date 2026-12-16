@@ -301,7 +301,7 @@ class DailySummaryTest {
         )
         assertEquals(5L, values.resources["teapots"])
         assertEquals(listOf("100", "101", "102"), values.fruits.keys.toList())
-        assertEquals(DailyServants(owned = 3, star5Np = 3, allNp = 3 + 0 + 2), values.servants)
+        assertEquals(DailyServants(owned = 3, star5Np = 3, allNp = 3 + 0 + 2, bondSum = 0), values.servants)
         assertEquals(4L, values.items["94065901"])
         assertEquals(6L, values.items["103"])
         assertEquals(94_065_901L, values.teapotIcon)
@@ -625,4 +625,50 @@ class DailySummaryTest {
     }
 
     private val RESOURCE_ORDER_FOR_TEST get() = io.github.fate_grand_automata.ui.account.RESOURCE_ORDER
+
+    @kotlinx.serialization.Serializable
+    private class LegacyServants(val owned: Int, val star5Np: Long, val allNp: Long)
+
+    @kotlinx.serialization.Serializable
+    private class LegacyServantRow(val date: String, val savedAt: Long, val servants: LegacyServants? = null)
+
+    @kotlinx.serialization.Serializable
+    private class LegacyServantFile(val version: Int, val rows: List<LegacyServantRow>)
+
+    private fun servant(id: Long, bond: Long?) = DashboardServant(id, null, bond, null, 1, emptyList(), null)
+
+    @Test fun theBondSumAddsEveryServantBondLevelAndCountsAnUnknownOneAsZero() {
+        val values = dailySummaryValues(
+            io.github.fate_grand_automata.ui.account.OverviewResources(emptyList(), emptyList()),
+            listOf(servant(1, 10), servant(2, 5), servant(3, null)),
+        )
+        assertEquals(15L, values.servants?.bondSum)
+        assertEquals(3, values.servants?.owned)
+    }
+
+    @Test fun anOldRowWithoutABondSumReadsAsNullAndShowsNoChange() {
+        accounts.mkdirs()
+        val text = """{"version":1,"rows":[{"date":"${dateBefore(7)}","savedAt":1,"resources":{},"fruits":{},""" +
+            """"servants":{"owned":5,"star5Np":2,"allNp":9}}]}"""
+        val file = summaryFile("7001").apply { writeText(text) }
+        val old = DailySummaryStore.rows(file).single()
+        assertNull(old.servants?.bondSum)
+        val current = DailySummaryValues(emptyMap(), emptyMap(), DailyServants(5, 2, 9, 12))
+        val changes = dailyChanges(current, listOf(old), 7, kst0400, emptyList())
+        assertEquals(DailyChange("bondSum", 12, null), changes.servants.last())
+        assertEquals(DailyChange("owned", 5, 0), changes.servants.first())
+    }
+
+    @Test fun theBondSumIsWrittenReadBackAndStillReadableByTheOldFormat() {
+        accounts.mkdirs()
+        val file = summaryFile("7001")
+        val saved = DailySummaryRow("2026-12-14", 1, emptyMap(), emptyMap(), DailyServants(5, 2, 9, 77))
+        assertTrue(DailySummaryStore.write(file, saved))
+        assertEquals(77L, DailySummaryStore.rows(file).single().servants?.bondSum)
+        val legacy = Json { ignoreUnknownKeys = true }.decodeFromString(LegacyServantFile.serializer(), file.readText())
+        assertEquals(5, legacy.rows.single().servants?.owned)
+        val base = DailySummaryRow(dateBefore(7), 0, emptyMap(), emptyMap(), DailyServants(5, 2, 9, 70))
+        val changes = dailyChanges(saved.values, listOf(base), 7, kst0400, emptyList())
+        assertEquals(DailyChange("bondSum", 77, 7), changes.servants.last())
+    }
 }

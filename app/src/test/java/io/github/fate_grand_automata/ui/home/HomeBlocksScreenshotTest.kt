@@ -105,7 +105,12 @@ class HomeBlocksScreenshotTest {
             DailyChange("104", 7, -1),
             DailyChange("102", 33, 3),
         ),
-        servants = listOf(DailyChange("owned", 312, 2), DailyChange("star5Np", 214, 6), DailyChange("allNp", 905, 0)),
+        servants = listOf(
+            DailyChange("owned", 312, 2),
+            DailyChange("star5Np", 214, 6),
+            DailyChange("allNp", 905, 0),
+            DailyChange("bondSum", 2840, 12),
+        ),
     )
 
     private fun fullHome(profiles: Int, collecting: Boolean = false) = @androidx.compose.runtime.Composable {

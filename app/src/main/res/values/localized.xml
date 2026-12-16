@@ -1976,6 +1976,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="home_event_points_only">Points %1$s</string>
     <string name="home_event_no_record">No record yet</string>
     <string name="home_event_percent">%1$d%%</string>
+    <string name="home_stat_bond_sum">Total bond level</string>
     <string name="home_changes_title">Recent changes</string>
     <string name="home_change_up">Up %1$s</string>
     <string name="home_change_down">Down %1$s</string>

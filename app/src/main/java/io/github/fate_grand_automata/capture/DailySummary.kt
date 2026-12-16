@@ -22,7 +22,7 @@ import java.util.GregorianCalendar
 import java.util.TimeZone
 
 @Serializable
-data class DailyServants(val owned: Int, val star5Np: Long, val allNp: Long)
+data class DailyServants(val owned: Int, val star5Np: Long, val allNp: Long, val bondSum: Long? = null)
 
 data class DailySummaryValues(
     val resources: Map<String, Long>,
@@ -64,7 +64,9 @@ internal fun dailySummaryValues(
     return DailySummaryValues(
         resources = resources.resources.associate { it.key to it.count },
         fruits = resources.fruits.associate { (id, count) -> id.toString() to count },
-        servants = summary?.let { DailyServants(it.owned, it.star5Np, it.allNp) },
+        servants = summary?.let {
+            DailyServants(it.owned, it.star5Np, it.allNp, servants.orEmpty().sumOf { servant -> servant.bond ?: 0L })
+        },
         items = items.mapKeys { it.key.toString() },
         teapotIcon = resources.resources.firstOrNull { it.key == TEAPOT_ROW }?.iconId,
     )
@@ -228,6 +230,7 @@ internal val DEFAULT_CHANGE_KEYS: List<String> = RESOURCE_ORDER + FRUIT_ORDER.ma
 internal const val SERVANTS_OWNED = "owned"
 internal const val SERVANTS_STAR5_NP = "star5Np"
 internal const val SERVANTS_ALL_NP = "allNp"
+internal const val SERVANTS_BOND_SUM = "bondSum"
 
 internal fun dailyChanges(
     current: DailySummaryValues?,
@@ -250,18 +253,19 @@ internal fun dailyChanges(
             DailyChange(key, value, if (value != null && old != null) value - old else null)
         }
     fun DailySummaryValues.lookup() = items + fruits + resources
-    fun DailyServants.asMap() = mapOf(
-        SERVANTS_OWNED to owned.toLong(),
-        SERVANTS_STAR5_NP to star5Np,
-        SERVANTS_ALL_NP to allNp,
-    )
+    fun DailyServants.asMap() = buildMap {
+        put(SERVANTS_OWNED, owned.toLong())
+        put(SERVANTS_STAR5_NP, star5Np)
+        put(SERVANTS_ALL_NP, allNp)
+        bondSum?.let { put(SERVANTS_BOND_SUM, it) }
+    }
     return DailyChanges(
         days = days,
         baseDate = base?.second?.date,
         teapotIcon = current?.teapotIcon ?: before?.teapotIcon,
         items = changes(keys.distinct(), current?.lookup(), before?.lookup()),
         servants = changes(
-            listOf(SERVANTS_OWNED, SERVANTS_STAR5_NP, SERVANTS_ALL_NP),
+            listOf(SERVANTS_OWNED, SERVANTS_STAR5_NP, SERVANTS_ALL_NP, SERVANTS_BOND_SUM),
             current?.servants?.asMap(),
             before?.servants?.asMap(),
         ),
