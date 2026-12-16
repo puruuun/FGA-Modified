@@ -20,6 +20,7 @@ import io.github.fate_grand_automata.capture.QuestRecordsState
 import io.github.fate_grand_automata.capture.RecordNameStatus
 import io.github.fate_grand_automata.capture.RecordsKey
 import io.github.fate_grand_automata.capture.RecordsLoader
+import io.github.fate_grand_automata.capture.ServantBondTable
 import io.github.fate_grand_automata.capture.ShopRecords
 import io.github.fate_grand_automata.capture.ShopRecordsState
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -109,11 +111,25 @@ class AccountDashboardViewModel @Inject constructor(
             isScriptRunning = { ChaldeaSyncManager.isScriptRunning },
         )
     }
-    internal constructor(repository: BattleLogRepository, context: Context, namesCache: GameNames) : this(
-        repository,
-        context,
-    ) {
+    private var customBondTables: (suspend (String) -> ServantBondTable?)? = null
+    private val bondTables = java.util.concurrent.ConcurrentHashMap<String, ServantBondTable>()
+    private val loadBondTable: suspend (String) -> ServantBondTable? = { server ->
+        val custom = customBondTables
+        if (custom != null) {
+            custom(server)
+        } else {
+            EventInfoLoaders.shared(appContext.cacheDir).bondTable(server).table
+        }
+    }
+
+    internal constructor(
+        repository: BattleLogRepository,
+        context: Context,
+        namesCache: GameNames,
+        bondTables: suspend (String) -> ServantBondTable? = { null },
+    ) : this(repository, context) {
         customCache = namesCache
+        customBondTables = bondTables
     }
 
     init {
@@ -157,8 +173,25 @@ class AccountDashboardViewModel @Inject constructor(
                 }
                 DashboardVersion(data, profile?.displayName, profile?.friendCount, server, loading = false)
             }
+            .flatMapLatest { version -> withBondTable(version) }
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardVersion(loading = true))
+    }
+
+    // owner 2026-12-17
+    private fun withBondTable(version: DashboardVersion): Flow<DashboardVersion> = flow {
+        val data = version.data
+        if (data?.servants.isNullOrEmpty()) {
+            emit(version)
+            return@flow
+        }
+        val known = bondTables[version.server]
+        emit(if (known == null) version else version.copy(data = data.copy(bondTable = known)))
+        val loaded = loadBondTable(version.server)
+        if (loaded != null && loaded !== known) {
+            bondTables[version.server] = loaded
+            emit(version.copy(data = data.copy(bondTable = loaded)))
+        }
     }
 
     internal fun progress(userId: String): Flow<DashboardProgress> = account(userId)

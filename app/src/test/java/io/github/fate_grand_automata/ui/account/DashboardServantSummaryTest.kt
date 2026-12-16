@@ -91,4 +91,13 @@ class DashboardServantSummaryTest {
         assertEquals(0, s.percent)
         assertEquals(listOf(5L, 4L, 3L, 2L, 1L), s.rarities.map { it.rarity })
     }
+
+    @Test fun bondSumFollowsTheClassChipAndCountsAnUnknownLevelAsZero() {
+        val bonds = mapOf(1L to 10L, 2L to 15L, 3L to 9L, 4L to null, 5L to 3L)
+        val withBond = servants.map { it.copy(bond = bonds[it.id]) }
+        assertEquals(10L + 15L + 9L + 0L + 3L, servantSummary(withBond, catalog).bondSum)
+        assertEquals(10L + 15L + 0L, servantSummary(withBond, catalog, setOf("saber")).bondSum)
+        assertEquals(9L + 3L, servantSummary(withBond, catalog, setOf("archer", "caster")).bondSum)
+        assertEquals(0L, servantSummary(servants, null).bondSum)
+    }
 }
