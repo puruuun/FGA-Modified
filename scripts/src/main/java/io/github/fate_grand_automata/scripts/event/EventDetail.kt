@@ -17,6 +17,7 @@ data class DetailLottery(
     val costAmount: Int,
     val limited: Boolean,
     val boxIndexes: List<Int>,
+    val boxSizes: Map<Int, Int> = emptyMap(),
 )
 
 data class EventDetail(
@@ -66,7 +67,7 @@ private class CostItemRow(val id: Long = 0)
 private class CostRow(val item: CostItemRow = CostItemRow(), val amount: Int = 0)
 
 @Serializable
-private class BoxRow(val boxIndex: Int = 0)
+private class BoxRow(val boxIndex: Int = 0, val maxNum: Int = 0)
 
 @Serializable
 private class LotteryRow(
@@ -94,7 +95,14 @@ object EventDetailParser {
             },
             row.pointGroups.associate { it.groupId to it.name },
             row.lotteries.map { l ->
-                DetailLottery(l.id, l.cost.item.id, l.cost.amount, l.limited, l.boxes.map { it.boxIndex }.distinct())
+                DetailLottery(
+                    l.id,
+                    l.cost.item.id,
+                    l.cost.amount,
+                    l.limited,
+                    l.boxes.map { it.boxIndex }.distinct(),
+                    l.boxes.groupBy { it.boxIndex }.mapValues { (_, rows) -> rows.sumOf { it.maxNum } },
+                )
             },
         )
     }

@@ -21,6 +21,9 @@ data class LotteryProgress(
     val draws: Long?,
     val limited: Boolean,
     val box: BoxState = BoxState.NotConfirmed,
+    val drawsPerBox: Int? = null,
+    val boxes: Long? = null,
+    val extraDraws: Long? = null,
 )
 
 data class EventInfoProgress(
@@ -58,13 +61,25 @@ object EventInfo {
     fun lotteries(detail: EventDetail, account: EventAccountData?): List<LotteryProgress> =
         detail.lotteries.map { lottery ->
             val held = account?.let { it.items[lottery.costItemId] ?: 0L }
+            val draws = if (held != null && lottery.costAmount > 0) held / lottery.costAmount else null
+            val perBox = lottery.boxSizes.maxByOrNull { it.key }?.value?.takeIf { it > 0 }
+            val totalBoxes = lottery.boxSizes.size.toLong()
+            val rounds = if (draws != null && perBox != null) {
+                val full = draws / perBox
+                if (lottery.limited && full >= totalBoxes) totalBoxes to 0L else full to draws % perBox
+            } else {
+                null
+            }
             LotteryProgress(
                 lottery.id,
                 lottery.costItemId,
                 lottery.costAmount,
                 held,
-                if (held != null && lottery.costAmount > 0) held / lottery.costAmount else null,
+                draws,
                 lottery.limited,
+                drawsPerBox = perBox,
+                boxes = rounds?.first,
+                extraDraws = rounds?.second,
             )
         }
 
