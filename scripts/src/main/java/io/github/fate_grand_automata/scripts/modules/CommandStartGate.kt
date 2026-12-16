@@ -100,25 +100,12 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
             val servant = deployed[condition.fieldSlot]
             val occupied = servant != null
             anyOccupied = anyOccupied || occupied
-            val own = if (servant == null) emptyList() else cards.filter { it.servant == servant }
+            val own = cards.filter { it.servant == servant }
             val usable = own.filter { !it.isStunned && isRecognised(it) }
             val colours = countColours(usable)
             entries += WaitEntry(usable.size, colours)
             if (matched != null) return@forEachIndexed
-            if (servant is TeamSlot.Unknown) return@forEachIndexed
-            val unusable = servant != null && cards.any {
-                it.isStunned && (it.servant == servant || it.servant == TeamSlot.Unknown)
-            }
-            if (condition.hasAtMost && unusable) return@forEachIndexed
-            val unknown = if (servant == null) {
-                0
-            } else {
-                cards.count {
-                    !it.isStunned && !isRecognised(it) &&
-                        (it.servant == servant || it.servant == TeamSlot.Unknown)
-                }
-            }
-            if (condition.matches(colours, usable.size, unknown)) {
+            if (condition.matches(colours, usable.size)) {
                 matched = Result.Ready(usable.size, index, colours)
             }
         }

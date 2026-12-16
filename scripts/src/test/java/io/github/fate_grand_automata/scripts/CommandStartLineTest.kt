@@ -43,40 +43,35 @@ class CommandStartLineTest {
     @Test
     fun `a range of one colour matches inside the range only`() {
         val range = condition("B>=1;B<=2")
-        assertTrue(range.matches(CardColourCounts(buster = 1), 1, 0))
-        assertTrue(range.matches(CardColourCounts(buster = 2), 2, 0))
-        assertFalse(range.matches(CardColourCounts(buster = 3), 3, 0))
-        assertFalse(range.matches(CardColourCounts(buster = 0), 0, 0))
+        assertTrue(range.matches(CardColourCounts(buster = 1), 1))
+        assertTrue(range.matches(CardColourCounts(buster = 2), 2))
+        assertFalse(range.matches(CardColourCounts(buster = 3), 3))
+        assertFalse(range.matches(CardColourCounts(buster = 0), 0))
     }
 
     @Test
-    fun `at most counts unrecognised cards as possible matches`() {
+    fun `at most is met by the counted cards alone`() {
         val none = condition("Q<=0")
-        assertTrue(none.matches(CardColourCounts(), 0, 0))
-        assertFalse(none.matches(CardColourCounts(), 0, 1))
-        assertTrue(condition("Q<=1").matches(CardColourCounts(quick = 1), 1, 0))
-        assertFalse(condition("Q<=1").matches(CardColourCounts(quick = 1), 1, 1))
-    }
-
-    @Test
-    fun `at least ignores unrecognised cards`() {
-        assertTrue(condition("Any>=2").matches(CardColourCounts(buster = 2), 2, 3))
+        assertTrue(none.matches(CardColourCounts(), 0))
+        assertFalse(none.matches(CardColourCounts(quick = 1), 1))
+        assertTrue(condition("Q<=1").matches(CardColourCounts(quick = 1), 1))
+        assertFalse(condition("Q<=1").matches(CardColourCounts(quick = 2), 2))
     }
 
     @Test
     fun `empty lines mean any one card`() {
         val empty = condition("")
-        assertTrue(empty.matches(CardColourCounts(buster = 1), 1, 0))
-        assertFalse(empty.matches(CardColourCounts(), 0, 0))
+        assertTrue(empty.matches(CardColourCounts(buster = 1), 1))
+        assertFalse(empty.matches(CardColourCounts(), 0))
     }
 
     @Test
     fun `or accepts one satisfied line and and needs all`() {
         val or = condition("B>=2;Q>=2", CommandStartCombineMode.Or)
-        assertTrue(or.matches(CardColourCounts(quick = 2), 2, 0))
-        assertFalse(or.matches(CardColourCounts(buster = 1, quick = 1), 2, 0))
+        assertTrue(or.matches(CardColourCounts(quick = 2), 2))
+        assertFalse(or.matches(CardColourCounts(buster = 1, quick = 1), 2))
         val and = condition("B>=2;Q>=2")
-        assertFalse(and.matches(CardColourCounts(quick = 2), 2, 0))
-        assertTrue(and.matches(CardColourCounts(buster = 2, quick = 2), 4, 0))
+        assertFalse(and.matches(CardColourCounts(quick = 2), 2))
+        assertTrue(and.matches(CardColourCounts(buster = 2, quick = 2), 4))
     }
 }

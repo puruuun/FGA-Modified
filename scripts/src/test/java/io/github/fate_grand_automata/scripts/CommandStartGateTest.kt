@@ -656,31 +656,11 @@ class CommandStartGateTest {
     }
 
     @Test
-    fun `an at most condition is left out of the turn when the target has an unusable card`() {
-        val stunned = hand(2).mapIndexed { index, card ->
-            if (index == 0) card.copy(isStunned = true, type = CardTypeEnum.Unknown) else card
-        }
-        val conditions = lined("B<=5", "Any>=1")
-        assertThat(gateOf(conditions).check(stunned, deployed)).isEqualTo(readyResult(3, 1))
-        assertThat(gateOf(conditions.take(1)).check(stunned, deployed)).isEqualTo(waitResult(1))
-    }
-
-    @Test
     fun `an at least only condition counts usable cards as before even with a stunned card`() {
         val stunned = hand(3).mapIndexed { index, card ->
             if (index == 0) card.copy(isStunned = true, type = CardTypeEnum.Unknown) else card
         }
         assertThat(gateOf(lined("Any>=2")).check(stunned, deployed)).isEqualTo(readyResult(2))
-    }
-
-    @Test
-    fun `an unknown card keeps an at most condition from matching`() {
-        val cards = hand(0).mapIndexed { index, card ->
-            if (index == 0) card.copy(servant = TeamSlot.Unknown, type = CardTypeEnum.Unknown) else card
-        }
-        val gate = gateOf(lined("Q<=0"))
-        assertThat(gate.check(cards, deployed)).isInstanceOf(CommandStartGate.Result.Wait::class)
-        assertThat(gate.check(hand(0), deployed)).isInstanceOf(CommandStartGate.Result.Ready::class)
     }
 
     @Test
@@ -736,14 +716,17 @@ class CommandStartGateTest {
     }
 
     @Test
-    fun `a position whose servant is unknown neither matches nor stops the wait`() {
-        val field = mapOf<FieldSlot, TeamSlot>(FieldSlot.A to TeamSlot.Unknown, FieldSlot.B to TeamSlot.B)
-        val result = gateOf(lined("Any<=5")).check(hand(2), field)
-        assertThat(result).isInstanceOf(CommandStartGate.Result.Wait::class)
+    fun `an unusable card of the target is not counted and the at most condition is still judged`() {
+        val stunned = hand(2).mapIndexed { index, card ->
+            if (index == 0) card.copy(isStunned = true) else card
+        }
+        assertThat(gateOf(lined("B<=5", "Any>=1")).check(stunned, deployed)).isEqualTo(readyResult(1))
+        assertThat(gateOf(lined("B<=1")).check(stunned, deployed)).isEqualTo(readyResult(1))
+        assertThat(gateOf(lined("B<=0")).check(stunned, deployed)).isEqualTo(waitResult(1))
     }
 
     @Test
-    fun `a stunned card with an unknown servant leaves the at most conditions out`() {
+    fun `a stunned card with an unknown servant is not the target's card`() {
         val cards = hand(2).mapIndexed { index, card ->
             if (index ==
                 0
@@ -753,7 +736,39 @@ class CommandStartGateTest {
                 card
             }
         }
-        assertThat(gateOf(lined("B<=5")).check(cards, deployed)).isInstanceOf(CommandStartGate.Result.Wait::class)
-        assertThat(gateOf(lined("B<=5")).check(hand(2), deployed)).isInstanceOf(CommandStartGate.Result.Ready::class)
+        assertThat(gateOf(lined("B<=1")).check(cards, deployed)).isEqualTo(readyResult(1))
+    }
+
+    @Test
+    fun `an unrecognised card is not the target's card`() {
+        val cards = hand(0).mapIndexed { index, card ->
+            if (index == 0) card.copy(servant = TeamSlot.Unknown, type = CardTypeEnum.Unknown) else card
+        }
+        assertThat(gateOf(lined("Q<=0")).check(cards, deployed)).isEqualTo(readyResult(0))
+    }
+
+    @Test
+    fun `a position whose servant is unknown counts as holding no cards`() {
+        val field = mapOf<FieldSlot, TeamSlot>(FieldSlot.A to TeamSlot.Unknown, FieldSlot.B to TeamSlot.B)
+        val cards = hand(2).mapIndexed { index, card ->
+            if (index < 2) card.copy(servant = TeamSlot.Unknown) else card
+        }
+        assertThat(gateOf(lined("Any<=0")).check(cards, field)).isEqualTo(readyResult(0))
+        assertThat(gateOf(lined("Any>=1")).check(cards, field)).isEqualTo(waitResult(0))
+    }
+
+    @Test
+    fun `five unusable or unrecognised cards meet a zero card condition`() {
+        val cards = hand(3).mapIndexed { index, card ->
+            if (index <
+                3
+            ) {
+                card.copy(isStunned = true)
+            } else {
+                card.copy(servant = TeamSlot.Unknown, type = CardTypeEnum.Unknown)
+            }
+        }
+        assertThat(gateOf(lined("Any<=0")).check(cards, deployed)).isEqualTo(readyResult(0))
+        assertThat(gateOf(lined("Any>=1")).check(cards, deployed)).isEqualTo(waitResult(0))
     }
 }

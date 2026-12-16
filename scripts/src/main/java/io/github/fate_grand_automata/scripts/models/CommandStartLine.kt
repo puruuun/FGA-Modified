@@ -22,9 +22,9 @@ data class CommandStartLine(val kind: StartCardKind, val direction: StartDirecti
         StartCardKind.Quick -> counts.quick
     }
 
-    fun isMetBy(counts: CardColourCounts, total: Int, unknown: Int) = when (direction) {
+    fun isMetBy(counts: CardColourCounts, total: Int) = when (direction) {
         StartDirection.AtLeast -> valueIn(counts, total) >= count
-        StartDirection.AtMost -> valueIn(counts, total) + unknown <= count
+        StartDirection.AtMost -> valueIn(counts, total) <= count
     }
 
     override fun toString() = "${kind.code}${direction.code}$count"
@@ -65,13 +65,12 @@ data class CommandStartCondition(
     val combine: CommandStartCombineMode,
 ) {
     val fieldSlot get() = FieldSlot.list[position.coerceIn(1..3) - 1]
-    val hasAtMost get() = lines.any { it.direction == StartDirection.AtMost }
 }
 
-fun CommandStartCondition.matches(counts: CardColourCounts, total: Int, unknown: Int): Boolean {
+fun CommandStartCondition.matches(counts: CardColourCounts, total: Int): Boolean {
     if (lines.isEmpty()) return total >= 1
     return when (combine) {
-        CommandStartCombineMode.And -> lines.all { it.isMetBy(counts, total, unknown) }
-        CommandStartCombineMode.Or -> lines.any { it.isMetBy(counts, total, unknown) }
+        CommandStartCombineMode.And -> lines.all { it.isMetBy(counts, total) }
+        CommandStartCombineMode.Or -> lines.any { it.isMetBy(counts, total) }
     }
 }
