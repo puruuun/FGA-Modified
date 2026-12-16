@@ -98,8 +98,7 @@ class HomeNoCardTest {
         val changes = DailyChanges(
             7,
             "2026-12-07",
-            listOf(DailyChange("2", 10, 1)),
-            listOf(DailyChange("100", 3, -1)),
+            listOf(DailyChange("2", 10, 1), DailyChange("100", 3, -1)),
             listOf(DailyChange("owned", 5, 0)),
         )
         assertEquals(

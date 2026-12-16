@@ -21,7 +21,6 @@ import io.github.fate_grand_automata.prefs.core.WalkthroughView
 import io.github.fate_grand_automata.prefs.core.key
 import io.github.fate_grand_automata.prefs.core.walkthroughModeOf
 import io.github.fate_grand_automata.prefs.core.walkthroughViewOf
-import io.github.fate_grand_automata.scripts.event.EventListing
 import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +58,7 @@ internal fun walkthroughTarget(
     return if (account != null) {
         WalkthroughTarget.Account(account.id, account.server)
     } else {
-        WalkthroughTarget.NoAccount(EventListing.serversToShow(appLanguage, emptyList()).first())
+        WalkthroughTarget.NoAccount(if (appLanguage.lowercase().startsWith("ko")) "KR" else "JP")
     }
 }
 

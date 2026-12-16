@@ -7,6 +7,7 @@ import io.github.fate_grand_automata.scripts.capture.gameDay
 import io.github.fate_grand_automata.ui.account.FRUIT_ORDER
 import io.github.fate_grand_automata.ui.account.OverviewResources
 import io.github.fate_grand_automata.ui.account.RESOURCE_ORDER
+import io.github.fate_grand_automata.ui.account.TEAPOT_ROW
 import io.github.fate_grand_automata.ui.account.overviewResources
 import io.github.fate_grand_automata.ui.account.servantSummary
 import kotlinx.serialization.Serializable
@@ -21,12 +22,14 @@ import java.util.GregorianCalendar
 import java.util.TimeZone
 
 @Serializable
-data class DailyServants(val owned: Int, val star5Np: Long, val allNp: Long)
+data class DailyServants(val owned: Int, val star5Np: Long, val allNp: Long, val bondSum: Long? = null)
 
 data class DailySummaryValues(
     val resources: Map<String, Long>,
     val fruits: Map<String, Long>,
     val servants: DailyServants?,
+    val items: Map<String, Long> = emptyMap(),
+    val teapotIcon: Long? = null,
 )
 
 @Serializable
@@ -36,8 +39,10 @@ data class DailySummaryRow(
     val resources: Map<String, Long>,
     val fruits: Map<String, Long>,
     val servants: DailyServants? = null,
+    val items: Map<String, Long> = emptyMap(),
+    val teapotIcon: Long? = null,
 ) {
-    val values get() = DailySummaryValues(resources, fruits, servants)
+    val values get() = DailySummaryValues(resources, fruits, servants, items, teapotIcon)
 }
 
 @Serializable
@@ -50,17 +55,25 @@ internal sealed interface DailySummaryRead {
     data object Newer : DailySummaryRead
 }
 
-internal fun dailySummaryValues(resources: OverviewResources, servants: List<DashboardServant>?): DailySummaryValues {
+internal fun dailySummaryValues(
+    resources: OverviewResources,
+    servants: List<DashboardServant>?,
+    items: Map<Long, Long> = emptyMap(),
+): DailySummaryValues {
     val summary = servants?.let { servantSummary(it, null) }
     return DailySummaryValues(
         resources = resources.resources.associate { it.key to it.count },
         fruits = resources.fruits.associate { (id, count) -> id.toString() to count },
-        servants = summary?.let { DailyServants(it.owned, it.star5Np, it.allNp) },
+        servants = summary?.let {
+            DailyServants(it.owned, it.star5Np, it.allNp, servants.orEmpty().sumOf { servant -> servant.bond ?: 0L })
+        },
+        items = items.mapKeys { it.key.toString() },
+        teapotIcon = resources.resources.firstOrNull { it.key == TEAPOT_ROW }?.iconId,
     )
 }
 
 internal fun dailySummaryValues(data: DashboardData): DailySummaryValues =
-    dailySummaryValues(overviewResources(data), data.servants)
+    dailySummaryValues(overviewResources(data), data.servants, data.userItems)
 
 internal fun dailySummaryValues(state: AccountState, names: GameNameMap): DailySummaryValues {
     val tables = DashboardStateTables(state)
@@ -70,6 +83,7 @@ internal fun dailySummaryValues(state: AccountState, names: GameNameMap): DailyS
     return dailySummaryValues(
         overviewResources(resources, teapots, itemsCaptured = items != null),
         dashboardServants(tables, names, details = false),
+        items.orEmpty(),
     )
 }
 
@@ -195,6 +209,8 @@ internal object DailySummaryStore {
             values.resources,
             values.fruits,
             values.servants,
+            values.items,
+            values.teapotIcon,
         )
     }
 }
@@ -204,20 +220,24 @@ data class DailyChange(val key: String, val current: Long?, val change: Long?)
 data class DailyChanges(
     val days: Int,
     val baseDate: String?,
-    val resources: List<DailyChange>,
-    val fruits: List<DailyChange>,
+    val items: List<DailyChange>,
     val servants: List<DailyChange>,
+    val teapotIcon: Long? = null,
 )
+
+internal val DEFAULT_CHANGE_KEYS: List<String> = RESOURCE_ORDER + FRUIT_ORDER.map { it.toString() }
 
 internal const val SERVANTS_OWNED = "owned"
 internal const val SERVANTS_STAR5_NP = "star5Np"
 internal const val SERVANTS_ALL_NP = "allNp"
+internal const val SERVANTS_BOND_SUM = "bondSum"
 
 internal fun dailyChanges(
     current: DailySummaryValues?,
     rows: List<DailySummaryRow>,
     period: Int,
     now: Long,
+    keys: List<String> = DEFAULT_CHANGE_KEYS,
 ): DailyChanges {
     val today = GameDate.dayOf(now)
     val dated = rows.mapNotNull { row -> GameDate.epochDay(row.date)?.takeIf { it <= today }?.let { it to row } }
@@ -232,18 +252,20 @@ internal fun dailyChanges(
             val old = then?.get(key)
             DailyChange(key, value, if (value != null && old != null) value - old else null)
         }
-    fun DailyServants.asMap() = mapOf(
-        SERVANTS_OWNED to owned.toLong(),
-        SERVANTS_STAR5_NP to star5Np,
-        SERVANTS_ALL_NP to allNp,
-    )
+    fun DailySummaryValues.lookup() = items + fruits + resources
+    fun DailyServants.asMap() = buildMap {
+        put(SERVANTS_OWNED, owned.toLong())
+        put(SERVANTS_STAR5_NP, star5Np)
+        put(SERVANTS_ALL_NP, allNp)
+        bondSum?.let { put(SERVANTS_BOND_SUM, it) }
+    }
     return DailyChanges(
         days = days,
         baseDate = base?.second?.date,
-        resources = changes(RESOURCE_ORDER, current?.resources, before?.resources),
-        fruits = changes(FRUIT_ORDER.map { it.toString() }, current?.fruits, before?.fruits),
+        teapotIcon = current?.teapotIcon ?: before?.teapotIcon,
+        items = changes(keys.distinct(), current?.lookup(), before?.lookup()),
         servants = changes(
-            listOf(SERVANTS_OWNED, SERVANTS_STAR5_NP, SERVANTS_ALL_NP),
+            listOf(SERVANTS_OWNED, SERVANTS_STAR5_NP, SERVANTS_ALL_NP, SERVANTS_BOND_SUM),
             current?.servants?.asMap(),
             before?.servants?.asMap(),
         ),
@@ -261,9 +283,11 @@ internal fun dailyRecentChanges(
     period: Int,
     now: Long,
     current: DailySummaryValues? = null,
+    keys: List<String> = DEFAULT_CHANGE_KEYS,
 ): DailyChanges = dailyChanges(
     current ?: currentSummaryRow(rows, now)?.values,
     rows,
     RecentChangePrefsCore.normalize(period),
     now,
+    keys,
 )

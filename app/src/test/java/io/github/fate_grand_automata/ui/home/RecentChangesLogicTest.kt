@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.ui.home
 
 import io.github.fate_grand_automata.capture.DailyChange
 import io.github.fate_grand_automata.capture.DailyChanges
+import io.github.fate_grand_automata.capture.fruits
+import io.github.fate_grand_automata.capture.resources
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,8 +14,7 @@ class RecentChangesLogicTest {
     private fun changes(days: Int, base: String?, change: Long? = 5) = DailyChanges(
         days = days,
         baseDate = base,
-        resources = listOf(DailyChange("2", 100, change)),
-        fruits = listOf(DailyChange("100", 3, change)),
+        items = listOf(DailyChange("2", 100, change), DailyChange("100", 3, change)),
         servants = listOf(DailyChange("owned", 10, change)),
     )
 
@@ -57,15 +58,27 @@ class RecentChangesLogicTest {
     }
 
     @Test
-    fun theHomeViewDropsTheFiveHiddenResourcesAndKeepsTheOthersInOrder() {
-        val all = listOf("2", "16", "4001", "teapots", "49", "3", "18", "103", "1").map { DailyChange(it, 1, 1) }
-        val view = recentChangesView(7, changes(7, "2026-12-07").copy(resources = all))
-        assertEquals(listOf("2", "16", "4001", "1"), view.changes.resources.map { it.key })
+    fun theDefaultSelectionIsTodaysVisibleRowsInOrder() {
+        assertEquals(listOf("2", "16", "4001", "1", "100", "101", "104", "102"), HOME_DEFAULT_ITEM_KEYS)
+        assertEquals(HOME_DEFAULT_ITEM_KEYS, homeItemKeys(""))
+    }
+
+    @Test
+    fun aStoredSelectionKeepsItsOrderAndAnEmptyOneStaysEmpty() {
+        assertEquals(listOf("teapots", "2", "6001"), homeItemKeys("teapots,2,6001"))
+        assertEquals(emptyList(), homeItemKeys("-"))
+    }
+
+    @Test
+    fun theViewKeepsEverySelectedRowIncludingTheOnesHiddenByDefault() {
+        val all = listOf("2", "teapots", "49", "3", "6001").map { DailyChange(it, 1, 1) }
+        val view = recentChangesView(7, changes(7, "2026-12-07").copy(items = all))
+        assertEquals(listOf("2", "teapots", "49", "3", "6001"), view.changes.items.map { it.key })
     }
 
     @Test
     fun withoutAnyRowThereAreNoValuesAndTheNoticeShows() {
-        val view = recentChangesView(7, DailyChanges(7, null, emptyList(), emptyList(), emptyList()))
+        val view = recentChangesView(7, DailyChanges(7, null, emptyList(), emptyList()))
         assertTrue(view.collecting)
         assertEquals(7, view.titleDays)
         assertFalse(view.hasValues())

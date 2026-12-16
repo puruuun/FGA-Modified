@@ -24,7 +24,7 @@
 
 ## Past events (account dashboard)
 
-The account dashboard (KR and JP accounts that have event records in the collected log data) has a **Past events** tab.
+The account dashboard (KR and JP accounts that have event records in the collected log data) has a **Past events** button at the bottom of the **Collection and records** tab. It opens the list below, and Back returns to Collection and records.
 
 - The list shows the events the account joined, newest ended first. Names come from the account's own server and do not depend on the app language. Events without event quests (campaigns such as AP discounts or download celebrations) are left out. The event type (mission, point, roulette) is shown only when that event's information has already been downloaded.
 - Whether the account joined is decided from its play records. An event is listed when the account has any of these:

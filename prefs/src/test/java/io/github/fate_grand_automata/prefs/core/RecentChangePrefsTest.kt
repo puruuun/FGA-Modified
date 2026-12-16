@@ -34,3 +34,36 @@ class RecentChangePrefsTest {
         assertThat(RecentChangePrefsCore.normalize(prefs.periodDays.get())).isEqualTo(7)
     }
 }
+
+class RecentChangeItemsPrefsTest {
+    @Test
+    fun `an unset item list reads as the default`() {
+        val prefs = RecentChangePrefsCore(PrefMaker(InMemorySharedPreferences()))
+
+        assertThat(RecentChangePrefsCore.decodeItems(prefs.items.get())).isEqualTo(null)
+    }
+
+    @Test
+    fun `an item list keeps its order and drops repeats`() {
+        val raw = RecentChangePrefsCore.encodeItems(listOf("2", "100", "2", "4001"))
+
+        assertThat(RecentChangePrefsCore.decodeItems(raw)).isEqualTo(listOf("2", "100", "4001"))
+    }
+
+    @Test
+    fun `an empty selection is kept and does not read as the default`() {
+        val raw = RecentChangePrefsCore.encodeItems(emptyList())
+
+        assertThat(RecentChangePrefsCore.decodeItems(raw)).isEqualTo(emptyList<String>())
+    }
+
+    @Test
+    fun `the event server defaults to KR and unknown values read as KR`() {
+        val prefs = RecentChangePrefsCore(PrefMaker(InMemorySharedPreferences()))
+
+        assertThat(RecentChangePrefsCore.eventServers(prefs.eventServer.get())).isEqualTo(listOf("KR"))
+        assertThat(RecentChangePrefsCore.eventServers("x")).isEqualTo(listOf("KR"))
+        assertThat(RecentChangePrefsCore.eventServers("JP")).isEqualTo(listOf("JP"))
+        assertThat(RecentChangePrefsCore.eventServers("BOTH")).isEqualTo(listOf("KR", "JP"))
+    }
+}

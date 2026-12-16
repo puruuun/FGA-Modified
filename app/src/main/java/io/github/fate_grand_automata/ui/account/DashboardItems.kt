@@ -66,10 +66,8 @@ import io.github.fate_grand_automata.util.grouped
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Items section. Its content and helpers stay in the Items files so nothing else in the dashboard is touched. */
 @Composable
 internal fun DashboardItemsSection(items: List<DashboardItem>, names: GameNameMap) {
-    // The search field is hidden until the icon is tapped; closing it drops the query, so the groups return to their own open state.
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     DashboardBlock(
@@ -107,8 +105,6 @@ private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
     val query = if (searching) searchText else ""
     var groups by remember { mutableStateOf(emptyMap<InventoryGroup, List<DashboardItem>>()) }
     LaunchedEffect(items) { groups = withContext(Dispatchers.Default) { items.groupBy { it.group } } }
-    // Kept here, not in the group: a group that does not match leaves the composition, and its own state would be lost
-    // with it. Names of the groups whose open state the user flipped from the default, and of those shown in full.
     var flipped by rememberSaveable { mutableStateOf("") }
     var expandedAll by rememberSaveable { mutableStateOf("") }
     val views = remember(groups, query, names) { visibleItemGroups(groups, query, names::item) }
@@ -130,7 +126,6 @@ private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
                 key(view.group) {
                     ItemGroupSection(
                         view, query, names, widthDp,
-                        // The block title already draws a line above the first group; the search field, when open, sits between.
                         topDivider = index > 0 || searching,
                         flipped = view.group.name in flipped.split(','),
                         onFlip = { flipped = toggleName(flipped, view.group.name) },
@@ -319,10 +314,6 @@ private val CLASS_SHORT_LABELS = listOf(
     else -> R.string.dashboard_item_row_monument
 }
 
-/**
- * Classes across, one row per kind. Narrow widths use short class labels; the full name stays in the content
- * description. Counts are right-aligned under right-aligned headers so the digits line up.
- */
 @Composable
 private fun ItemTableView(
     kind: ItemTableKind,
@@ -451,7 +442,7 @@ private fun ItemTableView(
     }
 }
 
-private fun InventoryGroup.label() = when (this) {
+internal fun InventoryGroup.label() = when (this) {
     InventoryGroup.Materials -> R.string.dashboard_group_materials
     InventoryGroup.Gems -> R.string.dashboard_group_gems
     InventoryGroup.Pieces -> R.string.dashboard_group_pieces

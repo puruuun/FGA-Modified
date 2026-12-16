@@ -343,7 +343,8 @@ object CaptureTracker {
         period: Int,
         now: Long = clockSeconds(),
         current: DailySummaryValues? = null,
-    ): DailyChanges = dailyRecentChanges(dailySummaryRows(userId), period, now, current)
+        keys: List<String> = DEFAULT_CHANGE_KEYS,
+    ): DailyChanges = dailyRecentChanges(dailySummaryRows(userId), period, now, current, keys)
 
     fun summary(now: Long = clockSeconds()): AccountSummary? = synchronized(lock) {
         stored.currentId?.let { id -> stored.summary(id, now)?.copy(masterName = stored.displayName(id)!!) }
