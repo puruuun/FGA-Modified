@@ -39,7 +39,7 @@ class AppLanguageStoreTest {
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
     }
 
-    private fun appLanguageLabel(base: Context) = AppLanguageStore.wrap(base, 32).getString(R.string.p_app_language)
+    private fun appLanguageLabel(base: Context) = AppLanguageStore.wrap(base).getString(R.string.p_app_language)
 
     @Test
     fun `stored Korean wins over a Simplified Chinese system locale for the application context`() {
@@ -82,12 +82,6 @@ class AppLanguageStoreTest {
 
     @Test
     fun `nothing stored and no AppCompat choice leaves the context unchanged`() {
-        assertSame(context, AppLanguageStore.wrap(context, 32))
-    }
-
-    @Test
-    fun `Android 13 and newer leave the context to the per-app locale of the system`() {
-        LanguagePref().set("ko")
-        assertSame(context, AppLanguageStore.wrap(context, 33))
+        assertSame(context, AppLanguageStore.wrap(context))
     }
 }

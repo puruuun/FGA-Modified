@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.prefs
 
+import android.app.LocaleManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
@@ -32,8 +33,20 @@ object AppLanguageStore {
         prefs?.edit()?.putString(KEY, language)?.apply()
     }
 
+    private fun systemPerAppLanguage(context: Context): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val locale = context.getSystemService(LocaleManager::class.java)?.applicationLocales?.takeIf { !it.isEmpty }
+            ?.get(0) ?: return null
+        val language = resolveApplicationLanguage(locale)
+        return language.takeIf { it != "en" || locale.language == "en" }
+    }
+
     fun resolve(context: Context): String? {
         val store = prefs(context)
+        systemPerAppLanguage(context)?.let {
+            store.edit().putString(KEY, it).apply()
+            return it
+        }
         store.getString(KEY, null)?.let { return it }
         val fromAppCompat = AppCompatDelegate.getApplicationLocales().get(0)?.let(::resolveApplicationLanguage)
         if (fromAppCompat != null) {
@@ -44,8 +57,7 @@ object AppLanguageStore {
 
     fun localeFor(language: String): Locale = Locale.forLanguageTag(language)
 
-    fun wrap(base: Context, sdk: Int = Build.VERSION.SDK_INT): Context {
-        if (sdk >= Build.VERSION_CODES.TIRAMISU) return base
+    fun wrap(base: Context): Context {
         val language = resolve(base) ?: return base
         val locale = localeFor(language)
         val configuration = Configuration(base.resources.configuration)

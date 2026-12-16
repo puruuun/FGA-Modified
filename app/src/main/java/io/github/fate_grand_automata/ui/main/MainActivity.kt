@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.main
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -9,6 +10,7 @@ import androidx.core.view.WindowCompat
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.fate_grand_automata.capture.CaptureController
 import io.github.fate_grand_automata.ui.pref_support.SupportViewModel
+import io.github.fate_grand_automata.ui.prefs.AppLanguageStore
 import io.github.fate_grand_automata.ui.prefs.initializeApplicationLanguage
 import io.github.fate_grand_automata.util.CutoutManager
 import javax.inject.Inject
@@ -20,6 +22,10 @@ class MainActivity : AppCompatActivity() {
 
     val vm: MainScreenViewModel by viewModels()
     val supportVm: SupportViewModel by viewModels()
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguageStore.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
