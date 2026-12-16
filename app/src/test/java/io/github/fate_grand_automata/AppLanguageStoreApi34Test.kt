@@ -21,8 +21,8 @@ import java.util.Locale
 import kotlin.test.assertEquals
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
-class AppLanguageStoreApi33Test {
+@Config(sdk = [34])
+class AppLanguageStoreApi34Test {
     private val context: Context get() = ApplicationProvider.getApplicationContext<Application>()
     private lateinit var previousLocale: Locale
 
