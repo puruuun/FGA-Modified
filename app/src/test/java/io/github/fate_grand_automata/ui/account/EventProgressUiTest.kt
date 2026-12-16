@@ -272,6 +272,7 @@ class EventProgressUiTest {
         val one = RunningListState.Ready(listOf(EventProgressFixture.running80586), false)
         assertEquals(80586, activeEventId(0, one))
         assertEquals(false, canGoBackToList(true, 0, one))
+        assertEquals(false, canGoBackToList(true, 80586, one))
     }
 
     @Test
