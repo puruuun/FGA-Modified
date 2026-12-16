@@ -5,18 +5,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import io.github.fate_grand_automata.capture.DailyChange
 import io.github.fate_grand_automata.capture.DailyChanges
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,27 +40,25 @@ class RecentChangesUiTest {
     private fun changes(stone: Long) = DailyChanges(
         days = 7,
         baseDate = "2026-12-07",
-        resources = listOf(
+        items = listOf(
             DailyChange("2", stone, 30),
             DailyChange("16", 50, -5),
             DailyChange("4001", 3, 0),
-            DailyChange("teapots", 120, null),
-            DailyChange("49", 80, 1),
-            DailyChange("3", 900, 2),
-            DailyChange("18", 40, 3),
-            DailyChange("103", 15, 4),
             DailyChange("1", 5000, null),
+            DailyChange("100", 12, 2),
+            DailyChange("101", 5, 0),
+            DailyChange("104", 7, -1),
         ),
-        fruits = listOf(DailyChange("100", 12, 2), DailyChange("101", 5, 0), DailyChange("104", 7, -1)),
         servants = listOf(DailyChange("owned", 300, 1), DailyChange("star5Np", 200, 4), DailyChange("allNp", 900, 0)),
     )
 
-    private val empty = DailyChanges(7, null, emptyList(), emptyList(), emptyList())
+    private val empty = DailyChanges(7, null, emptyList(), emptyList())
 
     private fun show(
         accounts: List<ChangesAccount>,
         period: Int = 7,
         onSelect: (String) -> Unit = {},
+        names: GameNameMap = GameNameMap(),
         changes: (String) -> DailyChanges?,
     ) = composeRule.setContent {
         FGATheme {
@@ -69,29 +72,9 @@ class RecentChangesUiTest {
                 },
                 period = period,
                 changes = changes(selected),
-                names = GameNameMap(),
+                names = names,
             )
         }
-    }
-
-    @Test
-    fun theHomeResourcesAndApplesUseTheAppDrawnIcons() {
-        show(accounts) { changes(1000) }
-        listOf("2", "16", "4001", "100", "101", "104").forEach {
-            composeRule.onNodeWithTag(changesIconTag(it), useUnmergedTree = true).assertExists()
-        }
-        composeRule.onNodeWithTag(changesIconTag("teapots"), useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun theAppDrawnIconsCoverQuartzFragmentsTicketQpAndEachAppleColour() {
-        listOf("2", "16", "4001", "1").forEach { assertEquals(null, homeResourceIcon(it)!!.tint) }
-        assertEquals(GoldAppleTint, homeResourceIcon("100")!!.tint)
-        assertEquals(SilverAppleTint, homeResourceIcon("101")!!.tint)
-        assertEquals(BronzeAppleTint, homeResourceIcon("102")!!.tint)
-        assertEquals(BlueAppleTint, homeResourceIcon("104")!!.tint)
-        assertEquals(null, homeResourceIcon("teapots"))
-        assertEquals(null, homeResourceIcon("6999"))
     }
 
     @Test
@@ -163,25 +146,82 @@ class RecentChangesUiTest {
         composeRule.onNodeWithTag(changesMarkTag("4001")).assertTextContains("–")
     }
 
+    private fun bounds(key: String) = composeRule.onNodeWithTag(changesItemTag(key)).fetchSemanticsNode().boundsInRoot
+
     @Test
-    fun theFiveHiddenResourcesAreNotShownAndTheRestKeepTheirOrder() {
+    fun theItemsAreTwoColumnCellsInTheGivenOrder() {
         show(accounts.take(1)) { changes(1000) }
-        listOf("teapots", "49", "3", "18", "103").forEach {
-            composeRule.onNodeWithTag(changesResourceTag(it)).assertDoesNotExist()
+        val keys = listOf("2", "16", "4001", "1", "100", "101", "104")
+        keys.forEach { composeRule.onNodeWithTag(changesItemTag(it)).assertExists() }
+        keys.chunked(2).forEach { pair ->
+            if (pair.size == 2) {
+                assertEquals(bounds(pair[0]).top, bounds(pair[1]).top, 0.5f)
+                assertTrue(bounds(pair[0]).left < bounds(pair[1]).left)
+            }
         }
-        val tops = listOf("2", "16", "4001", "1").map {
-            composeRule.onNodeWithTag(changesResourceTag(it)).fetchSemanticsNode().boundsInRoot.top
-        }
-        assertEquals(tops.sorted(), tops)
+        keys.chunked(2).map { bounds(it.first()).top }.zipWithNext().forEach { (a, b) -> assertTrue(a < b) }
+        assertEquals(bounds("2").left, bounds("4001").left, 0.5f)
+        assertEquals(bounds("16").left, bounds("1").left, 0.5f)
     }
 
     @Test
-    fun resourcesFruitsAndServantsAreAllShown() {
+    fun anOddLastCellKeepsTheLeftColumnWidth() {
         show(accounts.take(1)) { changes(1000) }
-        listOf("2", "16", "4001", "1").forEach {
-            composeRule.onNodeWithTag(changesResourceTag(it)).assertExists()
-        }
-        listOf("100", "101", "104").forEach { composeRule.onNodeWithTag(changesFruitTag(it)).assertExists() }
+        assertEquals(bounds("100").width, bounds("104").width, 0.5f)
+        assertEquals(bounds("100").left, bounds("104").left, 0.5f)
+    }
+
+    @Test
+    fun servantsStayAtTheBottomAndBelowTheItems() {
+        show(accounts.take(1)) { changes(1000) }
         listOf("owned", "star5Np", "allNp").forEach { composeRule.onNodeWithTag(changesServantTag(it)).assertExists() }
+        val servants = composeRule.onNodeWithTag(changesServantTag("owned")).fetchSemanticsNode().boundsInRoot
+        assertTrue(servants.top >= bounds("104").bottom)
+    }
+
+    @Test
+    fun aCellWithoutAnIconShowsTheItemNameAndALongPressShowsItAgain() {
+        val names = GameNameMap(items = mapOf(6001L to "Gem of Saber"))
+        val data = DailyChanges(7, "2026-12-07", listOf(DailyChange("6001", 4, 1)), emptyList())
+        show(accounts.take(1), names = names) { data }
+        composeRule.onAllNodesWithText("Gem of Saber").assertCountEquals(1)
+        composeRule.onNodeWithTag(changesItemTag("6001")).performTouchInput { longClick() }
+        composeRule.waitUntil(3_000) { composeRule.onAllNodesWithText("Gem of Saber").fetchSemanticsNodes().size == 2 }
+    }
+
+    @Test
+    fun theTeapotCellUsesTheTeapotName() {
+        val data =
+            DailyChanges(7, "2026-12-07", listOf(DailyChange("teapots", 120, 4)), emptyList(), teapotIcon = 94065901)
+        show(accounts.take(1)) { data }
+        composeRule.onNodeWithText("Teapots").assertIsDisplayed()
+    }
+
+    @Test
+    fun quickPointsAndHugeCountsUseCompactUnitsForTheCountAndTheChange() {
+        val data = DailyChanges(
+            7,
+            "2026-12-07",
+            listOf(
+                DailyChange("1", 123_456_789, 4_000_000),
+                DailyChange("6001", 250_000_000, -12_345_678),
+                DailyChange("6002", 5_000_000, 20_000),
+            ),
+            emptyList(),
+        )
+        show(accounts.take(1)) { data }
+        composeRule.onNodeWithTag(changesItemTag("1")).assertTextContains("123M", substring = true)
+        composeRule.onNodeWithTag(changesMarkTag("1")).assertTextContains("▲ 4M")
+        composeRule.onNodeWithTag(changesItemTag("6001")).assertTextContains("250M", substring = true)
+        composeRule.onNodeWithTag(changesMarkTag("6001")).assertTextContains("▼ 12.3M")
+        composeRule.onNodeWithTag(changesItemTag("6002")).assertTextContains("5,000,000", substring = true)
+        composeRule.onNodeWithTag(changesMarkTag("6002")).assertTextContains("▲ 20,000")
+    }
+
+    @Test
+    fun noRowOfTheOldLayoutIsLeftAndNoHandDrawnIconsExist() {
+        show(accounts.take(1)) { changes(1000) }
+        composeRule.onNodeWithTag("home-changes-resource:2").assertDoesNotExist()
+        composeRule.onNodeWithTag("home-changes-icon:2", useUnmergedTree = true).assertDoesNotExist()
     }
 }

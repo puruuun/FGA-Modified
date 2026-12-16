@@ -77,7 +77,7 @@ class HomeBlocksScreenshotTest {
     private val sampleChanges = DailyChanges(
         days = 7,
         baseDate = "2026-12-07",
-        resources = listOf(
+        items = listOf(
             DailyChange("2", 1234, 30),
             DailyChange("16", 540, -12),
             DailyChange("4001", 8, 0),
@@ -87,8 +87,6 @@ class HomeBlocksScreenshotTest {
             DailyChange("18", 2400, -200),
             DailyChange("103", 15, 1),
             DailyChange("1", 123_456_789, 4_000_000),
-        ),
-        fruits = listOf(
             DailyChange("100", 12, 2),
             DailyChange("101", 5, 0),
             DailyChange("104", 7, -1),
@@ -116,7 +114,7 @@ class HomeBlocksScreenshotTest {
                         onSelect = {},
                         period = 7,
                         changes = if (collecting) {
-                            DailyChanges(7, null, emptyList(), emptyList(), emptyList())
+                            DailyChanges(7, null, emptyList(), emptyList())
                         } else {
                             sampleChanges
                         },

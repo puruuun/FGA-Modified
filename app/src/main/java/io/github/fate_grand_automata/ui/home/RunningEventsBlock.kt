@@ -1,10 +1,14 @@
 package io.github.fate_grand_automata.ui.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,10 +20,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.scripts.event.BasicEvent
 import io.github.fate_grand_automata.ui.OnResume
+import io.github.fate_grand_automata.util.grouped
 import java.text.DateFormat
 import java.util.Date
 
@@ -47,7 +55,7 @@ internal fun RunningEventsBlockContent(
         Column {
             columns.forEach { column ->
                 Column(Modifier.fillMaxWidth().testTag("home-events-column:${column.server}")) {
-                    EventColumnContent(column, state.nowSeconds, format, onOpenEvent)
+                    EventColumnContent(column, state.nowSeconds, format, state.progress, onOpenEvent)
                 }
             }
         }
@@ -68,6 +76,7 @@ private fun EventColumnContent(
     column: EventColumn,
     now: Long,
     format: DateFormat,
+    progress: List<AccountEventProgress>,
     onOpenEvent: ((String, Int) -> Unit)?,
 ) {
     if (column.running.isEmpty()) {
@@ -91,29 +100,93 @@ private fun EventColumnContent(
                 .let { base -> onOpenEvent?.let { open -> base.clickable { open(column.server, event.id) } } ?: base }
                 .padding(vertical = HomeRowPadding),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            event.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        ServerLabel(column.server)
+                    }
+                    Text(
+                        stringResource(
+                            R.string.home_block_period,
+                            format.format(Date(event.startedAt * 1000)),
+                            format.format(Date(event.endedAt * 1000)),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
-                    event.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f, fill = false),
+                    timeLeftText(timeLeft(event.endedAt, now)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.testTag("home-event-left:${event.id}"),
                 )
-                ServerLabel(column.server)
             }
-            Text(
-                stringResource(
-                    R.string.home_block_period,
-                    format.format(Date(event.startedAt * 1000)),
-                    format.format(Date(event.endedAt * 1000)),
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                timeLeftText(timeLeft(event.endedAt, now)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("home-event-left:${event.id}"),
-            )
+            EventProgressContent(column.server, event.id, eventProgressLine(column.server, event.id, progress))
+        }
+    }
+}
+
+@Composable
+private fun EventProgressContent(server: String, eventId: Int, line: EventProgressLine) {
+    when (line) {
+        EventProgressLine.None -> Unit
+
+        EventProgressLine.NoRecord -> Text(
+            stringResource(R.string.home_event_no_record),
+            Modifier.padding(top = 4.dp).testTag("home-event-no-record:$server:$eventId"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        is EventProgressLine.Record -> Column(
+            Modifier.fillMaxWidth().padding(top = 4.dp).testTag("home-event-progress:$server:$eventId"),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (line.max != null) {
+                        stringResource(R.string.home_event_points, line.points.grouped(), line.max.grouped())
+                    } else {
+                        stringResource(R.string.home_event_points_only, line.points.grouped())
+                    },
+                    Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                )
+                line.accountName?.let {
+                    Text(
+                        it,
+                        Modifier.weight(1f, fill = false).testTag("home-event-account:$server:$eventId"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                line.percent?.let {
+                    Text(
+                        stringResource(R.string.home_event_percent, it),
+                        Modifier.testTag("home-event-percent:$server:$eventId"),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            line.fraction?.let {
+                LinearProgressIndicator(
+                    progress = { it },
+                    modifier = Modifier.fillMaxWidth().height(4.dp).testTag("home-event-bar:$server:$eventId"),
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
+                )
+            }
         }
     }
 }

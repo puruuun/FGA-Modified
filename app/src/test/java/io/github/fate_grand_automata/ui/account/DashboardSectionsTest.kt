@@ -189,17 +189,20 @@ class DashboardSectionsTest {
             )
         }
         assertEquals(
-            listOf("Overview", "Servants", "Items", "Formations", "Collection", "PresentBox", "PastEvents"),
+            listOf("Overview", "Servants", "Items", "Formations", "Collection", "PresentBox"),
             DashboardSection.entries.map { it.name },
         )
     }
 
-    @Test fun thePastEventsSectionNeedsEventRecordsAndAKrOrJpAccount() {
+    @Test fun thePastEventsButtonNeedsEventRecordsAndAKrOrJpAccountAndKeepsTheCollectionSectionOpen() {
         val withRecords = data().copy(hasEventRecords = true)
         listOf("KR", "JP").forEach {
-            assertEquals(true, DashboardSection.PastEvents in dashboardSections(withRecords, it))
+            assertEquals(true, hasPastEvents(withRecords, it))
+            assertEquals(true, DashboardSection.Collection in dashboardSections(withRecords, it))
         }
-        assertEquals(false, DashboardSection.PastEvents in dashboardSections(withRecords, "NA"))
-        assertEquals(false, DashboardSection.PastEvents in dashboardSections(data(), "KR"))
+        assertEquals(false, hasPastEvents(withRecords, "NA"))
+        assertEquals(false, DashboardSection.Collection in dashboardSections(withRecords, "NA"))
+        assertEquals(false, hasPastEvents(data(), "KR"))
+        assertEquals(false, DashboardSection.Collection in dashboardSections(data(), "KR"))
     }
 }

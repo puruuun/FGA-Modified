@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.ui.account
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -15,8 +17,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,7 +50,15 @@ internal fun DashboardCollectionSection(
     data: DashboardData,
     names: GameNameMap,
     questRecords: QuestRecordsSource? = null,
+    pastEvents: PastEventsSource? = null,
+    openEventProgress: (Int) -> Unit = {},
 ) {
+    var showingPast by rememberSaveable { mutableStateOf(false) }
+    if (showingPast && pastEvents != null) {
+        BackHandler { showingPast = false }
+        DashboardPastEventsSection(pastEvents, openEventProgress)
+        return
+    }
     data.commandCodes?.let { codes ->
         DashboardBlock(DashboardBlockId.COMMAND_CODES, stringResource(R.string.dashboard_command_code_collection)) {
             CommandCodeCollection(codes, names)
@@ -63,7 +75,19 @@ internal fun DashboardCollectionSection(
         }
     }
     if (data.hasQuestRecords && questRecords != null) QuestRecordsBlock(questRecords)
+    if (pastEvents != null) {
+        OutlinedButton(
+            onClick = { showingPast = true },
+            modifier = Modifier.testTag(PAST_EVENTS_BUTTON_TAG),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Text(stringResource(R.string.dashboard_nav_past_events))
+        }
+    }
 }
+
+internal const val PAST_EVENTS_BUTTON_TAG = "dashboard-past-events-button"
 
 @Composable private fun CommandCodeCollection(codes: DashboardCommandCodes, names: GameNameMap) {
     val ownedCount = codes.ownedIds.size

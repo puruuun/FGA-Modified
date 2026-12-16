@@ -451,7 +451,7 @@ private fun ItemTableView(
     }
 }
 
-private fun InventoryGroup.label() = when (this) {
+internal fun InventoryGroup.label() = when (this) {
     InventoryGroup.Materials -> R.string.dashboard_group_materials
     InventoryGroup.Gems -> R.string.dashboard_group_gems
     InventoryGroup.Pieces -> R.string.dashboard_group_pieces

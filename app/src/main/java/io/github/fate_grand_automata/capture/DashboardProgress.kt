@@ -194,17 +194,21 @@ internal class DashboardProgressLoader(
                 null
             }
             val weekly = weeklyProgress(week, input.achievedMissions)
-            val lines = input.eventPoints.take(MAX_EVENT_LOOKUPS).mapNotNull { row ->
-                // A script may start between two requests, so the check is made before each one.
-                val info = if (network &&
-                    allowDownload()
-                ) {
-                    events.get(server, row.eventId)
-                } else {
-                    events.cached(server, row.eventId)
-                }
-                info?.let { EventProgress(row.eventId, it.name, row.value, it.maxPoint, it.startedAt, it.endedAt) }
-            }.sortedWith(compareBy<EventProgress>({ it.endedAt }, { it.eventId }))
-            DashboardProgress(weekly, lines)
+            DashboardProgress(weekly, eventLines(input, server, network))
         }
+
+    internal suspend fun eventLines(
+        input: DashboardProgressInput,
+        server: String,
+        network: Boolean,
+    ): List<EventProgress> = withContext(Dispatchers.IO) {
+        input.eventPoints.take(MAX_EVENT_LOOKUPS).mapNotNull { row ->
+            val info = if (network && allowDownload()) {
+                events.get(server, row.eventId)
+            } else {
+                events.cached(server, row.eventId)
+            }
+            info?.let { EventProgress(row.eventId, it.name, row.value, it.maxPoint, it.startedAt, it.endedAt) }
+        }.sortedWith(compareBy<EventProgress>({ it.endedAt }, { it.eventId }))
+    }
 }

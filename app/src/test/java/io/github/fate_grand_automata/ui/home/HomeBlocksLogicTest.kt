@@ -20,13 +20,13 @@ class HomeBlocksLogicTest {
         BasicEvent(id, "e$id", "eventQuest", start, end, listOf(1))
 
     private fun requested(
-        language: String,
+        chosen: List<String>,
         accounts: List<String>,
         results: Map<String, RunningEvents?> = emptyMap(),
     ): List<String> {
         val asked = mutableListOf<String>()
         runBlocking {
-            loadHomeEvents(language, accounts, 50) { server, now ->
+            loadHomeEvents(chosen, accounts, 50) { server, now ->
                 asked += server
                 RunningEventsResult(server, results[server], false)
             }
@@ -35,21 +35,22 @@ class HomeBlocksLogicTest {
     }
 
     @Test
-    fun koreanAppAsksKrFirst() = assertEquals(listOf("KR"), requested("ko", emptyList()))
-
-    @Test
-    fun otherLanguageAsksJp() = assertEquals(listOf("JP"), requested("en", emptyList()))
+    fun theChosenServerIsAskedWhateverTheAppLanguage() {
+        assertEquals(listOf("KR"), requested(listOf("KR"), emptyList()))
+        assertEquals(listOf("JP"), requested(listOf("JP"), emptyList()))
+        assertEquals(listOf("KR", "JP"), requested(listOf("KR", "JP"), emptyList()))
+    }
 
     @Test
     fun accountServerIsAddedOnce() {
-        assertEquals(listOf("KR", "JP"), requested("ko", listOf("JP", "KR", "JP")))
-        assertEquals(listOf("JP", "KR"), requested("ja", listOf("KR")))
+        assertEquals(listOf("KR", "JP"), requested(listOf("KR"), listOf("JP", "KR", "JP")))
+        assertEquals(listOf("JP", "KR"), requested(listOf("JP"), listOf("KR")))
     }
 
     @Test
     fun serverWithoutListHasNoColumn() {
         val state = runBlocking {
-            loadHomeEvents("ko", listOf("JP"), 50) { server, _ ->
+            loadHomeEvents(listOf("KR"), listOf("JP"), 50) { server, _ ->
                 RunningEventsResult(server, if (server == "JP") RunningEvents(listOf(event(1)), null) else null, false)
             }
         }
@@ -60,7 +61,9 @@ class HomeBlocksLogicTest {
     @Test
     fun noListAnywhereGivesNoColumns() {
         val state =
-            runBlocking { loadHomeEvents("ko", emptyList(), 50) { s, _ -> RunningEventsResult(s, null, false) } }
+            runBlocking {
+                loadHomeEvents(listOf("KR"), emptyList(), 50) { s, _ -> RunningEventsResult(s, null, false) }
+            }
         assertTrue(state.columns.isEmpty())
     }
 
@@ -139,5 +142,60 @@ class HomeBlocksLogicTest {
         val done: BattleLogEntry = entry("a", 1, 8).copy(reasonKey = LIMIT_RUNS_KEY)
         assertEquals(8, done.completedRuns())
         assertNull(entry("a", 1, 8).copy(reasonKey = "abort").completedRuns())
+    }
+}
+
+class EventProgressLineTest {
+    private fun account(server: String, id: String, updatedAt: Long, vararg events: Pair<Long, Long>) =
+        AccountEventProgress(
+            server,
+            id,
+            "name-$id",
+            updatedAt,
+            events.map { (eventId, points) ->
+                io.github.fate_grand_automata.capture.EventProgress(eventId, "e", points, 1000, 0, 100)
+            },
+        )
+
+    @Test
+    fun noAccountOnTheServerGivesNoLine() {
+        assertEquals(EventProgressLine.None, eventProgressLine("KR", 5, listOf(account("JP", "j", 1, 5L to 10L))))
+        assertEquals(EventProgressLine.None, eventProgressLine("KR", 5, emptyList()))
+    }
+
+    @Test
+    fun anAccountWithoutARecordGivesNoRecord() {
+        assertEquals(EventProgressLine.NoRecord, eventProgressLine("KR", 5, listOf(account("KR", "a", 1, 6L to 10L))))
+    }
+
+    @Test
+    fun aRecordGivesThePointsAndPercentWithoutAnAccountNameForOneAccount() {
+        val line = eventProgressLine("KR", 5, listOf(account("KR", "a", 1, 5L to 250L)))
+        assertEquals(EventProgressLine.Record(250, 1000, null), line)
+        assertEquals(25, (line as EventProgressLine.Record).percent)
+    }
+
+    @Test
+    fun severalAccountsUseTheMostRecentlyUpdatedOneWithARecordAndShowItsName() {
+        val line = eventProgressLine(
+            "KR",
+            5,
+            listOf(account("KR", "old", 1, 5L to 900L), account("KR", "new", 9, 5L to 100L), account("KR", "x", 20)),
+        )
+        assertEquals(EventProgressLine.Record(100, 1000, "name-new"), line)
+    }
+
+    @Test
+    fun aMissingMaximumGivesOnlyThePoints() {
+        val open = AccountEventProgress(
+            "KR",
+            "a",
+            "n",
+            1,
+            listOf(io.github.fate_grand_automata.capture.EventProgress(5, "e", 77, null, 0, 100)),
+        )
+        val line = eventProgressLine("KR", 5, listOf(open)) as EventProgressLine.Record
+        assertEquals(null, line.max)
+        assertEquals(null, line.percent)
     }
 }

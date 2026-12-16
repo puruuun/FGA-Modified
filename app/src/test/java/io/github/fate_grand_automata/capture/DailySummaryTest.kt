@@ -302,6 +302,9 @@ class DailySummaryTest {
         assertEquals(5L, values.resources["teapots"])
         assertEquals(listOf("100", "101", "102"), values.fruits.keys.toList())
         assertEquals(DailyServants(owned = 3, star5Np = 3, allNp = 3 + 0 + 2), values.servants)
+        assertEquals(4L, values.items["94065901"])
+        assertEquals(6L, values.items["103"])
+        assertEquals(94_065_901L, values.teapotIcon)
     }
 
     @Test fun summaryNamesPreferKrRowsAndAddJpOnlyRows() {
@@ -522,4 +525,104 @@ class DailySummaryTest {
         assertEquals(30, none.days)
         assertTrue(none.fruits.isEmpty())
     }
+
+    @kotlinx.serialization.Serializable
+    private class LegacyRow(
+        val date: String,
+        val savedAt: Long,
+        val resources: Map<String, Long>,
+        val fruits: Map<String, Long>,
+        val servants: DailyServants? = null,
+    )
+
+    @kotlinx.serialization.Serializable
+    private class LegacyFile(val version: Int, val rows: List<LegacyRow>)
+
+    @Test fun aFileWithoutItemsReadsWithEmptyItems() {
+        accounts.mkdirs()
+        val text = """{"version":1,"rows":[{"date":"2026-12-13","savedAt":1,"resources":{"2":5},"fruits":{"100":2}}]}"""
+        val file = summaryFile("7001").apply { writeText(text) }
+        val saved = DailySummaryStore.rows(file).single()
+        assertEquals(emptyMap(), saved.items)
+        assertNull(saved.teapotIcon)
+        assertEquals(5L, saved.resources["2"])
+    }
+
+    @Test fun everyUserItemCountIsWrittenAndReadBack() {
+        val store = store()
+        store.apply(kr("login/top"), login(7001, 3), kst0400)
+        store.save()
+        val saved = rows("7001").single()
+        assertEquals(mapOf("100" to 3L, "101" to 7L), saved.items)
+        assertEquals(saved.items, DailySummaryStore.rows(summaryFile("7001")).single().items)
+    }
+
+    @Test fun aFileWrittenWithItemsStillReadsInTheOldFormat() {
+        val store = store()
+        store.apply(kr("login/top"), login(7001, 3), kst0400)
+        store.save()
+        val legacy = Json { ignoreUnknownKeys = true }
+            .decodeFromString(LegacyFile.serializer(), summaryFile("7001").readText())
+        assertEquals(1, legacy.version)
+        assertEquals(3L, legacy.rows.single().fruits["100"])
+    }
+
+    @Test fun anEmptyItemMapIsNotWrittenSoOldRowsKeepTheirBytes() {
+        accounts.mkdirs()
+        val file = summaryFile("7001")
+        assertTrue(DailySummaryStore.write(file, row("2026-12-14", 1)))
+        val tree = Json.parseToJsonElement(file.readText()).jsonObject["rows"]!!.jsonArray.single().jsonObject
+        assertNull(tree["items"])
+        assertNull(tree["teapotIcon"])
+    }
+
+    @Test fun anItemThatExistsOnlyInTheItemsMapHasAChange() {
+        val base = DailySummaryRow(dateBefore(7), 0, emptyMap(), emptyMap(), items = mapOf("6001" to 5L))
+        val current = DailySummaryValues(emptyMap(), emptyMap(), null, mapOf("6001" to 9L))
+        val changes = dailyChanges(current, listOf(base), 7, kst0400, listOf("6001", "6002"))
+        assertEquals(listOf(DailyChange("6001", 9, 4)), changes.items)
+    }
+
+    @Test fun aSelectedItemWithoutHistoryShowsNoChange() {
+        val base = DailySummaryRow(dateBefore(7), 0, mapOf("2" to 1L), emptyMap())
+        val current = DailySummaryValues(mapOf("2" to 1L), emptyMap(), null, mapOf("6001" to 9L))
+        val changes = dailyChanges(current, listOf(base), 7, kst0400, listOf("2", "6001"))
+        assertEquals(listOf(DailyChange("2", 1, 0), DailyChange("6001", 9, null)), changes.items)
+    }
+
+    @Test fun resourcesWinOverFruitsAndFruitsWinOverItems() {
+        val current = DailySummaryValues(
+            mapOf("2" to 1L),
+            mapOf("100" to 4L),
+            null,
+            mapOf("2" to 99L, "100" to 98L, "6001" to 97L),
+        )
+        val changes = dailyChanges(current, emptyList(), 7, kst0400, listOf("2", "100", "6001"))
+        assertEquals(listOf(1L, 4L, 97L), changes.items.map { it.current })
+    }
+
+    @Test fun theSelectionOrderIsTheDisplayOrderAndRepeatsAreDropped() {
+        val current = DailySummaryValues(mapOf("2" to 1L), mapOf("100" to 4L), null, mapOf("6001" to 97L))
+        val changes = dailyChanges(current, emptyList(), 7, kst0400, listOf("6001", "2", "6001", "100"))
+        assertEquals(listOf("6001", "2", "100"), changes.items.map { it.key })
+    }
+
+    @Test fun theDefaultKeysAreTodaysResourcesThenFruits() {
+        val current = DailySummaryValues(
+            RESOURCE_ORDER_FOR_TEST.associateWith { 1L },
+            mapOf("100" to 1L, "101" to 1L, "104" to 1L, "102" to 1L),
+            null,
+        )
+        val changes = dailyChanges(current, emptyList(), 7, kst0400)
+        assertEquals(RESOURCE_ORDER_FOR_TEST + listOf("100", "101", "104", "102"), changes.items.map { it.key })
+    }
+
+    @Test fun theTeapotIconIsKeptFromTheCurrentValuesThenTheBaseRow() {
+        val base = DailySummaryRow(dateBefore(7), 0, emptyMap(), emptyMap(), teapotIcon = 11)
+        assertEquals(11L, dailyChanges(null, listOf(base), 7, kst0400).teapotIcon)
+        val current = DailySummaryValues(emptyMap(), emptyMap(), null, teapotIcon = 22)
+        assertEquals(22L, dailyChanges(current, listOf(base), 7, kst0400).teapotIcon)
+    }
+
+    private val RESOURCE_ORDER_FOR_TEST get() = io.github.fate_grand_automata.ui.account.RESOURCE_ORDER
 }

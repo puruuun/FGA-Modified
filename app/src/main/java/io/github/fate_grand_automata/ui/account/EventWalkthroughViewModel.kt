@@ -59,7 +59,7 @@ internal fun walkthroughTarget(
     return if (account != null) {
         WalkthroughTarget.Account(account.id, account.server)
     } else {
-        WalkthroughTarget.NoAccount(EventListing.serversToShow(appLanguage, emptyList()).first())
+        WalkthroughTarget.NoAccount(if (appLanguage.lowercase().startsWith("ko")) "KR" else "JP")
     }
 }
 
