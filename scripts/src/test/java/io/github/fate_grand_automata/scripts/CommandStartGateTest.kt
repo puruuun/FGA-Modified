@@ -745,7 +745,13 @@ class CommandStartGateTest {
     @Test
     fun `a stunned card with an unknown servant leaves the at most conditions out`() {
         val cards = hand(2).mapIndexed { index, card ->
-            if (index == 0) card.copy(servant = TeamSlot.Unknown, isStunned = true, type = CardTypeEnum.Unknown) else card
+            if (index ==
+                0
+            ) {
+                card.copy(servant = TeamSlot.Unknown, isStunned = true, type = CardTypeEnum.Unknown)
+            } else {
+                card
+            }
         }
         assertThat(gateOf(lined("B<=5")).check(cards, deployed)).isInstanceOf(CommandStartGate.Result.Wait::class)
         assertThat(gateOf(lined("B<=5")).check(hand(2), deployed)).isInstanceOf(CommandStartGate.Result.Ready::class)
