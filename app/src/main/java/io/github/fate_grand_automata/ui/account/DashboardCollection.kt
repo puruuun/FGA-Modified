@@ -44,7 +44,6 @@ import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.formatEpochDate
 import io.github.fate_grand_automata.util.grouped
 
-/** Collection and records section: command code collection, class score, summon history and quest records. */
 @Composable
 internal fun DashboardCollectionSection(
     data: DashboardData,
