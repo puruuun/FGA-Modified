@@ -11,7 +11,6 @@ import io.github.fate_grand_automata.scripts.models.PerEntrySettings
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.fate_grand_automata.scripts.prefs.IExecutionProfile
 
-/** Why the servant face-card check is on. */
 enum class FaceCardReasonKind {
     ServantStyle,
     ServantPriority,
@@ -22,9 +21,6 @@ enum class FaceCardReasonKind {
     CardCountStart,
 }
 
-/**
- * [entry] is the 0-based wave or turn entry where that applies. [profile] is the 0-based condition index. [turnSplit] tells whether the entry is a turn rather than a wave.
- */
 data class FaceCardReason(
     val kind: FaceCardReasonKind,
     val entry: Int? = null,
@@ -33,7 +29,6 @@ data class FaceCardReason(
 )
 
 data class FaceCardCheckDecision(val enabled: Boolean, val reason: FaceCardReason?) {
-    /** A plain English line for the log, for example `face-card check: on (brave chains, entry 2)`. */
     fun toLogText(): String {
         if (!enabled || reason == null) return "face-card check: off"
         val name = when (reason.kind) {
@@ -56,15 +51,7 @@ data class FaceCardCheckDecision(val enabled: Boolean, val reason: FaceCardReaso
     }
 }
 
-/**
- * Decides, once per script run, whether servant face cards have to be read. It is a pure function of the
- * battle config, shared by the battle ([ServantTracker]) and the battle config screen.
- */
 object FaceCardCheckPolicy {
-    /**
-     * A stored Always counts as None while Chain Priority is hidden, as it did before the feature (#654). Shown, it
-     * acts as With NP or Always, and both need the check.
-     */
     fun braveChainsForCheck(stored: List<BraveChainEnum>, chainShown: Boolean) = if (chainShown) {
         stored
     } else {
@@ -73,10 +60,8 @@ object FaceCardCheckPolicy {
         }
     }
 
-    /** The settings of one execution profile that matter to the decision, as stored (legacy values included). */
     data class ProfileInput(
         val skillCommand: String,
-        /** Number of card priority entries. */
         val entryCount: Int,
         val prioritySplit: CardPrioritySplit,
         val legacyStyle: CardPriorityStyle,
@@ -84,7 +69,6 @@ object FaceCardCheckPolicy {
         val legacyServantPriority: Boolean,
         val servantPriorities: List<Boolean>,
         val braveChains: List<BraveChainEnum>,
-        /** Chain Priority switch per entry; left empty while the feature is hidden. */
         val chainPriorities: List<Boolean> = emptyList(),
     ) {
         companion object {
@@ -127,10 +111,6 @@ object FaceCardCheckPolicy {
     private fun profilesOf(input: Input): List<ProfileInput> =
         if (input.commandStartMode == CommandStartMode.CardCount) input.profiles else input.profiles.take(1)
 
-    /**
-     * Whether some entry of a profile this run can use has Chain Priority on. Only then are NP card types read,
-     * which keeps every other run free of the extra reads and taps (#654).
-     */
     fun usesChainPriority(input: Input): Boolean = profilesOf(input).any { profile ->
         val styles = PerEntrySettings.withLegacy(profile.styles, profile.legacyStyle)
         (0 until entryCount(profile)).any { entry ->
@@ -169,7 +149,6 @@ object FaceCardCheckPolicy {
         fun reason(kind: FaceCardReasonKind, entry: Int) = FaceCardReason(kind, entry, index, turnSplit)
 
         for (entry in 0 until entries) {
-            // A Servant-style entry ignores servant priority and brave chains; its face cards are read anyway.
             if (PerEntrySettings.at(styles, entry, CardPriorityStyle.Affinity) == CardPriorityStyle.Servant) {
                 return reason(FaceCardReasonKind.ServantStyle, entry)
             }
@@ -186,7 +165,6 @@ object FaceCardCheckPolicy {
         return null
     }
 
-    // The last value of every per-entry list repeats, so visiting each position covers every entry.
     private fun entryCount(profile: ProfileInput) = maxOf(
         1,
         profile.entryCount,
