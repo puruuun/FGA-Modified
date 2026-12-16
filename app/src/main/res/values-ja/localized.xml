@@ -1012,7 +1012,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_source_other">その他</string>
     <string name="capture_source_external_payment">外部決済</string>
     <string name="capture_log_confirm_clear">すべての記録を削除しますか？</string>
-    <string name="tools_chaldea_export">Chaldeaファイルをエクスポート</string>
+    <string name="tools_chaldea_export">Chaldeaへアカウント情報をエクスポート</string>
     <string name="tools_choose_account">アカウントを選択</string>
     <string name="accessibility_status_enabled">ユーザー補助サービス: 有効</string>
     <string name="accessibility_status_disabled">ユーザー補助サービス: 無効</string>
