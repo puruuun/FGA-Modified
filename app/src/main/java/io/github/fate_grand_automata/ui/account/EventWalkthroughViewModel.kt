@@ -21,7 +21,6 @@ import io.github.fate_grand_automata.prefs.core.WalkthroughView
 import io.github.fate_grand_automata.prefs.core.key
 import io.github.fate_grand_automata.prefs.core.walkthroughModeOf
 import io.github.fate_grand_automata.prefs.core.walkthroughViewOf
-import io.github.fate_grand_automata.scripts.event.EventListing
 import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
