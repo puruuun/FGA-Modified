@@ -23,8 +23,7 @@ enum class FaceCardReasonKind {
 }
 
 /**
- * [entry] is the 0-based wave or turn entry where that applies. [profile] is 0 for the primary
- * profile, 1 for the secondary one and 2 for the third. [turnSplit] tells whether the entry is a turn rather than a wave.
+ * [entry] is the 0-based wave or turn entry where that applies. [profile] is the 0-based condition index. [turnSplit] tells whether the entry is a turn rather than a wave.
  */
 data class FaceCardReason(
     val kind: FaceCardReasonKind,
@@ -48,9 +47,10 @@ data class FaceCardCheckDecision(val enabled: Boolean, val reason: FaceCardReaso
         }
         val entry = reason.entry?.let { ", entry ${it + 1}" } ?: ""
         val profile = when (reason.profile) {
+            0 -> ""
             1 -> ", secondary"
             2 -> ", tertiary"
-            else -> ""
+            else -> ", condition ${reason.profile + 1}"
         }
         return "face-card check: on ($name$entry$profile)"
     }
@@ -104,45 +104,28 @@ object FaceCardCheckPolicy {
 
     data class Input(
         val commandStartMode: CommandStartMode,
-        val secondaryStartEnabled: Boolean,
         val shuffleCards: ShuffleCardsEnum,
-        val primary: ProfileInput,
-        /** Only considered when the secondary start is active. */
-        val secondary: ProfileInput,
-        /** Only considered when the secondary and tertiary starts are both active. */
-        val tertiaryStartEnabled: Boolean = false,
-        val tertiary: ProfileInput = secondary,
+        val profiles: List<ProfileInput>,
     ) {
         companion object {
-            fun of(config: IBattleConfig, chainShown: Boolean = ChainPriorityAvailability.SHOWN) = Input(
-                commandStartMode = config.commandStartMode,
-                secondaryStartEnabled = config.secondaryStartEnabled,
-                shuffleCards = config.shuffleCards,
-                primary = ProfileInput.of(config, chainShown),
-                secondary = ProfileInput.of(config.secondaryExecution, chainShown),
-                // Read only when the secondary start is on, like BattleExecution does.
-                tertiaryStartEnabled = config.secondaryStartEnabled && config.tertiaryStartEnabled,
-                tertiary = if (config.secondaryStartEnabled && config.tertiaryStartEnabled) {
-                    ProfileInput.of(config.tertiaryExecution, chainShown)
-                } else {
-                    ProfileInput.of(config.secondaryExecution, chainShown)
-                },
-            )
+            fun of(config: IBattleConfig, chainShown: Boolean = ChainPriorityAvailability.SHOWN): Input {
+                val cardCount = config.commandStartMode == CommandStartMode.CardCount
+                val count = if (cardCount) config.commandStartConditions.size.coerceAtLeast(1) else 1
+                return Input(
+                    commandStartMode = config.commandStartMode,
+                    shuffleCards = config.shuffleCards,
+                    profiles = List(count) { index ->
+                        ProfileInput.of(if (index == 0) config else config.executionProfile(index), chainShown)
+                    },
+                )
+            }
         }
     }
 
     fun decide(config: IBattleConfig) = decide(Input.of(config))
 
-    // Mirrors BattleExecution: the secondary profile only exists in card-count mode with the secondary start on,
-    // and the tertiary one additionally needs its own start on.
-    private fun profilesOf(input: Input): List<ProfileInput> {
-        val cardCount = input.commandStartMode == CommandStartMode.CardCount
-        return listOfNotNull(
-            input.primary,
-            input.secondary.takeIf { cardCount && input.secondaryStartEnabled },
-            input.tertiary.takeIf { cardCount && input.secondaryStartEnabled && input.tertiaryStartEnabled },
-        )
-    }
+    private fun profilesOf(input: Input): List<ProfileInput> =
+        if (input.commandStartMode == CommandStartMode.CardCount) input.profiles else input.profiles.take(1)
 
     /**
      * Whether some entry of a profile this run can use has Chain Priority on. Only then are NP card types read,

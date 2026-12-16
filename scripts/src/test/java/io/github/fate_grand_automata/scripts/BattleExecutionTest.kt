@@ -85,10 +85,11 @@ class BattleExecutionTest {
         every { config.shuffleCards } returns shuffle
         every { config.shuffleCardsWave } returns shuffleWave
         every { config.commandStartMode } returns mode
-        every { config.secondaryStartEnabled } returns enabled
-        every { config.secondaryExecution } returns second
-        every { config.tertiaryStartEnabled } returns (third != null)
-        if (third != null) every { config.tertiaryExecution } returns third
+        val profiles = listOfNotNull(second.takeIf { enabled }, third.takeIf { enabled })
+        config.stubStartConditions(
+            List(1 + profiles.size) { legacyCondition(it + 1) },
+            *profiles.toTypedArray(),
+        )
     }
 
     @Test

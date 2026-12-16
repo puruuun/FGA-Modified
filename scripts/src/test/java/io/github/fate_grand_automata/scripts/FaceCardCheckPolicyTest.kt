@@ -45,7 +45,11 @@ class FaceCardCheckPolicyTest {
             shuffleCards: ShuffleCardsEnum = ShuffleCardsEnum.None,
             primary: ProfileInput = profile(),
             secondary: ProfileInput = profile(),
-        ) = Input(commandStartMode, secondaryStartEnabled, shuffleCards, primary, secondary)
+        ) = Input(
+            commandStartMode,
+            shuffleCards,
+            if (secondaryStartEnabled) listOf(primary, secondary) else listOf(primary),
+        )
 
         private fun execution(p: ProfileInput): IExecutionProfile = mockk<IExecutionProfile>().also {
             every { it.skillCommand } returns p.skillCommand
@@ -72,11 +76,18 @@ class FaceCardCheckPolicyTest {
             val config = mockk<IBattleConfig>()
             val first = execution(primary)
             every { config.commandStartMode } returns commandStartMode
-            every { config.secondaryStartEnabled } returns secondaryStartEnabled
             every { config.shuffleCards } returns shuffleCards
-            every { config.secondaryExecution } returns execution(secondary)
-            every { config.tertiaryStartEnabled } returns tertiaryStartEnabled
-            every { config.tertiaryExecution } returns execution(tertiary)
+            val later = listOf(secondary, tertiary).take(
+                when {
+                    !secondaryStartEnabled -> 0
+                    tertiaryStartEnabled -> 2
+                    else -> 1
+                },
+            )
+            config.stubStartConditions(
+                List(1 + later.size) { legacyCondition(it + 1) },
+                *later.map(::execution).toTypedArray(),
+            )
             every { config.skillCommand } answers { first.skillCommand }
             every { config.cardPriority } answers { first.cardPriority }
             every { config.cardPrioritySplit } answers { first.cardPrioritySplit }

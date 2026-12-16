@@ -2,7 +2,9 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.enums.ChainTypeEnum
+import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
 import io.github.fate_grand_automata.scripts.models.CardColourCounts
+import io.github.fate_grand_automata.scripts.models.CommandStartLine
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.ParsedCard
@@ -22,23 +24,18 @@ sealed class ScriptNotify {
     data object GrandScoreNotSupported : ScriptNotify()
     class BetweenRuns(val refills: Int, val runs: Int, val ceDrops: Int) : ScriptNotify()
     data object BondLevelUp : ScriptNotify()
-    class CommandStartWaiting(val servant: Int, val count: Int, val required: Int, val colours: CardColourCounts) :
-        ScriptNotify()
     class CommandStarted(val stage: Int, val turn: Int, val profileIndex: Int = 0, val colours: CardColourCounts) :
         ScriptNotify()
-    class CommandStartWaitingBoth(
-        val firstServant: Int,
-        val firstCount: Int,
-        val firstRequired: Int,
-        val secondServant: Int,
-        val secondCount: Int,
-        val secondRequired: Int,
-        val firstColours: CardColourCounts,
-        val secondColours: CardColourCounts,
-    ) : ScriptNotify()
 
     class CommandStartWaitingMany(val targets: List<Target>) : ScriptNotify() {
-        class Target(val servant: Int, val count: Int, val required: Int, val colours: CardColourCounts)
+        class Target(
+            val condition: Int,
+            val position: Int,
+            val count: Int,
+            val colours: CardColourCounts,
+            val lines: List<CommandStartLine>,
+            val combine: CommandStartCombineMode,
+        )
     }
     class CommandStartSkipped(val waitingTurns: Int) : ScriptNotify()
 }

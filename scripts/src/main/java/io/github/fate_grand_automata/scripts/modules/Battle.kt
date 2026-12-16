@@ -44,7 +44,7 @@ class Battle @Inject constructor(
         // Don't increment no. of runs if we're just clicking on quest again and again
         // This can happen due to lags introduced during some events
         if (state.stage != -1) {
-            if (commandStart.isWaiting && commandStart.waitingTurns > 0) {
+            if (commandStart.isWaiting && (commandStart.waitingTurns > 0 || !commandStart.isJudging)) {
                 messages.notify(ScriptNotify.CommandStartSkipped(commandStart.waitingTurns))
             }
             state.nextRun()
@@ -91,7 +91,10 @@ class Battle @Inject constructor(
 
         servantTracker.beginTurn()
 
-        if (commandStart.isWaiting && !tryStartCommand()) return
+        if (commandStart.isWaiting) {
+            if (!commandStart.isJudging && !runPreCommandTurn()) return
+            if (!tryStartCommand()) return
+        }
 
         state.commandPosition = commandStart.position(state.stage, state.turn, state.runTotalTurns)
 
@@ -107,24 +110,29 @@ class Battle @Inject constructor(
         0.5.seconds.wait()
     }
 
-    private fun tryStartCommand(): Boolean {
-        if (commandStart.hasDuplicateTargets) {
-            throw AutoBattle.BattleExitException(AutoBattle.ExitReason.CommandStartDuplicateTargets)
-        }
-        if (!commandStart.hasAvailableTarget(servantTracker.deployed.values)) {
-            throw AutoBattle.BattleExitException(
-                if (commandStart.secondaryEnabled) {
-                    AutoBattle.ExitReason.CommandStartTargetsUnavailable
-                } else {
-                    AutoBattle.ExitReason.CommandStartTargetUnavailable(commandStart.target.position)
-                },
-            )
-        }
+    private fun runPreCommandTurn(): Boolean {
+        val command = checkNotNull(commandStart.preCommand)
+        when (commandStart.planPreCommandTurn(state.stage, state.turn)) {
+            PreCommandTurn.Attack -> {
+                val npUsage = autoSkill.executePre(command, state.stage, state.turn, withAttack = true)
+                card.clickCommandCards(clickAttack(), npUsage, allowNpSpam = false)
+                0.5.seconds.wait()
+                return false
+            }
 
+            PreCommandTurn.SkillsThenJudge ->
+                autoSkill.executePre(command, state.stage, state.turn, withAttack = false)
+
+            PreCommandTurn.JudgeOnly -> {}
+        }
+        return true
+    }
+
+    private fun tryStartCommand(): Boolean {
         var (cards, result) = checkStartHand(clickAttack())
         if (result is CommandStartGate.Result.Wait &&
             execution.shuffleCards == ShuffleCardsEnum.FirstTurnStartCondition &&
-            state.stage == 0 && state.turn == 0 && !state.shuffled
+            !state.shuffled
         ) {
             val reshuffled = checkStartHand(shuffleCards(verifyReturn = true))
             cards = reshuffled.first
@@ -146,48 +154,19 @@ class Battle @Inject constructor(
 
             is CommandStartGate.Result.Wait -> {
                 messages.notify(
-                    if (checked.tertiaryCount != null) {
-                        ScriptNotify.CommandStartWaitingMany(
-                            listOf(
-                                ScriptNotify.CommandStartWaitingMany.Target(
-                                    commandStart.target.position,
-                                    checked.count,
-                                    commandStart.requiredCards,
-                                    checked.colours,
-                                ),
-                                ScriptNotify.CommandStartWaitingMany.Target(
-                                    checkNotNull(commandStart.secondaryTarget).position,
-                                    checkNotNull(checked.secondaryCount),
-                                    commandStart.secondaryRequired,
-                                    checkNotNull(checked.secondaryColours),
-                                ),
-                                ScriptNotify.CommandStartWaitingMany.Target(
-                                    checkNotNull(commandStart.tertiaryTarget).position,
-                                    checked.tertiaryCount,
-                                    commandStart.tertiaryRequired,
-                                    checkNotNull(checked.tertiaryColours),
-                                ),
-                            ),
-                        )
-                    } else if (checked.secondaryCount != null) {
-                        ScriptNotify.CommandStartWaitingBoth(
-                            commandStart.target.position,
-                            checked.count,
-                            commandStart.requiredCards,
-                            checkNotNull(commandStart.secondaryTarget).position,
-                            checked.secondaryCount,
-                            commandStart.secondaryRequired,
-                            checked.colours,
-                            checkNotNull(checked.secondaryColours),
-                        )
-                    } else {
-                        ScriptNotify.CommandStartWaiting(
-                            commandStart.target.position,
-                            checked.count,
-                            commandStart.requiredCards,
-                            checked.colours,
-                        )
-                    },
+                    ScriptNotify.CommandStartWaitingMany(
+                        commandStart.conditions.mapIndexed { index, condition ->
+                            val entry = checked.entries[index]
+                            ScriptNotify.CommandStartWaitingMany.Target(
+                                index + 1,
+                                condition.position,
+                                entry.count,
+                                entry.colours,
+                                condition.lines,
+                                condition.combine,
+                            )
+                        },
+                    ),
                 )
                 val attackCards = if (commandStart.shouldStunNow) stunOnSkippedTurn() else cards
                 card.clickCommandCards(attackCards, NPUsage.none, allowNpSpam = false)
@@ -201,15 +180,15 @@ class Battle @Inject constructor(
             )
 
             CommandStartGate.Result.TargetUnavailable -> throw AutoBattle.BattleExitException(
-                AutoBattle.ExitReason.CommandStartTargetUnavailable(commandStart.target.position),
+                if (commandStart.conditions.size > 1) {
+                    AutoBattle.ExitReason.CommandStartTargetsUnavailable
+                } else {
+                    AutoBattle.ExitReason.CommandStartTargetUnavailable(commandStart.conditions[0].position)
+                },
             )
 
             CommandStartGate.Result.WaitLimitReached -> throw AutoBattle.BattleExitException(
                 AutoBattle.ExitReason.CommandStartWaitLimit(commandStart.waitingTurns),
-            )
-
-            CommandStartGate.Result.DuplicateTargets -> throw AutoBattle.BattleExitException(
-                AutoBattle.ExitReason.CommandStartDuplicateTargets,
             )
         }
     }
@@ -225,12 +204,12 @@ class Battle @Inject constructor(
 
     private fun checkStartHand(initialCards: List<ParsedCard>): Pair<List<ParsedCard>, CommandStartGate.Result> {
         var cards = initialCards
-        var result = commandStart.check(cards, servantTracker.deployed.values)
+        var result = commandStart.check(cards, servantTracker.deployed)
         repeat(2) {
             if (result == CommandStartGate.Result.RecognitionFailed || commandStart.unrecognised(cards).isNotEmpty()) {
                 prefs.waitBeforeCards.wait()
                 cards = card.readCommandCards()
-                result = commandStart.check(cards, servantTracker.deployed.values)
+                result = commandStart.check(cards, servantTracker.deployed)
             }
         }
         val leftOut = commandStart.unrecognised(cards)

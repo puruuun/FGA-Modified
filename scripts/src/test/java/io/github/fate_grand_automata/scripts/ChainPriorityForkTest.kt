@@ -107,8 +107,7 @@ class ChainPriorityForkTest {
         }
         if (secondary != null) {
             every { config.commandStartMode } returns CommandStartMode.CardCount
-            every { config.secondaryStartEnabled } returns true
-            every { config.secondaryExecution } returns secondary
+            config.stubStartConditions(listOf(legacyCondition(1), legacyCondition(2)), secondary)
         }
     }
 

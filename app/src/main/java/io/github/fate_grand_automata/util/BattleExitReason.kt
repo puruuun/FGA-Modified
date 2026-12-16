@@ -69,7 +69,6 @@ fun AutoBattle.ExitReason.displayText(context: Context): String = when (this) {
 
     is AutoBattle.ExitReason.CommandStartWaitLimit -> context.getString(R.string.command_start_wait_limit, turns)
 
-    AutoBattle.ExitReason.CommandStartDuplicateTargets -> context.getString(R.string.command_start_duplicate_targets)
 
     AutoBattle.ExitReason.CommandStartTargetsUnavailable ->
         context.getString(R.string.command_start_targets_unavailable)

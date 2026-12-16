@@ -10,6 +10,7 @@ import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
 import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.ShuffleCardsEnum
 import io.github.fate_grand_automata.scripts.models.CardColourCounts
+import io.github.fate_grand_automata.scripts.models.CommandStartCondition
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.EnemyTarget
 import io.github.fate_grand_automata.scripts.models.FieldSlot
@@ -85,7 +86,7 @@ class BattleCommandStartTest {
         every { f.card.readCommandCards() } returns hand(2)
         f.battle.performBattle()
         verify(exactly = 0) { f.autoSkill.execute(any(), any()) }
-        verify { f.api.messages.notify(match<ScriptNotify.CommandStartWaiting> { it.colours == CardColourCounts(2) }) }
+        verify { f.api.messages.notify(match<ScriptNotify.CommandStartWaitingMany> { it.targets.single().colours == CardColourCounts(2) }) }
         val mixed = hand(2).mapIndexed { index, card -> if (index == 0) card.copy(type = CardTypeEnum.Arts) else card }
         every { f.card.readCommandCards() } returns mixed
         f.battle.performBattle()
@@ -137,8 +138,8 @@ class BattleCommandStartTest {
         f.battle.performBattle()
         verify {
             f.api.messages.notify(
-                match<ScriptNotify.CommandStartWaitingBoth> {
-                    it.firstColours == CardColourCounts(2) && it.secondColours == CardColourCounts(1)
+                match<ScriptNotify.CommandStartWaitingMany> {
+                    it.targets.map { t -> t.colours } == listOf(CardColourCounts(2), CardColourCounts(1))
                 },
             )
         }
@@ -158,7 +159,7 @@ class BattleCommandStartTest {
         verify(exactly = 1) {
             f.api.messages.notify(
                 match<ScriptNotify.CommandStartWaitingMany> {
-                    it.targets.map { t -> t.servant to t.count } == listOf(1 to 2, 2 to 2, 3 to 1)
+                    it.targets.map { t -> t.position to t.count } == listOf(1 to 2, 2 to 2, 3 to 1)
                 },
             )
         }
@@ -190,6 +191,107 @@ class BattleCommandStartTest {
         assertThat(f.gate.waitingTurns).isEqualTo(0)
     }
 
+    @Test
+    fun `a one turn pre command casts its skills without its attack then judges and starts in the same turn`() {
+        val f = Fixture(preCommand = "a")
+        every { f.card.readCommandCards() } returns hand(2)
+        f.battle.performBattle()
+        verifyOrder {
+            f.autoSkill.executePre(any(), 0, 0, false)
+            f.autoSkill.execute(0, 0)
+        }
+        verify(exactly = 0) { f.autoSkill.executePre(any(), any(), any(), true) }
+        assertThat(f.gate.waitingTurns).isEqualTo(0)
+    }
+
+    @Test
+    fun `a two turn pre command attacks as written first and judges on its last turn without counting waiting turns`() {
+        val f = Fixture(preCommand = "a,b")
+        every { f.card.readCommandCards() } returns hand(1)
+        f.battle.performBattle()
+        verify(exactly = 1) { f.autoSkill.executePre(any(), 0, 0, true) }
+        verify(exactly = 1) { f.card.clickCommandCards(any(), NPUsage.none, false) }
+        verify(exactly = 0) { f.api.messages.notify(any<ScriptNotify.CommandStartWaitingMany>()) }
+        assertThat(f.gate.waitingTurns).isEqualTo(0)
+        f.battle.performBattle()
+        verify(exactly = 1) { f.autoSkill.executePre(any(), 0, 1, false) }
+        verify { f.api.messages.notify(any<ScriptNotify.CommandStartWaitingMany>()) }
+        assertThat(f.gate.waitingTurns).isEqualTo(1)
+        verify(exactly = 0) { f.autoSkill.execute(any(), any()) }
+        verify(exactly = 0) { f.spam.spamSkills() }
+    }
+
+    @Test
+    fun `an unmet judgement attacks normally and the pre command never runs again`() {
+        val f = Fixture(preCommand = "a")
+        every { f.card.readCommandCards() } returns hand(1)
+        repeat(3) { f.battle.performBattle() }
+        verify(exactly = 1) { f.autoSkill.executePre(any(), any(), any(), any()) }
+        assertThat(f.gate.waitingTurns).isEqualTo(3)
+        every { f.card.readCommandCards() } returns hand(2)
+        f.battle.performBattle()
+        verify(exactly = 1) { f.autoSkill.executePre(any(), any(), any(), any()) }
+        verify(exactly = 1) { f.autoSkill.execute(0, 0) }
+    }
+
+    @Test
+    fun `a wave change that skips the rest of the pre command judges on the next turn with no pre command actions`() {
+        val f = Fixture(preCommand = "a,b,#,c")
+        every { f.card.readCommandCards() } returns hand(2)
+        f.battle.performBattle()
+        verify(exactly = 1) { f.autoSkill.executePre(any(), 0, 0, true) }
+        f.state.nextStage()
+        f.state.nextStage()
+        f.battle.performBattle()
+        verify(exactly = 1) { f.autoSkill.executePre(any(), any(), any(), any()) }
+        verify(exactly = 1) { f.autoSkill.execute(0, 0) }
+    }
+
+    @Test
+    fun `the first judgement shuffle waits for the end of the pre command`() {
+        val f = Fixture(preCommand = "a,b", shuffleMode = ShuffleCardsEnum.FirstTurnStartCondition)
+        every { f.card.readCommandCards() } returns hand(1)
+        f.battle.performBattle()
+        verify(exactly = 0) { f.caster.castMasterSkill(any(), any()) }
+        f.battle.performBattle()
+        verify(exactly = 1) { f.caster.castMasterSkill(Skill.Master.C, null) }
+        f.battle.performBattle()
+        verify(exactly = 1) { f.caster.castMasterSkill(Skill.Master.C, null) }
+    }
+
+    @Test
+    fun `the stun turn is counted from the first judgement and not from the pre command`() {
+        val f = Fixture(preCommand = "a,b", stun = true, stunSkip = 2, stunTarget = "1")
+        every { f.card.readCommandCards() } returns hand(1)
+        repeat(2) { f.battle.performBattle() }
+        verify(exactly = 0) { f.caster.castMasterSkill(Skill.Master.B, null) }
+        f.battle.performBattle()
+        verify(exactly = 1) { f.caster.castMasterSkill(Skill.Master.B, null) }
+    }
+
+    @Test
+    fun `a quest that ends during the pre command reports the command as not started`() {
+        val f = Fixture(preCommand = "a,b")
+        every { f.card.readCommandCards() } returns hand(1)
+        f.battle.performBattle()
+        f.battle.resetState()
+        verify { f.api.messages.notify(any<ScriptNotify.CommandStartSkipped>()) }
+    }
+
+    @Test
+    fun `a condition on a position follows the servant standing there when the check starts`() {
+        val f = Fixture(conditions = listOf(legacyCondition(3, 2)))
+        every { f.tracker.deployed } returns mapOf(
+            FieldSlot.A to TeamSlot.A,
+            FieldSlot.B to TeamSlot.B,
+            FieldSlot.C to TeamSlot.D,
+        )
+        every { f.card.readCommandCards() } returns hand(3, 0).map { it.copy(servant = TeamSlot.D) }.take(2) +
+            hand(3, 0).drop(2)
+        f.battle.performBattle()
+        verify(exactly = 1) { f.autoSkill.execute(0, 0) }
+    }
+
     private class Fixture(
         mode: CommandStartMode = CommandStartMode.CardCount,
         dual: Boolean = false,
@@ -207,6 +309,8 @@ class BattleCommandStartTest {
         stunTarget: String = "",
         stunSkip: Int = 1,
         maxTurns: Int = 0,
+        conditions: List<CommandStartCondition>? = null,
+        preCommand: String = "",
     ) {
         val api = mockk<IFgoAutomataApi>(relaxed = true)
         val config = mockk<IBattleConfig>(relaxed = true)
@@ -228,28 +332,28 @@ class BattleCommandStartTest {
 
         init {
             every { config.commandStartMode } returns mode
-            every { config.commandStartServant } returns 1
-            every { config.commandStartCardCount } returns required
-            every { config.commandStartBuster } returns colours.buster
-            every { config.commandStartArts } returns colours.arts
-            every { config.commandStartQuick } returns colours.quick
-            every { config.commandStartCombineMode } returns combine
-            every { config.secondaryStartBuster } returns secondColours.buster
-            every { config.secondaryStartArts } returns secondColours.arts
-            every { config.secondaryStartQuick } returns secondColours.quick
-            every { config.secondaryStartCombineMode } returns secondCombine
+            every { config.commandStartMode } returns mode
+            val conditions = conditions ?: listOfNotNull(
+                legacyCondition(1, required, colours.buster, colours.arts, colours.quick, combine),
+                legacyCondition(
+                    2,
+                    secondRequired,
+                    secondColours.buster,
+                    secondColours.arts,
+                    secondColours.quick,
+                    secondCombine,
+                ).takeIf { dual },
+                legacyCondition(3, thirdRequired).takeIf { dual && third },
+            )
+            config.stubStartConditions(
+                conditions,
+                *List(conditions.size - 1) { TestExecutionProfile(skillCommand = (it + 5).toString()) }.toTypedArray(),
+            )
+            every { config.commandStartPreCommand } returns preCommand
             every { config.commandStartMaxTurns } returns maxTurns
             every { config.commandStartStunEnabled } returns stun
             every { config.commandStartStunTarget } returns stunTarget
             every { config.commandStartStunSkip } returns stunSkip
-            every { config.secondaryStartEnabled } returns dual
-            every { config.secondaryStartServant } returns 2
-            every { config.secondaryStartCardCount } returns secondRequired
-            every { config.secondaryExecution } returns TestExecutionProfile(skillCommand = "5")
-            every { config.tertiaryStartEnabled } returns third
-            every { config.tertiaryStartServant } returns 3
-            every { config.tertiaryStartCardCount } returns thirdRequired
-            every { config.tertiaryExecution } returns TestExecutionProfile(skillCommand = "6")
             every { config.skillCommand } returns "4"
             every { config.cardPriority } returns
                 io.github.fate_grand_automata.scripts.models.CardPriorityPerWave.default
@@ -277,6 +381,7 @@ class BattleCommandStartTest {
                 if (state.stage == -1) state.nextStage()
             }
             every { autoSkill.execute(any(), any()) } returns NPUsage.none
+            every { autoSkill.executePre(any(), any(), any(), any()) } returns NPUsage.none
             execution = BattleExecution(config)
             gate = CommandStartGate(config)
             battle = Battle(
@@ -863,19 +968,6 @@ class BattleCommandStartTest {
         verify(exactly = 0) { f.spam.spamSkills() }
         assertThat(f.gate.waitingTurns).isEqualTo(2)
         assertThat(f.state.turn).isEqualTo(1)
-    }
-
-    @Test
-    fun `first turn mode cannot shuffle on a later turn or first turn of a later wave`() {
-        for (laterWave in listOf(false, true)) {
-            val f = Fixture(shuffleMode = ShuffleCardsEnum.FirstTurnStartCondition)
-            f.state.nextStage()
-            if (laterWave) f.state.nextStage() else f.state.nextTurn()
-            every { f.card.readCommandCards() } returns hand(1)
-            f.battle.performBattle()
-            verify(exactly = 0) { f.caster.castMasterSkill(any(), any()) }
-            verify(exactly = 1) { f.card.clickCommandCards(any(), NPUsage.none, false) }
-        }
     }
 
     @Test

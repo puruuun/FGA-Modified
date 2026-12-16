@@ -8,12 +8,17 @@ import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
 import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.models.CardColourCounts
 import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.github.fate_grand_automata.scripts.models.CommandStartCondition
+import io.github.fate_grand_automata.scripts.models.CommandStartLines
 import io.github.fate_grand_automata.scripts.models.EnemyTarget
+import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.ParsedCard
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.models.battle.CommandPosition
 import io.github.fate_grand_automata.scripts.modules.CommandStartGate
+import io.github.fate_grand_automata.scripts.modules.CommandStartPhase
+import io.github.fate_grand_automata.scripts.modules.PreCommandTurn
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.mockk.every
 import io.mockk.mockk
@@ -23,7 +28,34 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CommandStartGateTest {
-    private val deployed = listOf(TeamSlot.A, TeamSlot.B, TeamSlot.C)
+    private val deployed = mapOf(FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C)
+
+    private fun conditionOf(position: Int, required: Int, colours: CardColourCounts, combine: CommandStartCombineMode) =
+        CommandStartCondition(
+            position,
+            CommandStartLines.fromLegacy(required, colours.buster, colours.arts, colours.quick),
+            combine,
+        )
+
+    private fun gateOf(
+        conditions: List<CommandStartCondition>,
+        mode: CommandStartMode = CommandStartMode.CardCount,
+        limit: Int = 0,
+        stun: Boolean = false,
+        stunTarget: String = "",
+        stunSkip: Int = 1,
+        preCommand: String = "",
+    ): CommandStartGate {
+        val config = mockk<IBattleConfig>()
+        every { config.commandStartMode } returns mode
+        every { config.commandStartConditions } returns conditions
+        every { config.commandStartPreCommand } returns preCommand
+        every { config.commandStartMaxTurns } returns limit
+        every { config.commandStartStunEnabled } returns stun
+        every { config.commandStartStunTarget } returns stunTarget
+        every { config.commandStartStunSkip } returns stunSkip
+        return CommandStartGate(config)
+    }
 
     private fun gate(
         mode: CommandStartMode = CommandStartMode.CardCount,
@@ -43,46 +75,31 @@ class CommandStartGateTest {
         stun: Boolean = false,
         stunTarget: String = "",
         stunSkip: Int = 1,
-    ): CommandStartGate {
-        val config = mockk<IBattleConfig>()
-        every { config.commandStartMode } returns mode
-        every { config.commandStartServant } returns target
-        every { config.commandStartCardCount } returns required
-        every { config.commandStartBuster } returns colours.buster
-        every { config.commandStartArts } returns colours.arts
-        every { config.commandStartQuick } returns colours.quick
-        every { config.commandStartCombineMode } returns combine
-        every { config.secondaryStartBuster } returns secondColours.buster
-        every { config.secondaryStartArts } returns secondColours.arts
-        every { config.secondaryStartQuick } returns secondColours.quick
-        every { config.secondaryStartCombineMode } returns secondCombine
-        every { config.commandStartMaxTurns } returns limit
-        every { config.commandStartStunEnabled } returns stun
-        every { config.commandStartStunTarget } returns stunTarget
-        every { config.commandStartStunSkip } returns stunSkip
-        every { config.secondaryStartEnabled } returns (second != null)
-        every { config.secondaryStartServant } returns (second ?: 2)
-        every { config.secondaryStartCardCount } returns secondRequired
-        every { config.tertiaryStartEnabled } returns (third != null)
-        every { config.tertiaryStartServant } returns (third ?: 3)
-        every { config.tertiaryStartCardCount } returns thirdRequired
-        every { config.tertiaryStartBuster } returns thirdColours.buster
-        every { config.tertiaryStartArts } returns thirdColours.arts
-        every { config.tertiaryStartQuick } returns thirdColours.quick
-        every { config.tertiaryStartCombineMode } returns thirdCombine
-        return CommandStartGate(config)
-    }
+    ) = gateOf(
+        listOfNotNull(
+            conditionOf(target, required, colours, combine),
+            second?.let { conditionOf(it, secondRequired, secondColours, secondCombine) },
+            third?.takeIf { second != null }?.let { conditionOf(it, thirdRequired, thirdColours, thirdCombine) },
+        ),
+        mode,
+        limit,
+        stun,
+        stunTarget,
+        stunSkip,
+    )
 
     private fun readyResult(count: Int, profile: Int = 0) =
         CommandStartGate.Result.Ready(count, profile, CardColourCounts(buster = count))
 
+    private fun wait(vararg entries: Pair<Int, CardColourCounts>) = CommandStartGate.Result.Wait(
+        entries.map { CommandStartGate.WaitEntry(it.first, it.second) },
+    )
+
     private fun waitResult(count: Int, second: Int? = null) = CommandStartGate.Result.Wait(
-        count,
-        second,
-        CardColourCounts(buster = count),
-        second?.let {
-            CardColourCounts(buster = it)
-        },
+        listOfNotNull(
+            CommandStartGate.WaitEntry(count, CardColourCounts(buster = count)),
+            second?.let { CommandStartGate.WaitEntry(it, CardColourCounts(buster = it)) },
+        ),
     )
 
     private fun hand(count: Int) = CommandCard.Face.list.mapIndexed { index, card ->
@@ -133,7 +150,7 @@ class CommandStartGateTest {
         val gate = gate(required = 0, colours = CardColourCounts(buster = 2))
         val cards = hand(2).toMutableList().also { it[0] = it[0].copy(type = CardTypeEnum.Unknown) }
         assertThat(gate.check(cards, deployed)).isEqualTo(
-            CommandStartGate.Result.Wait(1, null, CardColourCounts(buster = 1), null),
+            wait(1 to CardColourCounts(buster = 1)),
         )
     }
 
@@ -169,9 +186,26 @@ class CommandStartGateTest {
     }
 
     @Test
-    fun `dead or swapped out target stops waiting`() {
-        assertThat(gate().check(hand(2), listOf(TeamSlot.D, TeamSlot.B, TeamSlot.C)))
-            .isEqualTo(CommandStartGate.Result.TargetUnavailable)
+    fun `an empty field makes every target unavailable`() {
+        assertThat(gate().check(hand(2), emptyMap())).isEqualTo(CommandStartGate.Result.TargetUnavailable)
+    }
+
+    @Test
+    fun `a servant swapped into the position is judged by its own cards`() {
+        val swapped = mapOf(FieldSlot.A to TeamSlot.D, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C)
+        assertThat(gate().check(hand(2), swapped)).isEqualTo(waitResult(0))
+        val cards = hand(2).map { it.copy(servant = TeamSlot.D) }
+        assertThat(gate().check(cards, swapped)).isEqualTo(readyResult(5))
+    }
+
+    @Test
+    fun `a condition on a later position follows a swap done before the check`() {
+        val swapped = mapOf(FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.D)
+        val cards = dualHand(0, 0).mapIndexed { index, card ->
+            if (index < 2) card.copy(servant = TeamSlot.D) else card.copy(servant = TeamSlot.A)
+        }
+        assertThat(gate(target = 3).check(cards, swapped)).isEqualTo(readyResult(2))
+        assertThat(gate(target = 3).check(cards, deployed)).isEqualTo(waitResult(0))
     }
 
     @Test
@@ -239,13 +273,6 @@ class CommandStartGateTest {
         state.nextRun()
         assertThat(state.minTurnsPerRun).isEqualTo(3)
         assertThat(state.commandPosition).isEqualTo(null)
-    }
-
-    @Test
-    fun `malformed imported numeric settings are bounded`() {
-        val gate = gate(target = 99, required = -1, limit = -10)
-        assertThat(gate.target).isEqualTo(TeamSlot.C)
-        assertThat(gate.requiredCards).isEqualTo(1)
     }
 
     @Test
@@ -330,7 +357,7 @@ class CommandStartGateTest {
         val tooFew = mixed.mapIndexed { index, card -> if (index == 2) card.copy(servant = TeamSlot.B) else card }
         assertThat(
             gate.check(tooFew, deployed),
-        ).isEqualTo(CommandStartGate.Result.Wait(2, colours = CardColourCounts(1, 1)))
+        ).isEqualTo(wait(2 to CardColourCounts(1, 1)))
     }
 
     @Test
@@ -413,7 +440,7 @@ class CommandStartGateTest {
             }
         }
         assertThat(gate.check(cards, deployed)).isEqualTo(
-            CommandStartGate.Result.Wait(1, 2, CardColourCounts(1), CardColourCounts(1, 1)),
+            wait(1 to CardColourCounts(1), 2 to CardColourCounts(1, 1)),
         )
         val ready = cards.mapIndexed { index, card -> if (index == 2) card.copy(type = CardTypeEnum.Quick) else card }
         assertThat(
@@ -469,26 +496,27 @@ class CommandStartGateTest {
 
     @Test
     fun `surviving second target can start after the first dies`() {
-        assertThat(gate(second = 2).check(dualHand(0, 2), listOf(TeamSlot.B, TeamSlot.C)))
+        assertThat(gate(second = 2).check(dualHand(0, 2), mapOf(FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C)))
             .isEqualTo(readyResult(2, 1))
     }
 
     @Test
     fun `surviving first target can start after the second dies`() {
-        assertThat(gate(second = 2).check(dualHand(2, 0), listOf(TeamSlot.A, TeamSlot.C)))
+        assertThat(gate(second = 2).check(dualHand(2, 0), mapOf(FieldSlot.A to TeamSlot.A, FieldSlot.C to TeamSlot.C)))
             .isEqualTo(readyResult(2, 0))
     }
 
     @Test
     fun `both missing targets stop instead of waiting forever`() {
-        assertThat(gate(second = 2).check(dualHand(0, 0), listOf(TeamSlot.C)))
+        assertThat(gate(second = 2).check(dualHand(0, 0), emptyMap()))
             .isEqualTo(CommandStartGate.Result.TargetUnavailable)
     }
 
     @Test
-    fun `duplicate target settings are rejected`() {
-        assertThat(gate(second = 1).check(dualHand(2, 2), deployed))
-            .isEqualTo(CommandStartGate.Result.DuplicateTargets)
+    fun `the same position can start several conditions in order`() {
+        val gate = gate(second = 1, secondRequired = 1)
+        assertThat(gate.check(dualHand(1, 0), deployed)).isEqualTo(readyResult(1, 1))
+        assertThat(gate.check(dualHand(2, 0), deployed)).isEqualTo(readyResult(2, 0))
     }
 
     @Test
@@ -510,7 +538,7 @@ class CommandStartGateTest {
         val gate = gate(required = 0, colours = CardColourCounts(buster = 2))
         assertThat(gate.check(typed(2, CardTypeEnum.Buster), deployed)).isEqualTo(readyResult(2))
         assertThat(gate.check(typed(3, CardTypeEnum.Arts), deployed))
-            .isEqualTo(CommandStartGate.Result.Wait(3, colours = CardColourCounts(arts = 3)))
+            .isEqualTo(wait(3 to CardColourCounts(arts = 3)))
     }
 
     @Test
@@ -521,13 +549,12 @@ class CommandStartGateTest {
             .isEqualTo(CommandStartGate.Result.Ready(2, 0, CardColourCounts(quick = 2)))
         assertThat(gate.check(typed(2, CardTypeEnum.Buster), deployed)).isEqualTo(readyResult(2))
         assertThat(gate.check(typed(3, CardTypeEnum.Arts), deployed))
-            .isEqualTo(CommandStartGate.Result.Wait(3, colours = CardColourCounts(arts = 3)))
+            .isEqualTo(wait(3 to CardColourCounts(arts = 3)))
     }
 
     @Test
     fun `all rules zero falls back to Any one`() {
         val gate = gate(required = 0)
-        assertThat(gate.requiredCards).isEqualTo(1)
         assertThat(gate.check(hand(0), deployed)).isEqualTo(waitResult(0))
         assertThat(gate.check(hand(1), deployed)).isEqualTo(readyResult(1))
     }
@@ -556,7 +583,7 @@ class CommandStartGateTest {
     fun `third target meeting alone is ready with profile index 2`() {
         val gate = gate(required = 5, second = 2, secondRequired = 5, third = 3, thirdRequired = 2)
         assertThat(gate.check(triHand(2, 2), deployed)).isEqualTo(
-            CommandStartGate.Result.Wait(2, 2, CardColourCounts(2), CardColourCounts(2), 1, CardColourCounts(1)),
+            wait(2 to CardColourCounts(2), 2 to CardColourCounts(2), 1 to CardColourCounts(1)),
         )
         assertThat(gate.check(triHand(2, 1), deployed)).isEqualTo(readyResult(2, 2))
     }
@@ -570,32 +597,21 @@ class CommandStartGateTest {
     }
 
     @Test
-    fun `any two enabled targets on the same servant are duplicates`() {
-        for ((first, second, third) in listOf(Triple(1, 2, 1), Triple(1, 2, 2), Triple(3, 2, 3))) {
-            val gate = gate(target = first, second = second, third = third)
-            assertTrue(gate.hasDuplicateTargets)
-            assertThat(gate.check(triHand(2, 2), deployed)).isEqualTo(CommandStartGate.Result.DuplicateTargets)
-        }
-        assertFalse(gate(target = 1, second = 2, third = 3).hasDuplicateTargets)
-    }
-
-    @Test
-    fun `only the third target deployed still counts as available`() {
+    fun `an empty position still lets a later condition start`() {
         val gate = gate(target = 1, second = 2, third = 3)
-        assertTrue(gate.hasAvailableTarget(listOf(TeamSlot.C)))
-        assertFalse(gate.hasAvailableTarget(listOf(TeamSlot.D)))
-        assertThat(gate.check(triHand(1, 1), listOf(TeamSlot.D))).isEqualTo(CommandStartGate.Result.TargetUnavailable)
+        val onlyThird: Map<FieldSlot, TeamSlot> = mapOf(FieldSlot.C to TeamSlot.C)
+        assertThat(gate.check(triHand(4, 0), onlyThird)).isEqualTo(
+            wait(0 to CardColourCounts(), 0 to CardColourCounts(), 1 to CardColourCounts(1)),
+        )
+        assertThat(gate.check(triHand(3, 0), onlyThird)).isEqualTo(readyResult(2, 2))
+        assertThat(gate.check(triHand(1, 1), emptyMap())).isEqualTo(CommandStartGate.Result.TargetUnavailable)
     }
 
     @Test
-    fun `third target is ignored when the second is off or in basic mode`() {
-        val noSecond = gate(third = 3)
-        assertFalse(noSecond.tertiaryEnabled)
-        assertThat(noSecond.conditions.size).isEqualTo(1)
-        val basic = gate(mode = CommandStartMode.Basic, second = 2, third = 3)
-        assertFalse(basic.tertiaryEnabled)
-        val on = gate(second = 2, third = 3)
-        assertThat(on.conditions.size).isEqualTo(3)
+    fun `third condition and basic mode keep only the first condition outside card count mode`() {
+        assertThat(gate(third = 3).conditions.size).isEqualTo(1)
+        assertThat(gate(mode = CommandStartMode.Basic, second = 2, third = 3).conditions.size).isEqualTo(1)
+        assertThat(gate(second = 2, third = 3).conditions.size).isEqualTo(3)
     }
 
     @Test
@@ -607,5 +623,110 @@ class CommandStartGateTest {
         gate.startAt(0, 0, 2)
         assertThat(gate.selectedProfile).isEqualTo(2)
         assertFailsWith<IllegalArgumentException> { gate(second = 2).startAt(0, 0, 2) }
+    }
+
+    private fun lined(vararg texts: String, combine: CommandStartCombineMode = CommandStartCombineMode.And) =
+        texts.mapIndexed { index, text ->
+            CommandStartCondition(index % 3 + 1, CommandStartLines.parse(text), combine)
+        }
+
+    @Test
+    fun `any number of conditions are judged in order and the fourth can start`() {
+        val gate = gateOf(lined("Any>=5", "Any>=5", "Any>=5", "Any>=1"))
+        assertThat(gate.check(hand(1), deployed)).isEqualTo(readyResult(1, 3))
+        assertThat(gate.check(hand(0).map { it.copy(servant = TeamSlot.D) }, deployed)).isEqualTo(
+            CommandStartGate.Result.Wait(List(4) { CommandStartGate.WaitEntry(0, CardColourCounts()) }),
+        )
+    }
+
+    @Test
+    fun `an empty position matches at most lines and never at least lines`() {
+        val field = mapOf<FieldSlot, TeamSlot>(FieldSlot.A to TeamSlot.A, FieldSlot.B to TeamSlot.B)
+        val atMost = CommandStartCondition(3, CommandStartLines.parse("Any<=0"), CommandStartCombineMode.And)
+        val atLeast = CommandStartCondition(3, CommandStartLines.parse("Any>=1"), CommandStartCombineMode.And)
+        assertThat(gateOf(listOf(atMost)).check(hand(2), field)).isEqualTo(
+            CommandStartGate.Result.Ready(0, 0, CardColourCounts()),
+        )
+        assertThat(gateOf(listOf(atLeast)).check(hand(2), field)).isEqualTo(CommandStartGate.Result.TargetUnavailable)
+    }
+
+    @Test
+    fun `an at most condition is left out of the turn when the target has an unusable card`() {
+        val stunned = hand(2).mapIndexed { index, card ->
+            if (index == 0) card.copy(isStunned = true, type = CardTypeEnum.Unknown) else card
+        }
+        val conditions = lined("B<=5", "Any>=1")
+        assertThat(gateOf(conditions).check(stunned, deployed)).isEqualTo(readyResult(3, 1))
+        assertThat(gateOf(conditions.take(1)).check(stunned, deployed)).isEqualTo(waitResult(1))
+    }
+
+    @Test
+    fun `an at least only condition counts usable cards as before even with a stunned card`() {
+        val stunned = hand(3).mapIndexed { index, card ->
+            if (index == 0) card.copy(isStunned = true, type = CardTypeEnum.Unknown) else card
+        }
+        assertThat(gateOf(lined("Any>=2")).check(stunned, deployed)).isEqualTo(readyResult(2))
+    }
+
+    @Test
+    fun `an unknown card keeps an at most condition from matching`() {
+        val cards = hand(0).mapIndexed { index, card ->
+            if (index == 0) card.copy(servant = TeamSlot.Unknown, type = CardTypeEnum.Unknown) else card
+        }
+        val gate = gateOf(lined("Q<=0"))
+        assertThat(gate.check(cards, deployed)).isInstanceOf(CommandStartGate.Result.Wait::class)
+        assertThat(gate.check(hand(0), deployed)).isInstanceOf(CommandStartGate.Result.Ready::class)
+    }
+
+    @Test
+    fun `a range matches only inside the range`() {
+        val gate = gateOf(lined("B>=1;B<=2"))
+        assertThat(gate.check(hand(0), deployed)).isInstanceOf(CommandStartGate.Result.Wait::class)
+        assertThat(gate.check(hand(2), deployed)).isInstanceOf(CommandStartGate.Result.Ready::class)
+        assertThat(gate.check(hand(3), deployed)).isInstanceOf(CommandStartGate.Result.Wait::class)
+    }
+
+    @Test
+    fun `no pre command starts judging at once and a blank one is ignored`() {
+        assertThat(gate().phase).isEqualTo(CommandStartPhase.Waiting)
+        assertThat(gateOf(lined("Any>=1"), preCommand = "  ").phase).isEqualTo(CommandStartPhase.Waiting)
+        assertThat(gateOf(lined("Any>=1"), mode = CommandStartMode.Basic, preCommand = "a").phase)
+            .isEqualTo(CommandStartPhase.Started)
+    }
+
+    @Test
+    fun `the pre command attacks before its last turn then skills and judges on it`() {
+        val gate = gateOf(lined("Any>=1"), preCommand = "a,b")
+        assertThat(gate.phase).isEqualTo(CommandStartPhase.PreCommand)
+        assertThat(gate.planPreCommandTurn(0, 0)).isEqualTo(PreCommandTurn.Attack)
+        assertFalse(gate.isJudging)
+        assertThat(gate.planPreCommandTurn(0, 1)).isEqualTo(PreCommandTurn.SkillsThenJudge)
+        assertTrue(gate.isJudging)
+        assertThat(gate.phase).isEqualTo(CommandStartPhase.Waiting)
+    }
+
+    @Test
+    fun `a wave change past the pre command judges without running it`() {
+        val gate = gateOf(lined("Any>=1"), preCommand = "a,b,#,c")
+        assertThat(gate.planPreCommandTurn(0, 0)).isEqualTo(PreCommandTurn.Attack)
+        assertThat(gate.planPreCommandTurn(2, 0)).isEqualTo(PreCommandTurn.JudgeOnly)
+        assertTrue(gate.isJudging)
+    }
+
+    @Test
+    fun `a later turn of the last pre command wave judges without running it`() {
+        val gate = gateOf(lined("Any>=1"), preCommand = "a")
+        assertThat(gate.planPreCommandTurn(0, 1)).isEqualTo(PreCommandTurn.JudgeOnly)
+    }
+
+    @Test
+    fun `next run restores the pre command and the stun count starts at the first judgement`() {
+        val gate = gateOf(lined("Any>=1"), preCommand = "a", stun = true, stunSkip = 1)
+        assertFalse(gate.shouldStunNow)
+        gate.planPreCommandTurn(0, 0)
+        assertTrue(gate.shouldStunNow)
+        gate.nextRun()
+        assertThat(gate.phase).isEqualTo(CommandStartPhase.PreCommand)
+        assertFalse(gate.shouldStunNow)
     }
 }

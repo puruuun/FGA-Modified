@@ -75,29 +75,23 @@ class BattleExecution(config: IBattleConfig, chainShown: Boolean) {
     val spam = SpamConfigPerTeamSlot(config.spam.toList())
     val shuffleCards: ShuffleCardsEnum = config.shuffleCards
     val shuffleCardsWave = config.shuffleCardsWave
-    private val secondary = if (config.commandStartMode == CommandStartMode.CardCount && config.secondaryStartEnabled) {
-        Profile(config.secondaryExecution, chainShown)
-    } else {
-        null
-    }
-    private val tertiary = if (secondary != null && config.tertiaryStartEnabled) {
-        Profile(config.tertiaryExecution, chainShown)
-    } else {
-        null
+    private val profiles: List<Profile> = buildList {
+        add(primary)
+        if (config.commandStartMode == CommandStartMode.CardCount) {
+            for (index in 1 until config.commandStartConditions.size) {
+                add(Profile(config.executionProfile(index), chainShown))
+            }
+        }
     }
 
     var selectedIndex: Int? = null
         private set
 
     // The first profile also supplies the shared waiting attack priorities.
-    val active get() = when (selectedIndex) {
-        1 -> checkNotNull(secondary)
-        2 -> checkNotNull(tertiary)
-        else -> primary
-    }
+    val active get() = profiles[selectedIndex ?: 0]
 
     fun select(index: Int) {
-        require(index == 0 || (index == 1 && secondary != null) || (index == 2 && tertiary != null))
+        require(index in profiles.indices)
         check(selectedIndex == null || selectedIndex == index) { "Execution profile is already selected" }
         selectedIndex = index
     }

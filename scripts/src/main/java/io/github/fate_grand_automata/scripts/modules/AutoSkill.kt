@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.modules
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.models.AutoSkillAction
+import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
 import io.github.fate_grand_automata.scripts.models.NPUsage
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
@@ -23,14 +24,19 @@ class AutoSkill @Inject constructor(
         is AutoSkillAction.OrderChange -> caster.orderChange(action)
     }
 
-    fun execute(stage: Int, turn: Int): NPUsage {
-        val commandList = execution.active.skillCommand[stage, turn]
+    fun execute(stage: Int, turn: Int): NPUsage = run(execution.active.skillCommand, stage, turn, withAttack = true)
+
+    fun executePre(command: AutoSkillCommand, stage: Int, turn: Int, withAttack: Boolean): NPUsage =
+        run(command, stage, turn, withAttack)
+
+    private fun run(command: AutoSkillCommand, stage: Int, turn: Int, withAttack: Boolean): NPUsage {
+        val commandList = command[stage, turn]
         var npUsage = NPUsage.none
 
         if (commandList.isNotEmpty()) {
             for (action in commandList) {
                 if (action is AutoSkillAction.Atk) {
-                    npUsage = action.toNPUsage()
+                    if (withAttack) npUsage = action.toNPUsage()
                 }
 
                 act(action)

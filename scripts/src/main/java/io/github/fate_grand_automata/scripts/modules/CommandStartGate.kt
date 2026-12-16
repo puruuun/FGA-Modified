@@ -3,86 +3,66 @@ package io.github.fate_grand_automata.scripts.modules
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
 import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
 import io.github.fate_grand_automata.scripts.enums.CommandStartMode
+import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
 import io.github.fate_grand_automata.scripts.models.CardColourCounts
 import io.github.fate_grand_automata.scripts.models.CommandCard
+import io.github.fate_grand_automata.scripts.models.CommandStartCondition
 import io.github.fate_grand_automata.scripts.models.EnemyTarget
+import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.ParsedCard
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.CommandPosition
+import io.github.fate_grand_automata.scripts.models.matches
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 
+enum class CommandStartPhase { PreCommand, Waiting, Started }
+
+enum class PreCommandTurn { Attack, SkillsThenJudge, JudgeOnly }
+
+// owner 2026-12-16, docs/design/0035-command-start-conditions.md
 @ScriptScope
 class CommandStartGate @Inject constructor(config: IBattleConfig) {
-    class Condition(
-        val slot: TeamSlot,
-        val required: Int,
-        val colours: CardColourCounts,
-        val combineMode: CommandStartCombineMode,
-    )
-
     val mode = config.commandStartMode
-    val target = TeamSlot.list[config.commandStartServant.coerceIn(1..3) - 1]
-    val secondaryEnabled = mode == CommandStartMode.CardCount && config.secondaryStartEnabled
-    val secondaryTarget = if (secondaryEnabled) TeamSlot.list[config.secondaryStartServant.coerceIn(1..3) - 1] else null
-    val tertiaryEnabled = secondaryEnabled && config.tertiaryStartEnabled
-    val tertiaryTarget = if (tertiaryEnabled) TeamSlot.list[config.tertiaryStartServant.coerceIn(1..3) - 1] else null
-    private val primaryColours = CardColourCounts(
-        config.commandStartBuster.coerceIn(0..5),
-        config.commandStartArts.coerceIn(0..5),
-        config.commandStartQuick.coerceIn(0..5),
-    )
-    val requiredCards = effectiveCount(config.commandStartCardCount, primaryColours)
-    private val secondaryColours = if (secondaryEnabled) {
-        CardColourCounts(
-            config.secondaryStartBuster.coerceIn(0..5),
-            config.secondaryStartArts.coerceIn(0..5),
-            config.secondaryStartQuick.coerceIn(0..5),
-        )
-    } else {
-        CardColourCounts()
+    val conditions: List<CommandStartCondition> = config.commandStartConditions.let {
+        if (mode == CommandStartMode.CardCount) it else it.take(1)
+    }.ifEmpty {
+        listOf(CommandStartCondition(1, emptyList(), CommandStartCombineMode.And))
     }
-    val secondaryRequired = if (secondaryEnabled) {
-        effectiveCount(
-            config.secondaryStartCardCount,
-            secondaryColours,
-        )
-    } else {
-        0
-    }
-    private val tertiaryColours = if (tertiaryEnabled) {
-        CardColourCounts(
-            config.tertiaryStartBuster.coerceIn(0..5),
-            config.tertiaryStartArts.coerceIn(0..5),
-            config.tertiaryStartQuick.coerceIn(0..5),
-        )
-    } else {
-        CardColourCounts()
-    }
-    val tertiaryRequired = if (tertiaryEnabled) effectiveCount(config.tertiaryStartCardCount, tertiaryColours) else 0
-
-    val conditions: List<Condition> = listOfNotNull(
-        Condition(target, requiredCards, primaryColours, config.commandStartCombineMode),
-        secondaryTarget?.let { Condition(it, secondaryRequired, secondaryColours, config.secondaryStartCombineMode) },
-        tertiaryTarget?.let { Condition(it, tertiaryRequired, tertiaryColours, config.tertiaryStartCombineMode) },
-    )
-    val hasDuplicateTargets get() = conditions.map { it.slot }.let { it.size != it.toSet().size }
     private val maxWaitingTurns = config.commandStartMaxTurns.coerceAtLeast(0)
     val stunEnabled = mode == CommandStartMode.CardCount && config.commandStartStunEnabled
     val stunSkip = config.commandStartStunSkip.coerceAtLeast(1)
     val stunTarget: EnemyTarget? =
         if (stunEnabled) EnemyTarget.fromCode(config.commandStartStunTarget) else null
 
+    val preCommand: AutoSkillCommand? =
+        if (mode == CommandStartMode.CardCount && config.commandStartPreCommand.isNotBlank()) {
+            AutoSkillCommand.parse(config.commandStartPreCommand).takeIf { lastWrittenPosition(it) != null }
+        } else {
+            null
+        }
+    private val preLast = preCommand?.let(::lastWrittenPosition)
+
     private var start: CommandPosition? = null
     private var startTotalTurns = 0
+    private var judgementBegun = preLast == null
     var waitingTurns = 0
         private set
     var selectedProfile: Int? = null
         private set
 
     val isWaiting get() = mode == CommandStartMode.CardCount && start == null
-    val shouldStunNow get() = stunEnabled && isWaiting && waitingTurns == stunSkip - 1
+    val isJudging get() = isWaiting && judgementBegun
+    val phase
+        get() = when {
+            !isWaiting -> CommandStartPhase.Started
+            judgementBegun -> CommandStartPhase.Waiting
+            else -> CommandStartPhase.PreCommand
+        }
+    val shouldStunNow get() = stunEnabled && isJudging && waitingTurns == stunSkip - 1
+
+    data class WaitEntry(val count: Int, val colours: CardColourCounts)
 
     sealed class Result {
         data class Ready(
@@ -90,52 +70,59 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
             val profileIndex: Int = 0,
             val colours: CardColourCounts = CardColourCounts(),
         ) : Result()
-        data class Wait(
-            val count: Int,
-            val secondaryCount: Int? = null,
-            val colours: CardColourCounts = CardColourCounts(),
-            val secondaryColours: CardColourCounts? = null,
-            val tertiaryCount: Int? = null,
-            val tertiaryColours: CardColourCounts? = null,
-        ) : Result()
+        data class Wait(val entries: List<WaitEntry>) : Result()
         data object RecognitionFailed : Result()
         data object TargetUnavailable : Result()
         data object WaitLimitReached : Result()
-        data object DuplicateTargets : Result()
     }
 
-    fun check(cards: List<ParsedCard>, deployed: Collection<TeamSlot>): Result {
-        check(isWaiting)
-        if (hasDuplicateTargets) return Result.DuplicateTargets
-        if (!hasAvailableTarget(deployed)) return Result.TargetUnavailable
+    fun planPreCommandTurn(stage: Int, turn: Int): PreCommandTurn {
+        check(isWaiting && !judgementBegun)
+        val last = checkNotNull(preLast)
+        if (stage < last.stage || (stage == last.stage && turn < last.turn)) return PreCommandTurn.Attack
+        judgementBegun = true
+        return if (stage == last.stage && turn == last.turn) {
+            PreCommandTurn.SkillsThenJudge
+        } else {
+            PreCommandTurn.JudgeOnly
+        }
+    }
+
+    fun check(cards: List<ParsedCard>, deployed: Map<FieldSlot, TeamSlot>): Result {
+        check(isJudging)
 
         if (isMalformed(cards)) return Result.RecognitionFailed
 
-        fun usableCards(slot: TeamSlot) =
-            cards.filter { slot in deployed && it.servant == slot && !it.isStunned && isRecognised(it) }
-        val usable = conditions.map { usableCards(it.slot) }
-        val colours = usable.map(::countColours)
+        val entries = mutableListOf<WaitEntry>()
+        var matched: Result.Ready? = null
+        var anyOccupied = false
         conditions.forEachIndexed { index, condition ->
-            if (meets(
-                    usable[index].size,
-                    colours[index],
-                    condition.required,
-                    condition.colours,
-                    condition.combineMode,
-                )
-            ) {
-                return Result.Ready(usable[index].size, index, colours[index])
+            val servant = deployed[condition.fieldSlot]
+            val occupied = servant != null
+            anyOccupied = anyOccupied || occupied
+            val own = if (servant == null) emptyList() else cards.filter { it.servant == servant }
+            val usable = own.filter { !it.isStunned && isRecognised(it) }
+            val colours = countColours(usable)
+            entries += WaitEntry(usable.size, colours)
+            if (matched != null) return@forEachIndexed
+            if (servant is TeamSlot.Unknown) return@forEachIndexed
+            val unusable = servant != null && cards.any {
+                it.isStunned && (it.servant == servant || it.servant == TeamSlot.Unknown)
+            }
+            if (condition.hasAtMost && unusable) return@forEachIndexed
+            val unknown = if (servant == null) {
+                0
+            } else {
+                cards.count { !it.isStunned && !isRecognised(it) && (it.servant == servant || it.servant == TeamSlot.Unknown) }
+            }
+            if (condition.matches(colours, usable.size, unknown)) {
+                matched = Result.Ready(usable.size, index, colours)
             }
         }
+        matched?.let { return it }
+        if (!anyOccupied) return Result.TargetUnavailable
         if (maxWaitingTurns > 0 && waitingTurns >= maxWaitingTurns) return Result.WaitLimitReached
-        return Result.Wait(
-            usable[0].size,
-            usable.getOrNull(1)?.size,
-            colours[0],
-            colours.getOrNull(1),
-            usable.getOrNull(2)?.size,
-            colours.getOrNull(2),
-        )
+        return Result.Wait(entries)
     }
 
     fun isMalformed(cards: List<ParsedCard>) =
@@ -145,41 +132,14 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
 
     fun unrecognised(cards: List<ParsedCard>) = cards.filter { !it.isStunned && !isRecognised(it) }
 
-    private fun effectiveCount(raw: Int, colours: CardColourCounts): Int {
-        val count = raw.coerceIn(0..5)
-        return if (count == 0 && colours.buster == 0 && colours.arts == 0 && colours.quick == 0) 1 else count
-    }
-
     private fun countColours(cards: List<ParsedCard>) = CardColourCounts(
         cards.count { it.type == CardTypeEnum.Buster },
         cards.count { it.type == CardTypeEnum.Arts },
         cards.count { it.type == CardTypeEnum.Quick },
     )
 
-    private fun meets(
-        count: Int,
-        colours: CardColourCounts,
-        required: Int,
-        minimums: CardColourCounts,
-        mode: CommandStartCombineMode,
-    ): Boolean {
-        val rules = listOfNotNull(
-            (count >= required).takeIf { required > 0 },
-            (colours.buster >= minimums.buster).takeIf { minimums.buster > 0 },
-            (colours.arts >= minimums.arts).takeIf { minimums.arts > 0 },
-            (colours.quick >= minimums.quick).takeIf { minimums.quick > 0 },
-        )
-        if (rules.isEmpty()) return count >= 1
-        return when (mode) {
-            CommandStartCombineMode.And -> rules.all { it }
-            CommandStartCombineMode.Or -> rules.any { it }
-        }
-    }
-
-    fun hasAvailableTarget(deployed: Collection<TeamSlot>) = conditions.any { it.slot in deployed }
-
     fun recordWaitingTurn() {
-        check(isWaiting)
+        check(isJudging)
         ++waitingTurns
     }
 
@@ -206,5 +166,16 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
         startTotalTurns = 0
         waitingTurns = 0
         selectedProfile = null
+        judgementBegun = preLast == null
+    }
+
+    private fun lastWrittenPosition(command: AutoSkillCommand): CommandPosition? {
+        var last: CommandPosition? = null
+        command.stages.forEachIndexed { stage, turns ->
+            turns.forEachIndexed { turn, actions ->
+                if (actions.isNotEmpty()) last = CommandPosition(stage, turn)
+            }
+        }
+        return last
     }
 }

@@ -149,20 +149,12 @@ class CardPriorityTurnsTest {
     private fun gate(mode: CommandStartMode): CommandStartGate {
         val config = mockk<IBattleConfig>()
         every { config.commandStartMode } returns mode
-        every { config.commandStartServant } returns 1
-        every { config.commandStartCardCount } returns 2
-        every { config.commandStartBuster } returns 0
-        every { config.commandStartArts } returns 0
-        every { config.commandStartQuick } returns 0
-        every { config.commandStartCombineMode } returns
-            io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode.And
+        every { config.commandStartConditions } returns listOf(legacyCondition(1))
+        every { config.commandStartPreCommand } returns ""
         every { config.commandStartMaxTurns } returns 0
         every { config.commandStartStunEnabled } returns false
         every { config.commandStartStunSkip } returns 1
         every { config.commandStartStunTarget } returns ""
-        every { config.secondaryStartEnabled } returns false
-        every { config.secondaryStartServant } returns 2
-        every { config.secondaryStartCardCount } returns 2
         return CommandStartGate(config)
     }
 
