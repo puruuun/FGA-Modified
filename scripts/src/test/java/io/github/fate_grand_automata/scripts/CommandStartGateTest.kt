@@ -112,14 +112,54 @@ class CommandStartGateTest {
     }
 
     @Test
-    fun `unknown ownership and type require a retry instead of a waiting attack`() {
+    fun `an unknown card that would have met the condition does not count`() {
         for (card in listOf(
             hand(2)[0].copy(servant = TeamSlot.Unknown),
             hand(2)[0].copy(type = CardTypeEnum.Unknown),
         )) {
             val cards = hand(2).toMutableList().also { it[0] = card }
-            assertThat(gate().check(cards, deployed)).isEqualTo(CommandStartGate.Result.RecognitionFailed)
+            assertThat(gate().check(cards, deployed)).isEqualTo(waitResult(1))
         }
+    }
+
+    @Test
+    fun `a met condition among the recognised cards is ready with an unknown card in the hand`() {
+        val cards = hand(3).toMutableList().also { it[4] = it[4].copy(servant = TeamSlot.Unknown) }
+        assertThat(gate().check(cards, deployed)).isEqualTo(readyResult(3))
+    }
+
+    @Test
+    fun `an unknown type card with a known servant is not counted in colours either`() {
+        val gate = gate(required = 0, colours = CardColourCounts(buster = 2))
+        val cards = hand(2).toMutableList().also { it[0] = it[0].copy(type = CardTypeEnum.Unknown) }
+        assertThat(gate.check(cards, deployed)).isEqualTo(
+            CommandStartGate.Result.Wait(1, null, CardColourCounts(buster = 1), null),
+        )
+    }
+
+    @Test
+    fun `stunned unknown cards are not reported as unrecognised and stay excluded`() {
+        val cards = hand(2).toMutableList().also {
+            it[0] = it[0].copy(isStunned = true, servant = TeamSlot.Unknown, type = CardTypeEnum.Unknown)
+        }
+        val gate = gate()
+        assertThat(gate.unrecognised(cards)).isEqualTo(emptyList())
+        assertThat(gate.check(cards, deployed)).isEqualTo(waitResult(1))
+    }
+
+    @Test
+    fun `unrecognised lists only non stunned unknown cards`() {
+        val cards = hand(2).toMutableList().also { it[0] = it[0].copy(servant = TeamSlot.Unknown) }
+        assertThat(gate().unrecognised(cards)).isEqualTo(listOf(cards[0]))
+    }
+
+    @Test
+    fun `unknown cards still count waiting turns up to the limit`() {
+        val gate = gate(limit = 1)
+        val cards = hand(2).map { it.copy(servant = TeamSlot.Unknown) }
+        assertThat(gate.check(cards, deployed)).isEqualTo(waitResult(0))
+        gate.recordWaitingTurn()
+        assertThat(gate.check(cards, deployed)).isEqualTo(CommandStartGate.Result.WaitLimitReached)
     }
 
     @Test

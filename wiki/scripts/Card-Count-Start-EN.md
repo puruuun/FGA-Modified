@@ -41,7 +41,7 @@ Select **Shuffle cards → When → Start condition not met on first turn** in t
 
 The shuffle itself does not add to the waiting turn count—the counter only increments when a turn is actually passed with face-card attacks. It is attempted at most once per battle on the first turn, and resets on the next run. If the hand already qualifies before shuffling, the shuffle is not used. Once a command starts, this option will not shuffle again.
 
-You must equip a Mystic Code whose third Master Skill shuffles cards. If card recognition is unclear, FGA checks the same hand up to three times before shuffling and up to three times after shuffling; if it still fails, the script stops without attacking or running commands. Setting 1 retains priority during the post-shuffle recheck as well.
+You must equip a Mystic Code whose third Master Skill shuffles cards. If card recognition is unclear, FGA checks the same hand up to three times before shuffling and up to three times after shuffling; if the hand still cannot be read as five face cards, the script stops without attacking or running commands. If any card's Servant or color cannot be read, the hand is read again up to three times in all; a card that stays unknown is left out of the check with a notice (it counts toward neither the total nor any color). The remaining cards decide the conditions, and if none is met the script waits a turn as usual and carries on. Setting 1 retains priority during the post-shuffle recheck as well.
 
 Because this option is fixed to the first turn, the wave number selector is hidden. The existing **None**, **No effective cards**, and **No cards matching NP** options remain unchanged, and those two automatic options run on the specified command wave after a command has started. Selecting this new option in Basic mode does not trigger start-condition shuffling.
 
@@ -114,7 +114,7 @@ Per-wave Card Priority and Brave Chains of the chosen setting, as well as the sh
 - If the same Servant is selected for two active conditions, an error is shown and the script stops instead of starting.
 - If one target is defeated or leaves the frontline, the script keeps waiting with the remaining condition(s). If none of the configured targets remain deployed, waiting is cancelled and the script stops.
 - Unusable face cards (such as stunned cards) and NP cards are excluded from the count.
-- If card owners or types are unclear, FGA rechecks the same turn up to three times; if it still fails, it stops without attacking. In this case, return from the card screen and restart.
+- If the hand cannot be read as five face cards, FGA rechecks the same turn up to three times; if it still fails, it stops without attacking. In this case, return from the card screen and restart. If a card's owner or type cannot be read, the hand is read again up to three times in all; cards that stay unknown are left out with a notice, and the remaining cards decide.
 - If **Maximum skipped turns** is set and still unmet after waiting that many turns, the script stops. A hand that satisfies a condition immediately after the last allowed skipped turn can still start.
 - If the quest ends before any condition is met, the command is recorded as not started and resets on the next run.
 

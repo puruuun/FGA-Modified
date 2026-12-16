@@ -1206,6 +1206,27 @@ class SupportScoreScanTest {
     }
 
     @Test
+    fun `a weak read that keeps only its Grand 16 is written with no class and its confidence`() {
+        val rust = EngineScore(
+            EngineField.Unknown(EngineUnknownReason.LowConfidence),
+            EngineField.Value(16),
+            EngineDisplay.Compound,
+            "+45/+16",
+            0.85142f,
+            0.39336f,
+            1.milliseconds,
+            900.microseconds,
+        )
+        val parsed = Json.parseToJsonElement(ScoreScanLog.line(record(rust))).jsonObject.obj("rust")
+        assertThat(parsed.getValue("classScore")).isEqualTo(JsonNull)
+        assertThat(parsed.getValue("grandScore")).isEqualTo(JsonPrimitive(16))
+        assertThat(parsed.getValue("classReason")).isEqualTo(JsonPrimitive("low_confidence"))
+        assertThat(parsed.getValue("grandReason")).isEqualTo(JsonNull)
+        assertThat(parsed.str("display")).isEqualTo("compound")
+        assertThat(parsed.str("text")).isEqualTo("+45/+16")
+    }
+
+    @Test
     fun `a sign corrected read is written as such`() {
         val rust = EngineScore(
             EngineField.Value(62), EngineField.Value(16), EngineDisplay.Compound, "+62/-16", 0.95f, 0.61f,

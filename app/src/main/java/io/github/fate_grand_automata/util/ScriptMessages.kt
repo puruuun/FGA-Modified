@@ -177,6 +177,11 @@ class ScriptMessages @Inject constructor(
             Timber.d("Clicking cards: ${item.cards}")
         }
 
+        is ScriptLog.CommandStartCardsLeftOut -> Timber.tag(FACE_CARDS_TAG).i(
+            "Command start check left out unrecognised cards: %s",
+            item.cards,
+        )
+
         is ScriptLog.NPsGroupedByFaceCards -> {
             Timber.d("NPs grouped with Face-cards: ${item.groups}")
         }

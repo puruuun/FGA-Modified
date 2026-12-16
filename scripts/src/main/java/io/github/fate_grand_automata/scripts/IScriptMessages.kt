@@ -90,6 +90,7 @@ sealed class ScriptLog {
     class GrandScoreIgnored(val server: String) : ScriptLog()
     class SupportNoblePhantasm(val matched: Boolean, val bestScore: Double?) : ScriptLog()
 
+    class CommandStartCardsLeftOut(val cards: List<CommandCard.Face>) : ScriptLog()
     class ClickingNPs(val nps: Iterable<CommandCard.NP>) : ScriptLog()
     class DirectCardsFallback(val requested: String, val cards: List<CommandCard>) : ScriptLog()
     class ClickingCards(val cards: Iterable<CommandCard.Face>) : ScriptLog()

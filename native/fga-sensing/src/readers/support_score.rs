@@ -110,6 +110,7 @@ pub struct ScoreConfig {
     pub row_trim: RowTrim,
     pub sign_correction: bool,
     pub slash_correction: bool,
+    pub target_loose_floor: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,6 +135,8 @@ pub const DEFAULT_MIN_CONFIDENCE: f64 = 0.86; // docs/agents/rust-native.md
 
 pub const DEFAULT_MIN_CHAR_CONFIDENCE: f32 = 0.5; // owner 2026-11-19, docs/qa/0025-stage-0-baseline.md
 
+pub const DEFAULT_TARGET_LOOSE_FLOOR: f64 = 0.60; // owner 2026-12-16, #1059, docs/qa/score-target-loose.md
+
 impl Default for ScoreConfig {
     fn default() -> Self {
         Self {
@@ -148,6 +151,7 @@ impl Default for ScoreConfig {
             sign_correction: true, // owner 2026-11-25, docs/qa/0025-stage-0-baseline.md
             // owner 2026-12-15, docs/qa/score-slash-repair.md
             slash_correction: true,
+            target_loose_floor: Some(DEFAULT_TARGET_LOOSE_FLOOR),
         }
     }
 }
@@ -263,6 +267,44 @@ pub fn read_with<B: Backend>(
 }
 
 pub fn decide(observation: Observation, config: &ScoreConfig) -> SupportScore {
+    let strict = decide_strict(observation, config);
+    let Some(loose_floor) = config.target_loose_floor else {
+        return strict;
+    };
+    if strict.class.value().is_some() || strict.grand.value().is_some() {
+        return strict;
+    }
+    let loose_config = ScoreConfig {
+        min_confidence: loose_floor,
+        min_char_confidence: 0.0,
+        ..config.clone()
+    };
+    let loose = decide_strict(strict.observation.clone(), &loose_config);
+    keep_targets(strict, loose)
+}
+
+fn keep_targets(strict: SupportScore, loose: SupportScore) -> SupportScore {
+    let target = |loose: Score, strict: Score, value: u8| match loose {
+        Score::Value(v) if v == value => loose,
+        Score::Unknown(Reason::NotShown) => loose,
+        _ => strict,
+    };
+    let class = target(loose.class, strict.class, MAX_CLASS_SCORE);
+    let grand = target(loose.grand, strict.grand, MAX_GRAND_SCORE);
+    if class.value().is_none() && grand.value().is_none() {
+        return strict;
+    }
+    SupportScore {
+        class,
+        grand,
+        display: loose.display,
+        sign_corrected: loose.sign_corrected,
+        slash_corrected: loose.slash_corrected,
+        observation: loose.observation,
+    }
+}
+
+fn decide_strict(observation: Observation, config: &ScoreConfig) -> SupportScore {
     let unknown = |reason: Reason, observation: Observation| SupportScore {
         class: Score::Unknown(reason),
         grand: Score::Unknown(reason),
