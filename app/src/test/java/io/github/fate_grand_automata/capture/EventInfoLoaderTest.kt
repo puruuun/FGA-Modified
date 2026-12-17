@@ -126,6 +126,48 @@ class EventInfoLoaderTest {
     }
 
     @Test
+    fun homeListOlderThanTenMinutesIsDownloadedAgain() {
+        val s = FakeSource(mutableMapOf("export/JP/basic_event.json" to listJp))
+        val e = env(during80639, s)
+        runBlocking { e.loader.running("JP", during80639) }
+        e.clock += 11 * 60 * 1000L
+        runBlocking { e.loader.running("JP", during80639) }
+        assertEquals(2, s.requests.size)
+    }
+
+    @Test
+    fun homeListYoungerThanTenMinutesIsNotDownloadedAgain() {
+        val s = FakeSource(mutableMapOf("export/JP/basic_event.json" to listJp))
+        val e = env(during80639, s)
+        runBlocking { e.loader.running("JP", during80639) }
+        e.clock += 9 * 60 * 1000L
+        runBlocking { e.loader.running("JP", during80639) }
+        assertEquals(1, s.requests.size)
+    }
+
+    @Test
+    fun homeListOlderThanTenMinutesIsNotDownloadedWhileAScriptRuns() {
+        val s = FakeSource(mutableMapOf("export/JP/basic_event.json" to listJp))
+        val e = env(during80639, s)
+        runBlocking { e.loader.running("JP", during80639) }
+        e.clock += 11 * 60 * 1000L
+        e.allow = false
+        val r = runBlocking { e.loader.running("JP", during80639) }
+        assertEquals(listOf(80639), r.events?.running?.map { it.id })
+        assertEquals(1, s.requests.size)
+    }
+
+    @Test
+    fun pastEventListKeepsReusingAListOneHourOld() {
+        val s = source5()
+        val e = env(3000, s)
+        runBlocking { e.loader.pastList("JP", raw(), 3000) }
+        e.clock += 3600 * 1000L
+        runBlocking { e.loader.pastList("JP", raw(), 3000) }
+        assertEquals(1, s.requests.count { it == listPath })
+    }
+
+    @Test
     fun aFreshCacheIsNotDownloadedAgain() {
         val s = FakeSource(mutableMapOf("export/JP/basic_event.json" to listJp))
         val e = env(during80639, s)
