@@ -1770,7 +1770,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="command_start_pre_command">"条件判定前のコマンド"</string>
     <string name="command_start_pre_command_none">"未設定"</string>
     <string name="command_start_pre_command_edit">"編集"</string>
-    <string name="command_start_pre_command_note">"最後のターンの攻撃(宝具、宝具前のカード)は使いません。そのターンの攻撃は判定結果で決まります。"</string>
+    <string name="command_start_pre_command_note">"条件の判定はこのコマンドが終わるターンで行います。末尾に入れた次のターン・次のウェーブも含みます。そのターンの攻撃(宝具、宝具前のカード)は使わず、判定結果で決まります。"</string>
     <string name="command_start_section_conditions">"上から確認し、最初に合った条件で開始"</string>
     <string name="command_start_section_otherwise">"どの条件にも合わないとき"</string>
     <string name="command_start_entry_title">"条件%1$d · %2$s"</string>

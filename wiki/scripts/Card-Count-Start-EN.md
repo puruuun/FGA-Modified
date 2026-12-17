@@ -4,7 +4,7 @@ Starts commands only when the frontline Servants' face cards satisfy your condit
 
 ## How to configure
 
-Under **Auto Skill → config → Command start**, turn on the **Command card count mode** toggle. Turning it off runs **Basic mode**; Basic mode behaves and looks the same as before. With the toggle on you see, in order:
+Under **Auto Skill → config → Command start**, turn on the **Read command cards, then branch commands by condition** toggle. Turning it off runs **Basic mode**; Basic mode behaves and looks the same as before. With the toggle on you see, in order:
 
 1. **Before the conditions**: one row for a command to run before any condition is judged. **Edit** opens the Skill Maker. Leave it empty to judge from the first turn of battle (see "Command before the conditions" below).
 2. **Checked from the top; the first met condition starts**: the list of condition cards. There is no upper limit.
@@ -14,19 +14,41 @@ Under **Auto Skill → config → Command start**, turn on the **Command card co
    - Moving, copying or deleting a condition moves, copies or deletes its command and card priority with it. A copy is added at the bottom.
 3. **When no condition is met**: the maximum skipped turns (**0 = Unlimited**) and the stun settings for skipped turns.
 
-Commands and card priorities are edited in their original boxes. In card-count mode those boxes grow with the number of conditions, and each entry title carries the condition number and summary (for example "Condition 2 · Position 1 B 1 or more and Q 1 or more"). **Spam mode** and **Shuffle cards** are shared by all conditions. The basic setting and condition 1 use the same stored values. Turning off the mode toggle keeps the saved conditions.
+Commands and card priorities are edited in their original boxes. In Read command cards, then branch commands by condition those boxes grow with the number of conditions, and each entry title carries the condition number and summary (for example "Condition 2 · Position 1 B 1 or more and Q 1 or more"). **Spam mode** and **Shuffle cards** are shared by all conditions. The basic setting and condition 1 use the same stored values. Turning off the mode toggle keeps the saved conditions.
 
 ## Command before the conditions
 
 When battle starts, the command before the conditions runs on the real wave and turn, with no shifting. When the wave changes, the remaining turn steps are skipped as they are today.
 
-- **The attack part of its last turn (NP and cards before NP) is not used.** On the turn that holds its last step, only skills are used, and the first judgement is made on that turn's card screen. The judgement result decides that turn's attack. The edit screen shows the same note.
-- Turns before the last one attack as written.
+- **The first judgement is made on the card screen of the turn where this command ends.** A **Next Turn** or **Next Wave** written at its end is part of the command.
+  - `a`: skill a on turn 1, then the judgement on that turn's card screen.
+  - `a,` (a, then Next Turn): skill a and a normal attack on turn 1, the judgement on turn 2. With an NP written, as in `a4,`, that NP is used on turn 1.
+  - `a,#,` (a, then Next Wave): skill a on wave 1 turn 1, normal attacks until wave 1 ends, the judgement on wave 2 turn 1.
+  - A command of passes only, such as `,`, also works: a normal attack on turn 1, the judgement on turn 2.
+- **The attack part of the judging turn (NP and cards before NP) is not used.** On that turn only its skills are used; the judgement result decides that turn's attack. The edit screen shows the same note.
+- Turns before the judging turn attack as written (written NPs are used; NP Spam is not).
 - If a wave change makes it end after it has already attacked that turn, the first judgement is made on the next turn's card screen, with no actions from this command on that turn.
 - When a condition is met, its command starts from the beginning **on the same turn**. If none is met, FGA attacks normally and from the next turn only the conditions are judged again. This command never runs again in the run.
 - Turns of this command are **not counted as waiting turns**; waiting turns count from the first judgement. The **turn-limit retreat** does count them, because they are turns actually played (only waiting turns are subtracted).
-- Normal attacks during this command and while waiting use condition 1's card priority. Scheduled skills, NPs, Spam and the old automatic shuffle are held while it runs.
+- Normal attacks during this command and while waiting use condition 1's card priority. Which entry they use is described in "Card priority entries" below. Scheduled skills, NPs, Spam and the old automatic shuffle are held while it runs.
 - If the battle ends before it finishes, "command not executed" is recorded. Basic mode ignores the stored command.
+- When you edit this command in the skill maker, a Next Turn or Next Wave at its end is saved as written, even without an NP.
+- When you edit a condition's command while this command is set, the wave and turn shown at the top right start from where this command ends. The wave adds the Next Waves of this command, and the turn adds all of its Next Turns and Next Waves. For example, with `a,` the condition's command starts at wave 1 turn 2. Only the display changes; the saved command is the same.
+
+### Card priority entries
+
+With Card Priority split by wave the entry is a wave; split by turn it is a turn counted across the whole battle. Chain Priority, Brave Chains and Rearrange Cards use the same entry. Turns you pass on purpose in this command follow the entries you intended; turns passed because no condition was met are not counted.
+
+| Part of the battle | Setting used | Entry |
+|---|---|---|
+| Turns of this command | Condition 1 | The actual position |
+| Waiting turns (no condition met) | Condition 1 | Fixed at the first judgement |
+| After condition N is met | Condition N | Continues from the first judgement (waiting turns are dropped) |
+
+- Turn example: with `a,b,` turns 1 and 2 use `TURN 1` and `TURN 2`, and turn 3 is judged. If turn 3 waits and turn 4 meets a condition, turns 3 and 4 use `TURN 3` and turn 5 uses `TURN 4`.
+- Wave example: if the first judgement is wave 2 turn 2 and, after one waiting turn, a condition is met on wave 3 turn 1, wave 3 uses the `WAVE 2` entry and wave 4 uses `WAVE 3`.
+- Without this command the first judgement is wave 1 turn 1, so the turn where a condition is met uses `TURN 1` / `WAVE 1`, as before. Waiting attacks use `TURN 1` / `WAVE 1` even after a wave change.
+- The condition's skill command still starts from its beginning where the condition is met (see "Shifting waves and turns").
 
 ## Card condition rows
 
@@ -60,9 +82,9 @@ For existing configs, results differ only when a target dies or is swapped while
 
 ## Shuffle and recheck when the first judgement is not met
 
-Select **Shuffle cards → When → Start condition not met on first turn** in the shared settings (the place and the name are unchanged). **Command card count mode** must be enabled for this to run.
+Select **Shuffle cards → When → Start condition not met on first turn** in the shared settings (the place and the name are unchanged). **Read command cards, then branch commands by condition** must be enabled for this to run.
 
-1. On the **first judgement**, FGA recognizes the face cards and checks every condition. Without a command before the conditions, the first judgement is the first turn of battle; with one, it is that command's last turn (or the next turn if a wave change skipped it).
+1. On the **first judgement**, FGA recognizes the face cards and checks every condition. Without a command before the conditions, the first judgement is the first turn of battle; with one, it is the turn where that command ends, including a Next Turn or Next Wave at its end (or the next turn if a wave change skipped it).
 2. If any condition is met, there is no shuffle and that condition's command starts. If several are met, the upper one wins.
 3. If none is met, FGA returns to the skill screen and tries a single shuffle with Mystic Code skill 3.
 4. With the shuffled cards every condition is checked again, and the met condition's command starts **from the beginning on the same turn**.
@@ -76,7 +98,7 @@ This option is fixed to the first judgement, so the wave number selector is hidd
 
 ## Stun on a skipped turn
 
-Turning on **Stun on a skipped turn** makes FGA stun an enemy with Mystic Code **skill 2 (Gandr)** on the skipped turn you choose. The switch is shown and used only in **Command card count mode**, and is off by default.
+Turning on **Stun on a skipped turn** makes FGA stun an enemy with Mystic Code **skill 2 (Gandr)** on the skipped turn you choose. The switch is shown and used only in **Read command cards, then branch commands by condition**, and is off by default.
 
 1. **Skipped turn to stun on** (1-99, default 1) means "the Nth skipped turn", counting only turns passed with a normal attack after the first judgement (turns of the command before the conditions are not counted). With 1 it is used on the first skipped turn. With 2 it is used only when a second turn has to be skipped, so nothing happens if only one turn is skipped before the command starts. If maximum skipped turns is set to 1 or more, a value above it never fires (0 = unlimited sets no limit).
 2. On that turn FGA returns from the card screen to the skill screen, uses Mystic Code skill 2, reopens the cards, and attacks with face cards from the new hand. Using the skill does not count as a separate waiting turn.
@@ -115,7 +137,7 @@ Example when a condition is met at **actual Wave 2, Turn 3**:
 | Wave 1, Turn 2 | Wave 2, Turn 4 |
 | Wave 2, Turn 1 | Wave 3, Turn 1 |
 
-Per-wave Card Priority and Brave Chains of the chosen setting, as well as the shared Spam and standard auto-shuffle wave settings, follow the shifted command waves. The new shuffle option applies only at the first judgement. Actual turn statistics include waited turns. Because shifting does not add extra waves to the quest, later waves in the command may not be reached.
+The shared Spam and standard auto-shuffle wave settings follow the shifted command waves. The Card Priority and Brave Chains entries of the chosen setting follow "Card priority entries" above; without a command before the conditions they match the shifted command. The new shuffle option applies only at the first judgement. Actual turn statistics include waited turns. Because shifting does not add extra waves to the quest, later waves in the command may not be reached.
 
 
 ## Edge cases and exception handling

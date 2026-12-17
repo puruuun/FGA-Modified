@@ -97,6 +97,7 @@ class Battle @Inject constructor(
         }
 
         state.commandPosition = commandStart.position(state.stage, state.turn, state.runTotalTurns)
+        updatePriorityPosition()
 
         val npUsage = autoSkill.execute(state.commandStage, state.commandTurn)
         skillSpam.spamSkills()
@@ -115,6 +116,7 @@ class Battle @Inject constructor(
         when (commandStart.planPreCommandTurn(state.stage, state.turn)) {
             PreCommandTurn.Attack -> {
                 val npUsage = autoSkill.executePre(command, state.stage, state.turn, withAttack = true)
+                updatePriorityPosition()
                 card.clickCommandCards(clickAttack(), npUsage, allowNpSpam = false)
                 0.5.seconds.wait()
                 return false
@@ -128,7 +130,12 @@ class Battle @Inject constructor(
         return true
     }
 
+    private fun updatePriorityPosition() {
+        state.priorityPosition = commandStart.priorityPosition(state.stage, state.runTotalTurns)
+    }
+
     private fun tryStartCommand(): Boolean {
+        commandStart.markJudgingTurn(state.stage, state.runTotalTurns)
         var (cards, result) = checkStartHand(clickAttack())
         if (result is CommandStartGate.Result.Wait &&
             execution.shuffleCards == ShuffleCardsEnum.FirstTurnStartCondition &&
@@ -169,6 +176,7 @@ class Battle @Inject constructor(
                     ),
                 )
                 val attackCards = if (commandStart.shouldStunNow) stunOnSkippedTurn() else cards
+                updatePriorityPosition()
                 card.clickCommandCards(attackCards, NPUsage.none, allowNpSpam = false)
                 commandStart.recordWaitingTurn()
                 0.5.seconds.wait()

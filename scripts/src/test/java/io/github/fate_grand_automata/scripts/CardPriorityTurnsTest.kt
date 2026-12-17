@@ -14,6 +14,7 @@ import io.github.fate_grand_automata.scripts.models.ServantSpamConfig
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.models.battle.CommandPosition
+import io.github.fate_grand_automata.scripts.models.battle.PriorityPosition
 import io.github.fate_grand_automata.scripts.modules.ApplyBraveChains
 import io.github.fate_grand_automata.scripts.modules.BattleExecution
 import io.github.fate_grand_automata.scripts.modules.Card
@@ -137,6 +138,17 @@ class CardPriorityTurnsTest {
         assertThat(f.click(stage = 0, turn = 0, totalTurn = 0)).containsExactly(*face0.toTypedArray())
         assertThat(f.click(stage = 0, turn = 2, totalTurn = 2))
             .containsExactly(CommandCard.Face.C, CommandCard.Face.A, CommandCard.Face.D)
+    }
+
+    @Test
+    fun `the priority position chooses the entry over the command position in both splits`() {
+        val turns = Fixture(three, CardPrioritySplit.Turn)
+        turns.state.priorityPosition = PriorityPosition(stage = 0, totalTurn = 2)
+        assertThat(turns.click(stage = 0, turn = 0, totalTurn = 0)).containsExactly(*face2.toTypedArray())
+
+        val waves = Fixture(three, CardPrioritySplit.Wave)
+        waves.state.priorityPosition = PriorityPosition(stage = 1, totalTurn = 0)
+        assertThat(waves.click(stage = 0, turn = 0, totalTurn = 0)).containsExactly(*face1.toTypedArray())
     }
 
     @Test

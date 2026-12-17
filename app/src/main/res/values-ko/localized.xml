@@ -1937,7 +1937,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="command_start_pre_command">조건 판단 전 커맨드</string>
     <string name="command_start_pre_command_none">설정 안 함</string>
     <string name="command_start_pre_command_edit">편집</string>
-    <string name="command_start_pre_command_note">마지막 턴의 공격(보구, 보구 전 공격카드)은 쓰지 않습니다. 그 턴의 공격은 판단 결과가 정합니다.</string>
+    <string name="command_start_pre_command_note">조건 판단은 이 커맨드가 끝나는 턴에서 합니다. 끝에 넣은 다음 턴·다음 웨이브도 포함합니다. 그 턴의 공격(보구, 보구 전 공격카드)은 쓰지 않고 판단 결과가 정합니다.</string>
     <string name="command_start_section_conditions">위에서부터 확인해 먼저 맞는 조건으로 시작</string>
     <string name="command_start_section_otherwise">아무 조건도 안 맞을 때</string>
     <string name="command_start_entry_title">조건 %1$d · %2$s</string>

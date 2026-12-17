@@ -290,6 +290,119 @@ class BattleCommandStartTest {
         verify(exactly = 2) { f.turnLimit.shouldRetreat(3) }
     }
 
+    private fun Fixture.recordPriorityEntries(): MutableList<Pair<Int, Int>> {
+        val seen = mutableListOf<Pair<Int, Int>>()
+        every { card.clickCommandCards(any(), any(), any()) } answers {
+            seen += state.priorityStage to state.priorityTotalTurn
+        }
+        return seen
+    }
+
+    @Test
+    fun `a trailing turn pass attacks on its turn and judges on the next turn`() {
+        val f = Fixture(preCommand = "a,")
+        every { f.card.readCommandCards() } returns hand(2)
+        f.battle.performBattle()
+        verify(exactly = 1) { f.autoSkill.executePre(any(), 0, 0, true) }
+        verify(exactly = 1) { f.card.clickCommandCards(any(), NPUsage.none, false) }
+        verify(exactly = 0) { f.autoSkill.execute(any(), any()) }
+        f.battle.performBattle()
+        verify(exactly = 1) { f.autoSkill.executePre(any(), 0, 1, false) }
+        verify(exactly = 1) { f.autoSkill.execute(0, 0) }
+    }
+
+    @Test
+    fun `a trailing wave pass attacks until the wave ends and judges on the next wave`() {
+        val f = Fixture(preCommand = "a,#,")
+        every { f.card.readCommandCards() } returns hand(2)
+        repeat(3) { f.battle.performBattle() }
+        verify(exactly = 3) { f.autoSkill.executePre(any(), 0, any(), true) }
+        verify(exactly = 0) { f.autoSkill.execute(any(), any()) }
+        f.state.nextStage()
+        f.battle.performBattle()
+        verify(exactly = 1) { f.autoSkill.executePre(any(), 1, 0, false) }
+        verify(exactly = 1) { f.autoSkill.execute(0, 0) }
+    }
+
+    @Test
+    fun `an NP written before a trailing pass is used on its turn`() {
+        val f = Fixture(preCommand = "a4,")
+        val real = AutoSkill(f.api, f.execution, f.caster, mockk(relaxed = true))
+        every { f.autoSkill.executePre(any(), any(), any(), any()) } answers {
+            real.executePre(firstArg(), secondArg(), thirdArg(), arg(3))
+        }
+        every { f.card.readCommandCards() } returns hand(2)
+        f.battle.performBattle()
+        verify(exactly = 1) {
+            f.card.clickCommandCards(any(), match { it.nps == setOf(CommandCard.NP.A) }, false)
+        }
+        verify(exactly = 0) { f.autoSkill.execute(any(), any()) }
+    }
+
+    @Test
+    fun `turn split priority follows the pre command then stays frozen while waiting and continues after the match`() {
+        val f = Fixture(preCommand = "a,b,")
+        val seen = f.recordPriorityEntries()
+        every { f.card.readCommandCards() } returns hand(1)
+        repeat(4) { f.battle.performBattle() }
+        every { f.card.readCommandCards() } returns hand(2)
+        repeat(2) { f.battle.performBattle() }
+        f.state.nextStage()
+        f.battle.performBattle()
+        assertThat(seen).isEqualTo(listOf(0 to 0, 0 to 1, 0 to 2, 0 to 2, 0 to 2, 0 to 3, 1 to 4))
+    }
+
+    @Test
+    fun `wave split priority anchors at a first judgement on wave two when the match is on wave three`() {
+        val f = Fixture(preCommand = "a,#,b,")
+        val seen = f.recordPriorityEntries()
+        every { f.card.readCommandCards() } returns hand(1)
+        f.battle.performBattle()
+        f.state.nextStage()
+        repeat(2) { f.battle.performBattle() }
+        f.state.nextStage()
+        every { f.card.readCommandCards() } returns hand(2)
+        repeat(2) { f.battle.performBattle() }
+        f.state.nextStage()
+        f.battle.performBattle()
+        assertThat(seen).isEqualTo(listOf(0 to 0, 1 to 1, 1 to 2, 1 to 2, 1 to 3, 2 to 4))
+        assertThat(f.state.commandStage).isEqualTo(1)
+    }
+
+    @Test
+    fun `a match right after the pre command continues the priority from its end`() {
+        val f = Fixture(preCommand = "a,")
+        val seen = f.recordPriorityEntries()
+        every { f.card.readCommandCards() } returns hand(2)
+        repeat(3) { f.battle.performBattle() }
+        assertThat(seen).isEqualTo(listOf(0 to 0, 0 to 1, 0 to 2))
+        verify(exactly = 1) { f.autoSkill.execute(0, 0) }
+        verify(exactly = 1) { f.autoSkill.execute(0, 1) }
+    }
+
+    @Test
+    fun `without a pre command the priority starts at the match as before`() {
+        val f = Fixture()
+        val seen = f.recordPriorityEntries()
+        every { f.card.readCommandCards() } returns hand(1)
+        f.battle.performBattle()
+        every { f.card.readCommandCards() } returns hand(2)
+        repeat(2) { f.battle.performBattle() }
+        f.state.nextStage()
+        f.battle.performBattle()
+        assertThat(seen).isEqualTo(listOf(0 to 0, 0 to 0, 0 to 1, 1 to 2))
+    }
+
+    @Test
+    fun `basic mode priority follows the actual wave and run turn`() {
+        val f = Fixture(mode = CommandStartMode.Basic)
+        val seen = f.recordPriorityEntries()
+        repeat(2) { f.battle.performBattle() }
+        f.state.nextStage()
+        f.battle.performBattle()
+        assertThat(seen).isEqualTo(listOf(0 to 0, 0 to 1, 1 to 2))
+    }
+
     @Test
     fun `a quest that ends during the pre command reports the command as not started`() {
         val f = Fixture(preCommand = "a,b")

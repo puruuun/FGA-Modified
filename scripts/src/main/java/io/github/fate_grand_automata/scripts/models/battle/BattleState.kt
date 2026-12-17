@@ -80,6 +80,10 @@ class BattleState @Inject constructor() : AutoCloseable {
 
     val commandTotalTurn get() = commandPosition?.totalTurn ?: 0
 
+    var priorityPosition: PriorityPosition? = null
+    val priorityStage get() = priorityPosition?.stage ?: commandStage
+    val priorityTotalTurn get() = priorityPosition?.totalTurn ?: commandTotalTurn
+
     fun nextTurn() {
         hakunoShuffledThisTurn = false
         runState.nextTurn()
@@ -91,11 +95,13 @@ class BattleState @Inject constructor() : AutoCloseable {
         runState = RunState()
         hakunoShuffledThisTurn = false
         commandPosition = null
+        priorityPosition = null
     }
 
     fun nextRun(): Int {
         hakunoShuffledThisTurn = false
         commandPosition = null
+        priorityPosition = null
         return ++runs
     }
 

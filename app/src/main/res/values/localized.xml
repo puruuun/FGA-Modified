@@ -1976,7 +1976,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_pre_command">Command before the conditions</string>
     <string name="command_start_pre_command_none">Not set</string>
     <string name="command_start_pre_command_edit">Edit</string>
-    <string name="command_start_pre_command_note">The attack of its last turn (NP and cards before NP) is not used. The check decides that attack.</string>
+    <string name="command_start_pre_command_note">The conditions are judged on the turn where this command ends, including a Next Turn or Next Wave written at its end. The attack of that turn (NP and cards before NP) is not used: the judgement decides it.</string>
     <string name="command_start_section_conditions">Checked from the top; the first met condition starts</string>
     <string name="command_start_section_otherwise">When no condition is met</string>
     <string name="command_start_entry_title">Condition %1$d · %2$s</string>

@@ -4,7 +4,7 @@ import androidx.compose.runtime.toMutableStateList
 import io.github.fate_grand_automata.scripts.models.AutoSkillAction
 import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
 
-class SkillMakerModel(skillString: String) {
+class SkillMakerModel(skillString: String, private val keepTrailingPasses: Boolean = false) {
     private fun reduce(
         acc: List<SkillMakerEntry>,
         add: List<SkillMakerEntry>,
@@ -42,7 +42,7 @@ class SkillMakerModel(skillString: String) {
 
     override fun toString(): String {
         fun getSkillCmd(): List<SkillMakerEntry> {
-            if (skillCommand.isNotEmpty()) {
+            if (skillCommand.isNotEmpty() && !keepTrailingPasses) {
                 val last = skillCommand.last()
 
                 // remove trailing ',' or ',#,'

@@ -16,6 +16,7 @@ import io.github.fate_grand_automata.scripts.models.ParsedCard
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.models.battle.CommandPosition
+import io.github.fate_grand_automata.scripts.models.battle.PriorityPosition
 import io.github.fate_grand_automata.scripts.modules.CommandStartGate
 import io.github.fate_grand_automata.scripts.modules.CommandStartPhase
 import io.github.fate_grand_automata.scripts.modules.PreCommandTurn
@@ -702,6 +703,107 @@ class CommandStartGateTest {
     fun `a later turn of the last pre command wave judges without running it`() {
         val gate = gateOf(lined("Any>=1"), preCommand = "a")
         assertThat(gate.planPreCommandTurn(0, 1)).isEqualTo(PreCommandTurn.JudgeOnly)
+    }
+
+    @Test
+    fun `a trailing turn pass moves the first judgement to the next turn`() {
+        val gate = gateOf(lined("Any>=1"), preCommand = "a,")
+        assertThat(gate.planPreCommandTurn(0, 0)).isEqualTo(PreCommandTurn.Attack)
+        assertFalse(gate.isJudging)
+        assertThat(gate.planPreCommandTurn(0, 1)).isEqualTo(PreCommandTurn.SkillsThenJudge)
+        assertTrue(gate.isJudging)
+    }
+
+    @Test
+    fun `a trailing wave pass attacks through the wave and judges on the first turn of the next wave`() {
+        val gate = gateOf(lined("Any>=1"), preCommand = "a,#,")
+        assertThat(gate.planPreCommandTurn(0, 0)).isEqualTo(PreCommandTurn.Attack)
+        assertThat(gate.planPreCommandTurn(0, 1)).isEqualTo(PreCommandTurn.Attack)
+        assertThat(gate.planPreCommandTurn(0, 2)).isEqualTo(PreCommandTurn.Attack)
+        assertFalse(gate.isJudging)
+        assertThat(gate.planPreCommandTurn(1, 0)).isEqualTo(PreCommandTurn.SkillsThenJudge)
+        assertTrue(gate.isJudging)
+    }
+
+    @Test
+    fun `a pre command of passes only is kept and judges after them`() {
+        val gate = gateOf(lined("Any>=1"), preCommand = ",")
+        assertThat(gate.phase).isEqualTo(CommandStartPhase.PreCommand)
+        assertThat(gate.planPreCommandTurn(0, 0)).isEqualTo(PreCommandTurn.Attack)
+        assertThat(gate.planPreCommandTurn(0, 1)).isEqualTo(PreCommandTurn.SkillsThenJudge)
+    }
+
+    @Test
+    fun `a wave that ends before a trailing pass judges on the next card screen without the pre command`() {
+        val gate = gateOf(lined("Any>=1"), preCommand = "a,b,")
+        assertThat(gate.planPreCommandTurn(0, 0)).isEqualTo(PreCommandTurn.Attack)
+        assertThat(gate.planPreCommandTurn(1, 0)).isEqualTo(PreCommandTurn.JudgeOnly)
+        assertTrue(gate.isJudging)
+    }
+
+    @Test
+    fun `the priority entry follows the actual position during the pre command`() {
+        val gate = gateOf(lined("Any>=1"), preCommand = "a,#,b,")
+        gate.planPreCommandTurn(0, 0)
+        assertThat(gate.priorityPosition(0, 1)).isEqualTo(PriorityPosition(0, 0))
+        gate.planPreCommandTurn(0, 1)
+        assertThat(gate.priorityPosition(0, 2)).isEqualTo(PriorityPosition(0, 1))
+        gate.planPreCommandTurn(1, 0)
+        assertThat(gate.priorityPosition(1, 3)).isEqualTo(PriorityPosition(1, 2))
+    }
+
+    @Test
+    fun `the priority entry stays at the first judgement while waiting even across a wave`() {
+        val gate = gateOf(lined("Any>=1"), preCommand = "a,")
+        gate.planPreCommandTurn(0, 0)
+        gate.planPreCommandTurn(0, 1)
+        gate.markJudgingTurn(0, 2)
+        assertThat(gate.priorityPosition(0, 2)).isEqualTo(PriorityPosition(0, 1))
+        gate.recordWaitingTurn()
+        gate.markJudgingTurn(0, 3)
+        assertThat(gate.priorityPosition(0, 3)).isEqualTo(PriorityPosition(0, 1))
+        gate.recordWaitingTurn()
+        gate.markJudgingTurn(1, 4)
+        assertThat(gate.priorityPosition(1, 4)).isEqualTo(PriorityPosition(0, 1))
+    }
+
+    @Test
+    fun `after a match the priority entry continues from the first judgement and drops waiting turns`() {
+        val gate = gateOf(lined("Any>=1"), preCommand = "a,#,b,")
+        gate.planPreCommandTurn(0, 0)
+        gate.planPreCommandTurn(1, 0)
+        gate.planPreCommandTurn(1, 1)
+        gate.markJudgingTurn(1, 3)
+        gate.recordWaitingTurn()
+        gate.markJudgingTurn(2, 4)
+        gate.startAt(2, 0, 0, 4)
+        assertThat(gate.priorityPosition(2, 4)).isEqualTo(PriorityPosition(1, 2))
+        assertThat(gate.priorityPosition(2, 5)).isEqualTo(PriorityPosition(1, 3))
+        assertThat(gate.priorityPosition(3, 6)).isEqualTo(PriorityPosition(2, 4))
+    }
+
+    @Test
+    fun `without a pre command the priority entry starts at the match as before`() {
+        val gate = gateOf(lined("Any>=1"))
+        gate.markJudgingTurn(0, 1)
+        assertThat(gate.priorityPosition(0, 1)).isEqualTo(PriorityPosition(0, 0))
+        gate.recordWaitingTurn()
+        gate.markJudgingTurn(0, 2)
+        gate.startAt(0, 1, 0, 2)
+        assertThat(gate.priorityPosition(0, 2)).isEqualTo(PriorityPosition(0, 0))
+        assertThat(gate.priorityPosition(0, 3)).isEqualTo(PriorityPosition(0, 1))
+        assertThat(gate.priorityPosition(1, 4)).isEqualTo(PriorityPosition(1, 2))
+        gate.nextRun()
+        gate.markJudgingTurn(0, 1)
+        gate.startAt(0, 0, 0, 1)
+        assertThat(gate.priorityPosition(0, 1)).isEqualTo(PriorityPosition(0, 0))
+    }
+
+    @Test
+    fun `basic mode priority entry is the actual wave and run turn`() {
+        val gate = gateOf(lined("Any>=1"), mode = CommandStartMode.Basic)
+        assertThat(gate.priorityPosition(0, 1)).isEqualTo(PriorityPosition(0, 0))
+        assertThat(gate.priorityPosition(1, 3)).isEqualTo(PriorityPosition(1, 2))
     }
 
     @Test

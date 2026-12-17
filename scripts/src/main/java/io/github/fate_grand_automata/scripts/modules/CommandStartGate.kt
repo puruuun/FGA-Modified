@@ -12,6 +12,7 @@ import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.ParsedCard
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.CommandPosition
+import io.github.fate_grand_automata.scripts.models.battle.PriorityPosition
 import io.github.fate_grand_automata.scripts.models.matches
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.dagger.ScriptScope
@@ -21,7 +22,7 @@ enum class CommandStartPhase { PreCommand, Waiting, Started }
 
 enum class PreCommandTurn { Attack, SkillsThenJudge, JudgeOnly }
 
-// owner 2026-12-16, docs/design/0035-command-start-conditions.md
+// owner 2026-12-16, owner 2026-12-17, docs/design/0035-command-start-conditions.md
 @ScriptScope
 class CommandStartGate @Inject constructor(config: IBattleConfig) {
     val mode = config.commandStartMode
@@ -38,15 +39,16 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
 
     val preCommand: AutoSkillCommand? =
         if (mode == CommandStartMode.CardCount && config.commandStartPreCommand.isNotBlank()) {
-            AutoSkillCommand.parse(config.commandStartPreCommand).takeIf { lastWrittenPosition(it) != null }
+            AutoSkillCommand.parse(config.commandStartPreCommand)
         } else {
             null
         }
-    private val preLast = preCommand?.let(::lastWrittenPosition)
+    private val preEnd = preCommand?.let(::endPosition)
 
     private var start: CommandPosition? = null
     private var startTotalTurns = 0
-    private var judgementBegun = preLast == null
+    private var judgementBegun = preEnd == null
+    private var firstJudge: PriorityPosition? = null
     var waitingTurns = 0
         private set
     var selectedProfile: Int? = null
@@ -78,7 +80,7 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
 
     fun planPreCommandTurn(stage: Int, turn: Int): PreCommandTurn {
         check(isWaiting && !judgementBegun)
-        val last = checkNotNull(preLast)
+        val last = checkNotNull(preEnd)
         if (stage < last.stage || (stage == last.stage && turn < last.turn)) return PreCommandTurn.Attack
         judgementBegun = true
         return if (stage == last.stage && turn == last.turn) {
@@ -128,6 +130,21 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
         cards.count { it.type == CardTypeEnum.Quick },
     )
 
+    fun markJudgingTurn(stage: Int, totalTurns: Int) {
+        check(isJudging)
+        if (firstJudge == null) firstJudge = actualPriority(stage, totalTurns)
+    }
+
+    fun priorityPosition(stage: Int, totalTurns: Int): PriorityPosition {
+        val actual = actualPriority(stage, totalTurns)
+        if (mode == CommandStartMode.Basic) return actual
+        val first = firstJudge ?: return actual
+        val origin = start ?: return first
+        return PriorityPosition(first.stage + stage - origin.stage, first.totalTurn + totalTurns - startTotalTurns)
+    }
+
+    private fun actualPriority(stage: Int, totalTurns: Int) = PriorityPosition(stage, (totalTurns - 1).coerceAtLeast(0))
+
     fun recordWaitingTurn() {
         check(isJudging)
         ++waitingTurns
@@ -139,6 +156,7 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
         require(profileIndex in conditions.indices)
         selectedProfile = profileIndex
         startTotalTurns = totalTurns
+        if (firstJudge == null) firstJudge = actualPriority(stage, totalTurns)
         start = CommandPosition(stage, turn)
     }
 
@@ -156,16 +174,10 @@ class CommandStartGate @Inject constructor(config: IBattleConfig) {
         startTotalTurns = 0
         waitingTurns = 0
         selectedProfile = null
-        judgementBegun = preLast == null
+        firstJudge = null
+        judgementBegun = preEnd == null
     }
 
-    private fun lastWrittenPosition(command: AutoSkillCommand): CommandPosition? {
-        var last: CommandPosition? = null
-        command.stages.forEachIndexed { stage, turns ->
-            turns.forEachIndexed { turn, actions ->
-                if (actions.isNotEmpty()) last = CommandPosition(stage, turn)
-            }
-        }
-        return last
-    }
+    private fun endPosition(command: AutoSkillCommand) =
+        CommandPosition(command.stages.lastIndex, command.stages.last().lastIndex)
 }

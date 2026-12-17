@@ -46,8 +46,7 @@ class Card @Inject constructor(
                 }
                 .toSet()
 
-    /** Wave or turn entry of the card priority settings, depending on the active profile. */
-    private fun priorityIndex() = execution.active.priorityIndex(state.commandStage, state.commandTotalTurn)
+    private fun priorityIndex() = execution.active.priorityIndex(state.priorityStage, state.priorityTotalTurn)
 
     private fun pickCards(cards: List<ParsedCard>, npUsage: NPUsage, allowNpSpam: Boolean): List<CommandCard.Face> {
         val index = priorityIndex()
