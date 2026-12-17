@@ -55,6 +55,24 @@ class ApkDownloaderTest {
         }
     }
 
+    @Test fun `a download that starts on github dot com with an explicit port is refused`() {
+        val (d, opened) = downloader({ FakeConnection(it, 200, body = body) })
+        assertFailsWith<IOException> {
+            runBlocking<Unit> {
+                d.download(
+                    update.copy(apkUrl = "https://github.com:8443/puruuun/FGA-Modified/releases/download/v1.8.7/a.apk"),
+                    Files.createTempDirectory("dl").toFile(),
+                    null,
+                ) {
+                        _,
+                        _,
+                    ->
+                }
+            }
+        }
+        assertTrue(opened.isEmpty())
+    }
+
     @Test fun `a download that does not start on github dot com is refused`() {
         val (d, opened) = downloader({ FakeConnection(it, 200, body = body) })
         assertFailsWith<IOException> {

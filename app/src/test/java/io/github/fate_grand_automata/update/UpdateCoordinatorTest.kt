@@ -212,6 +212,87 @@ class UpdateCoordinatorTest {
         return fast
     }
 
+    @Test fun `the retry stops while unknown apps may not be installed and restarts at the next screen`() =
+        runBlocking<Unit> {
+            val fast = waitingInstall()
+            env.canInstall = false
+            awaitRetryEnd(fast)
+            assertFalse(env.retryScheduled)
+            assertTrue(File(store.pendingPath).isFile)
+            env.canInstall = true
+            fast.screenOpened()
+            assertTrue(fast.retryLoopRunning())
+            assertTrue(env.retryScheduled)
+        }
+
+    @Test fun `a waiting file that disappears ends the retry and clears the pending version`() = runBlocking<Unit> {
+        val fast = waitingInstall()
+        File(store.pendingPath).delete()
+        awaitRetryEnd(fast)
+        assertEquals("", store.pendingVersion)
+        assertFalse(env.retryScheduled)
+    }
+
+    @Test fun `the retry worker clears a pending version whose file is gone`() = runBlocking<Unit> {
+        waitingInstall()
+        TestScopes.cancelAll()
+        File(store.pendingPath).delete()
+        val cold = testCoordinator(store, env)
+        assertFalse(cold.tryAutoInstall())
+        assertEquals("", store.pendingVersion)
+        assertFalse(env.retryScheduled)
+    }
+
+    @Test fun `the retry worker cancels itself while unknown apps may not be installed`() = runBlocking<Unit> {
+        waitingInstall()
+        TestScopes.cancelAll()
+        env.canInstall = false
+        env.conditions = env.conditions.copy(scriptBusy = false)
+        val cold = testCoordinator(store, env)
+        assertFalse(cold.tryAutoInstall())
+        assertEquals("1.8.7", store.pendingVersion)
+        assertFalse(env.retryScheduled)
+    }
+
+    @Test fun `a waiting file that is not the current release ends the retry`() = runBlocking<Unit> {
+        val fast = waitingInstall()
+        store.pendingVersion = "1.8.9"
+        awaitRetryEnd(fast)
+        assertFalse(env.retryScheduled)
+    }
+
+    @Test fun `a newer release deletes the older waiting file even when it is skipped`() = runBlocking<Unit> {
+        val fast = waitingInstall()
+        val old = File(store.pendingPath)
+        store.skippedVersion = "1.8.8"
+        env.json = TestRelease.json(version = "1.8.8")
+        env.now += 31 * 60_000L
+        fast.backgroundRun()
+        assertFalse(old.exists())
+        assertEquals("", store.pendingVersion)
+        awaitRetryEnd(fast)
+        assertFalse(env.retryScheduled)
+    }
+
+    @Test fun `start abandons old sessions when no install is committed`() = runBlocking<Unit> {
+        coordinator.start()
+        assertEquals(1, env.abandoned)
+    }
+
+    @Test fun `start never abandons a session that an install is committing`() = runBlocking<Unit> {
+        env.conditions = env.conditions.copy(scriptBusy = true)
+        coordinator.backgroundRun()
+        assertEquals("1.8.7", store.pendingVersion)
+        env.conditions = env.conditions.copy(scriptBusy = false)
+        env.inspectorHook = {
+            env.inspectorHook = {}
+            coordinator.start()
+        }
+        assertTrue(coordinator.tryAutoInstall())
+        assertEquals(1, env.commits.size)
+        assertEquals(0, env.abandoned)
+    }
+
     @Test fun `the retry loop installs once idle and ends after the install succeeds`() = runBlocking<Unit> {
         val fast = waitingInstall()
         env.conditions = env.conditions.copy(scriptBusy = false)

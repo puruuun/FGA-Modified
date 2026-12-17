@@ -43,7 +43,7 @@ class ScriptRunnerServiceController @Inject constructor(
     private val messageBox: ScriptRunnerMessageBox,
     private val gameAreaPreview: GameAreaPreviewManager,
     @get:VisibleForTesting internal val projectionRestart: ProjectionRestart,
-    private val scriptComponentBuilder: ScriptComponentBuilder,
+    @get:VisibleForTesting internal val scriptComponentBuilder: ScriptComponentBuilder,
     private val shizukuConnection: ShizukuConnection,
     @param:ServiceCoroutineScope private val scope: CoroutineScope,
 ) {
@@ -70,6 +70,7 @@ class ScriptRunnerServiceController @Inject constructor(
         overlay.hide()
         projectionRestart.reset()
         scope.cancel()
+        scriptManager.onServiceDestroyed()
         gameAreaPreview.endScript()
 
         screenOffReceiver.unregister(service)

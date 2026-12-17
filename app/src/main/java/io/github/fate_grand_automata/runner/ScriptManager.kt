@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
 import android.widget.Toast
+import androidx.annotation.VisibleForTesting
 import dagger.hilt.EntryPoints
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.scopes.ServiceScoped
@@ -72,11 +73,14 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val PROBE_SUMMARY_LINES = 25
+
+private val liveScripts = AtomicInteger()
 
 @ServiceScoped
 class ScriptManager @Inject constructor(
@@ -105,7 +109,16 @@ class ScriptManager @Inject constructor(
         }
 
     private fun publishScriptBusy() {
-        InstallGuard.setScriptBusy { UpdatePolicy.scriptBusy(scriptState is ScriptState.Stopped, isStarting.get()) }
+        InstallGuard.setScriptBusy {
+            val ended = serviceEnded
+            val stopped = (scriptState is ScriptState.Stopped || ended) && liveScripts.get() == 0
+            UpdatePolicy.scriptBusy(stopped, isStarting.get() && !ended)
+        }
+    }
+
+    fun onServiceDestroyed() {
+        serviceEnded = true
+        publishScriptBusy()
     }
 
     private val runEngines = RunEngines()
@@ -259,6 +272,12 @@ class ScriptManager @Inject constructor(
      * script thread starts, and the play button is enabled again before that.
      */
     private val isStarting = AtomicBoolean(false)
+
+    @Volatile private var serviceEnded = false
+
+    init {
+        publishScriptBusy()
+    }
 
     @Synchronized
     fun releaseRunResources() {
@@ -782,7 +801,7 @@ class ScriptManager @Inject constructor(
 
             // Shown after releasing the reservation, so Play works again while it's open
             failure?.let { messageBox.show(it.title, it.message) }
-        }
+        }.invokeOnCompletion { publishScriptBusy() }
     }
 
     private class StartFailure(val title: String, val message: String)
@@ -941,6 +960,8 @@ class ScriptManager @Inject constructor(
                 // Runs on the script's thread once it stopped using the resources, and also when
                 // the service's scope was already canceled
                 releaseRunResources()
+                liveScripts.decrementAndGet()
+                publishScriptBusy()
                 onScriptExit(it)
             }
         }
@@ -952,8 +973,13 @@ class ScriptManager @Inject constructor(
             uiStateHolder.isRecording = true
         }
 
+        liveScripts.incrementAndGet()
         entryPoint.run()
     }
+
+    @VisibleForTesting
+    internal suspend fun runForTest(screenshotService: ScreenshotService, entryPoint: EntryPoint) =
+        runEntryPoint(screenshotService) { entryPoint }
 
     private suspend fun scriptPicker(context: Context, detectedMode: ScriptModeEnum) = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine<ScriptLauncherResponse> { continuation ->

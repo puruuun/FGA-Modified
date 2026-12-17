@@ -51,7 +51,12 @@ class AndroidUpdateEnvironment(private val context: Context) : UpdateEnvironment
                 scriptBusy = InstallGuard.scriptBusy.value,
                 chaldeaJob = ChaldeaJobTracker.active.value,
                 overlayOn = ScriptRunnerService.serviceStarted.value,
-                captureOn = CaptureTracker.running.value || CaptureController.isVpnActive() || proxy.reading,
+                captureOn = UpdatePolicy.captureActive(
+                    CaptureTracker.running.value,
+                    CaptureTracker.starting,
+                    CaptureController.isVpnActive(),
+                    proxy,
+                ),
                 accessibilityOn = TapperService.instance != null,
                 fgoLastWindow = ForegroundGame.lastWindowIsFgo,
                 screenOn = power?.isInteractive ?: true,

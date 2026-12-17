@@ -68,11 +68,12 @@ object TestRelease {
     val digest = ApkVerifier.sha256(apk)
     const val ASSET_URL = "https://github.com/puruuun/FGA-Modified/releases/download/v1.8.7/FGA-mod-1.8.7-arm.apk"
 
-    fun json(sha: String = digest) = """{
-        "draft": false, "prerelease": false, "tag_name": "v1.8.7",
-        "html_url": "https://github.com/puruuun/FGA-Modified/releases/tag/v1.8.7",
-        "assets": [{"name":"FGA-mod-1.8.7-arm.apk", "state":"uploaded", "size":${apk.size},
-          "digest":"sha256:$sha", "browser_download_url":"$ASSET_URL"}]
+    fun json(sha: String = digest, version: String = "1.8.7") = """{
+        "draft": false, "prerelease": false, "tag_name": "v$version",
+        "html_url": "https://github.com/puruuun/FGA-Modified/releases/tag/v$version",
+        "assets": [{"name":"FGA-mod-$version-arm.apk", "state":"uploaded", "size":${apk.size},
+          "digest":"sha256:$sha",
+          "browser_download_url":"https://github.com/puruuun/FGA-Modified/releases/download/v$version/FGA-mod-$version-arm.apk"}]
     }"""
 }
 
@@ -160,7 +161,11 @@ class FakeEnv : UpdateEnvironment {
         if (commitFails) throw IOException("session failed")
         commits += file
     }
-    override fun abandonSessions() = Unit
+    var abandoned = 0
+
+    override fun abandonSessions() {
+        abandoned++
+    }
     override fun scheduleDaily(enabled: Boolean) = Unit
     var retryScheduled = false
     override fun scheduleRetry(enabled: Boolean) {
@@ -197,7 +202,12 @@ fun testCoordinator(
 const val FGO_PACKAGE = "com.aniplex.fategrandorder"
 const val OWN_PACKAGE = "io.github.fate_grand_automata"
 
-fun UpdateCoordinator.screenOpened(launch: (Intent) -> Unit = {}) {
+fun UpdateCoordinator.screenOpened(launch: (Intent) -> Unit = {}) = screenOpenedWith {
+    launch(it)
+    true
+}
+
+fun UpdateCoordinator.screenOpenedWith(launch: (Intent) -> Boolean) {
     onActivityStarted(coversScreen = true)
     onForeground(launch)
 }

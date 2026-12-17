@@ -43,7 +43,7 @@ class ApkDownloader(private val open: (URL) -> HttpURLConnection = { it.openConn
 
     internal fun openAsset(url: String): HttpURLConnection {
         val start = URI(url)
-        if (start.scheme != "https" || start.host != "github.com" || start.userInfo != null) {
+        if (start.scheme != "https" || start.host != "github.com" || start.port != -1 || start.userInfo != null) {
             throw IOException("Update download must start on github.com")
         }
         var current = start

@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.update
 
+import io.github.fate_grand_automata.capture.CaptureProxySnapshot
+import io.github.fate_grand_automata.capture.CaptureProxyState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -72,6 +74,18 @@ class UpdatePolicyTest {
         assertNull(UpdatePolicy.manualBlock(c))
         assertFalse(UpdatePolicy.automaticInstallAllowed(c))
         assertTrue(UpdatePolicy.automaticInstallAllowed(c.copy(appInFront = false)))
+    }
+
+    @Test fun `log capture counts as on while the root rules, their cleanup, the drain or a start are pending`() {
+        val idle = CaptureProxySnapshot(state = CaptureProxyState.Listening(8080))
+        assertFalse(UpdatePolicy.captureActive(false, false, false, idle))
+        assertTrue(UpdatePolicy.captureActive(true, false, false, idle))
+        assertTrue(UpdatePolicy.captureActive(false, true, false, idle))
+        assertTrue(UpdatePolicy.captureActive(false, false, true, idle))
+        assertTrue(UpdatePolicy.captureActive(false, false, false, idle.copy(reading = true)))
+        assertTrue(UpdatePolicy.captureActive(false, false, false, idle.copy(rootRulesActive = true)))
+        assertTrue(UpdatePolicy.captureActive(false, false, false, idle.copy(rootCleanupRetrying = true)))
+        assertTrue(UpdatePolicy.captureActive(false, false, false, idle.copy(rootDraining = true)))
     }
 
     @Test fun `an open Skill Maker blocks automatic installs only`() {

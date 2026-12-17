@@ -168,6 +168,35 @@ class UpdateConfirmationTest {
         silentEnv.dir.deleteRecursively()
     }
 
+    @Test fun aHeldConfirmationThatCannotOpenReleasesTheGuardAndIsKeptForTheNextScreen() = runBlocking<Unit> {
+        coordinator.backgroundRun()
+        coordinator.updateNow()
+        val confirm = Intent("confirm")
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm))
+        coordinator.screenOpenedWith { false }
+        assertFalse(InstallGuard.committed.value)
+        assertFalse(coordinator.state.value.installing)
+        coordinator.screenClosed()
+        val launched = mutableListOf<Intent>()
+        coordinator.screenOpened { launched += it }
+        assertEquals(listOf(confirm), launched)
+        assertTrue(InstallGuard.committed.value)
+    }
+
+    @Test fun aConfirmationThatCannotOpenInTheForegroundReleasesTheGuardAndIsKept() = runBlocking<Unit> {
+        coordinator.screenOpenedWith { false }
+        coordinator.backgroundRun()
+        coordinator.updateNow()
+        val confirm = Intent("confirm")
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm))
+        assertFalse(InstallGuard.committed.value)
+        assertFalse(coordinator.state.value.installing)
+        coordinator.screenClosed()
+        val launched = mutableListOf<Intent>()
+        coordinator.screenOpened { launched += it }
+        assertEquals(listOf(confirm), launched)
+    }
+
     @Test fun confirmationInTheForegroundIsLaunchedAtOnce() = runBlocking<Unit> {
         val launched = mutableListOf<Intent>()
         coordinator.screenOpened { launched += it }

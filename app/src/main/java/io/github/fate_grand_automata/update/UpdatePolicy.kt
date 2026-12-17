@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.update
 
+import io.github.fate_grand_automata.capture.CaptureProxySnapshot
 import java.net.URI
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -61,6 +62,15 @@ object UpdatePolicy {
     }
 
     fun gamePlaying(c: UpdateConditions): Boolean = c.screenOn && (!c.accessibilityOn || c.fgoLastWindow)
+
+    fun captureActive(running: Boolean, starting: Boolean, vpnActive: Boolean, proxy: CaptureProxySnapshot): Boolean =
+        running ||
+            starting ||
+            vpnActive ||
+            proxy.reading ||
+            proxy.rootRulesActive ||
+            proxy.rootCleanupRetrying ||
+            proxy.rootDraining
 
     fun automaticInstallAllowed(c: UpdateConditions): Boolean =
         manualBlock(c) == null && !c.captureOn && !gamePlaying(c) && !c.appInFront && !c.editorOpen

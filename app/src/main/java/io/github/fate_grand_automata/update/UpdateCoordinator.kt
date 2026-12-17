@@ -84,7 +84,7 @@ class UpdateCoordinator internal constructor(
 
     @Volatile private var pendingConfirm: Intent? = null
 
-    @Volatile private var launcher: ((Intent) -> Unit)? = null
+    @Volatile private var launcher: ((Intent) -> Boolean)? = null
 
     private val activities = ActivityCount()
 
@@ -104,7 +104,12 @@ class UpdateCoordinator internal constructor(
             started = true
         }
         scope.launch {
-            runCatching { env.abandonSessions() }.onFailure { Timber.w(it, "Could not abandon old update sessions") }
+            installMutex.withLock {
+                if (!InstallGuard.committed.value) {
+                    runCatching { env.abandonSessions() }
+                        .onFailure { Timber.w(it, "Could not abandon old update sessions") }
+                }
+            }
             cleanupPending()
             ensureRetryLoop()
         }
@@ -125,7 +130,9 @@ class UpdateCoordinator internal constructor(
             version != store.skippedVersion &&
             version != store.failedVersion &&
             !declinedNow(version) &&
-            pendingConfirm == null
+            pendingConfirm == null &&
+            env.canInstallPackages() &&
+            (current ?: storedResult())?.version == version
     }
 
     private fun ensureRetryLoop() {
@@ -137,6 +144,7 @@ class UpdateCoordinator internal constructor(
                     synchronized(retryLock) {
                         if (!retryWanted()) {
                             retryJob = null
+                            env.scheduleRetry(false)
                             return@launch
                         }
                     }
@@ -181,16 +189,13 @@ class UpdateCoordinator internal constructor(
         editors.closed(changingConfigurations)
     }
 
-    fun onForeground(launch: (Intent) -> Unit) {
+    fun onForeground(launch: (Intent) -> Boolean) {
         watchSettings()
         launcher = launch
         dismissed = busy()
         pendingConfirm?.let { confirm ->
             if (InstallGuard.beginInstall { UpdatePolicy.manualBlock(conditions()) == null }) {
-                pendingConfirm = null
-                installing = true
-                updateRetry()
-                launch(confirm)
+                launchConfirm(launch, confirm)
             }
         }
         publish()
@@ -235,6 +240,7 @@ class UpdateCoordinator internal constructor(
             storedResult()
         }
         current = update
+        cleanupPending()
         publish()
         update
     }
@@ -271,6 +277,13 @@ class UpdateCoordinator internal constructor(
     }
 
     suspend fun tryAutoInstall(): Boolean {
+        if (attemptAutoInstall()) return true
+        cleanupPending()
+        updateRetry()
+        return false
+    }
+
+    private suspend fun attemptAutoInstall(): Boolean {
         val update = current ?: storedResult() ?: return false
         if (!autoEligible(update) || pendingConfirm != null || declinedNow(update.version)) return false
         if (!UpdatePolicy.silentInstallSupported(env.sdk)) return false
@@ -477,9 +490,7 @@ class UpdateCoordinator internal constructor(
                 if (launch != null &&
                     InstallGuard.beginInstall { UpdatePolicy.manualBlock(conditions()) == null }
                 ) {
-                    pendingConfirm = null
-                    installing = true
-                    launch(status.confirm)
+                    launchConfirm(launch, status.confirm)
                 } else {
                     updateRetry()
                 }
@@ -509,6 +520,18 @@ class UpdateCoordinator internal constructor(
         }
     }
 
+    private fun launchConfirm(launch: (Intent) -> Boolean, confirm: Intent) {
+        pendingConfirm = null
+        installing = true
+        if (!launch(confirm)) {
+            Timber.w("Could not open the update install confirmation")
+            pendingConfirm = confirm
+            installing = false
+            InstallGuard.installEnded()
+        }
+        updateRetry()
+    }
+
     private fun markFailed(update: GitHubUpdate) {
         store.failedVersion = update.version
         clearPending()
@@ -530,7 +553,9 @@ class UpdateCoordinator internal constructor(
             return
         }
         val stillNewer = GitHubUpdateChecker.isNewerFor(version, env.installedVersion, env.betaChannel)
-        if (!store.checkEnabled || !stillNewer || !File(store.pendingPath).isFile) clearPending()
+        val latest = current ?: storedResult()
+        val superseded = latest != null && GitHubUpdateChecker.isNewerFor(latest.version, version, env.betaChannel)
+        if (!store.checkEnabled || !stillNewer || superseded || !File(store.pendingPath).isFile) clearPending()
     }
 
     private fun updateRetry() {
@@ -550,7 +575,7 @@ class UpdateCoordinator internal constructor(
             ) ||
                 progress != null || installing
             )
-        _state.value = if (!visible || update == null) {
+        _state.value = if (!visible) {
             UpdateUiState()
         } else {
             val inApp = inAppAllowed(update)
