@@ -12,7 +12,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -22,6 +21,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.scripts.event.BasicEvent
@@ -37,7 +37,7 @@ internal fun HomeRunningEventsBlock(
     vm: HomeBlocksViewModel = viewModel(),
 ) {
     OnResume(vm::refresh)
-    val state by vm.events.collectAsState()
+    val state by vm.events.collectAsStateWithLifecycle()
     RunningEventsBlockContent(state, onOpenEvent, modifier)
 }
 

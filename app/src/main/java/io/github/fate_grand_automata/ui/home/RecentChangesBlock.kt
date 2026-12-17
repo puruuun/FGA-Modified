@@ -20,7 +20,6 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.DailyChange
@@ -67,14 +67,14 @@ private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
 
 @Composable
 internal fun HomeRecentChangesBlock(modifier: Modifier = Modifier, vm: HomeBlocksViewModel = viewModel()) {
-    val accounts by vm.changeAccounts.collectAsState()
+    val accounts by vm.changeAccounts.collectAsStateWithLifecycle()
     if (accounts.isEmpty()) return
-    val period by vm.period.collectAsState()
+    val period by vm.period.collectAsStateWithLifecycle()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val current = accounts.firstOrNull { it.id == selected } ?: accounts.first()
     var resumes by rememberSaveable { mutableStateOf(0) }
     OnResume { resumes++ }
-    val keys by vm.keys.collectAsState()
+    val keys by vm.keys.collectAsStateWithLifecycle()
     val loaded by produceState<Pair<String, DailyChanges>?>(
         null,
         current.id,

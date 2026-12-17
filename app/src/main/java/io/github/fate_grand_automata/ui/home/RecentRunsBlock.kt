@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -18,6 +17,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
@@ -28,13 +28,13 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 internal fun HomeRecentRunsBlock(modifier: Modifier = Modifier, vm: HomeBlocksViewModel = viewModel()) {
-    val state by vm.recent.collectAsState()
+    val state by vm.recent.collectAsStateWithLifecycle()
     RecentRunsBlockContent(state, modifier)
 }
 
 @Composable
 internal fun HomeTopScriptsBlock(modifier: Modifier = Modifier, vm: HomeBlocksViewModel = viewModel()) {
-    val state by vm.recent.collectAsState()
+    val state by vm.recent.collectAsStateWithLifecycle()
     TopScriptsBlockContent(state, modifier)
 }
 
