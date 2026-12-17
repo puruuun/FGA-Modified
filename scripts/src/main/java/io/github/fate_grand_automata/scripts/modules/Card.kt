@@ -52,7 +52,6 @@ class Card @Inject constructor(
         val index = priorityIndex()
         val cardsOrderedByPriority = execution.active.priority.sort(cards, index)
 
-        // Off (the only state while the feature is hidden) takes the unchanged path below.
         execution.active.chainPriorityAt(index)?.let { chainPriority ->
             return pickWithChainPriority(cards, cardsOrderedByPriority, npUsage, allowNpSpam, index, chainPriority)
         }
@@ -66,7 +65,7 @@ class Card @Inject constructor(
             .also { logDecision(cards, index, cardsOrderedByPriority.map { it.card }, it.take(3), direct = null) }
     }
 
-    /** Upstream's Chain Priority (#2087) on the fork's per-entry settings. */
+    // FGA #2087, #654
     private fun pickWithChainPriority(
         cards: List<ParsedCard>,
         cardsOrderedByPriority: List<ParsedCard>,
@@ -75,8 +74,6 @@ class Card @Inject constructor(
         index: Int,
         chainPriority: List<ChainTypeEnum>,
     ): List<CommandCard.Face> {
-        // Only the NPs that fit after the cards clicked before them are part of the attack.
-        // Spam NPs count only when their portrait is on an NP card; scripted NPs are assumed ready, as upstream.
         val spam = if (allowNpSpam) spamNps.detected() else emptySet()
         val npUsageToUse = NPUsage(
             (npUsage.nps + spam)
@@ -106,7 +103,6 @@ class Card @Inject constructor(
         return picked
     }
 
-    /** The chain made by the three cards that are selected in click order, as far as their types are known. */
     private fun formedChain(
         cards: List<ParsedCard>,
         picked: List<CommandCard.Face>,
@@ -186,7 +182,7 @@ class Card @Inject constructor(
             if (resolution.usedPriority) {
                 messages.log(ScriptLog.DirectCardsFallback(sequence.toString(), picked))
             }
-            // Resolve all three before the first tap. Do not rearrange or append NP Spam.
+            // docs/design/0022-direct-cards-fallback.md
             picked.forEach {
                 when (it) {
                     is CommandCard.NP -> caster.use(it)

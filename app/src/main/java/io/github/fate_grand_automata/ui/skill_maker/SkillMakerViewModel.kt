@@ -174,11 +174,9 @@ class SkillMakerViewModel @AssistedInject constructor(
 
     private val _enemyTarget = mutableStateOf(state.enemyTarget)
 
-    /** The code of the current enemy target (`1`..`9`, `R`, `10`..`12`), or null for none. */
     val enemyTarget: State<String?> = _enemyTarget
 
     fun setEnemyTarget(target: String?) {
-        // Picking the current target again adds nothing
         if (target != null && target == _enemyTarget.value) {
             return
         }
