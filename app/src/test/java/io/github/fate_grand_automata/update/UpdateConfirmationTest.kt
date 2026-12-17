@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.update
 
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -12,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.time.Duration.Companion.milliseconds
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
@@ -39,6 +41,61 @@ class UpdateConfirmationTest {
         coordinator.onForeground { launched += it }
         assertEquals(listOf(confirm), launched)
         assertTrue(InstallGuard.committed.value)
+    }
+
+    @Test fun aHeldConfirmationStopsTheRetryUntilItIsLaunched() = runBlocking<Unit> {
+        val silentEnv = FakeEnv().apply { conditions = conditions.copy(scriptBusy = true) }
+        val fast = testCoordinator(store, silentEnv, retryInterval = 20.milliseconds)
+        fast.backgroundRun()
+        assertTrue(fast.retryLoopRunning())
+        val confirm = Intent("confirm")
+        fast.onInstallStatus(InstallStatus.PendingUserAction(confirm))
+        awaitRetryEnd(fast)
+        assertFalse(silentEnv.retryScheduled)
+        silentEnv.conditions = silentEnv.conditions.copy(scriptBusy = false)
+        val launched = mutableListOf<Intent>()
+        fast.onForeground { launched += it }
+        assertEquals(listOf(confirm), launched)
+        assertTrue(fast.retryLoopRunning())
+        silentEnv.dir.deleteRecursively()
+    }
+
+    private suspend fun declinedOnce(silentEnv: FakeEnv, launched: MutableList<Intent>): UpdateCoordinator {
+        val fast = testCoordinator(store, silentEnv, retryInterval = 20.milliseconds)
+        fast.backgroundRun()
+        assertEquals(1, silentEnv.commits.size)
+        fast.onForeground { launched += it }
+        fast.onInstallStatus(InstallStatus.PendingUserAction(Intent("confirm")))
+        assertEquals(1, launched.size)
+        fast.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null))
+        fast.onBackground()
+        return fast
+    }
+
+    @Test fun aDeclinedConfirmationStopsAutomaticInstallsOfThatVersionForADayButNotUpdateNow() = runBlocking<Unit> {
+        val silentEnv = FakeEnv()
+        val launched = mutableListOf<Intent>()
+        val fast = declinedOnce(silentEnv, launched)
+        delay(300)
+        awaitRetryEnd(fast)
+        assertFalse(fast.tryAutoInstall())
+        assertEquals(1, silentEnv.commits.size)
+        assertEquals(1, launched.size)
+        assertFalse(silentEnv.retryScheduled)
+        fast.updateNow()
+        assertEquals(2, silentEnv.commits.size)
+        silentEnv.dir.deleteRecursively()
+    }
+
+    @Test fun aDeclinedVersionIsInstalledAutomaticallyAgainAfterADay() = runBlocking<Unit> {
+        val silentEnv = FakeEnv()
+        val fast = declinedOnce(silentEnv, mutableListOf())
+        awaitRetryEnd(fast)
+        silentEnv.now += 24 * 60 * 60_000L + 60_000L
+        fast.backgroundRun()
+        assertEquals(2, silentEnv.commits.size)
+        assertTrue(fast.retryLoopRunning())
+        silentEnv.dir.deleteRecursively()
     }
 
     @Test fun confirmationInTheForegroundIsLaunchedAtOnce() = runBlocking<Unit> {

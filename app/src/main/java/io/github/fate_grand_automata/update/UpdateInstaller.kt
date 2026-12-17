@@ -72,14 +72,9 @@ class UpdateInstaller(private val context: Context) {
                 PackageInstaller.STATUS_SUCCESS -> InstallStatus.Success
 
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                    val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
-                    if (confirm !=
-                        null
-                    ) {
-                        InstallStatus.PendingUserAction(confirm)
-                    } else {
-                        InstallStatus.Failure(status, message)
-                    }
+                    IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
+                        ?.let { InstallStatus.PendingUserAction(it) }
+                        ?: InstallStatus.Failure(status, message)
                 }
 
                 else -> InstallStatus.Failure(status, message)

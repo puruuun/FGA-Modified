@@ -18,6 +18,7 @@ data class UpdateConditions(
     val accessibilityOn: Boolean,
     val fgoLastWindow: Boolean,
     val screenOn: Boolean,
+    val appInFront: Boolean = false,
 )
 
 object UpdatePolicy {
@@ -47,6 +48,11 @@ object UpdatePolicy {
         return nowMs < laterUntilMs && laterUntilMs - nowMs <= laterDuration.inWholeMilliseconds
     }
 
+    fun declinedHold(version: String, declinedVersion: String, declinedUntilMs: Long?, nowMs: Long): Boolean {
+        if (version != declinedVersion || declinedUntilMs == null) return false
+        return nowMs < declinedUntilMs && declinedUntilMs - nowMs <= laterDuration.inWholeMilliseconds
+    }
+
     fun manualBlock(c: UpdateConditions): UpdateBlock? = when {
         c.scriptBusy -> UpdateBlock.Script
         c.chaldeaJob -> UpdateBlock.ChaldeaSync
@@ -56,7 +62,7 @@ object UpdatePolicy {
     fun gamePlaying(c: UpdateConditions): Boolean = c.screenOn && (!c.accessibilityOn || c.fgoLastWindow)
 
     fun automaticInstallAllowed(c: UpdateConditions): Boolean =
-        manualBlock(c) == null && !c.captureOn && !gamePlaying(c)
+        manualBlock(c) == null && !c.captureOn && !gamePlaying(c) && !c.appInFront
 
     fun downloadAllowed(connected: Boolean, metered: Boolean, mobileDataAllowed: Boolean): Boolean =
         connected && !manualDownloadHeld(metered, mobileDataAllowed)

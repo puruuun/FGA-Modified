@@ -760,7 +760,6 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="command_start_profile_caption">%1$d번째 실행 설정</string>
     <string name="command_start_targets_unavailable">조건의 대상 자리에 서번트가 하나도 없습니다. 시작 대기를 중단했습니다.</string>
 
-    <!-- Launcher item controls; Korean labels requested for this modified build. -->
     <string name="p_quest_item_usage">아이템 자동 사용</string>
     <string name="p_use_storm_pod">스톰포드 사용</string>
     <string name="p_use_teapot">티포트 사용</string>
@@ -798,14 +797,14 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="github_update_downloading">다운로드 중 %1$s / %2$s</string>
     <string name="github_update_download_failed">다운로드하지 못했습니다. 다시 시도하거나 GitHub 릴리스를 여세요.</string>
     <string name="github_update_failed">받은 업데이트를 확인하거나 설치하지 못했습니다. GitHub 릴리스에서 업데이트하세요.</string>
-    <string name="github_update_installing">업데이트를 설치하고 있습니다. FGA가 종료되고 새 버전이 실행됩니다.</string>
+    <string name="github_update_installing">업데이트를 설치하고 있습니다. 설치하는 동안 FGA가 종료됩니다. 설치가 끝나면 FGA를 다시 열어 주세요.</string>
     <string name="github_update_ready">설치된 버전: %1$s\n새 버전: %2$s\n업데이트를 받아 확인했습니다. 지금 업데이트를 누르면 설치합니다. 설치하는 동안 FGA가 종료됩니다.</string>
     <string name="github_update_message_install">설치된 버전: %1$s\n새 버전: %2$s (%3$s)\n지금 업데이트를 누르면 APK를 받아 확인한 뒤 설치합니다. 설치하는 동안 FGA가 종료됩니다.</string>
     <string name="github_update_skip">이 버전 건너뛰기</string>
     <string name="github_update_now">지금 업데이트</string>
     <string name="p_update_on_mobile_data_summary">지금 업데이트와 자동 업데이트가 모바일 데이터 등 데이터 요금이 있는 네트워크에서도 받습니다. 끄면 Wi-Fi에서만 받습니다. 업데이트 하나는 약 130MB입니다.</string>
     <string name="p_update_on_mobile_data">모바일 데이터로 업데이트 받기</string>
-    <string name="p_update_automatically_summary">새 버전을 데이터 요금이 없는 네트워크(Wi-Fi 등)에서 받고, 스크립트가 돌지 않고 로그 수집이 꺼져 있고 게임을 하지 않을 때 설치합니다. Android 12 이상은 묻지 않고 설치하고, Android 9~11은 다음에 업데이트 안내가 뜰 때 설치 확인을 받습니다.</string>
+    <string name="p_update_automatically_summary">새 버전을 데이터 요금이 없는 네트워크(Wi-Fi 등)에서 받고, FGA 화면이 열려 있지 않고 스크립트가 돌지 않고 로그 수집이 꺼져 있고 게임을 하지 않을 때 설치합니다. Android 12 이상은 묻지 않고 설치하고, Android 9~11은 다음에 업데이트 안내가 뜰 때 설치 확인을 받습니다.</string>
     <string name="p_update_automatically">자동 업데이트</string>
     <string name="p_enable_quest_item_control">티포트·스톰포드 자동 설정 사용</string>
     <string name="chaldea_import_button">링크로 입력</string>
@@ -896,7 +895,6 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="portrait_class_beast">비스트</string>
     <string name="portrait_class_unbeast">언비스트</string>
 
-    <!-- FP auto-sell beta: owner-requested en/ko/ja strings. -->
     <string name="fp_sell_title">자동 판매</string>
     <string name="fp_sell_safety">잠금·선택 불가·임시 가입·그랜드 서번트·PARTY 칸은 선택하지 않습니다. 시험 모드는 최종 판매를 취소한 뒤 FP 배너로 복귀하고 다음 가득 참 알림까지 확인합니다.</string>
     <string name="fp_auto_sell">자동 판매 켜기</string>
@@ -1230,7 +1228,6 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="capture_log_reset_filters">초기화</string>
     <string name="capture_log_resources_more">%1$s 외 %2$d개</string>
 
-    <!-- Account dashboard -->
     <string name="dashboard_title">계정 대시보드</string>
     <string name="dashboard_no_data">이 계정의 저장된 데이터가 없습니다.</string>
     <string name="dashboard_profile">프로필</string>
@@ -1386,7 +1383,6 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="capture_jp_start_failed">JP 인증서를 설치하지 못해 이번에는 JP 데이터를 수집하지 않습니다</string>
     <string name="capture_jp_restart">JP 게임을 다시 실행해 주세요</string>
 
-    <!-- 홈 화면 위젯 -->
     <string name="widget_service_name">FGA 서비스</string>
     <string name="widget_service_start">시작</string>
     <string name="widget_service_stop">중지</string>
@@ -1421,11 +1417,10 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="support_picker_delete_confirm_message">"%d개의 이미지를 정말로 지우시겠습니까?"</string>
     <string name="support_picker_delete_failed">"일부 이미지를 삭제하지 못했습니다."</string>
     <string name="support_picker_builtin_locked">"기본 제공 이미지는 앱 업데이트 때 다시 생기므로 삭제할 수 없습니다."</string>
-    <!-- Log screen profile filter -->
     <string name="capture_log_profile">프로필</string>
     <string name="capture_log_all_profiles">전체</string>
     <string name="capture_log_no_profile">프로필 없음</string>
-    <!-- Outside-log friend points (#290). -->
+    <!-- #290 -->
     <string name="capture_friend_points">프렌드 포인트</string>
     <string name="friends_deck_grand">관위 편성</string>
     <string name="friends_filter_all">전체</string>
@@ -1509,14 +1504,14 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="error_screen_capture_stopped">"화면 캡처가 끊겼습니다. 화면이 꺼지거나, 시스템이나 다른 앱이 화면 캡처를 가져가거나, 화면 설정이 바뀌면 끊깁니다. 재생 버튼을 다시 누르면 화면 캡처 권한을 다시 받습니다."</string>
     <string name="error_shizuku_unavailable">"Shizuku를 사용할 수 없습니다. Shizuku 앱이 실행 중이고 FGA에 권한이 있는지 확인하거나, 고급에서 \"접근성과 화면 캡처 대신 Shizuku 사용\"을 끄세요."</string>
     <string name="screen_capture_permission_denied">"화면 캡처 권한이 없어 시작하지 않았습니다."</string>
-    <!-- 계정 대시보드 추가 카드 (#379) -->
+    <!-- #379 -->
     <string name="dashboard_present_box_header">선물함 (%1$d)</string>
     <string name="dashboard_present_box_empty">선물 없음</string>
     <string name="dashboard_command_code_collection">커맨드 코드 도감</string>
     <string name="dashboard_command_codes_progress">보유 %1$d / 전체 %2$d</string>
     <string name="dashboard_command_codes_owned_only">보유 %1$d</string>
     <string name="dashboard_command_codes_owned_group">보유</string>
-    <!-- 계정 대시보드 추가 카드 (#380) -->
+    <!-- #380 -->
     <string name="dashboard_class_score">클래스 스코어</string>
     <string name="dashboard_class_score_squares_locks">칸 %1$d / %2$d · 잠금 %3$d / %4$d</string>
     <string name="dashboard_class_score_counts_only">칸 %1$d · 잠금 %2$d</string>
@@ -1607,7 +1602,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="p_mission_popup_clear_summary">"연속 출격 창에서 [연속 출격]을 누르기 전에 화면 위쪽 가운데(미션 팝업 자리)를 정한 시간 동안 빠르게 연타해 팝업을 지웁니다. 팝업이 많이 쌓여 전투의 웨이브·턴 표시를 가리는 퀘스트에서 켜세요."</string>
     <string name="p_mission_popup_clear_seconds">"연타 시간"</string>
     <string name="p_mission_popup_clear_seconds_value">"%1$d초"</string>
-    <!-- 외부 앱 프록시 수집 모드 (#416, #421) -->
+    <!-- #416, #421 -->
     <string name="capture_connection_mode_label">"연결 방식"</string>
     <string name="capture_connection_mode_vpn">"FGA VPN"</string>
     <string name="capture_connection_mode_adguard">"외부 앱 프록시"</string>
@@ -1649,7 +1644,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="capture_adguard_battery_excluded">"배터리 최적화: 제외됨"</string>
     <string name="capture_adguard_battery_not_excluded">"배터리 최적화: 제외 안 됨 — FGA가 백그라운드에서 종료되면 FGO 연결이 끊길 수 있습니다"</string>
     <string name="capture_adguard_battery_button">"배터리 최적화 제외"</string>
-    <!-- 루트 수집 모드 (#419) -->
+    <!-- #419 -->
     <string name="capture_connection_mode_root">"루트"</string>
     <string name="capture_root_notification_collecting">"루트 모드 · 수집 중 · 포트 %d"</string>
     <string name="capture_root_notification_cleanup">"루트 모드 · 규칙 정리 중"</string>
@@ -1693,7 +1688,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="capture_log_filter_on">로그 필터 (필터 켜짐)</string>
     <string name="capture_log_selected_count">%1$d개 선택</string>
     <string name="capture_log_select_to_delete">삭제할 기록 선택</string>
-    <!-- 대시보드: 진행 중 블록, 로그인 일수, 파티, 서번트 커맨드 코드 (#615) -->
+    <!-- #615 -->
     <string name="dashboard_overview_progress">진행 중</string>
     <string name="dashboard_progress_weekly">주간 미션 · %1$s ~ %2$s · %3$d / %4$d 완료</string>
     <string name="dashboard_progress_event_open">%1$s · 포인트 %2$s</string>

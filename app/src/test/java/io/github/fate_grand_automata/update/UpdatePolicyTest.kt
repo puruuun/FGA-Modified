@@ -67,6 +67,22 @@ class UpdatePolicyTest {
         assertTrue(UpdatePolicy.automaticInstallAllowed(c))
     }
 
+    @Test fun `FGA's own screen in front blocks automatic installs only`() {
+        val c = idle.copy(appInFront = true)
+        assertNull(UpdatePolicy.manualBlock(c))
+        assertFalse(UpdatePolicy.automaticInstallAllowed(c))
+        assertTrue(UpdatePolicy.automaticInstallAllowed(c.copy(appInFront = false)))
+    }
+
+    @Test fun `a declined version is held for 24 hours and a clock set back does not stretch it`() {
+        val day = 24 * 60 * 60_000L
+        assertTrue(UpdatePolicy.declinedHold("1.8.7", "1.8.7", 1_000L + day, 1_000L))
+        assertFalse(UpdatePolicy.declinedHold("1.8.7", "1.8.7", 1_000L + day, 1_000L + day))
+        assertFalse(UpdatePolicy.declinedHold("1.8.8", "1.8.7", 1_000L + day, 1_000L))
+        assertFalse(UpdatePolicy.declinedHold("1.8.7", "1.8.7", 1_000L + day, 1_000L - day))
+        assertFalse(UpdatePolicy.declinedHold("1.8.7", "1.8.7", null, 1_000L))
+    }
+
     @Test fun `log capture blocks automatic installs only`() {
         val c = idle.copy(captureOn = true)
         assertNull(UpdatePolicy.manualBlock(c))

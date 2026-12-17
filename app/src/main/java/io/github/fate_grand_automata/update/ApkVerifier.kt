@@ -20,6 +20,8 @@ enum class VerifyFailure {
     Missing,
     Digest,
     Package,
+    Unreadable,
+    InstalledUnknown,
     VersionCode,
     Signer,
 }
@@ -34,8 +36,8 @@ class ApkVerifier(private val inspector: ApkInspector) {
     private fun check(file: File, sha256: String?): VerifyFailure? {
         if (!file.isFile) return VerifyFailure.Missing
         if (sha256 == null || sha256(file) != sha256) return VerifyFailure.Digest
-        val installed = inspector.installed() ?: return VerifyFailure.Package
-        val archive = inspector.archive(file) ?: return VerifyFailure.Package
+        val installed = inspector.installed() ?: return VerifyFailure.InstalledUnknown
+        val archive = inspector.archive(file) ?: return VerifyFailure.Unreadable
         if (archive.packageName != installed.packageName) return VerifyFailure.Package
         if (archive.versionCode <= installed.versionCode) return VerifyFailure.VersionCode
         if (archive.signers.isEmpty() || archive.signers != installed.signers) return VerifyFailure.Signer
@@ -62,20 +64,28 @@ class ApkVerifier(private val inspector: ApkInspector) {
 }
 
 @RequiresApi(Build.VERSION_CODES.P)
-class AndroidApkInspector(private val context: Context) : ApkInspector {
+class AndroidApkInspector(private val context: Context, private val sdk: Int = Build.VERSION.SDK_INT) : ApkInspector {
     override fun installed(): PackageFacts? = runCatching {
         val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
         facts(info)
     }.getOrNull()
 
     override fun archive(file: File): PackageFacts? = runCatching {
-        context.packageManager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
-            ?.let(::facts)
+        context.packageManager.getPackageArchiveInfo(file.absolutePath, archiveFlags(sdk))?.let(::facts)
     }.getOrNull()
 
     private fun facts(info: PackageInfo): PackageFacts? {
         val signing = info.signingInfo ?: return null
         val signers = signing.apkContentsSigners.orEmpty().map { ApkVerifier.sha256(it.toByteArray()) }.toSet()
         return PackageFacts(info.packageName, PackageInfoCompat.getLongVersionCode(info), signers)
+    }
+
+    companion object {
+        @Suppress("DEPRECATION")
+        fun archiveFlags(sdk: Int): Int = if (sdk < Build.VERSION_CODES.R) {
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+        } else {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        }
     }
 }

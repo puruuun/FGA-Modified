@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.update
 
+import android.content.pm.PackageManager
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -9,6 +10,26 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ApkVerifierTest {
+    @Test fun `FGA's own package facts that cannot be read are not reported as another package`() {
+        val file = apk()
+        assertEquals(VerifyFailure.InstalledUnknown, ApkVerifier(FakeInspector(installed = null)).verify(file, digest))
+        assertFalse(file.exists())
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `Android 9 and 10 also ask for signatures so the archive certificates are collected`() {
+        for (sdk in listOf(28, 29)) {
+            assertEquals(
+                PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES,
+                AndroidApkInspector.archiveFlags(sdk),
+            )
+        }
+        for (sdk in listOf(30, 31, 35, 36)) {
+            assertEquals(PackageManager.GET_SIGNING_CERTIFICATES, AndroidApkInspector.archiveFlags(sdk))
+        }
+    }
+
     private val bytes = "not really an apk".toByteArray()
     private val digest = ApkVerifier.sha256(bytes)
 
@@ -43,7 +64,7 @@ class ApkVerifierTest {
 
     @Test fun `an archive the package manager cannot parse rejects and deletes the file`() {
         val file = apk()
-        assertEquals(VerifyFailure.Package, ApkVerifier(FakeInspector(archive = null)).verify(file, digest))
+        assertEquals(VerifyFailure.Unreadable, ApkVerifier(FakeInspector(archive = null)).verify(file, digest))
         assertFalse(file.exists())
     }
 

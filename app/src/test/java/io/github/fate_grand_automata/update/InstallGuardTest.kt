@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.update
 
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -26,8 +27,30 @@ class InstallGuardTest {
     @Test fun `an install is refused while a script is starting or running`() {
         assertTrue(InstallGuard.beginScriptStart())
         assertFalse(InstallGuard.beginInstall { true })
-        InstallGuard.setScriptBusy(false)
+        InstallGuard.setScriptBusy { false }
         assertTrue(InstallGuard.beginInstall { true })
+    }
+
+    @Test fun `the script busy value is worked out inside the guard so a start cannot slip in between`() {
+        lateinit var start: Thread
+        InstallGuard.setScriptBusy {
+            start = thread { InstallGuard.beginScriptStart() }
+            start.join(200)
+            assertTrue(start.isAlive)
+            false
+        }
+        start.join()
+        assertTrue(InstallGuard.scriptBusy.value)
+        assertFalse(InstallGuard.beginInstall { true })
+    }
+
+    @Test fun `after a process start the game counts as played until FGA's own screen starts`() {
+        ForegroundGame.resetForTest()
+        assertTrue(ForegroundGame.lastWindowIsFgo)
+        ForegroundGame.onOwnActivityStarted()
+        assertFalse(ForegroundGame.lastWindowIsFgo)
+        ForegroundGame.onWindowStateChanged(true)
+        assertTrue(ForegroundGame.lastWindowIsFgo)
     }
 
     @Test fun `an install is refused when the gate is closed`() {

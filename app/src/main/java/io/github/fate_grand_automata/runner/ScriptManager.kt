@@ -105,7 +105,7 @@ class ScriptManager @Inject constructor(
         }
 
     private fun publishScriptBusy() {
-        InstallGuard.setScriptBusy(UpdatePolicy.scriptBusy(scriptState is ScriptState.Stopped, isStarting.get()))
+        InstallGuard.setScriptBusy { UpdatePolicy.scriptBusy(scriptState is ScriptState.Stopped, isStarting.get()) }
     }
 
     private val runEngines = RunEngines()

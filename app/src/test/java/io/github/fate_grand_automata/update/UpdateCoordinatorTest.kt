@@ -1,13 +1,16 @@
 package io.github.fate_grand_automata.update
 
+import android.content.pm.PackageInstaller
 import io.github.fate_grand_automata.util.GitHubUpdate
 import io.github.fate_grand_automata.util.UpdateReleaseSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -19,6 +22,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class UpdateCoordinatorTest {
     private val store = MemoryStore()
@@ -89,6 +94,25 @@ class UpdateCoordinatorTest {
         assertEquals("1.8.7", store.pendingVersion)
     }
 
+    @Test fun `automatic installs wait while FGA's screen is open and run after it closes`() = runBlocking<Unit> {
+        coordinator.onForeground { }
+        coordinator.backgroundRun()
+        assertEquals("1.8.7", store.pendingVersion)
+        assertTrue(env.commits.isEmpty())
+        assertFalse(coordinator.tryAutoInstall())
+        coordinator.onBackground()
+        assertTrue(coordinator.tryAutoInstall())
+        assertEquals(1, env.commits.size)
+    }
+
+    @Test fun `Update now installs at once while FGA's screen is open`() = runBlocking<Unit> {
+        coordinator.onForeground { }
+        coordinator.backgroundRun()
+        assertTrue(env.commits.isEmpty())
+        coordinator.updateNow()
+        assertEquals(1, env.commits.size)
+    }
+
     @Test fun `automatic installs wait while capture or the game is on and proceed once clear`() = runBlocking<Unit> {
         env.conditions = env.conditions.copy(captureOn = true)
         coordinator.backgroundRun()
@@ -113,6 +137,83 @@ class UpdateCoordinatorTest {
         assertEquals("1.8.7", store.pendingVersion)
         assertTrue(coordinator.retryLoopRunning())
     }
+
+    private suspend fun waitingInstall(s: MemoryStore = store, e: FakeEnv = env): UpdateCoordinator {
+        val fast = testCoordinator(s, e, retryInterval = 20.milliseconds)
+        e.conditions = e.conditions.copy(scriptBusy = true)
+        fast.backgroundRun()
+        assertEquals("1.8.7", s.pendingVersion)
+        assertTrue(fast.retryLoopRunning())
+        assertTrue(e.retryScheduled)
+        return fast
+    }
+
+    @Test fun `the retry loop installs once idle and ends after the install succeeds`() = runBlocking<Unit> {
+        val fast = waitingInstall()
+        env.conditions = env.conditions.copy(scriptBusy = false)
+        withTimeout(5.seconds) { while (env.commits.isEmpty()) delay(10) }
+        fast.onInstallStatus(InstallStatus.Success)
+        awaitRetryEnd(fast)
+        assertEquals("", store.pendingVersion)
+        assertFalse(env.retryScheduled)
+    }
+
+    @Test fun `the retry loop ends after the install fails`() = runBlocking<Unit> {
+        val fast = waitingInstall()
+        fast.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE, "failed"))
+        awaitRetryEnd(fast)
+        assertEquals("1.8.7", store.failedVersion)
+        assertFalse(env.retryScheduled)
+    }
+
+    @Test fun `Skip of the waiting version deletes the file and stops the retry`() = runBlocking<Unit> {
+        val fast = waitingInstall()
+        val file = File(store.pendingPath)
+        fast.skip()
+        awaitRetryEnd(fast)
+        assertEquals("", store.pendingVersion)
+        assertFalse(file.exists())
+        assertFalse(env.retryScheduled)
+    }
+
+    @Test fun `turning Check for updates off deletes the waiting file and stops the retry`() = runBlocking<Unit> {
+        val fast = waitingInstall()
+        val file = File(store.pendingPath)
+        fast.onForeground { }
+        store.checkEnabled = false
+        awaitRetryEnd(fast)
+        assertEquals("", store.pendingVersion)
+        assertFalse(file.exists())
+        assertFalse(env.retryScheduled)
+    }
+
+    @Test fun `turning only Update automatically off keeps the file for Update now but stops the retry`() =
+        runBlocking<Unit> {
+            val fast = waitingInstall()
+            fast.onForeground { }
+            store.automatic = false
+            awaitRetryEnd(fast)
+            assertEquals("1.8.7", store.pendingVersion)
+            assertTrue(File(store.pendingPath).isFile)
+            assertFalse(env.retryScheduled)
+        }
+
+    @Test fun `the retry loop also stops on its own when checking is off or the version is skipped or failed`() =
+        runBlocking<Unit> {
+            for (change in listOf<(MemoryStore) -> Unit>(
+                { it.checkEnabled = false },
+                { it.skippedVersion = "1.8.7" },
+                { it.failedVersion = "1.8.7" },
+            )) {
+                val s = MemoryStore()
+                val e = FakeEnv()
+                val fast = waitingInstall(s, e)
+                change(s)
+                awaitRetryEnd(fast)
+                assertEquals("1.8.7", s.pendingVersion)
+                e.dir.deleteRecursively()
+            }
+        }
 
     @Test fun `automatic installs wait while a script runs`() = runBlocking<Unit> {
         env.conditions = env.conditions.copy(scriptBusy = true)

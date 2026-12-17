@@ -106,6 +106,8 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     val updateLaterVersion = maker.string("update_later_version")
     val updateLaterUntil = maker.string("update_later_until")
     val updateSkippedVersion = maker.string("update_skipped_version")
+    val updateDeclinedVersion = maker.string("update_declined_version")
+    val updateDeclinedUntil = maker.string("update_declined_until")
     val updateFailedVersion = maker.string("update_failed_version")
     val updatePendingVersion = maker.string("update_pending_version")
     val updatePendingPath = maker.string("update_pending_path")

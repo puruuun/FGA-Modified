@@ -6,8 +6,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -15,6 +17,8 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.file.Files
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 class FakeConnection(
     url: URL,
@@ -72,19 +76,32 @@ object TestRelease {
 }
 
 class MemoryStore : UpdateStore {
-    override var checkEnabled = true
-    override var automatic = true
+    private val checkFlow = MutableStateFlow(true)
+    private val automaticFlow = MutableStateFlow(true)
+    override var checkEnabled: Boolean
+        get() = checkFlow.value
+        set(value) {
+            checkFlow.value = value
+        }
+    override var automatic: Boolean
+        get() = automaticFlow.value
+        set(value) {
+            automaticFlow.value = value
+        }
     override var mobileData = false
     override var lastCheckAt: Long? = null
     override var lastResult: GitHubUpdate? = null
     override var laterVersion = ""
     override var laterUntil: Long? = null
     override var skippedVersion = ""
+    override var declinedVersion = ""
+    override var declinedUntil: Long? = null
     override var failedVersion = ""
     override var pendingVersion = ""
     override var pendingPath = ""
     override var unknownSourcesExplained = false
-    override fun checkEnabledChanges(): Flow<Boolean> = flowOf(checkEnabled)
+    override fun checkEnabledChanges(): Flow<Boolean> = checkFlow
+    override fun automaticChanges(): Flow<Boolean> = automaticFlow
 }
 
 class FakeEnv : UpdateEnvironment {
@@ -136,7 +153,10 @@ class FakeEnv : UpdateEnvironment {
     }
     override fun abandonSessions() = Unit
     override fun scheduleDaily(enabled: Boolean) = Unit
-    override fun scheduleRetry(enabled: Boolean) = Unit
+    var retryScheduled = false
+    override fun scheduleRetry(enabled: Boolean) {
+        retryScheduled = enabled
+    }
 }
 
 object TestScopes {
@@ -152,10 +172,18 @@ object TestScopes {
     }
 }
 
-fun testCoordinator(store: UpdateStore, env: UpdateEnvironment, served: ByteArray = TestRelease.apk) =
-    UpdateCoordinator(
-        store,
-        env,
-        ApkDownloader { url -> FakeConnection(url, 200, body = served) },
-        TestScopes.create(),
-    )
+fun testCoordinator(
+    store: UpdateStore,
+    env: UpdateEnvironment,
+    served: ByteArray = TestRelease.apk,
+    retryInterval: Duration = UpdateCoordinator.RETRY_INTERVAL,
+) = UpdateCoordinator(
+    store,
+    env,
+    ApkDownloader { url -> FakeConnection(url, 200, body = served) },
+    TestScopes.create(),
+    retryInterval,
+)
+
+suspend fun awaitRetryEnd(coordinator: UpdateCoordinator) =
+    withTimeout(5.seconds) { while (coordinator.retryLoopRunning()) delay(10) }

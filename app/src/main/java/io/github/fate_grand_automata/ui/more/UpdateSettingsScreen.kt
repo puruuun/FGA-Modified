@@ -21,7 +21,6 @@ import io.github.fate_grand_automata.update.UpdatePolicy
 @Composable
 fun UpdateSettingsScreen(prefs: PrefsCore, sdk: Int = android.os.Build.VERSION.SDK_INT) {
     val checking by prefs.checkForUpdates.remember()
-    val automatic by prefs.updateAutomatically.remember()
     CappedWidth {
         Column(Modifier.fillMaxSize()) {
             Heading(stringResource(R.string.p_update_settings))

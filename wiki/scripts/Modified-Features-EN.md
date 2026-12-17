@@ -182,17 +182,19 @@ When a newer version exists, a dialog opens. It does not open while a script is 
 - **Update now**: downloads the APK, checks it and installs it. It downloads on unmetered networks (Wi-Fi and the like) only. On mobile data with **Download updates on mobile data** off, it does not download and shows a one-line note instead.
 - **Open release**: opens the GitHub release page.
 - **Later**: hides that version for 24 hours.
-- **Skip this version**: hides that version for good and does not update to it automatically.
+- **Skip this version**: hides that version for good and does not update to it automatically. A file already downloaded for it is deleted.
 
-FGA closes while it installs, and the overlay service and the screen-capture permission end as when the app is closed. Once the install has started, scripts cannot be started.
+FGA closes while it installs, and the overlay service and the screen-capture permission end as when the app is closed. FGA does not open again by itself after the install; open FGA again. Once the install has started, scripts cannot be started.
 
 Before installing, the downloaded APK must match the SHA-256 value GitHub reports, the package name, a higher version code and the signing key of the installed app. If any check fails, the file is deleted and only **Open release** remains. The app cache holds at most one update file, deleted after installing or on failure.
 
 **Update automatically** (Options → Advanced → Update settings, on by default):
 
 - New versions download on unmetered networks (Wi-Fi and the like) only. Turn on **Download updates on mobile data** (off by default) to allow mobile data for both Update now and automatic updates. An update is about 130 MB.
-- Installs only while no script is running, no Chaldea sync job is working, log capture is off and the game is not being played. The game counts as played when the last app in front was FGO and the screen is on. Without the accessibility service, installs only while the screen is off. Until then it waits and installs once the conditions hold.
+- Installs only while FGA is not open, no script is running, no Chaldea sync job is working, log capture is off and the game is not being played. While FGA is in use it only downloads and checks; it installs once you go to the home screen or another app. The game counts as played when the last app in front was FGO and the screen is on. Right after FGA restarts, the game counts as played until FGA's screen opens or the screen turns off. Without the accessibility service, installs only while the screen is off. Until then it waits and installs once the conditions hold.
 - Android 12 and later install without asking. Android 9 to 11 install through the system confirmation the next time the dialog opens and **Update now** is tapped.
+- If the system asks for a confirmation and you cancel it, that version is neither shown nor installed automatically for 24 hours.
+- Turning **Check for updates** off deletes a downloaded file. Turning only **Update automatically** off keeps it for **Update now** and stops automatic installs.
 - If **Install unknown apps** is not allowed, the dialog explains it once and opens the settings screen. Automatic updates cannot install until it is allowed.
 - If you update through Obtainium, turn automatic updates off.
 

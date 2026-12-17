@@ -20,11 +20,14 @@ interface UpdateStore {
     var laterVersion: String
     var laterUntil: Long?
     var skippedVersion: String
+    var declinedVersion: String
+    var declinedUntil: Long?
     var failedVersion: String
     var pendingVersion: String
     var pendingPath: String
     var unknownSourcesExplained: Boolean
     fun checkEnabledChanges(): Flow<Boolean>
+    fun automaticChanges(): Flow<Boolean>
 }
 
 class PrefsUpdateStore(private val prefs: PrefsCore) : UpdateStore {
@@ -46,6 +49,12 @@ class PrefsUpdateStore(private val prefs: PrefsCore) : UpdateStore {
     override var skippedVersion: String
         get() = prefs.updateSkippedVersion.get()
         set(value) = prefs.updateSkippedVersion.set(value)
+    override var declinedVersion: String
+        get() = prefs.updateDeclinedVersion.get()
+        set(value) = prefs.updateDeclinedVersion.set(value)
+    override var declinedUntil: Long?
+        get() = prefs.updateDeclinedUntil.get().toLongOrNull()
+        set(value) = prefs.updateDeclinedUntil.set(value?.toString() ?: "")
     override var failedVersion: String
         get() = prefs.updateFailedVersion.get()
         set(value) = prefs.updateFailedVersion.set(value)
@@ -60,6 +69,8 @@ class PrefsUpdateStore(private val prefs: PrefsCore) : UpdateStore {
         set(value) = prefs.updateUnknownSourcesExplained.set(value)
 
     override fun checkEnabledChanges(): Flow<Boolean> = prefs.checkForUpdates.asFlow()
+
+    override fun automaticChanges(): Flow<Boolean> = prefs.updateAutomatically.asFlow()
 
     companion object {
         fun encodeUpdate(update: GitHubUpdate): String = buildJsonObject {

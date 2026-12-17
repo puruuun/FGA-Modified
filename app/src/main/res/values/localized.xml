@@ -766,7 +766,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_profile_caption">Setting %1$d</string>
     <string name="command_start_targets_unavailable">None of the condition positions has a Servant on the field. Command start cancelled.</string>
 
-    <!-- Launcher item controls; Korean labels requested for this modified build. -->
     <string name="p_quest_item_usage">Item auto-use</string>
     <string name="p_use_storm_pod">Use Storm Pods</string>
     <string name="p_use_teapot">Use Teapots</string>
@@ -804,14 +803,14 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="github_update_downloading">Downloading %1$s / %2$s</string>
     <string name="github_update_download_failed">The download failed. Try again, or open the release on GitHub.</string>
     <string name="github_update_failed">The downloaded update could not be verified or installed. Open the release on GitHub to update.</string>
-    <string name="github_update_installing">Installing the update. FGA closes and the new version starts.</string>
+    <string name="github_update_installing">Installing the update. FGA closes during the install; open FGA again when it is done.</string>
     <string name="github_update_ready">Installed: %1$s\nNew version: %2$s\nThe update is downloaded and checked. Update now installs it. FGA closes while it installs.</string>
     <string name="github_update_message_install">Installed: %1$s\nNew version: %2$s (%3$s)\nUpdate now downloads the APK, checks it and installs it. FGA closes while it installs.</string>
     <string name="github_update_skip">Skip this version</string>
     <string name="github_update_now">Update now</string>
     <string name="p_update_on_mobile_data_summary">Download updates, from Update now and automatic updates, on mobile data and other metered networks too. Off: Wi-Fi only. An update is about 130 MB.</string>
     <string name="p_update_on_mobile_data">Download updates on mobile data</string>
-    <string name="p_update_automatically_summary">Download new releases on unmetered networks and install them while no script is running, log capture is off and the game is not in use. Android 12 and later install without asking; Android 9 to 11 ask the next time the update dialog opens.</string>
+    <string name="p_update_automatically_summary">Download new releases on unmetered networks and install them when FGA is not open, no script is running, log capture is off and the game is not being played. Android 12 and later install without asking; Android 9 to 11 ask the next time the update dialog opens.</string>
     <string name="p_update_automatically">Update automatically</string>
     <string name="p_enable_quest_item_control">Enable Teapot/Storm Pod control</string>
     <string name="chaldea_import_button">Import from link</string>
@@ -902,7 +901,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="portrait_class_beast">Beast</string>
     <string name="portrait_class_unbeast">Unbeast</string>
 
-    <!-- FP auto-sell beta: owner-requested en/ko/ja strings. -->
     <string name="fp_sell_title">Auto-sell</string>
     <string name="fp_sell_safety">Locked, unselectable, temporary, Grand Servant and PARTY cards are never selected. Dry run cancels the final sale, returns to the FP banner and verifies the next full-box warning.</string>
     <string name="fp_auto_sell">Enable auto-sell</string>
@@ -1257,7 +1255,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_log_reset_filters">Reset</string>
     <string name="capture_log_resources_more">%1$s and %2$d more</string>
 
-    <!-- Account dashboard -->
     <string name="dashboard_title">Account dashboard</string>
     <string name="dashboard_no_data">No stored data for this account.</string>
     <string name="dashboard_profile">Profile</string>
@@ -1414,7 +1411,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_jp_start_failed">JP CA installation failed. JP data will not be collected this time.</string>
     <string name="capture_jp_restart">Please restart FGO JP</string>
 
-    <!-- Home-screen widgets -->
     <string name="widget_service_name">FGA service</string>
     <string name="widget_service_start">Start</string>
     <string name="widget_service_stop">Stop</string>
@@ -1449,11 +1445,10 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_picker_delete_confirm_message">"Are you sure you want to delete %d image(s)?"</string>
     <string name="support_picker_delete_failed">"Could not delete some images."</string>
     <string name="support_picker_builtin_locked">"Built-in images come back with app updates, so they cannot be deleted."</string>
-    <!-- Log screen profile filter -->
     <string name="capture_log_profile">Profile</string>
     <string name="capture_log_all_profiles">All profiles</string>
     <string name="capture_log_no_profile">No profile</string>
-    <!-- Outside-log friend points (#290). -->
+    <!-- #290 -->
     <string name="capture_friend_points">Friend points</string>
     <string name="friends_deck_grand">Grand formation</string>
     <string name="friends_filter_all">All</string>
@@ -1535,14 +1530,14 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="chaldea_sync_status_owner_changed">"The owner or permissions of the Chaldea files changed and could not be restored. The backup is kept."</string>
     <string name="chaldea_sync_status_recovery_blocked">"A sync that was interrupted earlier could not be checked (%s). Nothing is written until this is resolved; the backup is kept."</string>
     <string name="screen_capture_permission_denied">"Screen capture permission was not granted, so nothing was started."</string>
-    <!-- Dashboard account cards (#379) -->
+    <!-- #379 -->
     <string name="dashboard_present_box_header">Present box (%1$d)</string>
     <string name="dashboard_present_box_empty">No gifts</string>
     <string name="dashboard_command_code_collection">Command code collection</string>
     <string name="dashboard_command_codes_progress">Command codes: %1$d / %2$d owned</string>
     <string name="dashboard_command_codes_owned_only">Command codes: %1$d owned</string>
     <string name="dashboard_command_codes_owned_group">Owned</string>
-    <!-- Dashboard account cards (#380) -->
+    <!-- #380 -->
     <string name="dashboard_class_score">Class score</string>
     <string name="dashboard_class_score_squares_locks">Squares %1$d / %2$d · Locks %3$d / %4$d</string>
     <string name="dashboard_class_score_counts_only">Squares %1$d · Locks %2$d</string>
@@ -1636,7 +1631,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="p_mission_popup_clear_summary">"On the Repeat dialog, taps the top centre (where mission popups show) rapidly for the set time before pressing Repeat. Turn on for quests where many popups pile up and cover the wave and turn display."</string>
     <string name="p_mission_popup_clear_seconds">"Tapping time"</string>
     <string name="p_mission_popup_clear_seconds_value">"%1$d s"</string>
-    <!-- External proxy app capture mode (#416, #421) -->
+    <!-- #416, #421 -->
     <string name="capture_connection_mode_label">"Connection mode"</string>
     <string name="capture_connection_mode_vpn">"FGA VPN"</string>
     <string name="capture_connection_mode_adguard">"External proxy app"</string>
@@ -1678,7 +1673,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_adguard_battery_excluded">"Battery optimization: excluded"</string>
     <string name="capture_adguard_battery_not_excluded">"Battery optimization: not excluded — if FGA is stopped in the background, FGO loses its connection"</string>
     <string name="capture_adguard_battery_button">"Exclude from battery optimization"</string>
-    <!-- Root capture mode (#419) -->
+    <!-- #419 -->
     <string name="capture_connection_mode_root">"Root"</string>
     <string name="capture_root_notification_collecting">"Root mode · collecting · port %d"</string>
     <string name="capture_root_notification_cleanup">"Root mode · cleaning up rules"</string>
@@ -1722,7 +1717,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_log_filter_on">Filter logs (filter on)</string>
     <string name="capture_log_selected_count">%1$d selected</string>
     <string name="capture_log_select_to_delete">Select record to delete</string>
-    <!-- Dashboard: in-progress block, login counts, parties, servant command codes (#615) -->
+    <!-- #615 -->
     <string name="dashboard_overview_progress">In progress</string>
     <string name="dashboard_progress_weekly">Weekly missions · %1$s ~ %2$s · %3$d / %4$d done</string>
     <string name="dashboard_progress_event_open">%1$s · Points %2$s</string>

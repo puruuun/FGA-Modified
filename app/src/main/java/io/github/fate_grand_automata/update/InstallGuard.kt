@@ -20,7 +20,7 @@ object InstallGuard {
         }
     }
 
-    fun setScriptBusy(busy: Boolean) = synchronized(lock) { _scriptBusy.value = busy }
+    fun setScriptBusy(busy: () -> Boolean) = synchronized(lock) { _scriptBusy.value = busy() }
 
     fun beginInstall(idle: () -> Boolean): Boolean = synchronized(lock) {
         if (_committed.value || _scriptBusy.value || !idle()) {
@@ -40,8 +40,10 @@ object InstallGuard {
 }
 
 object ForegroundGame {
+    private const val AFTER_PROCESS_START = true
+
     @Volatile
-    var lastWindowIsFgo: Boolean = false
+    var lastWindowIsFgo: Boolean = AFTER_PROCESS_START
         private set
 
     fun onWindowStateChanged(isFgo: Boolean) {
@@ -50,5 +52,9 @@ object ForegroundGame {
 
     fun onOwnActivityStarted() {
         lastWindowIsFgo = false
+    }
+
+    internal fun resetForTest() {
+        lastWindowIsFgo = AFTER_PROCESS_START
     }
 }

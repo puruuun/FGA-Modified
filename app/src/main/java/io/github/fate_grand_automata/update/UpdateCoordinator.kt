@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -25,6 +26,7 @@ import timber.log.Timber
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 data class DownloadProgress(val bytes: Long, val total: Long)
@@ -46,6 +48,7 @@ class UpdateCoordinator internal constructor(
     private val env: UpdateEnvironment,
     private val downloader: ApkDownloader,
     private val scope: CoroutineScope,
+    private val retryInterval: Duration = RETRY_INTERVAL,
 ) {
     @Inject constructor(@ApplicationContext context: Context, prefsCore: PrefsCore) : this(
         PrefsUpdateStore(prefsCore),
@@ -83,9 +86,11 @@ class UpdateCoordinator internal constructor(
 
     @Volatile private var launcher: ((Intent) -> Unit)? = null
 
+    @Volatile private var appInFront = false
+
     private var started = false
 
-    private var dailyWatched = false
+    private var settingsWatched = false
 
     private val retryLock = Any()
 
@@ -105,15 +110,24 @@ class UpdateCoordinator internal constructor(
 
     internal fun retryLoopRunning(): Boolean = synchronized(retryLock) { retryJob != null }
 
-    private fun retryWanted(): Boolean =
-        store.pendingVersion.isNotEmpty() && store.automatic && UpdatePolicy.silentInstallSupported(env.sdk)
+    private fun retryWanted(): Boolean {
+        val version = store.pendingVersion
+        return version.isNotEmpty() &&
+            store.checkEnabled &&
+            store.automatic &&
+            UpdatePolicy.silentInstallSupported(env.sdk) &&
+            version != store.skippedVersion &&
+            version != store.failedVersion &&
+            !declinedNow(version) &&
+            pendingConfirm == null
+    }
 
     private fun ensureRetryLoop() {
         synchronized(retryLock) {
             if (retryJob != null || !retryWanted()) return
             retryJob = scope.launch {
                 while (true) {
-                    delay(RETRY_INTERVAL)
+                    delay(retryInterval)
                     synchronized(retryLock) {
                         if (!retryWanted()) {
                             retryJob = null
@@ -128,23 +142,33 @@ class UpdateCoordinator internal constructor(
         }
     }
 
-    private fun watchDailySchedule() {
+    private fun watchSettings() {
         synchronized(this) {
-            if (dailyWatched) return
-            dailyWatched = true
+            if (settingsWatched) return
+            settingsWatched = true
         }
-        scope.launch { store.checkEnabledChanges().distinctUntilChanged().collect { env.scheduleDaily(it) } }
+        scope.launch {
+            combine(store.checkEnabledChanges(), store.automaticChanges()) { check, automatic -> check to automatic }
+                .distinctUntilChanged()
+                .collect { (check, _) ->
+                    env.scheduleDaily(check)
+                    cleanupPending()
+                    updateRetry()
+                }
+        }
     }
 
     fun onForeground(launch: (Intent) -> Unit) {
-        watchDailySchedule()
+        appInFront = true
+        watchSettings()
         launcher = launch
         ForegroundGame.onOwnActivityStarted()
         dismissed = busy()
         pendingConfirm?.let { confirm ->
-            if (InstallGuard.beginInstall { UpdatePolicy.manualBlock(env.conditions()) == null }) {
+            if (InstallGuard.beginInstall { UpdatePolicy.manualBlock(conditions()) == null }) {
                 pendingConfirm = null
                 installing = true
+                updateRetry()
                 launch(confirm)
             }
         }
@@ -154,6 +178,7 @@ class UpdateCoordinator internal constructor(
 
     fun onBackground() {
         launcher = null
+        appInFront = false
     }
 
     suspend fun backgroundRun() {
@@ -214,6 +239,7 @@ class UpdateCoordinator internal constructor(
     private fun actAutomatically(update: GitHubUpdate) {
         if (!autoEligible(update)) return
         if (pendingFile(update) != null) {
+            updateRetry()
             scope.launch { tryAutoInstall() }
             return
         }
@@ -226,10 +252,10 @@ class UpdateCoordinator internal constructor(
 
     suspend fun tryAutoInstall(): Boolean {
         val update = current ?: storedResult() ?: return false
-        if (!autoEligible(update) || pendingConfirm != null) return false
+        if (!autoEligible(update) || pendingConfirm != null || declinedNow(update.version)) return false
         if (!UpdatePolicy.silentInstallSupported(env.sdk)) return false
         if (pendingFile(update) == null) return false
-        if (!UpdatePolicy.automaticInstallAllowed(env.conditions())) return false
+        if (!UpdatePolicy.automaticInstallAllowed(conditions())) return false
         return install(update, manual = false)
     }
 
@@ -272,7 +298,12 @@ class UpdateCoordinator internal constructor(
         return UpdatePolicy.manualDownloadHeld(env.network().metered, store.mobileData)
     }
 
-    private fun busy(): Boolean = UpdatePolicy.manualBlock(env.conditions()) != null
+    private fun busy(): Boolean = UpdatePolicy.manualBlock(conditions()) != null
+
+    private fun conditions(): UpdateConditions = env.conditions().copy(appInFront = appInFront)
+
+    private fun declinedNow(version: String): Boolean =
+        UpdatePolicy.declinedHold(version, store.declinedVersion, store.declinedUntil, env.nowMs())
 
     private fun closeQuietly() {
         dismissed = true
@@ -296,6 +327,7 @@ class UpdateCoordinator internal constructor(
         val update = current ?: return
         store.skippedVersion = update.version
         cancelDownload()
+        if (store.pendingVersion == update.version) clearPending() else updateRetry()
         publish()
     }
 
@@ -372,7 +404,7 @@ class UpdateCoordinator internal constructor(
         }
         if (!manual && !UpdatePolicy.silentInstallSupported(env.sdk)) return false
         val gate = {
-            val c = env.conditions()
+            val c = conditions()
             if (manual) UpdatePolicy.manualBlock(c) == null else UpdatePolicy.automaticInstallAllowed(c)
         }
         if (!gate()) {
@@ -417,12 +449,13 @@ class UpdateCoordinator internal constructor(
                 installing = false
                 val launch = launcher
                 if (launch != null &&
-                    InstallGuard.beginInstall { UpdatePolicy.manualBlock(env.conditions()) == null }
+                    InstallGuard.beginInstall { UpdatePolicy.manualBlock(conditions()) == null }
                 ) {
                     installing = true
                     launch(status.confirm)
                 } else {
                     pendingConfirm = status.confirm
+                    updateRetry()
                 }
                 publish()
             }
@@ -433,9 +466,13 @@ class UpdateCoordinator internal constructor(
                 if (status.status == PackageInstaller.STATUS_FAILURE_ABORTED) {
                     Timber.i("Update install was declined")
                     if (update != null) {
+                        val until = env.nowMs() + UpdatePolicy.laterDuration.inWholeMilliseconds
                         store.laterVersion = update.version
-                        store.laterUntil = env.nowMs() + UpdatePolicy.laterDuration.inWholeMilliseconds
+                        store.laterUntil = until
+                        store.declinedVersion = update.version
+                        store.declinedUntil = until
                     }
+                    updateRetry()
                     publish()
                 } else {
                     Timber.w("Update install failed: ${status.status} ${status.message}")
@@ -466,7 +503,7 @@ class UpdateCoordinator internal constructor(
             return
         }
         val stillNewer = GitHubUpdateChecker.isNewerFor(version, env.installedVersion, env.betaChannel)
-        if (!stillNewer || !File(store.pendingPath).isFile) clearPending()
+        if (!store.checkEnabled || !stillNewer || !File(store.pendingPath).isFile) clearPending()
     }
 
     private fun updateRetry() {
