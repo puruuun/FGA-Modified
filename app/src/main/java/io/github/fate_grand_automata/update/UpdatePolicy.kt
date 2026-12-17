@@ -88,6 +88,4 @@ object UpdatePolicy {
         val uri = URI(location)
         uri.scheme == "https" && uri.host in assetHosts && uri.port == -1 && uri.userInfo == null
     }.getOrDefault(false)
-
-    fun scriptBusy(stopped: Boolean, starting: Boolean): Boolean = starting || !stopped
 }

@@ -82,7 +82,7 @@ class UpdateCoordinatorTest {
         assertEquals(1, env.commits.size)
         assertEquals("1.8.7", store.pendingVersion)
         assertTrue(InstallGuard.committed.value)
-        assertFalse(InstallGuard.beginScriptStart())
+        assertNull(InstallGuard.beginScriptStart())
     }
 
     @Test fun `automatic downloads wait for an unmetered network unless mobile data is allowed`() = runBlocking<Unit> {
@@ -274,6 +274,25 @@ class UpdateCoordinatorTest {
         assertFalse(env.retryScheduled)
     }
 
+    @Test fun `a waiting file whose release lost its digest ends the retry`() = runBlocking<Unit> {
+        val fast = waitingInstall()
+        env.json = TestRelease.json(sha = "missing")
+        env.now += 31 * 60_000L
+        fast.backgroundRun()
+        assertEquals("1.8.7", store.pendingVersion)
+        awaitRetryEnd(fast)
+        assertFalse(env.retryScheduled)
+    }
+
+    @Test fun `a blocked retry schedules the retry work once instead of on every tick`() = runBlocking<Unit> {
+        val fast = waitingInstall()
+        val schedules = env.retrySchedules
+        delay(300)
+        assertTrue(fast.retryLoopRunning())
+        assertTrue(env.retryScheduled)
+        assertEquals(schedules, env.retrySchedules)
+    }
+
     @Test fun `start abandons old sessions when no install is committed`() = runBlocking<Unit> {
         coordinator.start()
         assertEquals(1, env.abandoned)
@@ -411,7 +430,7 @@ class UpdateCoordinatorTest {
         assertFalse(InstallGuard.committed.value)
         assertTrue(env.dir.listFiles()!!.isEmpty())
         assertEquals("1.8.7", store.failedVersion)
-        assertTrue(InstallGuard.beginScriptStart())
+        assertNotNull(InstallGuard.beginScriptStart())
     }
 
     @Test fun `without permission to install unknown apps the dialog explains it once`() = runBlocking<Unit> {

@@ -3,14 +3,18 @@ package io.github.fate_grand_automata.runner
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.update.InstallGuard
+import io.github.fate_grand_automata.util.ScriptState
 import io.github.lib_automata.EntryPoint
 import io.github.lib_automata.ExitManager
 import io.github.lib_automata.Pattern
 import io.github.lib_automata.ScreenshotService
 import io.github.lib_automata.ScriptAbortException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -29,9 +33,13 @@ import java.util.concurrent.TimeUnit
 class ScriptBusyTest {
     private val services = mutableListOf<ServiceController<ScriptRunnerService>>()
     private val releases = mutableListOf<CountDownLatch>()
+    private val gates = mutableListOf<CompletableDeferred<Unit>>()
 
     private class HeldScript(private val release: CountDownLatch) : EntryPoint(ExitManager()) {
+        @Volatile var thread: Thread? = null
+
         override fun script(): Nothing {
+            thread = Thread.currentThread()
             release.await(10, TimeUnit.SECONDS)
             throw ScriptAbortException()
         }
@@ -54,6 +62,7 @@ class ScriptBusyTest {
 
     @After fun tearDown() {
         releases.forEach { it.countDown() }
+        gates.forEach { it.complete(Unit) }
         services.forEach { runCatching { it.destroy() } }
         ScriptRunnerService.mediaProjectionToken = null
         awaitNotBusy()
@@ -68,10 +77,26 @@ class ScriptBusyTest {
         service.destroy()
     }
 
-    private fun runHeldScript(service: ServiceController<ScriptRunnerService>): CountDownLatch {
-        val release = CountDownLatch(1).also { releases += it }
-        runBlocking { service.get().controller.scriptManager.runForTest(NoScreenshots, HeldScript(release)) }
-        return release
+    private fun ServiceController<ScriptRunnerService>.manager() = get().controller.scriptManager
+
+    private fun heldScript(): HeldScript = HeldScript(CountDownLatch(1).also { releases += it })
+
+    private fun runHeldScript(service: ServiceController<ScriptRunnerService>): HeldScript {
+        val script = heldScript()
+        runBlocking { service.manager().runForTest(NoScreenshots, { script }) }
+        return script
+    }
+
+    private fun HeldScript.end() {
+        releases.forEach { it.countDown() }
+        repeat(500) {
+            thread?.let {
+                it.join(5_000)
+                return
+            }
+            Thread.sleep(10)
+        }
+        fail("The script thread never started")
     }
 
     private fun awaitNotBusy() {
@@ -84,35 +109,80 @@ class ScriptBusyTest {
 
     @Test fun aScriptThatEndsAfterTheServiceIsDestroyedLeavesNoBusyFlag() {
         val service = startService()
-        val release = runHeldScript(service)
+        val script = runHeldScript(service)
         assertTrue(InstallGuard.scriptBusy.value)
         destroy(service)
         assertTrue(InstallGuard.scriptBusy.value)
-        release.countDown()
-        awaitNotBusy()
-    }
-
-    @Test fun aNewServiceClearsABusyFlagLeftFromBefore() {
-        InstallGuard.setScriptBusy { true }
-        startService()
+        script.end()
         assertFalse(InstallGuard.scriptBusy.value)
     }
 
     @Test fun aNewServiceKeepsTheBusyFlagWhileTheOldScriptThreadStillRuns() {
         val old = startService()
-        val release = runHeldScript(old)
+        val script = runHeldScript(old)
         destroy(old)
         startService()
         assertTrue(InstallGuard.scriptBusy.value)
-        release.countDown()
-        awaitNotBusy()
+        script.end()
+        assertFalse(InstallGuard.scriptBusy.value)
     }
 
-    @Test fun aStartCutOffByTheServiceEndingLeavesNoBusyFlag() {
+    @Test fun anOldScriptEndingDoesNotClearTheBusyFlagOfAStartInANewService() {
+        val old = startService()
+        val script = runHeldScript(old)
+        destroy(old)
+        val next = startService()
+        val gate = CompletableDeferred<Unit>().also { gates += it }
+        next.manager().startForTest(next.get()) { gate.await() }
+        assertTrue(next.manager().starting)
+        script.end()
+        assertTrue(next.manager().starting)
+        assertTrue(InstallGuard.scriptBusy.value)
+        assertFalse(InstallGuard.beginInstall { true })
+        gate.complete(Unit)
+        awaitNotBusy()
+        assertFalse(next.manager().starting)
+    }
+
+    @Test fun aStartOnAnEndedServiceIsRefusedAndLeavesNothingStarting() {
         val service = startService()
         val controller = service.get().controller
         destroy(service)
         controller.scriptManager.startScript(service.get(), NoScreenshots, controller.scriptComponentBuilder)
-        awaitNotBusy()
+        assertFalse(controller.scriptManager.starting)
+        assertFalse(InstallGuard.scriptBusy.value)
+    }
+
+    @Test fun aServiceEndingJustBeforeTheScriptThreadStartsLaunchesNoThread() {
+        val service = startService()
+        val manager = service.manager()
+        val script = heldScript()
+        runBlocking {
+            manager.runForTest(NoScreenshots, {
+                destroy(service)
+                script
+            })
+        }
+        Thread.sleep(200)
+        assertNull(script.thread)
+        assertTrue(manager.scriptState is ScriptState.Stopped)
+        assertFalse(InstallGuard.scriptBusy.value)
+    }
+
+    @Test fun aScriptThreadThatCannotStartRollsBackTheBusyFlagAndTheState() {
+        val service = startService()
+        val manager = service.manager()
+        assertThrows(OutOfMemoryError::class.java) {
+            runBlocking {
+                manager.runForTest(NoScreenshots, { heldScript() }) {
+                    throw OutOfMemoryError("unable to create native thread")
+                }
+            }
+        }
+        assertTrue(manager.scriptState is ScriptState.Stopped)
+        assertFalse(InstallGuard.scriptBusy.value)
+        val script = runHeldScript(service)
+        assertTrue(InstallGuard.scriptBusy.value)
+        script.end()
     }
 }

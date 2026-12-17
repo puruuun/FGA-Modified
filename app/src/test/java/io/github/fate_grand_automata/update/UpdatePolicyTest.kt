@@ -51,12 +51,6 @@ class UpdatePolicyTest {
         assertFalse(UpdatePolicy.automaticInstallAllowed(c))
     }
 
-    @Test fun `a script that is starting counts as busy`() {
-        assertTrue(UpdatePolicy.scriptBusy(stopped = true, starting = true))
-        assertTrue(UpdatePolicy.scriptBusy(stopped = false, starting = false))
-        assertFalse(UpdatePolicy.scriptBusy(stopped = true, starting = false))
-    }
-
     @Test fun `a Chaldea sync job blocks manual and automatic installs`() {
         val c = idle.copy(chaldeaJob = true)
         assertEquals(UpdateBlock.ChaldeaSync, UpdatePolicy.manualBlock(c))

@@ -166,10 +166,16 @@ class FakeEnv : UpdateEnvironment {
     override fun abandonSessions() {
         abandoned++
     }
+    val abandonedSessions = mutableListOf<Int>()
+    override fun abandonSession(sessionId: Int) {
+        abandonedSessions += sessionId
+    }
     override fun scheduleDaily(enabled: Boolean) = Unit
     var retryScheduled = false
+    var retrySchedules = 0
     override fun scheduleRetry(enabled: Boolean) {
         retryScheduled = enabled
+        retrySchedules++
     }
 }
 
@@ -198,6 +204,8 @@ fun testCoordinator(
     TestScopes.create(),
     retryInterval,
 )
+
+const val SESSION_ID = 7
 
 const val FGO_PACKAGE = "com.aniplex.fategrandorder"
 const val OWN_PACKAGE = "io.github.fate_grand_automata"

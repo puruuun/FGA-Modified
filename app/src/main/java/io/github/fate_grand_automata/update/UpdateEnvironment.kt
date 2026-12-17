@@ -32,6 +32,7 @@ interface UpdateEnvironment {
     fun inspector(): ApkInspector
     fun commitInstall(file: File)
     fun abandonSessions()
+    fun abandonSession(sessionId: Int)
     fun scheduleDaily(enabled: Boolean)
     fun scheduleRetry(enabled: Boolean)
 }
@@ -102,6 +103,8 @@ class AndroidUpdateEnvironment(private val context: Context) : UpdateEnvironment
     }
 
     override fun abandonSessions() = UpdateInstaller(context).abandonOwnSessions()
+
+    override fun abandonSession(sessionId: Int) = UpdateInstaller(context).abandon(sessionId)
 
     override fun scheduleDaily(enabled: Boolean) = UpdateWork.scheduleDaily(context, enabled)
 

@@ -17,7 +17,7 @@ import java.io.File
 
 sealed interface InstallStatus {
     data object Success : InstallStatus
-    data class PendingUserAction(val confirm: Intent) : InstallStatus
+    data class PendingUserAction(val confirm: Intent, val sessionId: Int) : InstallStatus
     data class Failure(val status: Int, val message: String?) : InstallStatus
 }
 
@@ -49,6 +49,11 @@ class UpdateInstaller(private val context: Context) {
         }
     }
 
+    fun abandon(sessionId: Int) {
+        runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
+            .onFailure { Timber.w(it, "Could not abandon update session $sessionId") }
+    }
+
     fun abandonOwnSessions() {
         val installer = context.packageManager.packageInstaller
         installer.mySessions.forEach { info ->
@@ -64,6 +69,7 @@ class UpdateInstaller(private val context: Context) {
 
     companion object {
         private const val REQUEST_CODE = 1096
+        const val NO_SESSION = -1
 
         fun parse(intent: Intent): InstallStatus {
             val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
@@ -73,7 +79,12 @@ class UpdateInstaller(private val context: Context) {
 
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
-                        ?.let { InstallStatus.PendingUserAction(it) }
+                        ?.let {
+                            InstallStatus.PendingUserAction(
+                                it,
+                                intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, NO_SESSION),
+                            )
+                        }
                         ?: InstallStatus.Failure(status, message)
                 }
 

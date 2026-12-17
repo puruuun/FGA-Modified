@@ -5,6 +5,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class InstallGuardTest {
@@ -17,34 +19,45 @@ class InstallGuardTest {
 
     @Test fun `a script start is refused once an install is committed`() {
         assertTrue(InstallGuard.beginInstall { true })
-        assertFalse(InstallGuard.beginScriptStart())
+        assertNull(InstallGuard.beginScriptStart())
         assertFalse(InstallGuard.scriptBusy.value)
     }
 
     @Test fun `a script start is allowed again after a failed install ended`() {
         assertTrue(InstallGuard.beginInstall { true })
         InstallGuard.installEnded()
-        assertTrue(InstallGuard.beginScriptStart())
+        assertNotNull(InstallGuard.beginScriptStart())
     }
 
     @Test fun `an install is refused while a script is starting or running`() {
-        assertTrue(InstallGuard.beginScriptStart())
+        val start = assertNotNull(InstallGuard.beginScriptStart())
         assertFalse(InstallGuard.beginInstall { true })
-        InstallGuard.setScriptBusy { false }
+        start.release()
         assertTrue(InstallGuard.beginInstall { true })
     }
 
-    @Test fun `the script busy value is worked out inside the guard so a start cannot slip in between`() {
-        lateinit var start: Thread
-        InstallGuard.setScriptBusy {
-            start = thread { InstallGuard.beginScriptStart() }
-            start.join(200)
-            assertTrue(start.isAlive)
-            false
-        }
-        start.join()
+    @Test fun `the script stays busy until every holder has let go and a second release changes nothing`() {
+        val start = assertNotNull(InstallGuard.beginScriptStart())
+        val thread = InstallGuard.holdScript()
+        start.release()
+        assertTrue(InstallGuard.scriptBusy.value)
+        start.release()
         assertTrue(InstallGuard.scriptBusy.value)
         assertFalse(InstallGuard.beginInstall { true })
+        thread.release()
+        assertFalse(InstallGuard.scriptBusy.value)
+        assertTrue(InstallGuard.beginInstall { true })
+    }
+
+    @Test fun `a start racing an install either holds the script or is refused`() {
+        repeat(200) {
+            InstallGuard.resetForTest()
+            var hold: InstallGuard.ScriptHold? = null
+            val start = thread { hold = InstallGuard.beginScriptStart() }
+            val installed = InstallGuard.beginInstall { true }
+            start.join()
+            assertTrue(installed != (hold != null))
+        }
     }
 
     @Test fun `after a process start the game counts as played until FGA's own screen starts`() {
