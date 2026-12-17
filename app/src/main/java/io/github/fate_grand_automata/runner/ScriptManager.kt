@@ -45,6 +45,8 @@ import io.github.fate_grand_automata.ui.more.GameAreaPreviewManager
 import io.github.fate_grand_automata.ui.runner.ScriptRunnerUIState
 import io.github.fate_grand_automata.ui.runner.ScriptRunnerUIStateHolder
 import io.github.fate_grand_automata.ui.support_img_namer.showSupportImageNamer
+import io.github.fate_grand_automata.update.InstallGuard
+import io.github.fate_grand_automata.update.UpdatePolicy
 import io.github.fate_grand_automata.util.FakedComposeView
 import io.github.fate_grand_automata.util.ImageLoader
 import io.github.fate_grand_automata.util.KnownException
@@ -97,7 +99,14 @@ class ScriptManager @Inject constructor(
     private val shizukuConnection: ShizukuConnection,
 ) {
     var scriptState: ScriptState = ScriptState.Stopped
-        private set
+        private set(value) {
+            field = value
+            publishScriptBusy()
+        }
+
+    private fun publishScriptBusy() {
+        InstallGuard.setScriptBusy(UpdatePolicy.scriptBusy(scriptState is ScriptState.Stopped, isStarting.get()))
+    }
 
     private val runEngines = RunEngines()
 
@@ -741,6 +750,18 @@ class ScriptManager @Inject constructor(
             return
         }
 
+        if (!InstallGuard.beginScriptStart()) {
+            isStarting.set(false)
+            publishScriptBusy()
+            scope.launch {
+                messageBox.show(
+                    context.getString(R.string.update_script_start_refused_title),
+                    context.getString(R.string.update_script_start_refused_message),
+                )
+            }
+            return
+        }
+
         uiStateHolder.isPlayButtonEnabled = false
 
         scope.launch {
@@ -756,6 +777,7 @@ class ScriptManager @Inject constructor(
                     releaseRunResources()
                 }
                 isStarting.set(false)
+                publishScriptBusy()
             }
 
             // Shown after releasing the reservation, so Play works again while it's open

@@ -319,7 +319,9 @@ object ChaldeaSyncManager {
             return currentAccess()
         }
 
-        override suspend fun openSession(): ChaldeaSyncSession? = when (currentAccess().mode) {
+        override suspend fun openSession(): ChaldeaSyncSession? = ChaldeaJobTracker.track(openUntracked())
+
+        private suspend fun openUntracked(): ChaldeaSyncSession? = when (currentAccess().mode) {
             ChaldeaAccessMode.Root -> {
                 val session = rootOpener()
                 if (session != null) {

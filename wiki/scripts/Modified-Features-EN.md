@@ -175,7 +175,28 @@ Import scripts, support images, or both from the original FGA under **Tools**. [
 
 ### Check for Updates
 
-Enabling **Options → Advanced → Check for updates** compares the installed version against the latest stable release when opening the app. If a newer version exists, tapping **Open release** opens its GitHub page. Prereleases are excluded, and APKs are never installed automatically.
+**Options → Advanced → Update settings** holds **Check for updates**, **Update automatically** and **Download updates on mobile data**. **Check for updates** compares the installed version against the latest stable release every time the app screen opens and once a day in the background. GitHub is asked at most once every 30 minutes; in between, the stored result is used. Prereleases are excluded. No phone notifications are sent.
+
+When a newer version exists, a dialog opens. It does not open while a script is running or starting, or while Chaldea sync is reading or writing Chaldea's data; it opens the next time the app screen opens after that ends. If a script starts while the dialog is open, nothing is installed and the dialog closes quietly. It opens as usual when only the overlay service is on with no script running, and while log capture is on.
+
+- **Update now**: downloads the APK, checks it and installs it. It downloads on unmetered networks (Wi-Fi and the like) only. On mobile data with **Download updates on mobile data** off, it does not download and shows a one-line note instead.
+- **Open release**: opens the GitHub release page.
+- **Later**: hides that version for 24 hours.
+- **Skip this version**: hides that version for good and does not update to it automatically.
+
+FGA closes while it installs, and the overlay service and the screen-capture permission end as when the app is closed. Once the install has started, scripts cannot be started.
+
+Before installing, the downloaded APK must match the SHA-256 value GitHub reports, the package name, a higher version code and the signing key of the installed app. If any check fails, the file is deleted and only **Open release** remains. The app cache holds at most one update file, deleted after installing or on failure.
+
+**Update automatically** (Options → Advanced → Update settings, on by default):
+
+- New versions download on unmetered networks (Wi-Fi and the like) only. Turn on **Download updates on mobile data** (off by default) to allow mobile data for both Update now and automatic updates. An update is about 130 MB.
+- Installs only while no script is running, no Chaldea sync job is working, log capture is off and the game is not being played. The game counts as played when the last app in front was FGO and the screen is on. Without the accessibility service, installs only while the screen is off. Until then it waits and installs once the conditions hold.
+- Android 12 and later install without asking. Android 9 to 11 install through the system confirmation the next time the dialog opens and **Update now** is tapped.
+- If **Install unknown apps** is not allowed, the dialog explains it once and opens the settings screen. Automatic updates cannot install until it is allowed.
+- If you update through Obtainium, turn automatic updates off.
+
+On Android 7 and 8 the app does not install updates itself; only **Open release** is offered.
 
 ### Two-Column Battle Config Layout
 
@@ -219,7 +240,7 @@ Below the account cards the blocks are **Running events**, **Recent runs**, **Mo
 
 The **Tools** tab lists **Walkthrough → Search and save support images → Import original FGA data → Export account data to Chaldea → Log collection → Friend manager → Support list filter → Clear mission popups before Repeat**, each shown under the same conditions as before. The **Options** tab is the former **More options**. The **Additional features** group is gone, and **Game area (experimental)** has moved to the top of the **Advanced** tab.
 
-At the top of the **Advanced** tab is **Game area (experimental)**, followed by **Check for updates** and beta-only **Save support score diagnostics**, with **Home screen settings** just above License. At the bottom of the **Battle** tab are **Use weekly mission automation**, **Enable bond tracking**, **Enable Teapot/Storm Pod control**, and, last, **Weekly quest tracking settings**.
+At the top of the **Advanced** tab is **Game area (experimental)**, followed by **Update settings** and beta-only **Save support score diagnostics**, with **Home screen settings** just above License. At the bottom of the **Battle** tab are **Use weekly mission automation**, **Enable bond tracking**, **Enable Teapot/Storm Pod control**, and, last, **Weekly quest tracking settings**.
 
 Tapping **Options → Advanced → Disable battery optimization** (directly below Auto-start service) opens the system battery optimization list; select FGA and set it to **Not optimized / Unrestricted**.
 

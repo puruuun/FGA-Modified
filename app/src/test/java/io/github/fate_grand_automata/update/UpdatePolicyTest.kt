@@ -1,0 +1,131 @@
+package io.github.fate_grand_automata.update
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class UpdatePolicyTest {
+    private val minute = 60_000L
+    private val idle = UpdateConditions(
+        scriptBusy = false,
+        chaldeaJob = false,
+        overlayOn = false,
+        captureOn = false,
+        accessibilityOn = true,
+        fgoLastWindow = false,
+        screenOn = true,
+    )
+
+    @Test fun `GitHub is called at most once per 30 minutes`() {
+        val last = 1_000_000L
+        assertTrue(UpdatePolicy.shouldCallGitHub(last, null))
+        assertFalse(UpdatePolicy.shouldCallGitHub(last + 29 * minute, last))
+        assertFalse(UpdatePolicy.shouldCallGitHub(last + 30 * minute - 1, last))
+        assertTrue(UpdatePolicy.shouldCallGitHub(last + 30 * minute, last))
+        assertTrue(UpdatePolicy.shouldCallGitHub(last - minute, last))
+    }
+
+    @Test fun `Later hides only that version for 24 hours`() {
+        val now = 5_000_000L
+        val until = now + 24 * 60 * minute
+        assertTrue(UpdatePolicy.isHidden("1.8.7", "", "1.8.7", until, now))
+        assertTrue(UpdatePolicy.isHidden("1.8.7", "", "1.8.7", until, until - 1))
+        assertFalse(UpdatePolicy.isHidden("1.8.7", "", "1.8.7", until, until))
+        assertFalse(UpdatePolicy.isHidden("1.8.8", "", "1.8.7", until, now))
+        assertFalse(UpdatePolicy.isHidden("1.8.7", "", "1.8.7", null, now))
+        assertFalse(UpdatePolicy.isHidden("1.8.7", "", "1.8.7", now + 48 * 60 * minute, now))
+    }
+
+    @Test fun `Skip this version hides that version for good and no other`() {
+        assertTrue(UpdatePolicy.isHidden("1.8.7", "1.8.7", "", null, Long.MAX_VALUE))
+        assertFalse(UpdatePolicy.isHidden("1.8.8", "1.8.7", "", null, 0))
+    }
+
+    @Test fun `a running script blocks manual and automatic installs`() {
+        val c = idle.copy(scriptBusy = true)
+        assertEquals(UpdateBlock.Script, UpdatePolicy.manualBlock(c))
+        assertFalse(UpdatePolicy.automaticInstallAllowed(c))
+    }
+
+    @Test fun `a script that is starting counts as busy`() {
+        assertTrue(UpdatePolicy.scriptBusy(stopped = true, starting = true))
+        assertTrue(UpdatePolicy.scriptBusy(stopped = false, starting = false))
+        assertFalse(UpdatePolicy.scriptBusy(stopped = true, starting = false))
+    }
+
+    @Test fun `a Chaldea sync job blocks manual and automatic installs`() {
+        val c = idle.copy(chaldeaJob = true)
+        assertEquals(UpdateBlock.ChaldeaSync, UpdatePolicy.manualBlock(c))
+        assertFalse(UpdatePolicy.automaticInstallAllowed(c))
+    }
+
+    @Test fun `the overlay service on with no script counts as idle`() {
+        val c = idle.copy(overlayOn = true)
+        assertNull(UpdatePolicy.manualBlock(c))
+        assertTrue(UpdatePolicy.automaticInstallAllowed(c))
+    }
+
+    @Test fun `log capture blocks automatic installs only`() {
+        val c = idle.copy(captureOn = true)
+        assertNull(UpdatePolicy.manualBlock(c))
+        assertFalse(UpdatePolicy.automaticInstallAllowed(c))
+    }
+
+    @Test fun `FGO as the last window with the screen on blocks automatic installs only`() {
+        val c = idle.copy(fgoLastWindow = true)
+        assertNull(UpdatePolicy.manualBlock(c))
+        assertFalse(UpdatePolicy.automaticInstallAllowed(c))
+    }
+
+    @Test fun `screen off counts as not playing`() {
+        assertTrue(UpdatePolicy.automaticInstallAllowed(idle.copy(fgoLastWindow = true, screenOn = false)))
+    }
+
+    @Test fun `without the accessibility service automatic installs wait for the screen to be off`() {
+        assertFalse(UpdatePolicy.automaticInstallAllowed(idle.copy(accessibilityOn = false)))
+        assertTrue(UpdatePolicy.automaticInstallAllowed(idle.copy(accessibilityOn = false, screenOn = false)))
+    }
+
+    @Test fun `automatic downloads use metered networks only with the mobile data setting`() {
+        assertTrue(UpdatePolicy.downloadAllowed(connected = true, metered = false, mobileDataAllowed = false))
+        assertFalse(UpdatePolicy.downloadAllowed(connected = true, metered = true, mobileDataAllowed = false))
+        assertTrue(UpdatePolicy.downloadAllowed(connected = true, metered = true, mobileDataAllowed = true))
+        assertFalse(UpdatePolicy.downloadAllowed(connected = false, metered = false, mobileDataAllowed = true))
+    }
+
+    @Test fun `Update now on a metered network waits for Wi-Fi unless mobile data is allowed`() {
+        assertTrue(UpdatePolicy.manualDownloadHeld(metered = true, mobileDataAllowed = false))
+        assertFalse(UpdatePolicy.manualDownloadHeld(metered = true, mobileDataAllowed = true))
+        assertFalse(UpdatePolicy.manualDownloadHeld(metered = false, mobileDataAllowed = false))
+    }
+
+    @Test fun `redirects are followed only to GitHub release asset hosts over https`() {
+        assertTrue(
+            UpdatePolicy.allowedRedirect("https://release-assets.githubusercontent.com/github-production/x?sig=1"),
+        )
+        assertTrue(
+            UpdatePolicy.allowedRedirect("https://objects.githubusercontent.com/github-production-release-asset/x"),
+        )
+        for (url in listOf(
+            "http://release-assets.githubusercontent.com/x",
+            "https://evil.example/x",
+            "https://release-assets.githubusercontent.com.evil.example/x",
+            "https://user@release-assets.githubusercontent.com/x",
+            "https://release-assets.githubusercontent.com:8443/x",
+            "https://github.com/puruuun/FGA-Modified/releases/download/v1/x.apk",
+            "not a url",
+        )) {
+            assertFalse(UpdatePolicy.allowedRedirect(url), url)
+        }
+    }
+
+    @Test fun `in-app installs need Android 9 and silent installs Android 12`() {
+        assertFalse(UpdatePolicy.inAppInstallSupported(24))
+        assertFalse(UpdatePolicy.inAppInstallSupported(27))
+        assertTrue(UpdatePolicy.inAppInstallSupported(28))
+        assertFalse(UpdatePolicy.silentInstallSupported(30))
+        assertTrue(UpdatePolicy.silentInstallSupported(31))
+    }
+}

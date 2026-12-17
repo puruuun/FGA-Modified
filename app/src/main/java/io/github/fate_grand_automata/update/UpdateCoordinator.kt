@@ -1,0 +1,484 @@
+package io.github.fate_grand_automata.update
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.util.GitHubUpdate
+import io.github.fate_grand_automata.util.GitHubUpdateChecker
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import timber.log.Timber
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
+
+data class DownloadProgress(val bytes: Long, val total: Long)
+
+data class UpdateUiState(
+    val update: GitHubUpdate? = null,
+    val inAppInstall: Boolean = false,
+    val ready: Boolean = false,
+    val failed: Boolean = false,
+    val download: DownloadProgress? = null,
+    val downloadFailed: Boolean = false,
+    val explainUnknownSources: Boolean = false,
+    val installing: Boolean = false,
+)
+
+@Singleton
+class UpdateCoordinator internal constructor(
+    private val store: UpdateStore,
+    private val env: UpdateEnvironment,
+    private val downloader: ApkDownloader,
+    private val scope: CoroutineScope,
+) {
+    @Inject constructor(@ApplicationContext context: Context, prefsCore: PrefsCore) : this(
+        PrefsUpdateStore(prefsCore),
+        AndroidUpdateEnvironment(context),
+        ApkDownloader(),
+        CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    )
+
+    private val checker = GitHubUpdateChecker()
+    private val verifier by lazy { ApkVerifier(env.inspector()) }
+    private val checkMutex = Mutex()
+    private val installMutex = Mutex()
+    private val _state = MutableStateFlow(UpdateUiState())
+    val state: StateFlow<UpdateUiState> = _state.asStateFlow()
+
+    @Volatile private var current: GitHubUpdate? = null
+
+    @Volatile private var dismissed = false
+
+    @Volatile private var downloadJob: Job? = null
+
+    private val downloadLock = Any()
+
+    @Volatile private var installAfterDownload = false
+
+    @Volatile private var progress: DownloadProgress? = null
+
+    @Volatile private var downloadFailed = false
+
+    @Volatile private var manualExplain = false
+
+    @Volatile private var installing = false
+
+    @Volatile private var pendingConfirm: Intent? = null
+
+    @Volatile private var launcher: ((Intent) -> Unit)? = null
+
+    private var started = false
+
+    fun start() {
+        synchronized(this) {
+            if (started) return
+            started = true
+        }
+        scope.launch {
+            runCatching { env.abandonSessions() }.onFailure { Timber.w(it, "Could not abandon old update sessions") }
+            cleanupPending()
+            store.checkEnabledChanges().distinctUntilChanged().collect { env.scheduleDaily(it) }
+        }
+        scope.launch {
+            while (true) {
+                delay(RETRY_INTERVAL)
+                if (store.pendingVersion.isNotEmpty()) {
+                    runCatching {
+                        tryAutoInstall()
+                    }.onFailure { Timber.w(it, "Automatic update install attempt failed") }
+                }
+            }
+        }
+        scope.launch { checkAndAct() }
+    }
+
+    fun onForeground(launch: (Intent) -> Unit) {
+        launcher = launch
+        ForegroundGame.onOwnActivityStarted()
+        dismissed = busy()
+        pendingConfirm?.let { confirm ->
+            if (InstallGuard.beginInstall { UpdatePolicy.manualBlock(env.conditions()) == null }) {
+                pendingConfirm = null
+                installing = true
+                launch(confirm)
+            }
+        }
+        publish()
+        scope.launch { checkAndAct() }
+    }
+
+    fun onBackground() {
+        launcher = null
+    }
+
+    suspend fun backgroundRun() {
+        checkAndAct()
+        downloadJob?.join()
+    }
+
+    suspend fun checkAndAct() {
+        val update = check() ?: return
+        actAutomatically(update)
+    }
+
+    suspend fun check(): GitHubUpdate? = checkMutex.withLock {
+        cleanupPending()
+        if (!store.checkEnabled) {
+            current = null
+            publish()
+            return null
+        }
+        val now = env.nowMs()
+        val seam = env.seam()
+        val update = if (seam.active || UpdatePolicy.shouldCallGitHub(now, store.lastCheckAt)) {
+            store.lastCheckAt = now
+            try {
+                checker.findUpdate(env.installedVersion, env.betaChannel, seam.releaseSource() ?: env.releaseSource())
+                    .also { store.lastResult = it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "GitHub update check failed")
+                storedResult()
+            }
+        } else {
+            storedResult()
+        }
+        current = update
+        publish()
+        update
+    }
+
+    private fun storedResult(): GitHubUpdate? = store.lastResult?.takeIf {
+        GitHubUpdateChecker.isNewerFor(it.version, env.installedVersion, env.betaChannel)
+    }
+
+    private fun inAppAllowed(update: GitHubUpdate) = UpdatePolicy.inAppInstallSupported(env.sdk) &&
+        update.sha256 != null &&
+        update.apkName.isNotEmpty() &&
+        store.failedVersion != update.version
+
+    private fun autoEligible(update: GitHubUpdate) =
+        store.checkEnabled && store.automatic && inAppAllowed(update) && store.skippedVersion != update.version
+
+    private fun pendingFile(update: GitHubUpdate): File? {
+        if (store.pendingVersion != update.version) return null
+        return File(store.pendingPath).takeIf { it.isFile }
+    }
+
+    private fun actAutomatically(update: GitHubUpdate) {
+        if (!autoEligible(update)) return
+        if (pendingFile(update) != null) {
+            scope.launch { tryAutoInstall() }
+            return
+        }
+        if (downloading()) return
+        val net = env.network()
+        if (UpdatePolicy.downloadAllowed(net.connected, net.metered, store.mobileData)) {
+            startDownload(update, manual = false)
+        }
+    }
+
+    suspend fun tryAutoInstall(): Boolean {
+        val update = current ?: storedResult() ?: return false
+        if (!autoEligible(update) || pendingConfirm != null) return false
+        if (!UpdatePolicy.silentInstallSupported(env.sdk)) return false
+        if (pendingFile(update) == null) return false
+        if (!UpdatePolicy.automaticInstallAllowed(env.conditions())) return false
+        return install(update, manual = false)
+    }
+
+    fun updateNow() {
+        val update = current ?: return
+        if (!inAppAllowed(update) || installing) return
+        if (busy()) {
+            closeQuietly()
+            return
+        }
+        downloadFailed = false
+        if (!env.canInstallPackages()) {
+            manualExplain = true
+            publish()
+            return
+        }
+        if (pendingFile(update) != null) {
+            scope.launch { install(update, manual = true) }
+            return
+        }
+        if (downloading()) {
+            installAfterDownload = true
+            return
+        }
+        if (UpdatePolicy.manualDownloadHeld(env.network().metered, store.mobileData)) {
+            publish()
+            return
+        }
+        startDownload(update, manual = true)
+    }
+
+    fun dialogTick(): Boolean {
+        if (_state.value.update != null && !installing && busy()) closeQuietly()
+        return wifiOnly()
+    }
+
+    fun wifiOnly(): Boolean {
+        val update = current ?: return false
+        if (!inAppAllowed(update) || pendingFile(update) != null || progress != null) return false
+        return UpdatePolicy.manualDownloadHeld(env.network().metered, store.mobileData)
+    }
+
+    private fun busy(): Boolean = UpdatePolicy.manualBlock(env.conditions()) != null
+
+    private fun closeQuietly() {
+        dismissed = true
+        installAfterDownload = false
+        manualExplain = false
+        publish()
+    }
+
+    fun cancelDownload() {
+        downloadJob?.cancel()
+    }
+
+    fun later() {
+        val update = current ?: return
+        store.laterVersion = update.version
+        store.laterUntil = env.nowMs() + UpdatePolicy.laterDuration.inWholeMilliseconds
+        publish()
+    }
+
+    fun skip() {
+        val update = current ?: return
+        store.skippedVersion = update.version
+        cancelDownload()
+        publish()
+    }
+
+    fun dismiss() {
+        dismissed = true
+        publish()
+    }
+
+    fun unknownSourcesExplained() {
+        store.unknownSourcesExplained = true
+        manualExplain = false
+        publish()
+    }
+
+    private fun downloading(): Boolean = downloadJob?.isCompleted == false
+
+    private fun startDownload(update: GitHubUpdate, manual: Boolean) {
+        val job = synchronized(downloadLock) {
+            if (downloading()) return
+            installAfterDownload = manual
+            downloadFailed = false
+            progress = DownloadProgress(0, update.apkSize)
+            scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) { download(update) }.also { downloadJob = it }
+        }
+        publish()
+        job.start()
+    }
+
+    private suspend fun download(update: GitHubUpdate) {
+        val dir = env.downloadDir()
+        try {
+            var lastPercent = -1L
+            val file = downloader.download(update, dir, env.seam().assetFile(update.apkName)) { bytes, total ->
+                val percent = if (total > 0) bytes * 100 / total else 0
+                if (percent != lastPercent) {
+                    lastPercent = percent
+                    progress = DownloadProgress(bytes, total)
+                    publish()
+                }
+            }
+            val failure = verifier.verify(file, update.sha256)
+            progress = null
+            if (failure != null) {
+                Timber.w("Update ${update.version} failed verification: $failure")
+                markFailed(update)
+                return
+            }
+            store.pendingVersion = update.version
+            store.pendingPath = file.absolutePath
+            updateRetry()
+            publish()
+            if (installAfterDownload) install(update, manual = true) else tryAutoInstall()
+        } catch (e: CancellationException) {
+            ApkDownloader.clear(dir)
+            progress = null
+            publish()
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Update download failed")
+            ApkDownloader.clear(dir)
+            progress = null
+            downloadFailed = installAfterDownload
+            publish()
+        }
+    }
+
+    private suspend fun install(update: GitHubUpdate, manual: Boolean): Boolean = installMutex.withLock {
+        if (!inAppAllowed(update) || InstallGuard.committed.value) return false
+        val file = pendingFile(update) ?: return false
+        if (!env.canInstallPackages()) {
+            if (manual) manualExplain = true
+            publish()
+            return false
+        }
+        if (!manual && !UpdatePolicy.silentInstallSupported(env.sdk)) return false
+        val gate = {
+            val c = env.conditions()
+            if (manual) UpdatePolicy.manualBlock(c) == null else UpdatePolicy.automaticInstallAllowed(c)
+        }
+        if (!gate()) {
+            if (manual) closeQuietly()
+            return false
+        }
+        val failure = verifier.verify(file, update.sha256)
+        if (failure != null) {
+            Timber.w("Update ${update.version} failed verification before install: $failure")
+            markFailed(update)
+            return false
+        }
+        if (!InstallGuard.beginInstall(gate)) {
+            if (manual) closeQuietly()
+            return false
+        }
+        installing = true
+        publish()
+        try {
+            Timber.i("Installing update ${update.version} (${if (manual) "manual" else "automatic"})")
+            env.commitInstall(file)
+            true
+        } catch (e: Exception) {
+            Timber.e(e, "Update install could not be committed")
+            InstallGuard.installEnded()
+            installing = false
+            markFailed(update)
+            false
+        }
+    }
+
+    fun onInstallStatus(status: InstallStatus) {
+        val update = current ?: storedResult()
+        when (status) {
+            InstallStatus.Success -> {
+                clearPending()
+                publish()
+            }
+
+            is InstallStatus.PendingUserAction -> {
+                InstallGuard.installEnded()
+                installing = false
+                val launch = launcher
+                if (launch != null &&
+                    InstallGuard.beginInstall { UpdatePolicy.manualBlock(env.conditions()) == null }
+                ) {
+                    installing = true
+                    launch(status.confirm)
+                } else {
+                    pendingConfirm = status.confirm
+                }
+                publish()
+            }
+
+            is InstallStatus.Failure -> {
+                InstallGuard.installEnded()
+                installing = false
+                if (status.status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+                    Timber.i("Update install was declined")
+                    if (update != null) {
+                        store.laterVersion = update.version
+                        store.laterUntil = env.nowMs() + UpdatePolicy.laterDuration.inWholeMilliseconds
+                    }
+                    publish()
+                } else {
+                    Timber.w("Update install failed: ${status.status} ${status.message}")
+                    if (update != null) markFailed(update) else clearPending()
+                }
+            }
+        }
+    }
+
+    private fun markFailed(update: GitHubUpdate) {
+        store.failedVersion = update.version
+        clearPending()
+        publish()
+    }
+
+    private fun clearPending() {
+        store.pendingPath.takeIf { it.isNotEmpty() }?.let { File(it).delete() }
+        store.pendingVersion = ""
+        store.pendingPath = ""
+        if (!downloading()) ApkDownloader.clear(env.downloadDir())
+        updateRetry()
+    }
+
+    private fun cleanupPending() {
+        val version = store.pendingVersion
+        if (version.isEmpty()) {
+            if (!downloading()) ApkDownloader.clear(env.downloadDir())
+            return
+        }
+        val stillNewer = GitHubUpdateChecker.isNewerFor(version, env.installedVersion, env.betaChannel)
+        if (!stillNewer || !File(store.pendingPath).isFile) clearPending()
+    }
+
+    private fun updateRetry() {
+        env.scheduleRetry(
+            store.pendingVersion.isNotEmpty() && store.automatic && UpdatePolicy.silentInstallSupported(env.sdk),
+        )
+    }
+
+    private fun publish() {
+        val update = current
+        val visible = update != null && !dismissed && (
+            !UpdatePolicy.isHidden(
+                update.version,
+                store.skippedVersion,
+                store.laterVersion,
+                store.laterUntil,
+                env.nowMs(),
+            ) ||
+                progress != null || installing
+            )
+        _state.value = if (!visible || update == null) {
+            UpdateUiState()
+        } else {
+            val inApp = inAppAllowed(update)
+            UpdateUiState(
+                update = update,
+                inAppInstall = inApp,
+                ready = pendingFile(update) != null,
+                failed = store.failedVersion == update.version,
+                download = progress,
+                downloadFailed = downloadFailed,
+                explainUnknownSources = inApp && !env.canInstallPackages() &&
+                    (manualExplain || (store.automatic && !store.unknownSourcesExplained)),
+                installing = installing,
+            )
+        }
+    }
+
+    fun refresh() = publish()
+
+    companion object {
+        val RETRY_INTERVAL = 15.seconds
+    }
+}

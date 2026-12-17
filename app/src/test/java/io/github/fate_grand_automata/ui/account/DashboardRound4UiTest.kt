@@ -291,7 +291,7 @@ class DashboardRound4UiTest {
         compose.onNodeWithText(fixture.context.getString(R.string.p_advanced)).performClick()
         compose.onNodeWithTag(
             "more-tab:Advanced",
-        ).performScrollToNode(hasText(fixture.context.getString(R.string.p_check_for_updates)))
+        ).performScrollToNode(hasText(fixture.context.getString(R.string.p_update_settings)))
         compose.onNodeWithTag(
             "more-tab:Advanced",
         ).performScrollToNode(hasText(fixture.context.getString(R.string.p_license)))

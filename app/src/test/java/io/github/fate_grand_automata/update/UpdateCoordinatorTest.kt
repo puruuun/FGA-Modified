@@ -1,0 +1,269 @@
+package io.github.fate_grand_automata.update
+
+import io.github.fate_grand_automata.util.GitHubUpdate
+import io.github.fate_grand_automata.util.UpdateReleaseSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class UpdateCoordinatorTest {
+    private val store = MemoryStore()
+    private val env = FakeEnv()
+    private val coordinator = testCoordinator(store, env)
+
+    @BeforeTest fun reset() = InstallGuard.resetForTest()
+
+    @AfterTest fun clean() {
+        InstallGuard.resetForTest()
+        env.dir.deleteRecursively()
+    }
+
+    @Test fun `GitHub is called once within 30 minutes and the stored result is used`() = runBlocking<Unit> {
+        assertNotNull(coordinator.check())
+        env.now += 29 * 60_000L
+        assertEquals("1.8.7", coordinator.check()?.version)
+        assertEquals(1, env.calls)
+        env.now += 60_000L
+        coordinator.check()
+        assertEquals(2, env.calls)
+    }
+
+    @Test fun `Later hides the dialog for 24 hours and Skip for good`() = runBlocking<Unit> {
+        store.automatic = false
+        coordinator.check()
+        assertNotNull(coordinator.state.value.update)
+        coordinator.later()
+        assertNull(coordinator.state.value.update)
+        env.now += 24 * 60 * 60_000L
+        env.now += 31 * 60_000L
+        coordinator.check()
+        assertNotNull(coordinator.state.value.update)
+        coordinator.skip()
+        env.now += 365L * 24 * 60 * 60_000L
+        coordinator.check()
+        assertNull(coordinator.state.value.update)
+    }
+
+    @Test fun `Android 7 and 8 offer only Open release and never download`() = runBlocking<Unit> {
+        env.sdk = 27
+        coordinator.backgroundRun()
+        val state = coordinator.state.value
+        assertNotNull(state.update)
+        assertFalse(state.inAppInstall)
+        assertTrue(env.dir.listFiles()!!.isEmpty())
+        coordinator.updateNow()
+        assertTrue(env.commits.isEmpty())
+        assertNull(coordinator.state.value.download)
+    }
+
+    @Test fun `an automatic update downloads verifies and installs when idle on Android 12`() = runBlocking<Unit> {
+        coordinator.backgroundRun()
+        assertEquals(1, env.commits.size)
+        assertEquals("1.8.7", store.pendingVersion)
+        assertTrue(InstallGuard.committed.value)
+        assertFalse(InstallGuard.beginScriptStart())
+    }
+
+    @Test fun `automatic downloads wait for an unmetered network unless mobile data is allowed`() = runBlocking<Unit> {
+        env.network = NetworkState(connected = true, metered = true)
+        coordinator.backgroundRun()
+        assertEquals("", store.pendingVersion)
+        store.mobileData = true
+        env.now += 31 * 60_000L
+        coordinator.backgroundRun()
+        assertEquals("1.8.7", store.pendingVersion)
+    }
+
+    @Test fun `automatic installs wait while capture or the game is on and proceed once clear`() = runBlocking<Unit> {
+        env.conditions = env.conditions.copy(captureOn = true)
+        coordinator.backgroundRun()
+        assertEquals("1.8.7", store.pendingVersion)
+        assertTrue(env.commits.isEmpty())
+        env.conditions = env.conditions.copy(captureOn = false, fgoLastWindow = true)
+        assertFalse(coordinator.tryAutoInstall())
+        env.conditions = env.conditions.copy(screenOn = false)
+        assertTrue(coordinator.tryAutoInstall())
+        assertEquals(1, env.commits.size)
+    }
+
+    @Test fun `automatic installs wait while a script runs`() = runBlocking<Unit> {
+        env.conditions = env.conditions.copy(scriptBusy = true)
+        coordinator.backgroundRun()
+        assertTrue(env.commits.isEmpty())
+        env.conditions = env.conditions.copy(scriptBusy = false)
+        assertTrue(coordinator.tryAutoInstall())
+    }
+
+    @Test fun `Android 9 to 11 download automatically but install only from the dialog`() = runBlocking<Unit> {
+        env.sdk = 30
+        coordinator.backgroundRun()
+        assertTrue(env.commits.isEmpty())
+        assertTrue(coordinator.state.value.ready)
+        coordinator.updateNow()
+        assertEquals(1, env.commits.size)
+    }
+
+    @Test fun `Update now with log capture on and the game in front installs at once`() = runBlocking<Unit> {
+        store.automatic = false
+        coordinator.check()
+        env.conditions = env.conditions.copy(captureOn = true, fgoLastWindow = true)
+        coordinator.updateNow()
+        coordinator.backgroundRun()
+        assertEquals(1, env.commits.size)
+    }
+
+    @Test fun `a digest mismatch deletes the download and falls back to Open release`() = runBlocking<Unit> {
+        env.json = TestRelease.json(sha = "00".repeat(32))
+        coordinator.backgroundRun()
+        assertTrue(env.dir.listFiles()!!.isEmpty())
+        assertEquals("1.8.7", store.failedVersion)
+        assertFalse(coordinator.state.value.inAppInstall)
+        assertTrue(coordinator.state.value.failed)
+        assertTrue(env.commits.isEmpty())
+    }
+
+    @Test fun `a signer mismatch deletes the download and falls back to Open release`() = runBlocking<Unit> {
+        env.inspector.archive = PackageFacts(FakeInspector.PACKAGE, 3108, setOf("22".repeat(32)))
+        coordinator.backgroundRun()
+        assertTrue(env.dir.listFiles()!!.isEmpty())
+        assertEquals("1.8.7", store.failedVersion)
+        assertTrue(env.commits.isEmpty())
+    }
+
+    @Test fun `a failed install ends the script start lock and deletes the file`() = runBlocking<Unit> {
+        coordinator.backgroundRun()
+        assertTrue(InstallGuard.committed.value)
+        coordinator.onInstallStatus(InstallStatus.Failure(1, "failed"))
+        assertFalse(InstallGuard.committed.value)
+        assertTrue(env.dir.listFiles()!!.isEmpty())
+        assertEquals("1.8.7", store.failedVersion)
+        assertTrue(InstallGuard.beginScriptStart())
+    }
+
+    @Test fun `without permission to install unknown apps the dialog explains it once`() = runBlocking<Unit> {
+        env.canInstall = false
+        coordinator.backgroundRun()
+        assertTrue(env.commits.isEmpty())
+        assertTrue(coordinator.state.value.explainUnknownSources)
+        coordinator.unknownSourcesExplained()
+        assertFalse(coordinator.state.value.explainUnknownSources)
+    }
+
+    @Test fun `a skipped version is not downloaded automatically`() = runBlocking<Unit> {
+        store.skippedVersion = "1.8.7"
+        coordinator.backgroundRun()
+        assertEquals("", store.pendingVersion)
+        assertTrue(env.dir.listFiles()!!.isEmpty())
+    }
+
+    @Test fun `the dialog is not shown at a foreground while a script runs or starts`() = runBlocking<Unit> {
+        store.automatic = false
+        env.conditions = env.conditions.copy(scriptBusy = true)
+        coordinator.onForeground { }
+        assertNull(coordinator.state.value.update)
+        env.conditions = env.conditions.copy(scriptBusy = false)
+        coordinator.dialogTick()
+        assertNull(coordinator.state.value.update)
+        coordinator.onForeground { }
+        assertNotNull(coordinator.state.value.update)
+    }
+
+    @Test fun `the dialog is not shown at a foreground while a Chaldea sync job works`() = runBlocking<Unit> {
+        store.automatic = false
+        env.conditions = env.conditions.copy(chaldeaJob = true)
+        coordinator.onForeground { }
+        assertNull(coordinator.state.value.update)
+        env.conditions = env.conditions.copy(chaldeaJob = false)
+        coordinator.onForeground { }
+        assertNotNull(coordinator.state.value.update)
+    }
+
+    @Test fun `log capture does not hide the dialog`() = runBlocking<Unit> {
+        store.automatic = false
+        env.conditions = env.conditions.copy(captureOn = true, fgoLastWindow = true)
+        coordinator.onForeground { }
+        assertNotNull(coordinator.state.value.update)
+    }
+
+    @Test fun `a script started with the dialog open closes it and refuses the install`() = runBlocking<Unit> {
+        store.automatic = false
+        coordinator.onForeground { }
+        assertNotNull(coordinator.state.value.update)
+        env.conditions = env.conditions.copy(scriptBusy = true)
+        coordinator.updateNow()
+        coordinator.backgroundRun()
+        assertNull(coordinator.state.value.update)
+        assertTrue(env.commits.isEmpty())
+        assertTrue(env.dir.listFiles()!!.isEmpty())
+        env.conditions = env.conditions.copy(scriptBusy = false)
+        coordinator.onForeground { }
+        assertNotNull(coordinator.state.value.update)
+    }
+
+    @Test fun `a script starting during the download refuses the install and keeps the file`() = runBlocking<Unit> {
+        store.automatic = false
+        env.inspectorHook = { env.conditions = env.conditions.copy(scriptBusy = true) }
+        coordinator.onForeground { }
+        coordinator.updateNow()
+        coordinator.backgroundRun()
+        assertTrue(env.commits.isEmpty())
+        assertNull(coordinator.state.value.update)
+        assertEquals("1.8.7", store.pendingVersion)
+        assertFalse(InstallGuard.committed.value)
+    }
+
+    @Test fun `the dialog closes when a busy state appears while it is open`() = runBlocking<Unit> {
+        store.automatic = false
+        coordinator.onForeground { }
+        env.conditions = env.conditions.copy(chaldeaJob = true)
+        coordinator.dialogTick()
+        assertNull(coordinator.state.value.update)
+    }
+
+    @Test fun `Update now on a metered network without the option does not download and shows the Wi-Fi line`() =
+        runBlocking<Unit> {
+            store.automatic = false
+            env.network = NetworkState(connected = true, metered = true)
+            coordinator.onForeground { }
+            coordinator.updateNow()
+            coordinator.backgroundRun()
+            assertTrue(env.dir.listFiles()!!.isEmpty())
+            assertTrue(env.commits.isEmpty())
+            assertTrue(coordinator.dialogTick())
+            assertNotNull(coordinator.state.value.update)
+        }
+
+    @Test fun `Update now on a metered network with the option downloads and installs`() = runBlocking<Unit> {
+        store.automatic = false
+        store.mobileData = true
+        env.network = NetworkState(connected = true, metered = true)
+        coordinator.onForeground { }
+        assertFalse(coordinator.dialogTick())
+        coordinator.updateNow()
+        coordinator.backgroundRun()
+        assertEquals(1, env.commits.size)
+    }
+
+    @Test fun `Update now on an unmetered network downloads and installs`() = runBlocking<Unit> {
+        store.automatic = false
+        coordinator.onForeground { }
+        assertFalse(coordinator.dialogTick())
+        coordinator.updateNow()
+        coordinator.backgroundRun()
+        assertEquals(1, env.commits.size)
+    }
+}

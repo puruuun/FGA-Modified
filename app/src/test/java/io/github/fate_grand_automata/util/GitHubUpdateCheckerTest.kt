@@ -111,4 +111,45 @@ class GitHubUpdateCheckerTest {
             assertNull(GitHubUpdateChecker.newerBetaRelease("[$release]", "1.0.2-beta.1"))
         }
     }
+
+    private fun stableRelease(version: String = "1.8.7", digest: String? = "sha256:" + "ab".repeat(32)) = """{
+        "draft": false, "prerelease": false, "tag_name": "v$version",
+        "html_url": "https://github.com/puruuun/FGA-Modified/releases/tag/v$version",
+        "assets": [
+          {"name":"FGA-mod-$version-x86.apk", "state":"uploaded", "size":9,
+           "browser_download_url":"https://github.com/puruuun/FGA-Modified/releases/download/v$version/FGA-mod-$version-x86.apk"},
+          {"name":"FGA-mod-$version-arm.apk", "state":"uploaded", "size":126818938,
+           ${digest?.let { "\"digest\":\"$it\"," } ?: ""}
+           "browser_download_url":"https://github.com/puruuun/FGA-Modified/releases/download/v$version/FGA-mod-$version-arm.apk"}]
+    }"""
+
+    @Test fun `the arm APK asset of the release is selected with its URL size and digest`() {
+        val update = assertNotNull(GitHubUpdateChecker.newerRelease(stableRelease(), "1.8.6"))
+        assertEquals("FGA-mod-1.8.7-arm.apk", update.apkName)
+        assertEquals(
+            "https://github.com/puruuun/FGA-Modified/releases/download/v1.8.7/FGA-mod-1.8.7-arm.apk",
+            update.apkUrl,
+        )
+        assertEquals(126818938L, update.apkSize)
+        assertEquals("ab".repeat(32), update.sha256)
+    }
+
+    @Test fun `a missing or malformed digest leaves the update without an in-app hash`() {
+        for (digest in listOf(
+            null,
+            "sha1:" + "ab".repeat(20),
+            "sha256:" + "AB".repeat(32),
+            "sha256:abc",
+            "ab".repeat(32),
+        )) {
+            val update = assertNotNull(GitHubUpdateChecker.newerRelease(stableRelease(digest = digest), "1.8.6"))
+            assertNull(update.sha256, digest)
+        }
+    }
+
+    @Test fun `beta builds select the beta APK asset`() {
+        val update = assertNotNull(GitHubUpdateChecker.newerBetaRelease("[${betaRelease()}]", "1.0.2-beta.1"))
+        assertEquals("FGA-beta-1.0.2-beta.2-arm.apk", update.apkName)
+        assertEquals(123L, update.apkSize)
+    }
 }

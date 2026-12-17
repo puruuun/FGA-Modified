@@ -1,0 +1,147 @@
+package io.github.fate_grand_automata.update
+
+import io.github.fate_grand_automata.util.GitHubUpdate
+import io.github.fate_grand_automata.util.UpdateReleaseSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.file.Files
+
+class FakeConnection(
+    url: URL,
+    private val code: Int,
+    private val location: String? = null,
+    private val body: ByteArray = ByteArray(0),
+    private val announcedLength: Long = body.size.toLong(),
+) : HttpURLConnection(url) {
+    var disconnected = false
+
+    override fun connect() {
+        connected = true
+    }
+
+    override fun disconnect() {
+        disconnected = true
+    }
+
+    override fun usingProxy() = false
+
+    override fun getResponseCode() = code
+
+    override fun getHeaderField(name: String?): String? =
+        if (name.equals("Location", ignoreCase = true)) location else null
+
+    override fun getContentLengthLong() = announcedLength
+
+    override fun getInputStream(): InputStream = ByteArrayInputStream(body)
+}
+
+class FakeInspector(
+    var installed: PackageFacts? = PackageFacts(PACKAGE, 3107, setOf(SIGNER)),
+    var archive: PackageFacts? = PackageFacts(PACKAGE, 3108, setOf(SIGNER)),
+) : ApkInspector {
+    override fun installed() = installed
+    override fun archive(file: File) = archive
+
+    companion object {
+        const val PACKAGE = "io.github.fate_grand_automata.cardcount"
+        val SIGNER = "11".repeat(32)
+    }
+}
+
+object TestRelease {
+    val apk = ByteArray(2048) { (it % 251).toByte() }
+    val digest = ApkVerifier.sha256(apk)
+    const val ASSET_URL = "https://github.com/puruuun/FGA-Modified/releases/download/v1.8.7/FGA-mod-1.8.7-arm.apk"
+
+    fun json(sha: String = digest) = """{
+        "draft": false, "prerelease": false, "tag_name": "v1.8.7",
+        "html_url": "https://github.com/puruuun/FGA-Modified/releases/tag/v1.8.7",
+        "assets": [{"name":"FGA-mod-1.8.7-arm.apk", "state":"uploaded", "size":${apk.size},
+          "digest":"sha256:$sha", "browser_download_url":"$ASSET_URL"}]
+    }"""
+}
+
+class MemoryStore : UpdateStore {
+    override var checkEnabled = true
+    override var automatic = true
+    override var mobileData = false
+    override var lastCheckAt: Long? = null
+    override var lastResult: GitHubUpdate? = null
+    override var laterVersion = ""
+    override var laterUntil: Long? = null
+    override var skippedVersion = ""
+    override var failedVersion = ""
+    override var pendingVersion = ""
+    override var pendingPath = ""
+    override var unknownSourcesExplained = false
+    override fun checkEnabledChanges(): Flow<Boolean> = flowOf(checkEnabled)
+}
+
+class FakeEnv : UpdateEnvironment {
+    override var sdk = 34
+    override val installedVersion = "1.8.6"
+    override val betaChannel = false
+    var now = 10_000_000L
+    var conditions = UpdateConditions(
+        scriptBusy = false,
+        chaldeaJob = false,
+        overlayOn = true,
+        captureOn = false,
+        accessibilityOn = true,
+        fgoLastWindow = false,
+        screenOn = true,
+    )
+    var network = NetworkState(connected = true, metered = false)
+    var canInstall = true
+    var json = TestRelease.json()
+    var calls = 0
+    val commits = mutableListOf<File>()
+    var commitFails = false
+    var inspectorHook: () -> Unit = {}
+    val inspector = FakeInspector()
+    val dir: File = Files.createTempDirectory("update").toFile()
+
+    override fun nowMs() = now
+    override fun conditions() = conditions
+    override fun network() = network
+    override fun canInstallPackages() = canInstall
+    override fun downloadDir() = dir
+    override fun seam() = UpdateTestSeam("ci", null)
+    override fun releaseSource() = object : UpdateReleaseSource {
+        override suspend fun releasesJson(beta: Boolean): String {
+            calls++
+            return json
+        }
+    }
+    override fun inspector(): ApkInspector = object : ApkInspector {
+        override fun installed() = inspector.installed()
+        override fun archive(file: File): PackageFacts? {
+            inspectorHook()
+            return inspector.archive(file)
+        }
+    }
+    override fun commitInstall(file: File) {
+        if (commitFails) throw IOException("session failed")
+        commits += file
+    }
+    override fun abandonSessions() = Unit
+    override fun scheduleDaily(enabled: Boolean) = Unit
+    override fun scheduleRetry(enabled: Boolean) = Unit
+}
+
+fun testCoordinator(store: UpdateStore, env: UpdateEnvironment, served: ByteArray = TestRelease.apk) =
+    UpdateCoordinator(
+        store,
+        env,
+        ApkDownloader { url -> FakeConnection(url, 200, body = served) },
+        CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+    )
