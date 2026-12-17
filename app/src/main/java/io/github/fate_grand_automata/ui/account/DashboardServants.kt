@@ -119,8 +119,6 @@ internal fun joinSegments(parts: List<AnnotatedString>, separatorColor: Color): 
 
 internal fun levelText(level: Long?): String = level?.toString() ?: LOCKED_TEXT
 
-internal const val BOND_MAX_TEXT = "MAX"
-
 internal fun bondCell(servant: DashboardServant, table: ServantBondTable?, mutedColor: Color): AnnotatedString =
     buildAnnotatedString {
         val level = servant.bond
@@ -130,8 +128,8 @@ internal fun bondCell(servant: DashboardServant, table: ServantBondTable?, muted
         }
         append(level.toString())
         val next = when (val n = servant.bondNext(table)) {
-            BondNext.Max -> BOND_MAX_TEXT
-            is BondNext.Points -> n.value.grouped()
+            BondNext.Capped -> "0"
+            is BondNext.Points -> n.value.grouped() + (n.percent?.let { " ($it%)" } ?: "")
             null -> null
         }
         if (next != null) {
@@ -213,8 +211,7 @@ private val BoostWidth = 92.dp
 private val FaceSize = 40.dp
 private val CostWidth = 52.dp
 private val LevelWidth = 68.dp
-private val BondWidth = 120.dp
-private val NpWidth = 48.dp
+private val BondWidth = 180.dp
 private val HeaderHeight = 48.dp
 private val SkillsWidth = 76.dp
 private val AppendsWidth = 116.dp
@@ -395,7 +392,6 @@ private fun TableHeader(extraColumns: Boolean, sort: ServantSort, descending: Bo
         cell(ServantSort.Cost, Modifier.width(CostWidth))
         cell(ServantSort.Level, Modifier.width(LevelWidth))
         cell(ServantSort.Bond, Modifier.width(BondWidth))
-        cell(ServantSort.Np, Modifier.width(NpWidth))
         cell(ServantSort.Skills, Modifier.width(SkillsWidth))
         cell(ServantSort.Appends, Modifier.width(AppendsWidth))
         if (extraColumns) {
@@ -474,12 +470,6 @@ private fun TableRow(servant: DashboardServant, extraColumns: Boolean, bondTable
             softWrap = false,
         )
         Text(
-            servant.np?.toString() ?: LOCKED_TEXT,
-            Modifier.width(NpWidth).testTag("dashboard-servant-np"),
-            style = body,
-            maxLines = 1,
-        )
-        Text(
             annotatedCells(servant.skillCells(), scheme),
             Modifier.width(SkillsWidth).testTag("dashboard-servant-skills"),
             style = body,
@@ -522,8 +512,14 @@ private fun servantExtras(servant: DashboardServant): List<String> = listOfNotNu
 private fun narrowBondText(servant: DashboardServant, table: ServantBondTable?): String {
     val level = servant.bond ?: return stringResource(R.string.dashboard_sort_bond) + " " + LOCKED_TEXT
     return when (val next = servant.bondNext(table)) {
-        BondNext.Max -> stringResource(R.string.dashboard_servant_bond_max, level)
-        is BondNext.Points -> stringResource(R.string.dashboard_servant_bond_points, level, next.value.grouped())
+        BondNext.Capped -> stringResource(R.string.dashboard_servant_bond_points, level, "0")
+
+        is BondNext.Points -> stringResource(
+            R.string.dashboard_servant_bond_points,
+            level,
+            next.value.grouped() + (next.percent?.let { " ($it%)" } ?: ""),
+        )
+
         null -> stringResource(R.string.dashboard_sort_bond) + " " + level
     }
 }

@@ -9,8 +9,8 @@ import io.github.fate_grand_automata.scripts.event.EventListing
 internal const val SECONDS_PER_HOUR = 3600L
 internal const val SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR
 internal const val RANKING_WINDOW = 100
-internal const val RANKING_SIZE = 3
-internal const val LATEST_RUNS = 3
+internal const val RANKING_SIZE = 4
+internal const val LATEST_RUNS = 4
 internal const val LIMIT_RUNS_KEY = "limit_runs"
 internal const val ABORT_KEY = "abort"
 

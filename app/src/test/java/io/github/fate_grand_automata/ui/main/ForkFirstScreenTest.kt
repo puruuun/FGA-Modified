@@ -328,9 +328,9 @@ class ForkFirstScreenTest {
 
     private fun slots() = listOf("events", "recent-runs", "top-scripts", "recent-changes")
 
-    private fun homeWithBlocks(present: Set<String> = slots().toSet()) {
+    private fun homeWithBlocks(present: Set<String> = slots().toSet(), heights: Map<String, Int> = emptyMap()) {
         fun slot(tag: String): @androidx.compose.runtime.Composable () -> Unit = {
-            if (tag in present) Box(Modifier.fillMaxWidth().height(40.dp).testTag(tag))
+            if (tag in present) Box(Modifier.fillMaxWidth().height((heights[tag] ?: 40).dp).testTag(tag))
         }
         home(
             CaptureMainState(profiles = mainProfiles(1)),
@@ -341,17 +341,9 @@ class ForkFirstScreenTest {
         )
     }
 
-    private fun homeWithTallChanges() {
-        home(
-            CaptureMainState(profiles = mainProfiles(1)),
-            events = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("events")) },
-            recentRuns = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("recent-runs")) },
-            topScripts = { Box(Modifier.fillMaxWidth().height(40.dp).testTag("top-scripts")) },
-            recentChanges = { Box(Modifier.fillMaxWidth().height(400.dp).testTag("recent-changes")) },
-        )
-    }
-
     private fun density() = context.resources.displayMetrics.density
+
+    private fun found(present: Collection<String> = slots()) = present.joinToString { "$it=${bounds(it)}" }
 
     @Test
     @Config(qualifiers = "en-w839dp-h800dp-hdpi")
@@ -364,74 +356,135 @@ class ForkFirstScreenTest {
 
     @Test
     @Config(qualifiers = "en-w840dp-h800dp-hdpi")
-    fun atEightHundredFortyDpTheBlocksGoToTwoIndependentColumns() {
+    fun atEightHundredFortyDpTheBlocksGoToTwoColumns() {
         homeWithBlocks()
-        val found = slots().joinToString { "$it=${bounds(it)}" }
-        assertTrue(found, bounds("events").right <= bounds("recent-changes").left)
-        assertTrue(found, bounds("recent-runs").right <= bounds("recent-changes").left)
-        assertTrue(found, bounds("top-scripts").right <= bounds("recent-changes").left)
+        assertTrue(found(), bounds("events").right <= bounds("recent-changes").left)
+        assertTrue(found(), bounds("recent-runs").right <= bounds("recent-changes").left)
     }
 
     @Test
-    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
-    fun theLeftBlocksStackInOrderInTheLeftColumn() {
+    @Config(qualifiers = "en-w959dp-h800dp-hdpi")
+    fun justBelowNineHundredSixtyDpThereAreTwoColumns() {
         homeWithBlocks()
-        val found = slots().joinToString { "$it=${bounds(it)}" }
-        assertEquals(found, bounds("events").left, bounds("recent-runs").left, 1f)
-        assertEquals(found, bounds("events").left, bounds("top-scripts").left, 1f)
-        assertEquals(found, bounds("events").bottom, bounds("recent-runs").top, 1f)
-        assertEquals(found, bounds("recent-runs").bottom, bounds("top-scripts").top, 1f)
+        assertEquals(found(), bounds("events").left, bounds("recent-runs").left, 1f)
+        assertTrue(found(), bounds("recent-runs").right <= bounds("recent-changes").left)
     }
 
     @Test
-    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
-    fun recentChangesIsInTheRightColumnAtTheSameTopAsEvents() {
+    @Config(qualifiers = "en-w960dp-h800dp-hdpi")
+    fun atNineHundredSixtyDpThereAreThreeColumns() {
         homeWithBlocks()
-        val found = slots().joinToString { "$it=${bounds(it)}" }
-        val account = compose.onNodeWithText("마스터 1").fetchSemanticsNode().boundsInRoot
-        assertTrue(found, account.bottom <= bounds("events").top)
-        assertEquals(found, bounds("events").top, bounds("recent-changes").top, 1f)
-        assertTrue(found, bounds("events").right <= bounds("recent-changes").left)
-        assertEquals(found, bounds(HOME_LIST_TAG).right - 16 * density(), bounds("recent-changes").right, 1f)
+        assertTrue(found(), bounds("events").right <= bounds("recent-runs").left)
+        assertTrue(found(), bounds("recent-runs").right <= bounds("recent-changes").left)
     }
 
     @Test
-    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
-    fun aTallRightBlockLeavesNoGapUnderTheEvents() {
-        homeWithTallChanges()
-        val found = slots().joinToString { "$it=${bounds(it)}" }
-        assertTrue(found, bounds("recent-changes").height > 2 * bounds("events").height)
-        assertEquals(found, bounds("events").bottom, bounds("recent-runs").top, 1f)
+    @Config(qualifiers = "en-w900dp-h800dp-hdpi")
+    fun inTwoColumnsTheEventsAndRecentRunsStackInTheLeftColumn() {
+        homeWithBlocks()
+        assertEquals(found(), bounds("events").left, bounds("recent-runs").left, 1f)
+        assertEquals(found(), bounds("events").bottom, bounds("recent-runs").top, 1f)
+        assertEquals(found(), bounds("events").top, bounds("recent-changes").top, 1f)
     }
 
     @Test
-    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
-    fun withoutRecentChangesTheLeftBlocksSpanTheFullWidth() {
-        homeWithBlocks(slots().toSet() - "recent-changes")
-        val found = slots().filter { it != "recent-changes" }.joinToString { "$it=${bounds(it)}" }
+    @Config(qualifiers = "en-w900dp-h800dp-hdpi")
+    fun inTwoColumnsTheTopScriptsGoUnderTheShorterRightColumn() {
+        homeWithBlocks()
+        assertEquals(found(), bounds("recent-changes").left, bounds("top-scripts").left, 1f)
+        assertEquals(found(), bounds("recent-changes").bottom, bounds("top-scripts").top, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w900dp-h800dp-hdpi")
+    fun inTwoColumnsTheTopScriptsGoUnderTheShorterLeftColumnWhenTheChangesAreTall() {
+        homeWithBlocks(heights = mapOf("recent-changes" to 400))
+        assertEquals(found(), bounds("events").left, bounds("top-scripts").left, 1f)
+        assertEquals(found(), bounds("recent-runs").bottom, bounds("top-scripts").top, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w900dp-h800dp-hdpi")
+    fun inTwoColumnsATallRightBlockLeavesNoGapUnderTheEvents() {
+        homeWithBlocks(heights = mapOf("recent-changes" to 400))
+        assertTrue(found(), bounds("recent-changes").height > 2 * bounds("events").height)
+        assertEquals(found(), bounds("events").bottom, bounds("recent-runs").top, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w900dp-h800dp-hdpi")
+    fun inTwoColumnsWithoutRecentChangesTheLeftBlocksSpanTheFullWidth() {
+        val present = slots() - "recent-changes"
+        homeWithBlocks(present.toSet())
         val list = bounds(HOME_LIST_TAG)
-        listOf("events", "recent-runs", "top-scripts").forEach {
-            assertEquals(found, list.left + 16 * density(), bounds(it).left, 1f)
-            assertEquals(found, list.right - 16 * density(), bounds(it).right, 1f)
+        present.forEach {
+            assertEquals(found(present), list.left + 16 * density(), bounds(it).left, 1f)
+            assertEquals(found(present), list.right - 16 * density(), bounds(it).right, 1f)
         }
     }
 
     @Test
-    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
-    fun withoutTopScriptsTheRecentRunsStayInTheLeftColumn() {
-        homeWithBlocks(slots().toSet() - "top-scripts")
-        val found = (slots() - "top-scripts").joinToString { "$it=${bounds(it)}" }
-        assertTrue(found, bounds("recent-runs").right <= bounds("recent-changes").left)
-        assertEquals(found, bounds("events").left, bounds("recent-runs").left, 1f)
-    }
-
-    @Test
-    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
-    fun withoutAnyLeftBlockRecentChangesSpansTheFullWidth() {
+    @Config(qualifiers = "en-w900dp-h800dp-hdpi")
+    fun inTwoColumnsWithoutAnyLeftBlockRecentChangesSpansTheFullWidth() {
         homeWithBlocks(setOf("recent-changes"))
         val list = bounds(HOME_LIST_TAG)
         assertEquals(list.left + 16 * density(), bounds("recent-changes").left, 1f)
         assertEquals(list.right - 16 * density(), bounds("recent-changes").right, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun inThreeColumnsTheFirstThreeBlocksSitSideBySideInOrderAtTheSameTop() {
+        homeWithBlocks()
+        assertTrue(found(), bounds("events").right <= bounds("recent-runs").left)
+        assertTrue(found(), bounds("recent-runs").right <= bounds("recent-changes").left)
+        assertEquals(found(), bounds("events").top, bounds("recent-runs").top, 1f)
+        assertEquals(found(), bounds("events").top, bounds("recent-changes").top, 1f)
+        val account = compose.onNodeWithText("마스터 1").fetchSemanticsNode().boundsInRoot
+        assertTrue(found(), account.bottom <= bounds("events").top)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun inThreeColumnsTheTopScriptsGoUnderTheShortestColumn() {
+        homeWithBlocks(heights = mapOf("events" to 80, "recent-runs" to 40, "recent-changes" to 60))
+        assertEquals(found(), bounds("recent-runs").left, bounds("top-scripts").left, 1f)
+        assertEquals(found(), bounds("recent-runs").bottom, bounds("top-scripts").top, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun inThreeColumnsTheTopScriptsFollowTheShortestColumnWhenAnotherIsShortest() {
+        homeWithBlocks(heights = mapOf("events" to 80, "recent-runs" to 60, "recent-changes" to 40))
+        assertEquals(found(), bounds("recent-changes").left, bounds("top-scripts").left, 1f)
+        assertEquals(found(), bounds("recent-changes").bottom, bounds("top-scripts").top, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun inThreeColumnsATallBlockLeavesNoGapUnderTheOthers() {
+        homeWithBlocks(heights = mapOf("recent-changes" to 400))
+        assertTrue(found(), bounds("recent-changes").height > 2 * bounds("events").height)
+        assertEquals(found(), bounds("events").bottom, bounds("top-scripts").top, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun inThreeColumnsAMissingBlockLetsTheOthersUseItsColumn() {
+        val present = slots() - "recent-runs"
+        homeWithBlocks(present.toSet())
+        assertEquals(found(present), bounds("events").top, bounds("recent-changes").top, 1f)
+        assertEquals(found(present), bounds("events").top, bounds("top-scripts").top, 1f)
+        assertTrue(found(present), bounds("events").right <= bounds("recent-changes").left)
+        assertTrue(found(present), bounds("recent-changes").right <= bounds("top-scripts").left)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w1020dp-h700dp-hdpi")
+    fun inThreeColumnsWithOnlyRecentChangesItTakesTheFirstColumn() {
+        homeWithBlocks(setOf("recent-changes"))
+        val list = bounds(HOME_LIST_TAG)
+        assertEquals(list.left + 16 * density(), bounds("recent-changes").left, 1f)
     }
 
     @Test fun inOneColumnTheBlocksStartAtTheSixteenDpEdge() {

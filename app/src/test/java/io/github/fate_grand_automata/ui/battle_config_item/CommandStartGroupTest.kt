@@ -10,11 +10,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
@@ -80,15 +82,69 @@ class CommandStartGroupTest {
     }
 
     @Test
-    fun theCollapsedHeaderShowsTheNumberTheTargetAndTheLines() {
+    fun theCollapsedHeaderShowsTheConditionBadgeAndTheTargetWithTheLines() {
         val config = config("group_summary").apply {
             commandStartSlots.slot(0).lines.set("B>=1;Q<=0")
             commandStartSlots.slot(0).colours.combineMode.set(CommandStartCombineMode.And)
             commandStartSlots.slot(0).servant.set(2)
         }
         renderGroup(config)
+        click(conditionHeaderTag(0))
         composeRule.onNodeWithTag(conditionHeaderTag(0))
-            .assertTextEquals("Condition 1 · Position 2 B 1 or more and Q 0 or fewer")
+            .assertTextEquals("Condition 1", "Position 2 B 1 or more and Q 0 or fewer")
+    }
+
+    @Test
+    fun eachConditionCardCarriesItsOwnNumberBadge() {
+        renderGroup(config("group_badges"))
+        click(CONDITION_ADD_TAG)
+        composeRule.onNode(hasText("Condition 1") and hasTestTag(conditionHeaderTag(0))).assertExists()
+        composeRule.onNode(hasText("Condition 2") and hasTestTag(conditionHeaderTag(1))).assertExists()
+    }
+
+    @Test
+    fun theMoveCopyAndDeleteIconsSitInTheHeaderOnlyWhileTheCardIsExpanded() {
+        renderGroup(config("group_actions").apply { commandStartSlots.add() })
+        listOf("up", "down", "copy", "delete").forEach { action ->
+            composeRule.onNode(
+                hasTestTag(conditionActionTag(0, action)) and hasAnyAncestor(hasTestTag(conditionHeaderTag(0))),
+            ).assertExists()
+        }
+        assertEquals(false, exists(conditionActionTag(1, "copy")))
+        click(conditionHeaderTag(0))
+        listOf("up", "down", "copy", "delete").forEach { action ->
+            assertEquals(false, exists(conditionActionTag(0, action)))
+        }
+        click(conditionHeaderTag(1))
+        assertEquals(true, exists(conditionActionTag(1, "copy")))
+    }
+
+    @Test
+    fun theTargetRowHoldsTheLabelThePositionButtonsAndTheAndOrToggleOnOneLine() {
+        val config = config("group_target_row")
+        config.commandStartSlots.slot(0).lines.set("Any>=1;B>=1")
+        renderGroup(config)
+        composeRule.onNodeWithText("Target servant").assertIsDisplayed()
+        val label = composeRule.onNodeWithText("Target servant").getBoundsInRoot()
+        val last = composeRule.onNodeWithTag(conditionPositionTag(0, 3)).getBoundsInRoot()
+        val toggle = composeRule.onNodeWithTag(combineTag(0, CommandStartCombineMode.And)).getBoundsInRoot()
+        assertEquals(last.top.value, toggle.top.value, 12f)
+        assertEquals(true, label.right <= last.left)
+        assertEquals(true, last.right <= toggle.left)
+    }
+
+    @Test
+    fun theAndOrToggleIsHiddenForASingleLine() {
+        renderGroup(config("group_single_line"))
+        assertEquals(false, exists(combineTag(0, CommandStartCombineMode.And)))
+        assertEquals(false, exists(combineTag(0, CommandStartCombineMode.Or)))
+    }
+
+    @Test
+    fun thePreCommandBoxAndTheOtherwiseHeaderAreShown() {
+        renderGroup(config("group_no_steps"))
+        composeRule.onNodeWithTag(PRE_COMMAND_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText("When no condition is met").assertIsDisplayed()
     }
 
     @Test
@@ -154,6 +210,15 @@ class CommandStartGroupTest {
         composeRule.onNodeWithTag(lineValueTag(0, 1)).assertTextEquals("0")
         composeRule.onNodeWithTag(lineMinusTag(0, 1)).assertIsNotEnabled()
         composeRule.onNodeWithTag(linePlusTag(0, 1)).assertIsEnabled()
+    }
+
+    @Test
+    fun addingACardLineToAConditionWithNoSavedLinesShowsTheNewLineAtOnce() {
+        val config = config("group_unsaved_lines")
+        renderGroup(config)
+        assertEquals(false, exists(lineKindTag(0, 1)))
+        click(addLineTag(0))
+        assertEquals(true, exists(lineKindTag(0, 1)))
     }
 
     @Test
@@ -227,6 +292,19 @@ class CommandStartGroupTest {
         composeRule.waitForIdle()
         assertEquals(3, entryCount(COMMANDS_CARD_TAG))
         assertEquals(3, entryCount(SUMMARY_CARD_TAG))
+    }
+
+    @Test
+    fun theCardCountModeTitlesNameTheConditionNumber() {
+        val config = config("group_titles")
+        config.commandStartSlots.add()
+        renderScreen(config)
+        listOf("Condition 1 commands", "Condition 2 commands").forEach {
+            composeRule.onNode(hasAnyAncestor(hasTestTag(COMMANDS_CARD_TAG)) and hasText(it)).assertIsDisplayed()
+        }
+        listOf("Condition 1 card priority", "Condition 2 card priority").forEach {
+            composeRule.onNode(hasAnyAncestor(hasTestTag(SUMMARY_CARD_TAG)) and hasText(it)).assertIsDisplayed()
+        }
     }
 
     @Test

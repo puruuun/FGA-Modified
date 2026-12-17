@@ -121,9 +121,9 @@ class HomeBlocksLogicTest {
     }
 
     @Test
-    fun rankingKeepsThreeAndHandlesFewer() {
+    fun rankingKeepsFourAndHandlesFewer() {
         val many = ('a'..'e').map { entry(it.toString(), it.code.toLong()) }
-        assertEquals(3, mostRunScripts(many).size)
+        assertEquals(4, mostRunScripts(many).size)
         assertEquals(listOf("a"), mostRunScripts(listOf(entry("a", 1))).map { it.configName })
         assertTrue(mostRunScripts(emptyList()).isEmpty())
     }
@@ -132,9 +132,12 @@ class HomeBlocksLogicTest {
     fun noEntriesHidesRecentRuns() = assertNull(recentRunsState(emptyList()))
 
     @Test
-    fun recentRunsKeepsNewestThree() {
-        val state = assertNotNull(recentRunsState(listOf(entry("a", 1), entry("b", 4), entry("c", 3), entry("d", 2))))
-        assertEquals(listOf("b", "c", "d"), state.latest.map { it.configName })
+    fun recentRunsKeepsNewestFour() {
+        val state =
+            assertNotNull(
+                recentRunsState(listOf(entry("a", 1), entry("b", 4), entry("c", 3), entry("d", 2), entry("e", 5))),
+            )
+        assertEquals(listOf("e", "b", "c", "d"), state.latest.map { it.configName })
     }
 
     @Test

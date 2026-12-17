@@ -246,7 +246,7 @@ class DailySummaryTest {
         assertTrue(all.isNotEmpty())
         assertTrue(all.all { it.change == null })
         assertEquals(DailyChange("100", 10, null), changes.fruits.single())
-        assertEquals(DailyChange("owned", 5, null), changes.servants.first())
+        assertEquals(DailyChange("allNp", 9, null), changes.servants.first())
     }
 
     @Test fun anItemMissingOnOneSideHasNoChangeInsteadOfZero() {
@@ -256,11 +256,7 @@ class DailySummaryTest {
         assertEquals(listOf(DailyChange("2", 10, 0), DailyChange("16", 4, null)), changes.resources)
         assertEquals(listOf(DailyChange("100", 1, null), DailyChange("101", null, null)), changes.fruits)
         assertEquals(
-            listOf(
-                DailyChange("owned", null, null),
-                DailyChange("star5Np", null, null),
-                DailyChange("allNp", null, null),
-            ),
+            listOf(DailyChange("allNp", null, null)),
             changes.servants,
         )
     }
@@ -270,6 +266,65 @@ class DailySummaryTest {
         val changes = dailyChanges(row(GameDate.of(kst0400), 10).values, rows, 7, kst0400)
         assertNull(changes.baseDate)
         assertNull(changes.fruits.single().change)
+    }
+
+    private fun stockNames() = dashboardNames().copy(
+        itemData = mapOf(
+            6001L to AtlasBasic(6001, "Gem", "skillLvUp"),
+            7001L to AtlasBasic(7001, "Piece", "tdLvUp"),
+            6999L to AtlasBasic(6999, "Grail", "skillLvUp"),
+            500L to AtlasBasic(500, "Material", "skillLvUp"),
+            9000L to AtlasBasic(9000, "Event item", "eventItem"),
+            1L to AtlasBasic(1, "Coin", "qp"),
+        ),
+    )
+
+    @Test fun theItemTotalCountsGrailsMaterialsGemsAndPiecesOnly() {
+        val items = mapOf("6001" to 10L, "7001" to 20L, "6999" to 3L, "500" to 100L, "9000" to 777L, "1" to 555L)
+        assertEquals(133L, stockItemTotal(items, stockNames()))
+    }
+
+    @Test fun theItemTotalSkipsNegativeZeroUnknownAndNonNumericItems() {
+        val items = mapOf("6001" to -5L, "7001" to 0L, "6999" to 3L, "123456" to 40L, "abc" to 9L)
+        assertEquals(3L, stockItemTotal(items, stockNames()))
+    }
+
+    @Test fun theItemTotalIsNullWithoutItemsOrWithoutTheNameData() {
+        assertNull(stockItemTotal(emptyMap(), stockNames()))
+        assertNull(stockItemTotal(mapOf("6001" to 10L), dashboardNames().copy(itemData = emptyMap())))
+    }
+
+    @Test fun theRecentChangesListTheServantStatsInOrderWithTheItemTotal() {
+        val names = stockNames()
+        val base = DailySummaryRow(
+            dateBefore(7),
+            0,
+            emptyMap(),
+            emptyMap(),
+            DailyServants(5, 2, 9, 70),
+            mapOf("6001" to 4L, "9000" to 50L),
+        )
+        val current = DailySummaryValues(
+            emptyMap(),
+            emptyMap(),
+            DailyServants(6, 3, 12, 77),
+            mapOf("6001" to 10L, "9000" to 90L),
+        )
+        val changes = dailyChanges(current, listOf(base), 7, kst0400, itemTotal = { stockItemTotal(it, names) })
+        assertEquals(
+            listOf(
+                DailyChange("allNp", 12, 3),
+                DailyChange("bondSum", 77, 7),
+                DailyChange("itemTotal", 10, 6),
+            ),
+            changes.servants,
+        )
+    }
+
+    @Test fun homeChangesTakeTheItemTotalFromTheState() {
+        val state = dashboardState("userItem" to """[{"itemId":6001,"num":10},{"itemId":9000,"num":90}]""")
+        val changes = dailyRecentChangesOf(emptyList(), 7, kst0400, state, stockNames(), emptyList())
+        assertEquals(DailyChange("itemTotal", 10, null), changes.servants.single { it.key == "itemTotal" })
     }
 
     @Test fun theStoredValuesMatchTheDashboardProjectionOfTheSameState() {
@@ -656,7 +711,7 @@ class DailySummaryTest {
         val current = DailySummaryValues(emptyMap(), emptyMap(), DailyServants(5, 2, 9, 12))
         val changes = dailyChanges(current, listOf(old), 7, kst0400, emptyList())
         assertEquals(DailyChange("bondSum", 12, null), changes.servants.last())
-        assertEquals(DailyChange("owned", 5, 0), changes.servants.first())
+        assertEquals(DailyChange("allNp", 9, 0), changes.servants.first())
     }
 
     @Test fun theBondSumIsWrittenReadBackAndStillReadableByTheOldFormat() {

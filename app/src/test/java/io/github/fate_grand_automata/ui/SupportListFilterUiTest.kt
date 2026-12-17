@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -72,6 +73,7 @@ import io.github.fate_grand_automata.ui.more.SupportListFilterScreen
 import io.github.fate_grand_automata.ui.more.SupportListLastResultLine
 import io.github.fate_grand_automata.ui.pref_support.DISPLAYED_ASCENSION_CHIP_TAG
 import io.github.fate_grand_automata.ui.pref_support.DISPLAYED_ASCENSION_TAG
+import io.github.fate_grand_automata.ui.pref_support.FilterScopeLabel
 import io.github.fate_grand_automata.ui.pref_support.PreferredSupport
 import io.github.fate_grand_automata.ui.pref_support.SUPPORT_LIST_FILTER_HEADER_TAG
 import io.github.fate_grand_automata.ui.pref_support.SUPPORT_LIST_FILTER_NOTICE_TAG
@@ -162,9 +164,22 @@ class SupportListFilterUiTest {
         ).assertCountEquals(0)
     }
 
-    @Test fun eachConditionOfAProfileSaysWhetherTheFilterAppliesIt() {
+    @Test fun aProfileShowsNoLabelOnItsAppliedConditions() {
         profileEditor(prefs())
-        compose.onAllNodesWithText("필터 적용").onFirst().assertExists()
+        compose.onAllNodesWithText("필터 적용").assertCountEquals(0)
+        compose.onAllNodesWithText("화면 판독만").assertCountEquals(0)
+    }
+
+    @Test fun theScopeLabelShowsOnlyForAConditionTheFilterDoesNotApply() {
+        var applied by mutableStateOf(true)
+        compose.setContent { FGATheme { FilterScopeLabel(applied) } }
+        compose.waitForIdle()
+        compose.onAllNodesWithText("화면 판독만").assertCountEquals(0)
+        compose.onAllNodesWithText("필터 적용").assertCountEquals(0)
+        compose.runOnIdle { applied = false }
+        compose.waitForIdle()
+        compose.onAllNodesWithText("화면 판독만").assertCountEquals(1)
+        compose.onAllNodesWithText("필터 적용").assertCountEquals(0)
     }
 
     @Test fun noticeWhenCaptureIsOff() {
@@ -352,29 +367,31 @@ class SupportListFilterUiTest {
         compose.onNodeWithText(context.getString(R.string.p_battle_config_support_friend_names)).assertDoesNotExist()
     }
 
-    @Test fun withoutAPreferredServantTheGrandSwitchAndCeItemsAreMarkedAsFiltered() {
+    @Test fun withoutAPreferredServantTheGrandSwitchAndCeItemsHaveNoLabelUnderThem() {
         val prefs = prefs()
         val profile = prefs.addSupportFilterProfile("Grand", "p4")
         profile.support.preferredCEs.set(setOf("Black Grail.png"))
         profileScreen(prefs, profile)
         val both = context.getString(R.string.p_battle_config_support_require_both_normal_and_reward_match)
-        fun labelRightUnderBoth(): Boolean {
+        fun labelRightUnderBoth(label: String): Boolean {
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(both))
             compose.waitForIdle()
             val item = compose.onNodeWithText(both).fetchSemanticsNode()
             val itemBottom = item.positionInRoot.y + item.size.height
             val reach = 40f * context.resources.displayMetrics.density
-            return compose.onAllNodesWithText("필터 적용").fetchSemanticsNodes()
+            return compose.onAllNodesWithText(label).fetchSemanticsNodes()
                 .any { it.positionInRoot.y >= itemBottom && it.positionInRoot.y <= itemBottom + reach }
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(grandServant))
         compose.onNodeWithText(grandServant).assertExists()
         compose.runOnIdle { profile.support.grandServant.set(true) }
         compose.waitForIdle()
-        assertTrue(labelRightUnderBoth())
+        assertFalse(labelRightUnderBoth("필터 적용"))
+        assertFalse(labelRightUnderBoth("화면 판독만"))
         compose.runOnIdle { profile.support.preferredServants.set(setOf("Arcueid")) }
         compose.waitForIdle()
-        assertTrue(labelRightUnderBoth())
+        assertFalse(labelRightUnderBoth("필터 적용"))
+        assertFalse(labelRightUnderBoth("화면 판독만"))
     }
 
     @Test fun aProfileShowsTheGrandItemsTheFilterNowApplies() {

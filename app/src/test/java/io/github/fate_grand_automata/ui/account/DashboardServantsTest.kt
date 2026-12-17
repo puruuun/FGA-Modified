@@ -247,7 +247,9 @@ class DashboardServantsTest {
 
     @Test fun everyHeaderCellIsATouchTargetOfAtLeast48dp() {
         show(1280)
-        ServantSort.entries.forEach { header(it).assertHasClickAction().assertHeightIsAtLeast(48.dp) }
+        (ServantSort.entries - ServantSort.Np).forEach {
+            header(it).assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        }
     }
 
     @Test fun wideLayoutHasNoSortChipsAndShowsTheCostColumn() {
@@ -290,9 +292,12 @@ class DashboardServantsTest {
     @Test fun wideLayoutIsATableWithHeaderAndLockedAppendDashes() {
         show(1280)
         compose.onNodeWithTag("dashboard-servant-header").assertExists()
-        listOf("이름", "코스트", "Lv", "인연", "보구", "스킬", "어펜드").forEach {
+        listOf("이름", "코스트", "Lv", "인연", "스킬", "어펜드").forEach {
             compose.onNode(hasText(it) and hasAnyAncestor(hasTestTag("dashboard-servant-header"))).assertExists()
         }
+        compose.onNode(hasText("보구") and hasAnyAncestor(hasTestTag("dashboard-servant-header"))).assertDoesNotExist()
+        header(ServantSort.Np).assertDoesNotExist()
+        compose.onAllNodesWithTag("dashboard-servant-np").assertCountEquals(0)
         compose.onAllNodesWithTag("dashboard-servant-detail").assertCountEquals(0)
         compose.onAllNodesWithTag("dashboard-servant-appends").filter(hasText("10/–/–/–/–")).assertCountEquals(1)
         compose.onAllNodesWithTag("dashboard-servant-appends").filter(hasText("–/–/–/–/–")).assertCountEquals(1)
@@ -342,36 +347,39 @@ class DashboardServantsTest {
     private fun bondRows() = listOf(
         rows()[0].copy(bond = 9, friendship = 1_500_000),
         rows()[1].copy(bond = 14, friendship = 7_000_000),
-        rows()[2].copy(bond = 15, friendship = 13_460_000),
+        rows()[2].copy(bond = 15, friendship = 13_460_000, bondExceed = 5),
     )
 
     private fun textOf(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes()
         .map { node -> node.config.getOrNull(SemanticsProperties.Text)!!.joinToString("") { it.text } }
 
-    @Test fun wideBondColumnShowsLevelAndPointsWithinTheLevelOnOneLine() {
+    @Test fun wideBondColumnShowsLevelPointsWithinTheLevelAndThePercentOnOneLine() {
         show(1280, bondRows(), table)
-        assertEquals(setOf("9 · 230,000", "14 · 180,000", "15 · MAX"), textOf("dashboard-servant-bond").toSet())
+        assertEquals(
+            setOf("9 · 230,000 (62%)", "14 · 180,000 (10%)", "15 · 0"),
+            textOf("dashboard-servant-bond").toSet(),
+        )
     }
 
-    @Test fun aServantAtItsBondCapShowsMaxInsteadOfPoints() {
+    @Test fun aServantAtItsBondCapShowsZeroInsteadOfPoints() {
         show(1280, listOf(rows()[0].copy(bond = 13, friendship = 5_520_000, bondExceed = 3)), table)
-        assertEquals(listOf("13 · MAX"), textOf("dashboard-servant-bond"))
+        assertEquals(listOf("13 · 0"), textOf("dashboard-servant-bond"))
     }
 
-    @Test fun aNarrowRowAtItsBondCapShowsMax() {
+    @Test fun aNarrowRowAtItsBondCapShowsZero() {
         show(360, listOf(rows()[0].copy(bond = 13, friendship = 5_520_000, bondExceed = 3)), table)
-        assertTrue(textOf("dashboard-servant-detail").any { "인연 13 · MAX" in it })
+        assertTrue(textOf("dashboard-servant-detail").any { "인연 13 · 0" in it })
     }
 
     @Test fun wideBondColumnShowsTheLevelOnlyWithoutATable() {
         show(1280, bondRows(), null)
-        assertEquals(setOf("9", "14", "15 · MAX"), textOf("dashboard-servant-bond").toSet())
+        assertEquals(setOf("9", "14", "15 · 0"), textOf("dashboard-servant-bond").toSet())
     }
 
     @Test fun theWidestBondCellFitsOnOneLineWithoutOverflow() {
         val widest = listOf(rows()[1].copy(bond = 14, friendship = 13_400_000))
         show(1280, widest, table)
-        assertEquals(listOf("14 · 6,580,000"), textOf("dashboard-servant-bond"))
+        assertEquals(listOf("14 · 6,580,000 (99%)"), textOf("dashboard-servant-bond"))
         val layout = compose.onNodeWithTag("dashboard-servant-bond").fetchSemanticsNode().config
             .getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.let { f ->
                 val out = mutableListOf<TextLayoutResult>()
@@ -385,9 +393,9 @@ class DashboardServantsTest {
     @Test fun narrowRowsReadBondAndPointsWithinTheLevel() {
         show(360, bondRows(), table)
         val detail = textOf("dashboard-servant-detail")
-        assertTrue(detail.toString(), detail.any { "인연 9 · 230,000" in it })
-        assertTrue(detail.toString(), detail.any { "인연 14 · 180,000" in it })
-        assertTrue(detail.toString(), detail.any { "인연 15 · MAX" in it })
+        assertTrue(detail.toString(), detail.any { "인연 9 · 230,000 (62%)" in it })
+        assertTrue(detail.toString(), detail.any { "인연 14 · 180,000 (10%)" in it })
+        assertTrue(detail.toString(), detail.any { "인연 15 · 0" in it })
     }
 
     @Test fun wideLevelColumnShowsTheCurrentLevelOnly() {
@@ -408,7 +416,6 @@ class DashboardServantsTest {
             ServantSort.Cost to "dashboard-servant-cost",
             ServantSort.Level to "dashboard-servant-level",
             ServantSort.Bond to "dashboard-servant-bond",
-            ServantSort.Np to "dashboard-servant-np",
             ServantSort.Skills to "dashboard-servant-skills",
             ServantSort.Appends to "dashboard-servant-appends",
         ).forEach { (column, tag) ->

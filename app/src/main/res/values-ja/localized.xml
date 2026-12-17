@@ -233,6 +233,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="command_start_stun_title">"スキップ時にスタン使用"</string>
     <string name="command_start_stun_skip">"発動するスキップ回数"</string>
     <string name="command_start_stun_skip_value">"%1$d回目"</string>
+    <string name="command_start_mode_card_count">"コマンドカード判定後の条件別コマンド分岐"</string>
     <string name="command_start_stun_summary">"魔術礼装スキル2(ガンド)を使用"</string>
     <string name="command_start_stun_target">"スタン対象"</string>
     <string name="command_start_stun_target_none">"なし"</string>
@@ -953,7 +954,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_gains_bond">絆</string>
     <string name="capture_gains_bond_max">MAX</string>
     <string name="capture_gains_unknown">不明</string>
-    <string name="capture_gains_holdings">終了時の所持数：%1$s</string>
+    <string name="capture_gains_holdings">所持数：%1$s</string>
     <string name="capture_gains_breakdown">バトルごとの内訳を表示</string>
     <string name="capture_gains_collapse">バトルごとの内訳を閉じる</string>
     <string name="capture_gains_battle">バトル%1$s · クエスト%2$s</string>
@@ -1104,7 +1105,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="dashboard_stat_bond_sum_extra_1">絆Lv合計(エクストラI)</string>
     <string name="dashboard_stat_bond_sum_extra_2">絆Lv合計(エクストラII)</string>
     <string name="dashboard_servant_bond_points">絆 %1$d · %2$s</string>
-    <string name="dashboard_servant_bond_max">絆 %1$d · MAX</string>
     <string name="dashboard_items_no_match">一致するアイテムがありません</string>
     <string name="dashboard_items_show_more">もっと見る (%1$d種)</string>
     <string name="dashboard_items_none">なし</string>
@@ -1532,7 +1532,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_support_filter_last">"フィルター結果: %2$d人中%1$d人を表示"</string>
     <string name="capture_support_filter_last_unchanged">"フィルター結果: 変更なし"</string>
     <string name="support_list_filter">"サポート一覧フィルター"</string>
-    <string name="support_list_filter_applied">"フィルター適用"</string>
     <string name="support_list_filter_screen_only">"画面判定のみ"</string>
     <string name="support_list_filter_capture_off">"ログ収集がオフのため、フィルターは動作しません。ツールでログ収集をオンにしてください。"</string>
     <string name="support_list_filter_unmapped">"次の項目をゲームのIDと対応付けられないため、フィルターは動作しません: %1$s"</string>
@@ -1566,7 +1565,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="support_list_filter_part_grand_bond">"グランド絆合計%1$d以上"</string>
     <string name="support_list_filter_part_bond_ce">"絆礼装: %1$s"</string>
     <string name="support_list_filter_part_both_ces">"通常・報酬礼装の両方に一致"</string>
-    <string name="support_list_filter_summary_profile">"再生ボタンのメニューでこのプロファイルを読み込むか「有効なフィルターにする」を押すと、サポート一覧フィルターにコピーされます。「フィルター適用」の付いた条件だけが適用されます。後でプロファイルを変えても有効なフィルターは変わらないので、もう一度読み込んでください。"</string>
+    <string name="support_list_filter_summary_profile">"再生ボタンのメニューでこのプロファイルを読み込むか「有効なフィルターにする」を押すと、サポート一覧フィルターにコピーされます。「画面判定のみ」の付いた条件は一覧に適用されません。後でプロファイルを変えても有効なフィルターは変わらないので、もう一度読み込んでください。"</string>
     <string name="support_filter_profiles">"プロファイル"</string>
     <string name="support_filter_profiles_none">"プロファイルはまだありません。"</string>
     <string name="support_filter_profile_add">"プロファイルを追加"</string>
@@ -1741,9 +1740,6 @@ Shizukuアプリでサービスを開始してください。
     <plurals name="home_recent_change_days">
         <item quantity="other">%1$d日</item>
     </plurals>
-    <plurals name="home_recent_change_period_summary">
-        <item quantity="other">最近の変化の期間 %1$d日</item>
-    </plurals>
     <string name="home_recent_change_items">最近の変化の項目</string>
     <plurals name="home_recent_change_items_count">
         <item quantity="one">%1$d件</item>
@@ -1761,19 +1757,17 @@ Shizukuアプリでサービスを開始してください。
     <string name="home_event_no_record">まだ記録なし</string>
     <string name="home_event_percent">%1$d%%</string>
     <string name="home_stat_bond_sum">絆レベル合計</string>
+    <string name="home_stat_item_total">"アイテム数"</string>
     <string name="home_changes_title">最近の変化</string>
     <string name="home_change_up">%1$s 増加</string>
     <string name="home_change_down">%1$s 減少</string>
     <string name="home_change_none">変化なし</string>
     <string name="home_change_unknown">変化量不明</string>
-    <string name="command_start_section_before">"条件判定の前に"</string>
     <string name="command_start_pre_command">"条件判定前のコマンド"</string>
     <string name="command_start_pre_command_none">"未設定"</string>
     <string name="command_start_pre_command_edit">"編集"</string>
     <string name="command_start_pre_command_note">"条件の判定はこのコマンドが終わるターンで行います。末尾に入れた次のターン・次のウェーブも含みます。そのターンの攻撃(宝具、宝具前のカード)は使わず、判定結果で決まります。"</string>
-    <string name="command_start_section_conditions">"上から確認し、最初に合った条件で開始"</string>
     <string name="command_start_section_otherwise">"どの条件にも合わないとき"</string>
-    <string name="command_start_entry_title">"条件%1$d · %2$s"</string>
     <string name="command_start_position_label">"%1$d番"</string>
     <string name="command_start_direction_at_least">"以上"</string>
     <string name="command_start_direction_at_most">"以下"</string>
@@ -1784,6 +1778,11 @@ Shizukuアプリでサービスを開始してください。
     <string name="command_start_move_down">"下へ"</string>
     <string name="command_start_copy">"コピー"</string>
     <string name="command_start_delete">"削除"</string>
+    <string name="command_start_condition_badge">"条件 %1$d"</string>
+    <string name="command_start_command_title">"条件 %1$d コマンド"</string>
+    <string name="command_start_priority_title">"条件 %1$d カード優先"</string>
+    <string name="command_start_label_target">"対象サーヴァント"</string>
+    <string name="command_start_label_cards">"カード"</string>
     <string name="command_start_cond_any">"全体"</string>
     <string name="command_start_add_condition">"条件を追加"</string>
     <string name="command_start_remove_condition">"条件を削除"</string>

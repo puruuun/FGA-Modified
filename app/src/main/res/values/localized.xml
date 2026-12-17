@@ -745,7 +745,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="p_command_start">Command start</string>
     <string name="p_command_start_mode">Start mode</string>
     <string name="command_start_mode_basic">Basic mode</string>
-    <string name="command_start_mode_card_count">Command card count mode</string>
+    <string name="command_start_mode_card_count">Read command cards, then branch commands by condition</string>
     <string name="p_command_start_servant">Target Servant</string>
     <string name="p_command_start_max_turns">Maximum skipped turns</string>
     <string name="command_start_unlimited">Unlimited</string>
@@ -1152,7 +1152,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_gains_bond">Bond</string>
     <string name="capture_gains_bond_max">MAX</string>
     <string name="capture_gains_unknown">Unknown</string>
-    <string name="capture_gains_holdings">Holdings at end: %1$s</string>
+    <string name="capture_gains_holdings">Held: %1$s</string>
     <string name="capture_gains_breakdown">Show battles</string>
     <string name="capture_gains_collapse">Hide battles</string>
     <string name="capture_gains_battle">Battle %1$s · Quest %2$s</string>
@@ -1303,7 +1303,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="dashboard_stat_bond_sum_extra_1">Bond total (Extra I)</string>
     <string name="dashboard_stat_bond_sum_extra_2">Bond total (Extra II)</string>
     <string name="dashboard_servant_bond_points">Bond %1$d · %2$s</string>
-    <string name="dashboard_servant_bond_max">Bond %1$d · MAX</string>
     <string name="dashboard_items_no_match">No matching items</string>
     <string name="dashboard_items_show_more">Show more (%1$d)</string>
     <string name="dashboard_items_none">none</string>
@@ -1728,7 +1727,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_support_filter_last">"Filter result: %1$d of %2$d shown"</string>
     <string name="capture_support_filter_last_unchanged">"Filter result: not changed"</string>
     <string name="support_list_filter">"Support list filter"</string>
-    <string name="support_list_filter_applied">"Filtered"</string>
     <string name="support_list_filter_screen_only">"Screen reading only"</string>
     <string name="support_list_filter_capture_off">"Log collection is off, so the filter does nothing. Turn on log collection under Tools."</string>
     <string name="support_list_filter_unmapped">"The filter does not run: these could not be matched to a game ID: %1$s"</string>
@@ -1762,7 +1760,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_list_filter_part_grand_bond">"grand bond total %1$d+"</string>
     <string name="support_list_filter_part_bond_ce">"bond CE: %1$s"</string>
     <string name="support_list_filter_part_both_ces">"both CE slots match"</string>
-    <string name="support_list_filter_summary_profile">"Copied into the support list filter when you load this profile in the play button menu or choose \"Use as active filter\". Only the conditions marked \"Filtered\" are applied. Changing the profile later does not change the active filter: load it again."</string>
+    <string name="support_list_filter_summary_profile">"Copied into the support list filter when you load this profile in the play button menu or choose \"Use as active filter\". Conditions marked \"Screen reading only\" are not applied to the list. Changing the profile later does not change the active filter: load it again."</string>
     <string name="support_filter_profiles">"Profiles"</string>
     <string name="support_filter_profiles_none">"No profiles yet."</string>
     <string name="support_filter_profile_add">"Add profile"</string>
@@ -1946,10 +1944,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
-    <plurals name="home_recent_change_period_summary">
-        <item quantity="one">Recent changes period: %1$d day</item>
-        <item quantity="other">Recent changes period: %1$d days</item>
-    </plurals>
     <string name="home_recent_change_items">Recent changes items</string>
     <plurals name="home_recent_change_items_count">
         <item quantity="one">%1$d item</item>
@@ -1967,19 +1961,17 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="home_event_no_record">No record yet</string>
     <string name="home_event_percent">%1$d%%</string>
     <string name="home_stat_bond_sum">Total bond level</string>
+    <string name="home_stat_item_total">Items</string>
     <string name="home_changes_title">Recent changes</string>
     <string name="home_change_up">Up %1$s</string>
     <string name="home_change_down">Down %1$s</string>
     <string name="home_change_none">No change</string>
     <string name="home_change_unknown">Change unknown</string>
-    <string name="command_start_section_before">Before the conditions</string>
     <string name="command_start_pre_command">Command before the conditions</string>
     <string name="command_start_pre_command_none">Not set</string>
     <string name="command_start_pre_command_edit">Edit</string>
     <string name="command_start_pre_command_note">The conditions are judged on the turn where this command ends, including a Next Turn or Next Wave written at its end. The attack of that turn (NP and cards before NP) is not used: the judgement decides it.</string>
-    <string name="command_start_section_conditions">Checked from the top; the first met condition starts</string>
     <string name="command_start_section_otherwise">When no condition is met</string>
-    <string name="command_start_entry_title">Condition %1$d · %2$s</string>
     <string name="command_start_position_label">Position %1$d</string>
     <string name="command_start_direction_at_least">or more</string>
     <string name="command_start_direction_at_most">or fewer</string>
@@ -1990,4 +1982,9 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_move_down">Move down</string>
     <string name="command_start_copy">Copy</string>
     <string name="command_start_delete">Delete</string>
+    <string name="command_start_condition_badge">Condition %1$d</string>
+    <string name="command_start_command_title">Condition %1$d commands</string>
+    <string name="command_start_priority_title">Condition %1$d card priority</string>
+    <string name="command_start_label_target">Target servant</string>
+    <string name="command_start_label_cards">Cards</string>
 </resources>
