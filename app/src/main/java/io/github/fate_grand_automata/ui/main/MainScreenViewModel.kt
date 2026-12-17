@@ -36,7 +36,6 @@ class MainScreenViewModel @Inject constructor(
     @param:ApplicationContext context: Context,
 ) : ViewModel() {
 
-    /** Taps from the home-screen widgets; survive rotation and are handed out once. */
     val widgetRequests = WidgetLaunchRequests()
 
     init {

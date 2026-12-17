@@ -61,7 +61,6 @@ import java.io.File
 import java.util.concurrent.Executors
 
 // #355
-/** What the capture and script code tells the sync. Every call must return at once. */
 internal interface ChaldeaSyncHooks {
     fun onAccountsSaved(ids: Collection<String>)
     fun onAccountDeleted(id: String?)
@@ -75,19 +74,17 @@ object ChaldeaSyncManager {
 
     @Volatile private var scheduler: ChaldeaSyncScheduler? = null
 
-    /** The hook target: the scheduler while the sync is on, nothing otherwise. Replaced in tests. */
     @Volatile internal var hooks: ChaldeaSyncHooks? = null
     private var app: Application? = null
     private var prefs: PrefsCore? = null
     private var client: ChaldeaSyncClient? = null
     private var rootClient: ChaldeaRootClient? = null
 
-    /** Decides the root probes and keeps the in-process root state (issue #362). Created in [init]. */
+    // #362
     @Volatile private var rootPolicy: RootProbePolicy? = null
 
     @Volatile private var enabledNow = false
 
-    /** Whether the sync is currently switched on in this process (tests and diagnostics). */
     internal val isOn: Boolean get() = enabledNow
     internal val isProbeBusy: Boolean get() = rootPolicy?.busy == true
     private val lock = Any()
@@ -110,10 +107,6 @@ object ChaldeaSyncManager {
     internal val isScriptRunning: Boolean get() = scriptRunningNow
     private val scriptActiveFlow = MutableStateFlow(false)
 
-    /**
-     * [isScriptRunning] as a flow, set whether or not the Chaldea sync is on (unlike [scriptRunning], which only the
-     * scheduler feeds). The dashboard's quest records wait on it to rebuild after a script.
-     */
     internal val scriptActive: StateFlow<Boolean> = scriptActiveFlow.asStateFlow()
 
     @Volatile private var cachedGameNames: GameNames? = null
@@ -122,13 +115,6 @@ object ChaldeaSyncManager {
     internal var accountSourceFactory: ((Application) -> ChaldeaAccountSource)? = null
     internal var onSettingsChangedForTest: (() -> Unit)? = null
 
-    /**
-     * The settings collector. flow-preferences listens through a weakly held SharedPreferences listener, so a
-     * collector nobody references can be collected and runtime changes would stop arriving. Kept for the process.
-     *
-     * The fields are only written, never read, so R8 deletes them from a minified build and the collector is
-     * collected after all (seen on the device with the beta APK). A keep rule in app/proguard-rules.pro stops R8 from removing them.
-     */
     private var settingsScope: CoroutineScope? = null
     private var settingsJob: Job? = null
 
@@ -136,7 +122,6 @@ object ChaldeaSyncManager {
     val shizukuState: StateFlow<ShizukuState> = _shizukuState.asStateFlow()
     private val _access = MutableStateFlow(ChaldeaAccess(RootState.Unchecked, ShizukuState.NotRunning))
 
-    /** Root and Shizuku together: what the settings screen and the scheduler read. */
     val access: StateFlow<ChaldeaAccess> = _access.asStateFlow()
 
     internal var probeShell: RootShell = ProcessRootShell()
@@ -154,35 +139,26 @@ object ChaldeaSyncManager {
             val out = probeShell.run(listOf("su", "-c", "id"), "", probeTimeoutSeconds(kind))
             RootProbe.parse(out.exitCode, out.lines, out.timedOut)
         } catch (t: Throwable) {
-            // No su binary: the process cannot even start.
             RootState.Unavailable
         }
     }
 
-    /** Runs su -c id; replaced in tests. Blocking: only call it off the main thread. */
     internal var probeRunner: (ProbeKind) -> RootState = defaultProbeRunner
     private val probeScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
 
-    /**
-     * Only the root probes run here, apart from [probeScope], so that switching off can cancel them (and with them
-     * the waiting `su` process, see [runProbe]) without also cancelling a collection download.
-     */
     private val rootProbeScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
     private val _status = MutableStateFlow<ChaldeaSyncStatus>(ChaldeaSyncStatus.Idle)
     val status: StateFlow<ChaldeaSyncStatus> = _status.asStateFlow()
     private val _serverResults = MutableStateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>>(emptyMap())
 
-    /** The last result of each server (KR / JP). */
     val serverResults: StateFlow<Map<ChaldeaServer, ChaldeaSyncStatus>> = _serverResults.asStateFlow()
     private val permission = ShizukuPermissionRequester()
 
-    /** Tests only: whether the permission wish is still armed. */
     internal val permissionRequester: ShizukuPermissionRequester get() = permission
     private val _scriptRunning = MutableStateFlow(false)
     val scriptRunning: StateFlow<Boolean> = _scriptRunning.asStateFlow()
 
     private val scopeDispatcher by lazy {
-        // One background-priority thread: patch building, backups and timers never compete with the game scripts.
         Executors.newSingleThreadExecutor { r ->
             Thread({
                 runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }
@@ -200,7 +176,7 @@ object ChaldeaSyncManager {
     }
     private val resumeCallback = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityResumed(activity: Activity) {
-            // The first permission request may never report back (seen on an emulator): look again on every resume.
+            // #355
             synchronized(lock) { permission.released() }
             refreshShizuku()
             scheduler?.onForeground()
@@ -213,7 +189,6 @@ object ChaldeaSyncManager {
         override fun onActivityDestroyed(activity: Activity) {}
     }
 
-    /** Tests only: forgets everything [init] set up so the next test can start from a clean process state. */
     internal fun resetForTest() {
         val previousSettingsJob: Job?
         synchronized(lock) {
@@ -270,7 +245,6 @@ object ChaldeaSyncManager {
         hooks = null
     }
 
-    /** Called from Application.onCreate. Cheap; starts nothing while the switch is off. */
     fun init(application: Application, prefsCore: PrefsCore) {
         if (app != null) return
         app = application
@@ -281,9 +255,7 @@ object ChaldeaSyncManager {
             storedFlag = { prefsCore.chaldeaSyncRootGranted.get() },
             setStoredFlag = { prefsCore.chaldeaSyncRootGranted.set(it) },
         )
-        // Undo the runtime "disabled" state an earlier beta left on the provider. No Shizuku API is involved.
         ShizukuProviderReset.resetToDefault(application)
-        // The settings flows are plain preference listeners: no timer, thread or Shizuku call.
         val settings = CoroutineScope(SupervisorJob() + settingsDispatcher)
         settingsScope = settings
         settingsJob = settings.launch {
@@ -314,7 +286,6 @@ object ChaldeaSyncManager {
         }
 
         override fun access(): ChaldeaAccess {
-            // The next round after a failed root bind probes again, silently (never while a script runs).
             startProbe(rootPolicy?.onRound())
             return currentAccess()
         }
@@ -327,7 +298,6 @@ object ChaldeaSyncManager {
                 if (session != null) {
                     rootPolicy?.onRootBindSucceeded()
                 } else {
-                    // Forget the root state: the next round probes again and, without root, falls back to Shizuku.
                     rootPolicy?.onRootBindFailed()
                     publishAccess()
                 }
@@ -388,7 +358,6 @@ object ChaldeaSyncManager {
             }
         }
         if (!shouldLaunch) return
-        // Assign collectionJob before starting so callers waking on a download latch never observe null.
         val job = probeScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             val deferredAgain = synchronized(lock) {
                 if (gen != collectionGen) {
@@ -442,10 +411,7 @@ object ChaldeaSyncManager {
 
     internal fun apply(syncOn: Boolean) {
         val application = app ?: return
-        // Only the flags are changed under the lock. The package-manager and Shizuku binder calls below run outside
-        // it, so the main thread (the resume callback takes the same lock) never waits on a binder call.
         val change = synchronized(lock) {
-            // Every off clears the permission wish, also one recorded by onUserTurnedOn before apply(true) ever ran.
             if (!syncOn) permission.disarm()
             when {
                 syncOn && !enabledNow -> {
@@ -467,8 +433,6 @@ object ChaldeaSyncManager {
                 setUp(application)
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
-                // Half set up (enabledNow true, no scheduler) would stay that way until the next process: go back to
-                // off so that a later toggle starts from scratch.
                 Timber.w("Chaldea sync: switching on failed: %s", t.javaClass.simpleName)
                 synchronized(lock) {
                     enabledNow = false
@@ -481,13 +445,11 @@ object ChaldeaSyncManager {
         } else if (change == 2) {
             tearDown(application)
         }
-        // Also covers log collection or consent changing while the sync switch stays on.
         notifySettingsChanged()
         applyCount++
     }
 
     private fun setUp(application: Application) {
-        // Silent, and only when root was granted before; waits for a running script to end.
         startProbe(rootPolicy?.onSettingsOn())
         runCatching { Shizuku.addBinderReceivedListenerSticky(binderReceived) }
         runCatching { Shizuku.addBinderDeadListener(binderDead) }
@@ -501,7 +463,6 @@ object ChaldeaSyncManager {
 
     private fun tearDown(application: Application) {
         rootPolicy?.onSwitchedOff()
-        // A probe may still be waiting for the su dialog (up to 30 s): cancelling destroys its process.
         rootProbeScope.coroutineContext[Job]?.cancelChildren()
         publishAccess()
         probeScope.launch { ChaldeaRootClient.closeShell() }
@@ -538,7 +499,6 @@ object ChaldeaSyncManager {
         resultsJob = scope.launch { s.serverResults.collect { _serverResults.value = it } }
     }
 
-    /** Re-reads the Shizuku state and wakes the scheduler. Safe to call at any time while the switch is on. */
     fun refreshShizuku() {
         val application = app ?: return
         if (!enabledNow) return
@@ -553,9 +513,7 @@ object ChaldeaSyncManager {
         requestPermissionIfWanted()
     }
 
-    /** Shows the Shizuku permission dialog when the user asked for the sync and Shizuku needs it. */
     private fun requestPermissionIfWanted() {
-        // Not while root is Granted, nor while a probe may still make the dialog unnecessary.
         val policy = rootPolicy
         val ask = synchronized(lock) {
             if (policy !=
@@ -576,40 +534,26 @@ object ChaldeaSyncManager {
         ShizukuState.NotRunning
     }
 
-    /**
-     * The user turned the switch off. The preference flow skips a value it never saw change (on and off in quick
-     * succession), so [apply] may not run with false; the wish and an interactive probe waiting for the su dialog
-     * must still be dropped here.
-     */
     fun onUserTurnedOff() {
         synchronized(lock) { permission.disarm() }
-        // With the sync on, apply(false) does the rest. Without it the wish and its interactive probe are still pending.
         if (!enabledNow) {
             rootPolicy?.onSwitchedOff()
             rootProbeScope.coroutineContext[Job]?.cancelChildren()
         }
     }
 
-    /**
-     * The user turned the switch on. The preference flow may already have run [apply] or may not have yet, so the
-     * wish is recorded first and acted on from both places (see [ShizukuPermissionRequester]).
-     */
     fun onUserTurnedOn() {
         synchronized(lock) { permission.arm() }
-        // The Magisk / KernelSU dialog may appear; the Shizuku dialog waits for this probe.
         startProbe(rootPolicy?.onUserTurnedOn())
         if (enabledNow) refreshShizuku()
     }
 
     suspend fun syncNow(confirmed: ChaldeaRunState?): ChaldeaSyncNowOutcome {
         currentCoroutineContext().ensureActive()
-        // Root is not Granted yet in this process: ask now (interactive), and use the answer for this sync.
-        // Run inside rootProbeScope so cancelling the UI caller does not drop finishProbe and wedge the policy.
         rootPolicy?.onSyncNow()?.let { ticket ->
             try {
                 rootProbeScope.async { runProbe(ticket) }.await()
             } catch (e: CancellationException) {
-                // The switch was turned off and cancelled the probe; only a cancelled caller is rethrown.
                 currentCoroutineContext().ensureActive()
                 return ChaldeaSyncNowOutcome.Unavailable(ChaldeaSyncStatus.Idle)
             }
@@ -625,7 +569,6 @@ object ChaldeaSyncManager {
         }
     }
 
-    /** Runs the probe the policy allowed, on a background thread. */
     private fun startProbe(ticket: ProbeTicket?) {
         if (ticket == null) return
         rootProbeScope.launch { runProbe(ticket) }
@@ -635,8 +578,6 @@ object ChaldeaSyncManager {
         var result = RootState.Unavailable
         try {
             result = captureSafely("chaldeaRootProbe", RootState.Unavailable) {
-                // Interruptible so that cancelling interrupts the blocking wait; ProcessRootShell destroys its
-                // process when interrupted instead of leaving `su` waiting for its timeout.
                 runInterruptible(Dispatchers.IO) { probeRunner(ticket.kind) }
             }
         } finally {
@@ -649,11 +590,8 @@ object ChaldeaSyncManager {
         val changed = policy.onProbeResult(ticket, result)
         publishAccess()
         if (changed) scheduler?.onAccessChanged()
-        // The Shizuku dialog was held back while the probe ran.
         if (result != RootState.Granted) refreshShizuku()
     }
-
-    // ---- hooks (non-blocking; callers wrap them in captureSafely) ----
 
     fun onAccountsSaved(ids: Collection<String>) {
         hooks?.onAccountsSaved(ids)
@@ -680,7 +618,6 @@ object ChaldeaSyncManager {
             app to collectionDownloadDeferred
         }
         scriptActiveFlow.value = false
-        // A root probe that waited for the script starts now, off this thread.
         startProbe(rootPolicy?.onScriptEnd())
         hooks?.onScriptEnd()
         if (application != null && deferred) {

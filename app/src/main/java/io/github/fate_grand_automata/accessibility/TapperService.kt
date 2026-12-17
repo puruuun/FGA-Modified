@@ -91,7 +91,6 @@ class TapperService : AccessibilityService() {
 
                     detectedFgoServer = server
 
-                    // No-op unless the AdGuard start conditions hold; only sends an intent.
                     if (ensureThrottle.tryAcquire()) {
                         runCatching { CaptureController.ensureProxy(applicationContext) }
                     }
