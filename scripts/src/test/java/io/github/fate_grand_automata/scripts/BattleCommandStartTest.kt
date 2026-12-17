@@ -403,6 +403,31 @@ class BattleCommandStartTest {
         assertThat(seen).isEqualTo(listOf(0 to 0, 0 to 1, 1 to 2))
     }
 
+    private fun secondRunUsesItsOwnFirstJudgement(endRun: (Fixture) -> Unit) {
+        val f = Fixture(preCommand = "a,#,")
+        val seen = f.recordPriorityEntries()
+        every { f.card.readCommandCards() } returns hand(1)
+        repeat(3) { f.battle.performBattle() }
+        f.state.nextStage()
+        f.battle.performBattle()
+        endRun(f)
+        every { f.card.readCommandCards() } returns hand(2)
+        f.battle.performBattle()
+        f.state.nextStage()
+        repeat(2) { f.battle.performBattle() }
+        assertThat(seen).isEqualTo(listOf(0 to 0, 0 to 1, 0 to 2, 1 to 3, 0 to 0, 1 to 1, 1 to 2))
+    }
+
+    @Test
+    fun `the next run judges from its own pre command end after a completed run`() {
+        secondRunUsesItsOwnFirstJudgement { it.battle.resetState() }
+    }
+
+    @Test
+    fun `the next run judges from its own pre command end after an abandoned run`() {
+        secondRunUsesItsOwnFirstJudgement { it.battle.abandonRun() }
+    }
+
     @Test
     fun `a quest that ends during the pre command reports the command as not started`() {
         val f = Fixture(preCommand = "a,b")

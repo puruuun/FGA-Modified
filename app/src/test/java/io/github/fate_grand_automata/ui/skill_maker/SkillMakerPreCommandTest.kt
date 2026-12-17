@@ -81,15 +81,15 @@ class SkillMakerPreCommandTest {
 
     @Test
     fun `a restored condition editor adds the pre command offset only once`() {
-        configure("restore", preCommand = "a,")
+        configure("restore", preCommand = "a,#,")
         val saved = SavedStateHandle()
         val vm = editor("restore", 0, saved)
         vm.nextWave(AutoSkillAction.Atk.noOp())
-        assertEquals(2, vm.wave.value)
+        assertEquals(3, vm.wave.value)
         assertEquals(3, vm.turn.value)
         vm.saveState()
         val restored = editor("restore", 0, saved)
-        assertEquals(2, restored.wave.value)
+        assertEquals(3, restored.wave.value)
         assertEquals(3, restored.turn.value)
     }
 
