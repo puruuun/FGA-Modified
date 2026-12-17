@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.update
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -38,7 +39,7 @@ class UpdateConfirmationTest {
         coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm))
         assertFalse(InstallGuard.committed.value)
         val launched = mutableListOf<Intent>()
-        coordinator.onForeground { launched += it }
+        coordinator.screenOpened { launched += it }
         assertEquals(listOf(confirm), launched)
         assertTrue(InstallGuard.committed.value)
     }
@@ -54,7 +55,7 @@ class UpdateConfirmationTest {
         assertFalse(silentEnv.retryScheduled)
         silentEnv.conditions = silentEnv.conditions.copy(scriptBusy = false)
         val launched = mutableListOf<Intent>()
-        fast.onForeground { launched += it }
+        fast.screenOpened { launched += it }
         assertEquals(listOf(confirm), launched)
         assertTrue(fast.retryLoopRunning())
         silentEnv.dir.deleteRecursively()
@@ -64,11 +65,11 @@ class UpdateConfirmationTest {
         val fast = testCoordinator(store, silentEnv, retryInterval = 20.milliseconds)
         fast.backgroundRun()
         assertEquals(1, silentEnv.commits.size)
-        fast.onForeground { launched += it }
+        fast.screenOpened { launched += it }
         fast.onInstallStatus(InstallStatus.PendingUserAction(Intent("confirm")))
         assertEquals(1, launched.size)
         fast.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null))
-        fast.onBackground()
+        fast.screenClosed()
         return fast
     }
 
@@ -98,9 +99,78 @@ class UpdateConfirmationTest {
         silentEnv.dir.deleteRecursively()
     }
 
+    private suspend fun committedAutomatically(silentEnv: FakeEnv): UpdateCoordinator {
+        val auto = testCoordinator(store, silentEnv)
+        auto.backgroundRun()
+        assertEquals(1, silentEnv.commits.size)
+        assertTrue(InstallGuard.committed.value)
+        return auto
+    }
+
+    private fun tryAutoInstallWhenTheGuardOpens(auto: UpdateCoordinator, results: MutableList<Boolean>) {
+        TestScopes.create().launch {
+            InstallGuard.committed.collect { committed ->
+                if (!committed && results.isEmpty()) results += auto.tryAutoInstall()
+            }
+        }
+    }
+
+    @Test fun aConfirmationArrivingDuringAnAutomaticInstallAttemptStopsASecondCommit() = runBlocking<Unit> {
+        val silentEnv = FakeEnv()
+        val auto = committedAutomatically(silentEnv)
+        silentEnv.onConditions = { auto.onInstallStatus(InstallStatus.PendingUserAction(Intent("confirm"))) }
+        assertFalse(auto.tryAutoInstall())
+        assertEquals(1, silentEnv.commits.size)
+        silentEnv.dir.deleteRecursively()
+    }
+
+    @Test fun aDeclineArrivingDuringAnAutomaticInstallAttemptStopsASecondCommit() = runBlocking<Unit> {
+        val silentEnv = FakeEnv()
+        val auto = committedAutomatically(silentEnv)
+        silentEnv.onConditions = {
+            auto.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null))
+        }
+        assertFalse(auto.tryAutoInstall())
+        assertEquals(1, silentEnv.commits.size)
+        silentEnv.dir.deleteRecursively()
+    }
+
+    @Test fun noAutomaticInstallSlipsInWhenTheGuardOpensForAConfirmation() = runBlocking<Unit> {
+        val silentEnv = FakeEnv()
+        val auto = committedAutomatically(silentEnv)
+        val results = mutableListOf<Boolean>()
+        tryAutoInstallWhenTheGuardOpens(auto, results)
+        auto.onInstallStatus(InstallStatus.PendingUserAction(Intent("confirm")))
+        assertEquals(listOf(false), results)
+        assertEquals(1, silentEnv.commits.size)
+        silentEnv.dir.deleteRecursively()
+    }
+
+    @Test fun noAutomaticInstallSlipsInWhenTheGuardOpensForADecline() = runBlocking<Unit> {
+        val silentEnv = FakeEnv()
+        val auto = committedAutomatically(silentEnv)
+        val results = mutableListOf<Boolean>()
+        tryAutoInstallWhenTheGuardOpens(auto, results)
+        auto.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null))
+        assertEquals(listOf(false), results)
+        assertEquals(1, silentEnv.commits.size)
+        silentEnv.dir.deleteRecursively()
+    }
+
+    @Test fun noAutomaticInstallSlipsInWhenTheGuardOpensForAFailure() = runBlocking<Unit> {
+        val silentEnv = FakeEnv()
+        val auto = committedAutomatically(silentEnv)
+        val results = mutableListOf<Boolean>()
+        tryAutoInstallWhenTheGuardOpens(auto, results)
+        auto.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE, "broken"))
+        assertEquals(listOf(false), results)
+        assertEquals(1, silentEnv.commits.size)
+        silentEnv.dir.deleteRecursively()
+    }
+
     @Test fun confirmationInTheForegroundIsLaunchedAtOnce() = runBlocking<Unit> {
         val launched = mutableListOf<Intent>()
-        coordinator.onForeground { launched += it }
+        coordinator.screenOpened { launched += it }
         coordinator.backgroundRun()
         coordinator.updateNow()
         val confirm = Intent("confirm")

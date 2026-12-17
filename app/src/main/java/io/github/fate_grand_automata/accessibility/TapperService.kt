@@ -84,7 +84,11 @@ class TapperService : AccessibilityService() {
                 val foregroundAppName = event.packageName?.toString()
                     ?: return
 
-                ForegroundGame.onWindowStateChanged(GameServers.fromPackageName(foregroundAppName) != null)
+                ForegroundGame.onWindowStateChanged(
+                    foregroundAppName,
+                    packageName,
+                    GameServers.fromPackageName(foregroundAppName) != null,
+                )
 
                 GameServers.fromPackageName(foregroundAppName)?.let { server ->
                     Timber.d("Detected FGO: $server")

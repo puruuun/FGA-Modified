@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.update
 
+import android.content.Intent
 import io.github.fate_grand_automata.util.GitHubUpdate
 import io.github.fate_grand_automata.util.UpdateReleaseSource
 import kotlinx.coroutines.CoroutineScope
@@ -129,7 +130,15 @@ class FakeEnv : UpdateEnvironment {
     val dir: File = Files.createTempDirectory("update").toFile()
 
     override fun nowMs() = now
-    override fun conditions() = conditions
+    var onConditions: (() -> Unit)? = null
+
+    override fun conditions(): UpdateConditions {
+        onConditions?.let { hook ->
+            onConditions = null
+            hook()
+        }
+        return conditions
+    }
     override fun network() = network
     override fun canInstallPackages() = canInstall
     override fun downloadDir() = dir
@@ -184,6 +193,19 @@ fun testCoordinator(
     TestScopes.create(),
     retryInterval,
 )
+
+const val FGO_PACKAGE = "com.aniplex.fategrandorder"
+const val OWN_PACKAGE = "io.github.fate_grand_automata"
+
+fun UpdateCoordinator.screenOpened(launch: (Intent) -> Unit = {}) {
+    onActivityStarted(coversScreen = true)
+    onForeground(launch)
+}
+
+fun UpdateCoordinator.screenClosed() {
+    onBackground()
+    onActivityStopped(changingConfigurations = false)
+}
 
 suspend fun awaitRetryEnd(coordinator: UpdateCoordinator) =
     withTimeout(5.seconds) { while (coordinator.retryLoopRunning()) delay(10) }

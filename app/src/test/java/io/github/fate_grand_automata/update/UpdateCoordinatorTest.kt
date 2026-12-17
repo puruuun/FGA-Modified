@@ -96,22 +96,20 @@ class UpdateCoordinatorTest {
     }
 
     @Test fun `automatic installs wait while FGA's screen is open and run after it closes`() = runBlocking<Unit> {
-        coordinator.onActivityStarted()
-        coordinator.onForeground { }
+        coordinator.screenOpened()
         coordinator.backgroundRun()
         assertEquals("1.8.7", store.pendingVersion)
         assertTrue(env.commits.isEmpty())
         assertFalse(coordinator.tryAutoInstall())
-        coordinator.onBackground()
-        coordinator.onActivityStopped(changingConfigurations = false)
+        coordinator.screenClosed()
         assertTrue(coordinator.tryAutoInstall())
         assertEquals(1, env.commits.size)
     }
 
     @Test fun `automatic installs wait while only another FGA screen is open and run after the last one stops`() =
         runBlocking<Unit> {
-            coordinator.onActivityStarted()
-            coordinator.onActivityStarted()
+            coordinator.onActivityStarted(coversScreen = true)
+            coordinator.onActivityStarted(coversScreen = true)
             coordinator.onActivityStopped(changingConfigurations = false)
             coordinator.backgroundRun()
             assertEquals("1.8.7", store.pendingVersion)
@@ -122,25 +120,57 @@ class UpdateCoordinatorTest {
         }
 
     @Test fun `a screen rotation leaves no gap for an automatic install`() = runBlocking<Unit> {
-        coordinator.onActivityStarted()
+        coordinator.onActivityStarted(coversScreen = true)
         coordinator.backgroundRun()
         coordinator.onActivityStopped(changingConfigurations = true)
         assertFalse(coordinator.tryAutoInstall())
-        coordinator.onActivityStarted()
+        coordinator.onActivityStarted(coversScreen = true)
         assertFalse(coordinator.tryAutoInstall())
         coordinator.onActivityStopped(changingConfigurations = false)
         assertTrue(coordinator.tryAutoInstall())
     }
 
-    @Test fun `any FGA screen starting ends the FGO window flag`() {
-        ForegroundGame.onWindowStateChanged(true)
-        coordinator.onActivityStarted()
+    @Test fun `a full FGA screen ends the FGO window flag and a see-through one does not`() {
+        ForegroundGame.onWindowStateChanged(FGO_PACKAGE, OWN_PACKAGE, true)
+        coordinator.onActivityStarted(coversScreen = false)
+        assertTrue(ForegroundGame.lastWindowIsFgo)
+        coordinator.onActivityStarted(coversScreen = true)
         assertFalse(ForegroundGame.lastWindowIsFgo)
     }
 
+    @Test fun `an open Skill Maker holds automatic installs even while it is stopped`() = runBlocking<Unit> {
+        coordinator.onEditorCreated()
+        coordinator.screenOpened()
+        coordinator.screenClosed()
+        coordinator.backgroundRun()
+        assertEquals("1.8.7", store.pendingVersion)
+        assertTrue(env.commits.isEmpty())
+        assertFalse(coordinator.tryAutoInstall())
+        coordinator.onEditorDestroyed(changingConfigurations = false)
+        assertTrue(coordinator.tryAutoInstall())
+    }
+
+    @Test fun `a Skill Maker rotation leaves no gap for an automatic install`() = runBlocking<Unit> {
+        coordinator.onEditorCreated()
+        coordinator.backgroundRun()
+        coordinator.onEditorDestroyed(changingConfigurations = true)
+        assertFalse(coordinator.tryAutoInstall())
+        coordinator.onEditorCreated()
+        assertFalse(coordinator.tryAutoInstall())
+        coordinator.onEditorDestroyed(changingConfigurations = false)
+        assertTrue(coordinator.tryAutoInstall())
+    }
+
+    @Test fun `Update now installs while the Skill Maker is open`() = runBlocking<Unit> {
+        coordinator.onEditorCreated()
+        coordinator.backgroundRun()
+        assertTrue(env.commits.isEmpty())
+        coordinator.updateNow()
+        assertEquals(1, env.commits.size)
+    }
+
     @Test fun `Update now installs at once while FGA's screen is open`() = runBlocking<Unit> {
-        coordinator.onActivityStarted()
-        coordinator.onForeground { }
+        coordinator.screenOpened()
         coordinator.backgroundRun()
         assertTrue(env.commits.isEmpty())
         coordinator.updateNow()
@@ -213,7 +243,7 @@ class UpdateCoordinatorTest {
     @Test fun `turning Check for updates off deletes the waiting file and stops the retry`() = runBlocking<Unit> {
         val fast = waitingInstall()
         val file = File(store.pendingPath)
-        fast.onForeground { }
+        fast.screenOpened()
         store.checkEnabled = false
         awaitRetryEnd(fast)
         assertEquals("", store.pendingVersion)
@@ -224,7 +254,7 @@ class UpdateCoordinatorTest {
     @Test fun `turning only Update automatically off keeps the file for Update now but stops the retry`() =
         runBlocking<Unit> {
             val fast = waitingInstall()
-            fast.onForeground { }
+            fast.screenOpened()
             store.automatic = false
             awaitRetryEnd(fast)
             assertEquals("1.8.7", store.pendingVersion)
@@ -322,35 +352,37 @@ class UpdateCoordinatorTest {
     @Test fun `the dialog is not shown at a foreground while a script runs or starts`() = runBlocking<Unit> {
         store.automatic = false
         env.conditions = env.conditions.copy(scriptBusy = true)
-        coordinator.onForeground { }
+        coordinator.screenOpened()
         assertNull(coordinator.state.value.update)
         env.conditions = env.conditions.copy(scriptBusy = false)
         coordinator.dialogTick()
         assertNull(coordinator.state.value.update)
-        coordinator.onForeground { }
+        coordinator.screenClosed()
+        coordinator.screenOpened()
         assertNotNull(coordinator.state.value.update)
     }
 
     @Test fun `the dialog is not shown at a foreground while a Chaldea sync job works`() = runBlocking<Unit> {
         store.automatic = false
         env.conditions = env.conditions.copy(chaldeaJob = true)
-        coordinator.onForeground { }
+        coordinator.screenOpened()
         assertNull(coordinator.state.value.update)
         env.conditions = env.conditions.copy(chaldeaJob = false)
-        coordinator.onForeground { }
+        coordinator.screenClosed()
+        coordinator.screenOpened()
         assertNotNull(coordinator.state.value.update)
     }
 
     @Test fun `log capture does not hide the dialog`() = runBlocking<Unit> {
         store.automatic = false
         env.conditions = env.conditions.copy(captureOn = true, fgoLastWindow = true)
-        coordinator.onForeground { }
+        coordinator.screenOpened()
         assertNotNull(coordinator.state.value.update)
     }
 
     @Test fun `a script started with the dialog open closes it and refuses the install`() = runBlocking<Unit> {
         store.automatic = false
-        coordinator.onForeground { }
+        coordinator.screenOpened()
         assertNotNull(coordinator.state.value.update)
         env.conditions = env.conditions.copy(scriptBusy = true)
         coordinator.updateNow()
@@ -359,14 +391,15 @@ class UpdateCoordinatorTest {
         assertTrue(env.commits.isEmpty())
         assertTrue(env.dir.listFiles()!!.isEmpty())
         env.conditions = env.conditions.copy(scriptBusy = false)
-        coordinator.onForeground { }
+        coordinator.screenClosed()
+        coordinator.screenOpened()
         assertNotNull(coordinator.state.value.update)
     }
 
     @Test fun `a script starting during the download refuses the install and keeps the file`() = runBlocking<Unit> {
         store.automatic = false
         env.inspectorHook = { env.conditions = env.conditions.copy(scriptBusy = true) }
-        coordinator.onForeground { }
+        coordinator.screenOpened()
         coordinator.updateNow()
         coordinator.backgroundRun()
         assertTrue(env.commits.isEmpty())
@@ -377,7 +410,7 @@ class UpdateCoordinatorTest {
 
     @Test fun `the dialog closes when a busy state appears while it is open`() = runBlocking<Unit> {
         store.automatic = false
-        coordinator.onForeground { }
+        coordinator.screenOpened()
         env.conditions = env.conditions.copy(chaldeaJob = true)
         coordinator.dialogTick()
         assertNull(coordinator.state.value.update)
@@ -387,7 +420,7 @@ class UpdateCoordinatorTest {
         runBlocking<Unit> {
             store.automatic = false
             env.network = NetworkState(connected = true, metered = true)
-            coordinator.onForeground { }
+            coordinator.screenOpened()
             coordinator.updateNow()
             coordinator.backgroundRun()
             assertTrue(env.dir.listFiles()!!.isEmpty())
@@ -400,7 +433,7 @@ class UpdateCoordinatorTest {
         store.automatic = false
         store.mobileData = true
         env.network = NetworkState(connected = true, metered = true)
-        coordinator.onForeground { }
+        coordinator.screenOpened()
         assertFalse(coordinator.dialogTick())
         coordinator.updateNow()
         coordinator.backgroundRun()
@@ -409,7 +442,7 @@ class UpdateCoordinatorTest {
 
     @Test fun `Update now on an unmetered network downloads and installs`() = runBlocking<Unit> {
         store.automatic = false
-        coordinator.onForeground { }
+        coordinator.screenOpened()
         assertFalse(coordinator.dialogTick())
         coordinator.updateNow()
         coordinator.backgroundRun()

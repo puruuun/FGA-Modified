@@ -74,6 +74,13 @@ class UpdatePolicyTest {
         assertTrue(UpdatePolicy.automaticInstallAllowed(c.copy(appInFront = false)))
     }
 
+    @Test fun `an open Skill Maker blocks automatic installs only`() {
+        val c = idle.copy(editorOpen = true)
+        assertNull(UpdatePolicy.manualBlock(c))
+        assertFalse(UpdatePolicy.automaticInstallAllowed(c))
+        assertTrue(UpdatePolicy.automaticInstallAllowed(c.copy(editorOpen = false)))
+    }
+
     @Test fun `a declined version is held for 24 hours and a clock set back does not stretch it`() {
         val day = 24 * 60 * 60_000L
         assertTrue(UpdatePolicy.declinedHold("1.8.7", "1.8.7", 1_000L + day, 1_000L))

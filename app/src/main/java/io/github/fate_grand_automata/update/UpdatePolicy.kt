@@ -19,6 +19,7 @@ data class UpdateConditions(
     val fgoLastWindow: Boolean,
     val screenOn: Boolean,
     val appInFront: Boolean = false,
+    val editorOpen: Boolean = false,
 )
 
 object UpdatePolicy {
@@ -62,7 +63,7 @@ object UpdatePolicy {
     fun gamePlaying(c: UpdateConditions): Boolean = c.screenOn && (!c.accessibilityOn || c.fgoLastWindow)
 
     fun automaticInstallAllowed(c: UpdateConditions): Boolean =
-        manualBlock(c) == null && !c.captureOn && !gamePlaying(c) && !c.appInFront
+        manualBlock(c) == null && !c.captureOn && !gamePlaying(c) && !c.appInFront && !c.editorOpen
 
     fun downloadAllowed(connected: Boolean, metered: Boolean, mobileDataAllowed: Boolean): Boolean =
         connected && !manualDownloadHeld(metered, mobileDataAllowed)

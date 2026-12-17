@@ -10,7 +10,10 @@ import kotlin.test.assertTrue
 class InstallGuardTest {
     @BeforeTest fun reset() = InstallGuard.resetForTest()
 
-    @AfterTest fun clean() = InstallGuard.resetForTest()
+    @AfterTest fun clean() {
+        InstallGuard.resetForTest()
+        ForegroundGame.resetForTest()
+    }
 
     @Test fun `a script start is refused once an install is committed`() {
         assertTrue(InstallGuard.beginInstall { true })
@@ -49,26 +52,36 @@ class InstallGuardTest {
         assertTrue(ForegroundGame.lastWindowIsFgo)
         ForegroundGame.onOwnActivityStarted()
         assertFalse(ForegroundGame.lastWindowIsFgo)
-        ForegroundGame.onWindowStateChanged(true)
+        ForegroundGame.onWindowStateChanged(FGO_PACKAGE, OWN_PACKAGE, true)
         assertTrue(ForegroundGame.lastWindowIsFgo)
     }
 
-    @Test fun `started FGA screens are counted across screens and rotations`() {
-        val screens = StartedActivities()
+    @Test fun `windows of System UI and FGA itself leave the game flag alone and other apps clear it`() {
+        ForegroundGame.onWindowStateChanged(FGO_PACKAGE, OWN_PACKAGE, true)
+        ForegroundGame.onWindowStateChanged("com.android.systemui", OWN_PACKAGE, false)
+        assertTrue(ForegroundGame.lastWindowIsFgo)
+        ForegroundGame.onWindowStateChanged(OWN_PACKAGE, OWN_PACKAGE, false)
+        assertTrue(ForegroundGame.lastWindowIsFgo)
+        ForegroundGame.onWindowStateChanged("com.example.launcher", OWN_PACKAGE, false)
+        assertFalse(ForegroundGame.lastWindowIsFgo)
+    }
+
+    @Test fun `open FGA screens are counted across screens and rotations`() {
+        val screens = ActivityCount()
         assertFalse(screens.any)
-        screens.onStarted()
-        screens.onStarted()
-        screens.onStopped(changingConfigurations = false)
+        screens.opened()
+        screens.opened()
+        screens.closed(changingConfigurations = false)
         assertTrue(screens.any)
-        screens.onStopped(changingConfigurations = true)
+        screens.closed(changingConfigurations = true)
         assertTrue(screens.any)
-        screens.onStarted()
+        screens.opened()
         assertTrue(screens.any)
-        screens.onStopped(changingConfigurations = false)
+        screens.closed(changingConfigurations = false)
         assertFalse(screens.any)
-        screens.onStopped(changingConfigurations = false)
+        screens.closed(changingConfigurations = false)
         assertFalse(screens.any)
-        screens.onStarted()
+        screens.opened()
         assertTrue(screens.any)
     }
 

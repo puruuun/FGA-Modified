@@ -86,7 +86,9 @@ class UpdateCoordinator internal constructor(
 
     @Volatile private var launcher: ((Intent) -> Unit)? = null
 
-    private val activities = StartedActivities()
+    private val activities = ActivityCount()
+
+    private val editors = ActivityCount()
 
     private var started = false
 
@@ -109,6 +111,8 @@ class UpdateCoordinator internal constructor(
     }
 
     internal fun anyActivityStarted() = activities.any
+
+    internal fun editorOpen() = editors.any
 
     internal fun retryLoopRunning(): Boolean = synchronized(retryLock) { retryJob != null }
 
@@ -160,13 +164,21 @@ class UpdateCoordinator internal constructor(
         }
     }
 
-    fun onActivityStarted() {
-        activities.onStarted()
-        ForegroundGame.onOwnActivityStarted()
+    fun onActivityStarted(coversScreen: Boolean) {
+        activities.opened()
+        if (coversScreen) ForegroundGame.onOwnActivityStarted()
     }
 
     fun onActivityStopped(changingConfigurations: Boolean) {
-        activities.onStopped(changingConfigurations)
+        activities.closed(changingConfigurations)
+    }
+
+    fun onEditorCreated() {
+        editors.opened()
+    }
+
+    fun onEditorDestroyed(changingConfigurations: Boolean) {
+        editors.closed(changingConfigurations)
     }
 
     fun onForeground(launch: (Intent) -> Unit) {
@@ -308,7 +320,8 @@ class UpdateCoordinator internal constructor(
 
     private fun busy(): Boolean = UpdatePolicy.manualBlock(conditions()) != null
 
-    private fun conditions(): UpdateConditions = env.conditions().copy(appInFront = activities.any)
+    private fun conditions(): UpdateConditions =
+        env.conditions().copy(appInFront = activities.any, editorOpen = editors.any)
 
     private fun declinedNow(version: String): Boolean =
         UpdatePolicy.declinedHold(version, store.declinedVersion, store.declinedUntil, env.nowMs())
@@ -413,7 +426,11 @@ class UpdateCoordinator internal constructor(
         if (!manual && !UpdatePolicy.silentInstallSupported(env.sdk)) return false
         val gate = {
             val c = conditions()
-            if (manual) UpdatePolicy.manualBlock(c) == null else UpdatePolicy.automaticInstallAllowed(c)
+            if (manual) {
+                UpdatePolicy.manualBlock(c) == null
+            } else {
+                UpdatePolicy.automaticInstallAllowed(c) && pendingConfirm == null && !declinedNow(update.version)
+            }
         }
         if (!gate()) {
             if (manual) closeQuietly()
@@ -453,23 +470,23 @@ class UpdateCoordinator internal constructor(
             }
 
             is InstallStatus.PendingUserAction -> {
-                InstallGuard.installEnded()
+                pendingConfirm = status.confirm
                 installing = false
+                InstallGuard.installEnded()
                 val launch = launcher
                 if (launch != null &&
                     InstallGuard.beginInstall { UpdatePolicy.manualBlock(conditions()) == null }
                 ) {
+                    pendingConfirm = null
                     installing = true
                     launch(status.confirm)
                 } else {
-                    pendingConfirm = status.confirm
                     updateRetry()
                 }
                 publish()
             }
 
             is InstallStatus.Failure -> {
-                InstallGuard.installEnded()
                 installing = false
                 if (status.status == PackageInstaller.STATUS_FAILURE_ABORTED) {
                     Timber.i("Update install was declined")
@@ -480,11 +497,13 @@ class UpdateCoordinator internal constructor(
                         store.declinedVersion = update.version
                         store.declinedUntil = until
                     }
+                    InstallGuard.installEnded()
                     updateRetry()
                     publish()
                 } else {
                     Timber.w("Update install failed: ${status.status} ${status.message}")
                     if (update != null) markFailed(update) else clearPending()
+                    InstallGuard.installEnded()
                 }
             }
         }
