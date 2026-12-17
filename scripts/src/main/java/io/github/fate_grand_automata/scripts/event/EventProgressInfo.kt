@@ -13,6 +13,16 @@ data class PointGroupProgress(
 
 enum class BoxState { NotConfirmed }
 
+data class BoxPosition(val box: Int, val drawn: Int)
+
+data class BoxProgress(
+    val currentBox: Int,
+    val drawn: Int,
+    val boxSize: Int,
+    val total: BoxPosition,
+    val totalBoxSize: Int,
+)
+
 data class LotteryProgress(
     val lotteryId: Int,
     val itemId: Long,
@@ -24,6 +34,7 @@ data class LotteryProgress(
     val drawsPerBox: Int? = null,
     val boxes: Long? = null,
     val extraDraws: Long? = null,
+    val boxProgress: BoxProgress? = null,
 )
 
 data class EventInfoProgress(
@@ -58,6 +69,44 @@ object EventInfo {
         }
     }
 
+    fun boxProgress(lottery: DetailLottery, row: UserBoxGachaEntry, spins: Long): BoxProgress? {
+        val sizes = lottery.boxSizes.filterValues { it > 0 }.toSortedMap()
+        if (sizes.isEmpty() || row.resetNum < 1) return null
+        val lastIndex = sizes.lastKey()
+        fun sizeAt(index: Int) = sizes[index] ?: sizes.getValue(lastIndex)
+        fun nextIndex(index: Int) = sizes.keys.firstOrNull { it > index } ?: if (lottery.limited) null else lastIndex
+        val startSize = sizeAt(row.boxIndex)
+        val start = row.drawNum.coerceIn(0, startSize)
+        var box = row.resetNum
+        var index = row.boxIndex
+        var drawn = start
+        var left = spins.coerceAtLeast(0)
+        while (true) {
+            val size = sizeAt(index)
+            val room = (size - drawn).toLong()
+            if (left <= room) {
+                drawn += left.toInt()
+                break
+            }
+            left -= room
+            val next = nextIndex(index)
+            if (next == null) {
+                drawn = size
+                break
+            }
+            if (next == index) {
+                val extra = (left - 1) / size
+                box += (extra + 1).coerceAtMost((Int.MAX_VALUE - box).toLong()).toInt()
+                drawn = (left - extra * size).toInt()
+                break
+            }
+            box++
+            index = next
+            drawn = 0
+        }
+        return BoxProgress(row.resetNum, start, startSize, BoxPosition(box, drawn), sizeAt(index))
+    }
+
     fun lotteries(detail: EventDetail, account: EventAccountData?): List<LotteryProgress> =
         detail.lotteries.map { lottery ->
             val held = account?.let { it.items[lottery.costItemId] ?: 0L }
@@ -70,6 +119,7 @@ object EventInfo {
             } else {
                 null
             }
+            val boxProgress = account?.boxGacha?.get(lottery.id)?.let { boxProgress(lottery, it, draws ?: 0L) }
             LotteryProgress(
                 lottery.id,
                 lottery.costItemId,
@@ -80,6 +130,7 @@ object EventInfo {
                 drawsPerBox = perBox,
                 boxes = rounds?.first,
                 extraDraws = rounds?.second,
+                boxProgress = boxProgress,
             )
         }
 

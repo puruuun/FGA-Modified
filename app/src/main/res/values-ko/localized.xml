@@ -1854,6 +1854,10 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="event_progress_rounds_even">돌릴 수 있는 회차: %1$s회차</string>
     <string name="event_progress_box_size">1회차 %1$s회</string>
     <string name="event_progress_rounds_note">지금 상자에서 이미 돌린 횟수는 빼지 않고 새 상자부터 셉니다.</string>
+    <string name="event_progress_box_current">지금 상자: %1$d회차</string>
+    <string name="event_progress_box_drawn">%1$s / %2$s회</string>
+    <string name="event_progress_box_left">이 상자 남은 상품: %1$s개</string>
+    <string name="event_progress_box_total">총 진행 상황: %1$d회차 %2$s / %3$s회</string>
     <string name="past_events_empty">지난 이벤트가 없습니다.</string>
     <string name="past_events_recorded">기록 %1$s</string>
     <string name="past_events_running">진행 중인 이벤트 %1$d개 · 워크스루 열기</string>
