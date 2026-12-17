@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -111,34 +110,13 @@ private fun EventColumnContent(
                 .let { base -> onOpenEvent?.let { open -> base.clickable { open(column.server, event.id) } } ?: base }
                 .padding(vertical = HomeRowPadding),
         ) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            event.name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        ServerLabel(column.server)
-                    }
-                    Text(
-                        stringResource(
-                            R.string.home_block_period,
-                            format.format(Date(event.startedAt * 1000)),
-                            format.format(Date(event.endedAt * 1000)),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    timeLeftText(timeLeft(event.endedAt, now)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.testTag("home-event-left:${event.id}"),
-                )
-            }
+            Text(event.name, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                timeLeftText(timeLeft(event.endedAt, now)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("home-event-left:${event.id}"),
+            )
             EventProgressContent(column.server, event.id, eventProgressLine(column.server, event.id, progress))
         }
     }
@@ -147,14 +125,7 @@ private fun EventColumnContent(
 @Composable
 private fun EventProgressContent(server: String, eventId: Int, line: EventProgressLine) {
     when (line) {
-        EventProgressLine.None -> Unit
-
-        EventProgressLine.NoRecord -> Text(
-            stringResource(R.string.home_event_no_record),
-            Modifier.padding(top = 4.dp).testTag("home-event-no-record:$server:$eventId"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        EventProgressLine.None, EventProgressLine.NoRecord -> Unit
 
         is EventProgressLine.Record -> Column(
             Modifier.fillMaxWidth().padding(top = 4.dp).testTag("home-event-progress:$server:$eventId"),

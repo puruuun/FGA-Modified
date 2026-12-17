@@ -1754,7 +1754,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="home_events_server_both">KR・JP 両方</string>
     <string name="home_event_points">ポイント %1$s / %2$s</string>
     <string name="home_event_points_only">ポイント %1$s</string>
-    <string name="home_event_no_record">まだ記録なし</string>
     <string name="home_event_percent">%1$d%%</string>
     <string name="home_stat_bond_sum">絆レベル合計</string>
     <string name="home_stat_item_total">"アイテム数"</string>

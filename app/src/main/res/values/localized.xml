@@ -1958,7 +1958,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="home_events_server_both">KR and JP</string>
     <string name="home_event_points">Points %1$s / %2$s</string>
     <string name="home_event_points_only">Points %1$s</string>
-    <string name="home_event_no_record">No record yet</string>
     <string name="home_event_percent">%1$d%%</string>
     <string name="home_stat_bond_sum">Total bond level</string>
     <string name="home_stat_item_total">Items</string>
