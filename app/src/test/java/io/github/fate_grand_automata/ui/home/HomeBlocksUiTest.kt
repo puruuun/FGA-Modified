@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -125,6 +126,29 @@ class HomeBlocksUiTest {
         composeRule.onNodeWithTag("home-event-left:1", useUnmergedTree = true).assertTextEquals("2 days 4 hours left")
         composeRule.onNodeWithTag("home-event-left:2", useUnmergedTree = true).assertTextEquals("1 day left")
         composeRule.onNodeWithTag("home-event-left:3", useUnmergedTree = true).assertTextEquals("Less than 1 hour left")
+    }
+
+    @Test
+    fun aRunningEventShowsTitleThenTimeLeftBelowItWithNoDateLineAndNoServerLabel() {
+        show(
+            HomeEventsState(
+                listOf(
+                    EventColumn("KR", listOf(event(1, now + SECONDS_PER_DAY)), null),
+                    EventColumn("JP", emptyList(), null),
+                ),
+                now,
+            ),
+        )
+        composeRule.onNodeWithTag("home-event:KR:1", useUnmergedTree = true).assertIsDisplayed()
+        val title = composeRule.onNodeWithText("Event 1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val left = composeRule.onNodeWithTag("home-event-left:1", useUnmergedTree = true).fetchSemanticsNode()
+            .boundsInRoot
+        assertTrue(title.bottom <= left.top)
+        assertTrue(left.left <= title.left + 1f)
+        composeRule.onAllNodesWithText("~", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("· KR", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithTag("home-events-none:JP").assertIsDisplayed()
+        composeRule.onAllNodesWithText("· JP", substring = true).assertCountEquals(1)
     }
 
     @Test

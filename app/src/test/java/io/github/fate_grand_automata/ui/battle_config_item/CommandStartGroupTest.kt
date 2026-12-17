@@ -202,11 +202,12 @@ class CommandStartGroupTest {
         renderGroup(config)
         composeRule.onNodeWithTag(lineMinusTag(0, 0)).assertIsNotEnabled()
         click(addLineTag(0))
-        assertEquals("Any>=1;B>=1", config.commandStartSlots.slot(0).lines.get())
+        assertEquals("Any>=1;Any>=2", config.commandStartSlots.slot(0).lines.get())
         click(lineDirectionTag(0, 1))
         composeRule.onNode(hasText("or fewer")).performClick()
         composeRule.waitForIdle()
-        assertEquals("Any>=1;B<=1", config.commandStartSlots.slot(0).lines.get())
+        assertEquals("Any>=1;Any<=2", config.commandStartSlots.slot(0).lines.get())
+        click(lineMinusTag(0, 1))
         click(lineMinusTag(0, 1))
         composeRule.onNodeWithTag(lineValueTag(0, 1)).assertTextEquals("0")
         composeRule.onNodeWithTag(lineMinusTag(0, 1)).assertIsNotEnabled()
@@ -223,7 +224,7 @@ class CommandStartGroupTest {
     }
 
     @Test
-    fun andOrAppearsOnlyWithTwoLinesAndEachKindAndDirectionIsUsedOnce() {
+    fun andOrAppearsOnlyWithTwoLinesAndTheButtonStopsAtEight() {
         val config = config("group_combine")
         config.commandStartSlots.slot(0).lines.set("Any>=2")
         renderGroup(config)
@@ -262,29 +263,27 @@ class CommandStartGroupTest {
     }
 
     @Test
-    fun addingALineWithDuplicatesPresentSuggestsTheFirstUnusedPairAndStopsAtEight() {
-        val config = config("group_add_duplicates")
-        config.commandStartSlots.slot(0).lines.set("Any>=1;Any>=1;Any>=1;Any>=1;Any>=1;Any>=1;Any>=1")
+    fun everyAddedCardLineIsAnyAtLeastTwoEvenWhenOneAlreadyExists() {
+        val config = config("group_add_any_two")
+        config.commandStartSlots.slot(0).lines.set("Any>=2")
+        renderGroup(config)
+        click(addLineTag(0))
+        click(addLineTag(0))
+        assertEquals("Any>=2;Any>=2;Any>=2", config.commandStartSlots.slot(0).lines.get())
+    }
+
+    @Test
+    fun addingAfterOtherKindsAndDirectionsStillAddsAnyAtLeastTwoAndStopsAtEight() {
+        val config = config("group_add_after_mixed")
+        config.commandStartSlots.slot(0).lines.set("Any>=1;B>=1;A>=1;Q>=1;Any<=1;B<=1;A<=1")
         renderGroup(config)
         composeRule.onNodeWithTag(addLineTag(0)).assertIsEnabled()
         click(addLineTag(0))
         assertEquals(
-            "Any>=1;Any>=1;Any>=1;Any>=1;Any>=1;Any>=1;Any>=1;B>=1",
+            "Any>=1;B>=1;A>=1;Q>=1;Any<=1;B<=1;A<=1;Any>=2",
             config.commandStartSlots.slot(0).lines.get(),
         )
         composeRule.onNodeWithTag(addLineTag(0)).assertIsNotEnabled()
-    }
-
-    @Test
-    fun theAddButtonStaysEnabledBelowEightLinesEvenWhenEveryPairIsUsed() {
-        val config = config("group_all_pairs")
-        config.commandStartSlots.slot(0).lines.set("Any>=1;B>=1;A>=1;Q>=1;Any<=1;B<=1;A<=1")
-        renderGroup(config)
-        click(addLineTag(0))
-        assertEquals(
-            "Any>=1;B>=1;A>=1;Q>=1;Any<=1;B<=1;A<=1;Q<=0",
-            config.commandStartSlots.slot(0).lines.get(),
-        )
     }
 
     @Test
