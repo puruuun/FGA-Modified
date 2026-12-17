@@ -1688,6 +1688,10 @@ Shizukuアプリでサービスを開始してください。
     <string name="event_progress_rounds_even">回せるボックス数: %1$sボックス</string>
     <string name="event_progress_box_size">1ボックス %1$s回</string>
     <string name="event_progress_rounds_note">今のボックスで回した分は引かず、新しいボックスから数えます。</string>
+    <string name="event_progress_box_current">現在の箱: %1$d回目</string>
+    <string name="event_progress_box_drawn">%1$s / %2$s回</string>
+    <string name="event_progress_box_left">この箱の残り: %1$s個</string>
+    <string name="event_progress_box_total">合計の進み: %1$d回目 %2$s / %3$s回</string>
     <string name="past_events_empty">過去のイベントはありません。</string>
     <string name="past_events_recorded">記録 %1$s</string>
     <string name="past_events_running">開催中のイベント %1$d件 · ウォークスルーを開く</string>

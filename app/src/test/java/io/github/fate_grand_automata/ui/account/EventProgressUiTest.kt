@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.sampleCaptureSummary
+import io.github.fate_grand_automata.scripts.event.UserBoxGachaEntry
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
@@ -194,6 +195,31 @@ class EventProgressUiTest {
         compose.onNodeWithTag("event-progress-spins:${lottery.id}").assertTextContains("7", substring = true)
         compose.onNodeWithTag(EVENT_PROGRESS_BOX_TAG).assertIsDisplayed()
         compose.onNodeWithTag(EVENT_PROGRESS_POINTS_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun rouletteWithABoxRowShowsTheBoxLinesAndNotTheOldOnes() {
+        val detail = EventProgressFixture.detail(80586)
+        val lottery = detail.lotteries.first()
+        val row = UserBoxGachaEntry(lottery.id, 1, 33, 0)
+        show {
+            Screen(
+                pickedId = 80586,
+                info = EventProgressFixture.ready(
+                    detail,
+                    EventProgressFixture.lotteryAccount(detail, lottery.costAmount * 22L, row),
+                ),
+            )
+        }
+        compose.onNodeWithTag("event-progress-box-current:${lottery.id}").assertTextEquals("지금 상자: 1회차")
+        compose.onNodeWithTag("event-progress-box-drawn:${lottery.id}").assertTextEquals("33 / 300회")
+        compose.onNodeWithTag("event-progress-box-left:${lottery.id}").assertTextEquals("이 상자 남은 상품: 267개")
+        compose.onNodeWithTag("event-progress-spins:${lottery.id}").assertTextContains("22", substring = true)
+        compose.onNodeWithTag("event-progress-box-total:${lottery.id}")
+            .assertTextEquals("총 진행 상황: 1회차 55 / 300회")
+        compose.onNodeWithTag("event-progress-rounds:${lottery.id}").assertDoesNotExist()
+        compose.onNodeWithTag("event-progress-box-size:${lottery.id}").assertDoesNotExist()
+        compose.onNodeWithTag(EVENT_PROGRESS_BOX_TAG).assertDoesNotExist()
     }
 
     @Test

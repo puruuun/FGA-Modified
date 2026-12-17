@@ -12,7 +12,8 @@ class EventInfoReaderTest {
         missions: String? = null,
         quests: String? = null,
         items: String? = null,
-    ) = EventInfoRawTables(events, points, raids, missions, quests, items, 1)
+        boxGacha: String? = null,
+    ) = EventInfoRawTables(events, points, raids, missions, quests, items, 1, boxGacha)
 
     @Test
     fun eventsAreReadWithTheirFirstJoinedTime() {
@@ -57,5 +58,29 @@ class EventInfoReaderTest {
     fun missingTablesGiveEmptyData() {
         val d = eventAccountData(raw(null), 7, setOf(1), setOf(1L))
         assertTrue(d.events.isEmpty() && d.points.isEmpty() && d.questClears.isEmpty() && d.items.isEmpty())
+    }
+
+    private val realRow = """[{"script":{},"userId":1,"boxGachaId":806461,"resetNum":1,"drawNum":33,""" +
+        """"isReset":false,"boxIndex":0,"flag":0}]"""
+
+    @Test
+    fun theBoxGachaRowOfTheLotteryIsRead() {
+        val d = eventAccountData(raw(boxGacha = realRow), 80646, lotteryIds = setOf(806461))
+        val row = d.boxGacha.getValue(806461)
+        assertEquals(1, row.resetNum)
+        assertEquals(33, row.drawNum)
+        assertEquals(0, row.boxIndex)
+    }
+
+    @Test
+    fun aBoxGachaRowOfAnotherLotteryIsIgnored() {
+        val d = eventAccountData(raw(boxGacha = realRow), 80646, lotteryIds = setOf(806462))
+        assertTrue(d.boxGacha.isEmpty())
+    }
+
+    @Test
+    fun withoutTheBoxGachaTableThereIsNoBoxProgress() {
+        val d = eventAccountData(raw(), 80646, lotteryIds = setOf(806461))
+        assertTrue(d.boxGacha.isEmpty())
     }
 }
