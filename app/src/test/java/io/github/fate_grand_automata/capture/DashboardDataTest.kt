@@ -894,7 +894,7 @@ class DashboardDataTest {
         servant(7, 3, null, null, 100),
     )
 
-    @Test fun bondSortDescendingIsLevelThenClosestToNextLevelWithMaxAndUnknownLast() {
+    @Test fun bondSortDescendingIsLevelThenPointsWithinTheLevelWithMaxFirstAndUnknownLast() {
         assertEquals(
             listOf(4L, 5L, 98L, 1L, 2L, 99L, 7L),
             bondRows.reversed().selectServants(ServantSort.Bond, true, null, bondTable).map { it.id },
@@ -908,7 +908,17 @@ class DashboardDataTest {
         )
     }
 
-    @Test fun bondSortKeepsEqualRemainingPointsInTheSharedTieOrder() {
+    @Test fun bondSortPutsMaxBeforeMorePointsInTheSameLevelAndReversesExactly() {
+        val rows = listOf(
+            servant(1, 3, 13, 5_900_000, 100).copy(bondExceed = 5),
+            servant(2, 3, 13, 5_400_000, 100).copy(bondExceed = 3),
+            servant(4, 3, 13, 5_600_000, 100).copy(bondExceed = 5),
+        )
+        assertEquals(listOf(2L, 1L, 4L), rows.selectServants(ServantSort.Bond, true, null, bondTable).map { it.id })
+        assertEquals(listOf(4L, 1L, 2L), rows.selectServants(ServantSort.Bond, false, null, bondTable).map { it.id })
+    }
+
+    @Test fun bondSortKeepsEqualPointsInTheSharedTieOrder() {
         val tied = listOf(
             servant(2, 3, 10, 2_700_000, 100),
             servant(1, 5, 10, 2_700_000, 100),
@@ -916,5 +926,15 @@ class DashboardDataTest {
         val table = ServantBondTable(mapOf(1L to bondCurve, 2L to bondCurve))
         assertEquals(listOf(1L, 2L), tied.selectServants(ServantSort.Bond, true, null, table).map { it.id })
         assertEquals(listOf(1L, 2L), tied.selectServants(ServantSort.Bond, false, null, table).map { it.id })
+    }
+
+    @Test fun theBondCapReadsTheExceedCountFromTheCollectionRow() {
+        val state = dashboardState(
+            "userSvtCollection" to
+                """[{"svtId":10,"status":2,"friendshipRank":13,"friendship":5520000,"friendshipExceedCount":3}]""",
+        )
+        val data = dashboardData(state, dashboardNames())
+        assertEquals(3L, data.servants!!.single { it.id == 10L }.bondExceed)
+        assertTrue(data.servants!!.single { it.id == 10L }.bondMax)
     }
 }

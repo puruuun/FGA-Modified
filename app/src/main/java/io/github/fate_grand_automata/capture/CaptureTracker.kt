@@ -346,6 +346,15 @@ object CaptureTracker {
         keys: List<String> = DEFAULT_CHANGE_KEYS,
     ): DailyChanges = dailyRecentChanges(dailySummaryRows(userId), period, now, current, keys)
 
+    fun recentChangesNow(userId: String, period: Int, keys: List<String>, now: Long = clockSeconds()): DailyChanges {
+        val state = loadState(userId)
+        return try {
+            dailyRecentChangesOf(dailySummaryRows(userId), period, now, state, summaryNameCache.get(), keys)
+        } finally {
+            releaseState(userId)
+        }
+    }
+
     fun summary(now: Long = clockSeconds()): AccountSummary? = synchronized(lock) {
         stored.currentId?.let { id -> stored.summary(id, now)?.copy(masterName = stored.displayName(id)!!) }
     }

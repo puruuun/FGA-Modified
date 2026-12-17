@@ -99,7 +99,7 @@ internal class HomeBlocksViewModel internal constructor(
             }
         },
         prefs.recentChange.periodDays.asFlow().map(RecentChangePrefsCore::normalize),
-        { id, period, keys -> CaptureTracker.recentChanges(id, period, keys = keys) },
+        { id, period, keys -> CaptureTracker.recentChangesNow(id, period, keys) },
         GameNames(File(context.filesDir, "capture/names"))::cachedRows,
     )
 

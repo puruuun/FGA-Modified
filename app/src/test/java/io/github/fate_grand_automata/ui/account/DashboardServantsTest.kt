@@ -340,17 +340,27 @@ class DashboardServantsTest {
     private val table = ServantBondTable(mapOf(1L to curve, 2L to curve, 3L to curve))
 
     private fun bondRows() = listOf(
-        rows()[0].copy(bond = 9, friendship = 0),
-        rows()[1].copy(bond = 14, friendship = 6_820_000),
+        rows()[0].copy(bond = 9, friendship = 1_500_000),
+        rows()[1].copy(bond = 14, friendship = 7_000_000),
         rows()[2].copy(bond = 15, friendship = 13_460_000),
     )
 
     private fun textOf(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes()
         .map { node -> node.config.getOrNull(SemanticsProperties.Text)!!.joinToString("") { it.text } }
 
-    @Test fun wideBondColumnShowsLevelAndRemainingPointsOnOneLine() {
+    @Test fun wideBondColumnShowsLevelAndPointsWithinTheLevelOnOneLine() {
         show(1280, bondRows(), table)
-        assertEquals(setOf("9 · 1,640,000", "14 · 1,640,000", "15 · MAX"), textOf("dashboard-servant-bond").toSet())
+        assertEquals(setOf("9 · 230,000", "14 · 180,000", "15 · MAX"), textOf("dashboard-servant-bond").toSet())
+    }
+
+    @Test fun aServantAtItsBondCapShowsMaxInsteadOfPoints() {
+        show(1280, listOf(rows()[0].copy(bond = 13, friendship = 5_520_000, bondExceed = 3)), table)
+        assertEquals(listOf("13 · MAX"), textOf("dashboard-servant-bond"))
+    }
+
+    @Test fun aNarrowRowAtItsBondCapShowsMax() {
+        show(360, listOf(rows()[0].copy(bond = 13, friendship = 5_520_000, bondExceed = 3)), table)
+        assertTrue(textOf("dashboard-servant-detail").any { "인연 13 · MAX" in it })
     }
 
     @Test fun wideBondColumnShowsTheLevelOnlyWithoutATable() {
@@ -359,9 +369,9 @@ class DashboardServantsTest {
     }
 
     @Test fun theWidestBondCellFitsOnOneLineWithoutOverflow() {
-        val widest = listOf(rows()[1].copy(bond = 14, friendship = 0))
+        val widest = listOf(rows()[1].copy(bond = 14, friendship = 13_400_000))
         show(1280, widest, table)
-        assertEquals(listOf("14 · 8,460,000"), textOf("dashboard-servant-bond"))
+        assertEquals(listOf("14 · 6,580,000"), textOf("dashboard-servant-bond"))
         val layout = compose.onNodeWithTag("dashboard-servant-bond").fetchSemanticsNode().config
             .getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.let { f ->
                 val out = mutableListOf<TextLayoutResult>()
@@ -372,11 +382,11 @@ class DashboardServantsTest {
         assertFalse(layout.hasVisualOverflow)
     }
 
-    @Test fun narrowRowsReadBondAndPointsToTheNextLevel() {
+    @Test fun narrowRowsReadBondAndPointsWithinTheLevel() {
         show(360, bondRows(), table)
         val detail = textOf("dashboard-servant-detail")
-        assertTrue(detail.toString(), detail.any { "인연 9 · 다음까지 1,640,000" in it })
-        assertTrue(detail.toString(), detail.any { "인연 14 · 다음까지 1,640,000" in it })
+        assertTrue(detail.toString(), detail.any { "인연 9 · 230,000" in it })
+        assertTrue(detail.toString(), detail.any { "인연 14 · 180,000" in it })
         assertTrue(detail.toString(), detail.any { "인연 15 · MAX" in it })
     }
 

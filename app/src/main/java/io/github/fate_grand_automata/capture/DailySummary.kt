@@ -291,3 +291,18 @@ internal fun dailyRecentChanges(
     now,
     keys,
 )
+
+internal fun dailyRecentChangesOf(
+    rows: List<DailySummaryRow>,
+    period: Int,
+    now: Long,
+    state: AccountState?,
+    names: GameNameMap,
+    keys: List<String>,
+): DailyChanges = dailyRecentChanges(
+    rows,
+    period,
+    now,
+    state?.let { runCatching { dailySummaryValues(it, names) }.getOrNull() },
+    keys,
+)

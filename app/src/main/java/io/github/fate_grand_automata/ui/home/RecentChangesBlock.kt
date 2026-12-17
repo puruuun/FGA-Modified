@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.R
@@ -134,14 +136,17 @@ internal fun RecentChangesBlockContent(
 private fun ChangesBody(changes: DailyChanges, names: GameNameMap) {
     var needDivider = false
     if (changes.items.isNotEmpty()) {
-        Column {
-            changes.items.chunked(2).forEach { pair ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = HomeRowPadding),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    pair.forEach { ItemChangeCell(it, names, changes.teapotIcon, Modifier.weight(1f)) }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = changeColumns(maxWidth)
+            Column {
+                changes.items.chunked(columns).forEach { group ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = HomeRowPadding),
+                        horizontalArrangement = Arrangement.spacedBy(CELL_GAP),
+                    ) {
+                        group.forEach { ItemChangeCell(it, names, changes.teapotIcon, Modifier.weight(1f)) }
+                        repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
             }
         }
@@ -186,7 +191,7 @@ private fun ItemChangeCell(row: DailyChange, names: GameNameMap, teapotIcon: Lon
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Box(Modifier.semantics { contentDescription = name }) {
                     id?.let { ResourceIcon(2, it, names) { shown -> iconShown = shown } }
@@ -201,14 +206,14 @@ private fun ItemChangeCell(row: DailyChange, names: GameNameMap, teapotIcon: Lon
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                     Text(
                         row.current?.let { if (compact) compactCount(it, language) else it.grouped() } ?: DASH,
                         style = MaterialTheme.typography.bodyMedium.tabular(),
-                        textAlign = TextAlign.End,
+                        textAlign = TextAlign.Start,
                         maxLines = 1,
                     )
-                    ChangeMark(row.key, row.change, Modifier, compact = compact, language = language)
+                    ChangeMark(row.key, row.change, Modifier, TextAlign.Start, compact = compact, language = language)
                 }
             }
         }
@@ -275,3 +280,11 @@ internal fun changeColor(marker: ChangeMarker): Color = when (marker) {
 private val RiseLight = Color(0xFF1B5E2A)
 private val RiseDark = Color(0xFF81C995)
 private const val DASH = "–"
+private val CELL_GAP = 8.dp
+
+internal const val CHANGE_COLUMNS_WIDE = 4
+internal const val CHANGE_COLUMNS_NARROW = 2
+internal val CHANGE_FOUR_COLUMNS_MIN_WIDTH = 400.dp
+
+internal fun changeColumns(width: Dp): Int =
+    if (width >= CHANGE_FOUR_COLUMNS_MIN_WIDTH) CHANGE_COLUMNS_WIDE else CHANGE_COLUMNS_NARROW

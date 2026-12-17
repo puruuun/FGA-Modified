@@ -43,30 +43,47 @@ class ServantBondTableTest {
         assertEquals(other, t.growth[200100L])
     }
 
-    @Test fun remainingPointsAtLevelZeroAMiddleLevelAndLevel14() {
+    @Test fun pointsWithinTheLevelAtLevelZeroAMiddleLevelAndLevel14() {
         val t = table()
-        assertEquals(3000L, t.remaining(servant(100100, 0, 0)))
-        assertEquals(2500L, t.remaining(servant(100100, 0, 500)))
-        assertEquals(1640000L - 1000000L, t.remaining(servant(100100, 9, 1000000)))
-        assertEquals(8460000L - 8000000L, t.remaining(servant(100100, 14, 8000000)))
+        assertEquals(0L, t.inLevel(servant(100100, 0, 0)))
+        assertEquals(1000L, t.inLevel(servant(100100, 0, 1000)))
+        assertEquals(730000L, t.inLevel(servant(100100, 9, 2000000)))
+        assertEquals(200000L, t.inLevel(servant(100100, 13, 5520000)))
+        assertEquals(180000L, t.inLevel(servant(100100, 14, 7000000)))
+    }
+
+    @Test fun theRealCurveOfServant100100GivesPointsPastTheCurrentLevelStart() {
+        val t = table()
+        assertEquals(BondNext.Points(200_000L), servant(100100, 13, 5_520_000).bondNext(t))
+        assertEquals(BondNext.Points(1_000L), servant(100100, 0, 1_000).bondNext(t))
+    }
+
+    @Test fun aServantAtItsReleasedCapShowsMaxEvenWithPointsLeft() {
+        val t = table()
+        val capped = servant(100100, 13, 5_520_000).copy(bondExceed = 3)
+        assertEquals(BondNext.Max, capped.bondNext(t))
+        assertEquals(BondNext.Points(200_000L), capped.copy(bondExceed = 4).bondNext(t))
+        assertEquals(BondNext.Points(200_000L), servant(100100, 13, 5_520_000).bondNext(t))
+        assertEquals(BondNext.Max, servant(800100, 5, 100).copy(bondExceed = 0).bondNext(t))
+        assertEquals(BondNext.Max, servant(100100, 10, 100).copy(bondExceed = 0).bondNext(null))
     }
 
     @Test fun levelFifteenIsMaxWhateverTheTable() {
         val s = servant(100100, 15, 13460000)
         assertEquals(BondNext.Max, s.bondNext(table()))
         assertEquals(BondNext.Max, s.bondNext(null))
-        assertNull(table().remaining(s))
+        assertNull(table().inLevel(s))
     }
 
     @Test fun anUnknownOrOutOfRangeServantGivesTheLevelOnly() {
         val t = table()
         assertNull(servant(999, 3, 100).bondNext(t))
         assertNull(servant(200100, 9, 100).bondNext(t))
-        assertNull(servant(100100, 9, 2_000_000).bondNext(t))
+        assertNull(servant(100100, 9, 1_000_000).bondNext(t))
         assertNull(servant(100100, null, 10).bondNext(t))
         assertNull(servant(100100, 3, null).bondNext(t))
         assertNull(servant(100100, 3, 100).bondNext(null))
-        assertEquals(BondNext.Points(21375L - 100), servant(100100, 3, 100).bondNext(t))
+        assertEquals(BondNext.Points(100L), servant(100100, 3, 15350L).bondNext(t))
     }
 
     @Test fun theStoredTableReadsBackTheSame() {

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.capture.DailyChange
 import io.github.fate_grand_automata.capture.DailyChanges
 import io.github.fate_grand_automata.capture.GameNameMap
@@ -64,8 +65,11 @@ class RecentChangesUiTest {
         period: Int = 7,
         onSelect: (String) -> Unit = {},
         names: GameNameMap = GameNameMap(),
+        width: Int? = null,
         changes: (String) -> DailyChanges?,
-    ) = composeRule.setContent {
+    ) = composeRule.also {
+        width?.let { org.robolectric.RuntimeEnvironment.setQualifiers("en-w${it}dp-h900dp") }
+    }.setContent {
         FGATheme {
             var selected by remember { mutableStateOf(accounts.firstOrNull()?.id.orEmpty()) }
             RecentChangesBlockContent(
@@ -153,27 +157,57 @@ class RecentChangesUiTest {
 
     private fun bounds(key: String) = composeRule.onNodeWithTag(changesItemTag(key)).fetchSemanticsNode().boundsInRoot
 
-    @Test
-    fun theItemsAreTwoColumnCellsInTheGivenOrder() {
-        show(accounts.take(1)) { changes(1000) }
-        val keys = listOf("2", "16", "4001", "1", "100", "101", "104")
+    private val keys = listOf("2", "16", "4001", "1", "100", "101", "104")
+
+    private fun assertRows(perRow: Int) {
         keys.forEach { composeRule.onNodeWithTag(changesItemTag(it)).assertExists() }
-        keys.chunked(2).forEach { pair ->
-            if (pair.size == 2) {
-                assertEquals(bounds(pair[0]).top, bounds(pair[1]).top, 0.5f)
-                assertTrue(bounds(pair[0]).left < bounds(pair[1]).left)
+        keys.chunked(perRow).forEach { row ->
+            row.zipWithNext().forEach { (a, b) ->
+                assertEquals(bounds(a).top, bounds(b).top, 0.5f)
+                assertTrue(bounds(a).left < bounds(b).left)
             }
         }
-        keys.chunked(2).map { bounds(it.first()).top }.zipWithNext().forEach { (a, b) -> assertTrue(a < b) }
-        assertEquals(bounds("2").left, bounds("4001").left, 0.5f)
-        assertEquals(bounds("16").left, bounds("1").left, 0.5f)
+        keys.chunked(perRow).map { bounds(it.first()).top }.zipWithNext().forEach { (a, b) -> assertTrue(a < b) }
+        assertEquals(bounds(keys[0]).left, bounds(keys[perRow]).left, 0.5f)
     }
 
     @Test
-    fun anOddLastCellKeepsTheLeftColumnWidth() {
-        show(accounts.take(1)) { changes(1000) }
+    fun theItemsAreFourCellsPerRowInTheGivenOrderOnAWideBlock() {
+        show(accounts.take(1), width = 1280) { changes(1000) }
+        assertRows(4)
+    }
+
+    @Test
+    fun theItemsAreTwoCellsPerRowBelowTheFourColumnBreakpoint() {
+        show(accounts.take(1), width = 360) { changes(1000) }
+        assertRows(2)
+    }
+
+    @Test
+    fun theFourColumnBreakpointIsFourHundredDp() {
+        assertEquals(2, changeColumns(399.dp))
+        assertEquals(4, changeColumns(400.dp))
+        assertEquals(2, changeColumns(328.dp))
+    }
+
+    @Test
+    fun theCountAndChangeStartRightAfterTheIconSideInsteadOfTheCellEdge() {
+        show(accounts.take(1), width = 1280) { changes(1000) }
+        val cell = bounds("2")
+        val count = composeRule.onNodeWithText("1,000", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val mark = composeRule.onNodeWithTag(
+            changesMarkTag("2"),
+            useUnmergedTree = true,
+        ).fetchSemanticsNode().boundsInRoot
+        assertEquals(count.left, mark.left, 0.5f)
+        assertTrue(count.right < cell.left + cell.width * 0.6f)
+    }
+
+    @Test
+    fun anOddLastCellKeepsTheColumnWidth() {
+        show(accounts.take(1), width = 1280) { changes(1000) }
         assertEquals(bounds("100").width, bounds("104").width, 0.5f)
-        assertEquals(bounds("100").left, bounds("104").left, 0.5f)
+        assertEquals(bounds("100").left, bounds("2").left, 0.5f)
     }
 
     @Test

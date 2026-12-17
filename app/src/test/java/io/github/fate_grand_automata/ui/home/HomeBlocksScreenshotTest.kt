@@ -157,6 +157,9 @@ class HomeBlocksScreenshotTest {
         composeRule.shoot("home-blocks", "home-landscape", 1020, 900, dark = true, locale = "ko", content = fullHome(2))
 
     @Test
+    fun homeTablet() = composeRule.shoot("home-blocks", "home-tablet", 1280, 900, locale = "ko", content = fullHome(2))
+
+    @Test
     fun homeLandscape() =
         composeRule.shoot("home-blocks", "home-landscape", 1020, 900, locale = "ko", content = fullHome(2))
 
