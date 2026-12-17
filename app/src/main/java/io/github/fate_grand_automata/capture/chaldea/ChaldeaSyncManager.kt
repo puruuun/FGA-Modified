@@ -218,6 +218,7 @@ object ChaldeaSyncManager {
         shizukuStateReader = ShizukuStateReader::current
         probeShell = ProcessRootShell()
         probeRunner = defaultProbeRunner
+        ChaldeaJobTracker.resetForTest()
         settingsDispatcher = Dispatchers.Default
         synchronized(lock) {
             permission.disarm()

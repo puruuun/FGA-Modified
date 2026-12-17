@@ -26,12 +26,15 @@ object ChaldeaJobTracker {
         _active.value = open > 0
     }
 
+    internal fun inner(session: ChaldeaSyncSession?): ChaldeaSyncSession? =
+        (session as? TrackedSession)?.inner ?: session
+
     internal fun resetForTest() = synchronized(lock) {
         open = 0
         _active.value = false
     }
 
-    private class TrackedSession(private val inner: ChaldeaSyncSession) : ChaldeaSyncSession by inner {
+    private class TrackedSession(val inner: ChaldeaSyncSession) : ChaldeaSyncSession by inner {
         private val done = AtomicBoolean(false)
 
         override fun close() {

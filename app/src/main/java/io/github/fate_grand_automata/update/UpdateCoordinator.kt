@@ -85,6 +85,12 @@ class UpdateCoordinator internal constructor(
 
     private var started = false
 
+    private var dailyWatched = false
+
+    private val retryLock = Any()
+
+    private var retryJob: Job? = null
+
     fun start() {
         synchronized(this) {
             if (started) return
@@ -93,22 +99,45 @@ class UpdateCoordinator internal constructor(
         scope.launch {
             runCatching { env.abandonSessions() }.onFailure { Timber.w(it, "Could not abandon old update sessions") }
             cleanupPending()
-            store.checkEnabledChanges().distinctUntilChanged().collect { env.scheduleDaily(it) }
+            ensureRetryLoop()
         }
-        scope.launch {
-            while (true) {
-                delay(RETRY_INTERVAL)
-                if (store.pendingVersion.isNotEmpty()) {
+    }
+
+    internal fun retryLoopRunning(): Boolean = synchronized(retryLock) { retryJob != null }
+
+    private fun retryWanted(): Boolean =
+        store.pendingVersion.isNotEmpty() && store.automatic && UpdatePolicy.silentInstallSupported(env.sdk)
+
+    private fun ensureRetryLoop() {
+        synchronized(retryLock) {
+            if (retryJob != null || !retryWanted()) return
+            retryJob = scope.launch {
+                while (true) {
+                    delay(RETRY_INTERVAL)
+                    synchronized(retryLock) {
+                        if (!retryWanted()) {
+                            retryJob = null
+                            return@launch
+                        }
+                    }
                     runCatching {
                         tryAutoInstall()
                     }.onFailure { Timber.w(it, "Automatic update install attempt failed") }
                 }
             }
         }
-        scope.launch { checkAndAct() }
+    }
+
+    private fun watchDailySchedule() {
+        synchronized(this) {
+            if (dailyWatched) return
+            dailyWatched = true
+        }
+        scope.launch { store.checkEnabledChanges().distinctUntilChanged().collect { env.scheduleDaily(it) } }
     }
 
     fun onForeground(launch: (Intent) -> Unit) {
+        watchDailySchedule()
         launcher = launch
         ForegroundGame.onOwnActivityStarted()
         dismissed = busy()
@@ -441,9 +470,8 @@ class UpdateCoordinator internal constructor(
     }
 
     private fun updateRetry() {
-        env.scheduleRetry(
-            store.pendingVersion.isNotEmpty() && store.automatic && UpdatePolicy.silentInstallSupported(env.sdk),
-        )
+        env.scheduleRetry(retryWanted())
+        ensureRetryLoop()
     }
 
     private fun publish() {

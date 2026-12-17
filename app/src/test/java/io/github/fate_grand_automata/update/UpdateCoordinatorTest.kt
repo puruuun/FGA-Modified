@@ -28,6 +28,7 @@ class UpdateCoordinatorTest {
     @BeforeTest fun reset() = InstallGuard.resetForTest()
 
     @AfterTest fun clean() {
+        TestScopes.cancelAll()
         InstallGuard.resetForTest()
         env.dir.deleteRecursively()
     }
@@ -98,6 +99,19 @@ class UpdateCoordinatorTest {
         env.conditions = env.conditions.copy(screenOn = false)
         assertTrue(coordinator.tryAutoInstall())
         assertEquals(1, env.commits.size)
+    }
+
+    @Test fun `app start calls no GitHub and keeps no timer while no install waits`() = runBlocking<Unit> {
+        coordinator.start()
+        assertEquals(0, env.calls)
+        assertFalse(coordinator.retryLoopRunning())
+    }
+
+    @Test fun `a verified automatic download waiting for idle keeps the in-process retry`() = runBlocking<Unit> {
+        env.conditions = env.conditions.copy(scriptBusy = true)
+        coordinator.backgroundRun()
+        assertEquals("1.8.7", store.pendingVersion)
+        assertTrue(coordinator.retryLoopRunning())
     }
 
     @Test fun `automatic installs wait while a script runs`() = runBlocking<Unit> {

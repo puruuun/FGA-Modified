@@ -5,6 +5,7 @@ import io.github.fate_grand_automata.util.UpdateReleaseSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import java.io.ByteArrayInputStream
@@ -138,10 +139,23 @@ class FakeEnv : UpdateEnvironment {
     override fun scheduleRetry(enabled: Boolean) = Unit
 }
 
+object TestScopes {
+    private val scopes = mutableListOf<CoroutineScope>()
+
+    fun create(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also {
+        synchronized(scopes) { scopes += it }
+    }
+
+    fun cancelAll() = synchronized(scopes) {
+        scopes.forEach { it.cancel() }
+        scopes.clear()
+    }
+}
+
 fun testCoordinator(store: UpdateStore, env: UpdateEnvironment, served: ByteArray = TestRelease.apk) =
     UpdateCoordinator(
         store,
         env,
         ApkDownloader { url -> FakeConnection(url, 200, body = served) },
-        CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+        TestScopes.create(),
     )

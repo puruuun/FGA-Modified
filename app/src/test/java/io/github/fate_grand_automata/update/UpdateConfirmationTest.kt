@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30])
+@Config(sdk = [32])
 class UpdateConfirmationTest {
     private val store = MemoryStore()
     private val env = FakeEnv().apply { sdk = 30 }
@@ -23,6 +23,7 @@ class UpdateConfirmationTest {
     @Before fun reset() = InstallGuard.resetForTest()
 
     @After fun clean() {
+        TestScopes.cancelAll()
         InstallGuard.resetForTest()
         env.dir.deleteRecursively()
     }
