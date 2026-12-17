@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.ui.battle_config_item
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -11,16 +13,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MoreVert
@@ -33,7 +39,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -403,6 +411,108 @@ private fun PaneHeader(
                     .testTag(PANE_SUBTITLE_TAG),
             )
         }
+
+        ConfigNotesEditor(config, Modifier.padding(horizontal = 16.dp).padding(top = 8.dp))
+    }
+}
+
+internal const val NOTES_TAG = "battle-config-notes"
+internal const val NOTES_FIELD_TAG = "battle-config-notes-field"
+internal const val NOTES_SAVE_TAG = "battle-config-notes-save"
+
+@Composable
+private fun ConfigNotesEditor(config: BattleConfigCore, modifier: Modifier = Modifier) {
+    val notes by config.notes.remember()
+    var editing by rememberSaveable { mutableStateOf(false) }
+
+    if (editing) {
+        var draft by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+            mutableStateOf(TextFieldValue(notes, TextRange(notes.length)))
+        }
+        val focus = remember { FocusRequester() }
+        Column(modifier = modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                minLines = 2,
+                maxLines = 8,
+                label = { Text(stringResource(R.string.p_battle_config_notes)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+                    .testTag(NOTES_FIELD_TAG),
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { editing = false }) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(
+                    onClick = {
+                        config.notes.set(draft.text.trim())
+                        editing = false
+                    },
+                    modifier = Modifier.testTag(NOTES_SAVE_TAG),
+                ) { Text(stringResource(R.string.save)) }
+            }
+        }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+    } else if (notes.isBlank()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = modifier
+                .clickable { editing = true }
+                .padding(vertical = 4.dp)
+                .testTag(NOTES_TAG),
+        ) {
+            Icon(
+                Icons.Default.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                stringResource(R.string.battle_config_notes_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+    } else {
+        var expanded by rememberSaveable { mutableStateOf(false) }
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = RoundedCornerShape(8.dp),
+            modifier = modifier.fillMaxWidth().testTag(NOTES_TAG),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+            ) {
+                Icon(
+                    Icons.Default.Description,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    notes,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = if (expanded) Int.MAX_VALUE else 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp)
+                        .clickable { expanded = !expanded },
+                )
+                IconButton(onClick = { editing = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.p_battle_config_notes),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -515,6 +625,8 @@ private fun NameCard(config: BattleConfigCore, onNameEdited: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            ConfigNotesEditor(config, Modifier.padding(end = 12.dp, bottom = 8.dp))
         }
     }
 }
@@ -544,7 +656,7 @@ private fun CommandsCard(
                     SkillCommandGroup(
                         config = config.executionProfile(index),
                         supportPrefs = config.support,
-                        title = conditionTitle(index, slotCondition(slots.slot(index))),
+                        title = stringResource(R.string.command_start_command_title, index + 1),
                         openSkillMaker = { navigate(BattleConfigDestination.SkillMaker(index)) },
                     )
                 }
@@ -587,7 +699,7 @@ private fun SummaryCard(
                     if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     ProfilePriorityPreference(
                         profile = config.executionProfile(index),
-                        title = conditionTitle(index, slotCondition(slots.slot(index))),
+                        title = stringResource(R.string.command_start_priority_title, index + 1),
                         index = index,
                         navigate = navigate,
                     )

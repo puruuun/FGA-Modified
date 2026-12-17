@@ -53,7 +53,18 @@ internal fun RunningEventsBlockContent(
     val format = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
     HomeSection(stringResource(R.string.home_block_events_title), modifier) {
         Column {
-            columns.forEach { column ->
+            val idle = columns.filter { it.running.isEmpty() && it.next == null }
+            if (idle.size >= 2) {
+                Text(
+                    stringResource(R.string.home_block_no_running_event) + idle.joinToString("") { " · ${it.server}" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(
+                        vertical = HomeRowPadding,
+                    ).testTag("home-events-none-all"),
+                )
+            }
+            columns.filterNot { idle.size >= 2 && it in idle }.forEach { column ->
                 Column(Modifier.fillMaxWidth().testTag("home-events-column:${column.server}")) {
                     EventColumnContent(column, state.nowSeconds, format, state.progress, onOpenEvent)
                 }

@@ -226,6 +226,7 @@ private fun ServantChangeCell(row: DailyChange, modifier: Modifier = Modifier) {
         "owned" -> stringResource(R.string.dashboard_stat_owned)
         "star5Np" -> stringResource(R.string.dashboard_stat_star5_np)
         "bondSum" -> stringResource(R.string.home_stat_bond_sum)
+        "itemTotal" -> stringResource(R.string.home_stat_item_total)
         else -> stringResource(R.string.dashboard_stat_all_np)
     }
     Column(modifier.testTag(changesServantTag(row.key))) {
@@ -282,9 +283,8 @@ private val RiseDark = Color(0xFF81C995)
 private const val DASH = "–"
 private val CELL_GAP = 8.dp
 
-internal const val CHANGE_COLUMNS_WIDE = 4
 internal const val CHANGE_COLUMNS_NARROW = 2
-internal val CHANGE_FOUR_COLUMNS_MIN_WIDTH = 400.dp
+internal val CHANGE_CELL_MIN_WIDTH = 100.dp
 
 internal fun changeColumns(width: Dp): Int =
-    if (width >= CHANGE_FOUR_COLUMNS_MIN_WIDTH) CHANGE_COLUMNS_WIDE else CHANGE_COLUMNS_NARROW
+    ((width + CELL_GAP) / (CHANGE_CELL_MIN_WIDTH + CELL_GAP)).toInt().coerceAtLeast(CHANGE_COLUMNS_NARROW)

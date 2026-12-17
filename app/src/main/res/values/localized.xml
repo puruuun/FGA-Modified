@@ -745,7 +745,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="p_command_start">Command start</string>
     <string name="p_command_start_mode">Start mode</string>
     <string name="command_start_mode_basic">Basic mode</string>
-    <string name="command_start_mode_card_count">Command card count mode</string>
+    <string name="command_start_mode_card_count">Read command cards, then branch commands by condition</string>
     <string name="p_command_start_servant">Target Servant</string>
     <string name="p_command_start_max_turns">Maximum skipped turns</string>
     <string name="command_start_unlimited">Unlimited</string>
@@ -1040,8 +1040,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_cond_any">Any</string>
     <string name="command_start_add_condition">Add condition</string>
     <string name="command_start_remove_condition">Remove condition</string>
-    <string name="command_start_combine_and">All met</string>
-    <string name="command_start_combine_or">Any one met</string>
+    <string name="command_start_combine_and">AND</string>
+    <string name="command_start_combine_or">OR</string>
     <string name="command_start_join_and"> and </string>
     <string name="command_start_join_or"> or </string>
     <string name="p_game_area_calibrate">Calibrate from screenshot</string>
@@ -1152,7 +1152,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_gains_bond">Bond</string>
     <string name="capture_gains_bond_max">MAX</string>
     <string name="capture_gains_unknown">Unknown</string>
-    <string name="capture_gains_holdings">Holdings at end: %1$s</string>
+    <string name="capture_gains_holdings">Held: %1$s</string>
     <string name="capture_gains_breakdown">Show battles</string>
     <string name="capture_gains_collapse">Hide battles</string>
     <string name="capture_gains_battle">Battle %1$s · Quest %2$s</string>
@@ -1303,7 +1303,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="dashboard_stat_bond_sum_extra_1">Bond total (Extra I)</string>
     <string name="dashboard_stat_bond_sum_extra_2">Bond total (Extra II)</string>
     <string name="dashboard_servant_bond_points">Bond %1$d · %2$s</string>
-    <string name="dashboard_servant_bond_max">Bond %1$d · MAX</string>
     <string name="dashboard_items_no_match">No matching items</string>
     <string name="dashboard_items_show_more">Show more (%1$d)</string>
     <string name="dashboard_items_none">none</string>
@@ -1967,6 +1966,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="home_event_no_record">No record yet</string>
     <string name="home_event_percent">%1$d%%</string>
     <string name="home_stat_bond_sum">Total bond level</string>
+    <string name="home_stat_item_total">Items</string>
     <string name="home_changes_title">Recent changes</string>
     <string name="home_change_up">Up %1$s</string>
     <string name="home_change_down">Down %1$s</string>
@@ -1991,7 +1991,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_copy">Copy</string>
     <string name="command_start_delete">Delete</string>
     <string name="command_start_condition_badge">Condition %1$d</string>
+    <string name="command_start_command_title">Condition %1$d commands</string>
+    <string name="command_start_priority_title">Condition %1$d card priority</string>
     <string name="command_start_label_target">Target servant</string>
     <string name="command_start_label_cards">Cards</string>
-    <string name="command_start_label_combine">Match</string>
 </resources>

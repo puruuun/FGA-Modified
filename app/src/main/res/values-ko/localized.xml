@@ -739,7 +739,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="p_command_start">커맨드 시작 조건</string>
     <string name="p_command_start_mode">시작 모드</string>
     <string name="command_start_mode_basic">기본 모드</string>
-    <string name="command_start_mode_card_count">커맨드 카드 개수 선택 모드</string>
+    <string name="command_start_mode_card_count">커맨드 카드 판독 후 조건별 커맨드 분기</string>
     <string name="p_command_start_servant">대상 서번트</string>
     <string name="p_command_start_max_turns">최대 대기 턴</string>
     <string name="command_start_unlimited">무제한</string>
@@ -1013,8 +1013,8 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="command_start_cond_any">전체</string>
     <string name="command_start_add_condition">조건 추가</string>
     <string name="command_start_remove_condition">조건 삭제</string>
-    <string name="command_start_combine_and">모두 만족</string>
-    <string name="command_start_combine_or">하나만 만족</string>
+    <string name="command_start_combine_and">AND</string>
+    <string name="command_start_combine_or">OR</string>
     <string name="command_start_join_and"> 그리고 </string>
     <string name="command_start_join_or"> 또는 </string>
     <string name="p_game_area_calibrate">스크린샷으로 자동 맞춤</string>
@@ -1125,7 +1125,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="capture_gains_bond">인연</string>
     <string name="capture_gains_bond_max">MAX</string>
     <string name="capture_gains_unknown">알 수 없음</string>
-    <string name="capture_gains_holdings">종료 시 보유량: %1$s</string>
+    <string name="capture_gains_holdings">보유량: %1$s</string>
     <string name="capture_gains_breakdown">전투별 내역 펼치기</string>
     <string name="capture_gains_collapse">전투별 내역 접기</string>
     <string name="capture_gains_battle">%1$s번째 전투 · 퀘스트 %2$s</string>
@@ -1276,7 +1276,6 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="dashboard_stat_bond_sum_extra_1">인연 합(엑스트라 I)</string>
     <string name="dashboard_stat_bond_sum_extra_2">인연 합(엑스트라 II)</string>
     <string name="dashboard_servant_bond_points">인연 %1$d · %2$s</string>
-    <string name="dashboard_servant_bond_max">인연 %1$d · MAX</string>
     <string name="dashboard_items_no_match">일치하는 아이템이 없습니다</string>
     <string name="dashboard_items_show_more">더 보기 (%1$d종)</string>
     <string name="dashboard_items_none">없음</string>
@@ -1928,6 +1927,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="home_event_no_record">아직 기록 없음</string>
     <string name="home_event_percent">%1$d%%</string>
     <string name="home_stat_bond_sum">인연 레벨 합</string>
+    <string name="home_stat_item_total">아이템 개수</string>
     <string name="home_changes_title">최근 변화</string>
     <string name="home_change_up">%1$s 증가</string>
     <string name="home_change_down">%1$s 감소</string>
@@ -1952,7 +1952,8 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="command_start_copy">복사</string>
     <string name="command_start_delete">삭제</string>
     <string name="command_start_condition_badge">조건 %1$d</string>
+    <string name="command_start_command_title">조건 %1$d 커맨드</string>
+    <string name="command_start_priority_title">조건 %1$d 카드 우선</string>
     <string name="command_start_label_target">대상 서번트</string>
     <string name="command_start_label_cards">카드</string>
-    <string name="command_start_label_combine">묶기</string>
 </resources>

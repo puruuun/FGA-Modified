@@ -112,9 +112,8 @@ data class DashboardServant(
     val bondMax: Boolean
         get() {
             val level = bond ?: return false
-            if (level >= MAX_BOND_LEVEL) return true
             val exceed = bondExceed ?: return false
-            return level >= minOf(MAX_BOND_LEVEL, (if (id == MASH_SVT_ID) 5L else 10L) + exceed)
+            return level >= (if (id == MASH_SVT_ID) 5L else 10L) + exceed
         }
     val name get() = atlas?.name ?: "#$id"
     val cost: Int? get() = if (id == 800100L) {
@@ -762,25 +761,15 @@ private fun bondOrder(descending: Boolean, table: ServantBondTable?) = Comparato
         x != y -> if (descending) y.compareTo(x) else x.compareTo(y)
 
         else -> {
-            val maxFirst = when {
-                a.bondMax && !b.bondMax -> -1
-
-                !a.bondMax && b.bondMax -> 1
-
-                a.bondMax -> (b.friendship ?: 0L).compareTo(a.friendship ?: 0L)
-
-                else -> {
-                    val pa = table?.inLevel(a)
-                    val pb = table?.inLevel(b)
-                    when {
-                        pa != null && pb != null -> pb.compareTo(pa)
-                        pa != null -> -1
-                        pb != null -> 1
-                        else -> (b.friendship ?: 0L).compareTo(a.friendship ?: 0L)
-                    }
-                }
+            val pa = a.bondInLevel(table)
+            val pb = b.bondInLevel(table)
+            val within = when {
+                pa != null && pb != null -> pb.compareTo(pa)
+                pa != null -> -1
+                pb != null -> 1
+                else -> (b.friendship ?: 0L).compareTo(a.friendship ?: 0L)
             }
-            if (descending) maxFirst else -maxFirst
+            if (descending) within else -within
         }
     }
 }

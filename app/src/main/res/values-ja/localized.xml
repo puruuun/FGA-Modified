@@ -233,6 +233,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="command_start_stun_title">"スキップ時にスタン使用"</string>
     <string name="command_start_stun_skip">"発動するスキップ回数"</string>
     <string name="command_start_stun_skip_value">"%1$d回目"</string>
+    <string name="command_start_mode_card_count">"コマンドカード判定後の条件別コマンド分岐"</string>
     <string name="command_start_stun_summary">"魔術礼装スキル2(ガンド)を使用"</string>
     <string name="command_start_stun_target">"スタン対象"</string>
     <string name="command_start_stun_target_none">"なし"</string>
@@ -953,7 +954,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_gains_bond">絆</string>
     <string name="capture_gains_bond_max">MAX</string>
     <string name="capture_gains_unknown">不明</string>
-    <string name="capture_gains_holdings">終了時の所持数：%1$s</string>
+    <string name="capture_gains_holdings">所持数：%1$s</string>
     <string name="capture_gains_breakdown">バトルごとの内訳を表示</string>
     <string name="capture_gains_collapse">バトルごとの内訳を閉じる</string>
     <string name="capture_gains_battle">バトル%1$s · クエスト%2$s</string>
@@ -1104,7 +1105,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="dashboard_stat_bond_sum_extra_1">絆Lv合計(エクストラI)</string>
     <string name="dashboard_stat_bond_sum_extra_2">絆Lv合計(エクストラII)</string>
     <string name="dashboard_servant_bond_points">絆 %1$d · %2$s</string>
-    <string name="dashboard_servant_bond_max">絆 %1$d · MAX</string>
     <string name="dashboard_items_no_match">一致するアイテムがありません</string>
     <string name="dashboard_items_show_more">もっと見る (%1$d種)</string>
     <string name="dashboard_items_none">なし</string>
@@ -1761,6 +1761,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="home_event_no_record">まだ記録なし</string>
     <string name="home_event_percent">%1$d%%</string>
     <string name="home_stat_bond_sum">絆レベル合計</string>
+    <string name="home_stat_item_total">"アイテム数"</string>
     <string name="home_changes_title">最近の変化</string>
     <string name="home_change_up">%1$s 増加</string>
     <string name="home_change_down">%1$s 減少</string>
@@ -1785,14 +1786,15 @@ Shizukuアプリでサービスを開始してください。
     <string name="command_start_copy">"コピー"</string>
     <string name="command_start_delete">"削除"</string>
     <string name="command_start_condition_badge">"条件 %1$d"</string>
+    <string name="command_start_command_title">"条件 %1$d コマンド"</string>
+    <string name="command_start_priority_title">"条件 %1$d カード優先"</string>
     <string name="command_start_label_target">"対象サーヴァント"</string>
     <string name="command_start_label_cards">"カード"</string>
-    <string name="command_start_label_combine">"組み合わせ"</string>
     <string name="command_start_cond_any">"全体"</string>
     <string name="command_start_add_condition">"条件を追加"</string>
     <string name="command_start_remove_condition">"条件を削除"</string>
-    <string name="command_start_combine_and">"すべて満たす"</string>
-    <string name="command_start_combine_or">"どれか一つ"</string>
+    <string name="command_start_combine_and">"AND"</string>
+    <string name="command_start_combine_or">"OR"</string>
     <string name="command_start_join_and">" かつ "</string>
     <string name="command_start_join_or">" または "</string>
     <string name="command_start_targets_unavailable">"条件の対象位置にサーヴァントがいません。コマンド開始の待機を中止しました。"</string>

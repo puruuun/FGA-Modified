@@ -231,6 +231,23 @@ internal const val SERVANTS_OWNED = "owned"
 internal const val SERVANTS_STAR5_NP = "star5Np"
 internal const val SERVANTS_ALL_NP = "allNp"
 internal const val SERVANTS_BOND_SUM = "bondSum"
+internal const val SERVANTS_ITEM_TOTAL = "itemTotal"
+
+private val STOCK_GROUPS = setOf(
+    InventoryGroup.Grails,
+    InventoryGroup.Materials,
+    InventoryGroup.Gems,
+    InventoryGroup.Pieces,
+)
+
+internal fun stockItemTotal(items: Map<String, Long>, names: GameNameMap): Long? {
+    if (items.isEmpty() || names.itemData.isEmpty()) return null
+    return items.entries.sumOf { (key, count) ->
+        val id = key.toLongOrNull() ?: return@sumOf 0L
+        val row = names.itemData[id]
+        if (count > 0 && inventoryGroup(id, row?.type, row?.name) in STOCK_GROUPS) count else 0L
+    }
+}
 
 internal fun dailyChanges(
     current: DailySummaryValues?,
@@ -238,6 +255,7 @@ internal fun dailyChanges(
     period: Int,
     now: Long,
     keys: List<String> = DEFAULT_CHANGE_KEYS,
+    itemTotal: (Map<String, Long>) -> Long? = { null },
 ): DailyChanges {
     val today = GameDate.dayOf(now)
     val dated = rows.mapNotNull { row -> GameDate.epochDay(row.date)?.takeIf { it <= today }?.let { it to row } }
@@ -259,15 +277,19 @@ internal fun dailyChanges(
         put(SERVANTS_ALL_NP, allNp)
         bondSum?.let { put(SERVANTS_BOND_SUM, it) }
     }
+    fun DailySummaryValues.statMap() = buildMap {
+        servants?.let { putAll(it.asMap()) }
+        itemTotal(items)?.let { put(SERVANTS_ITEM_TOTAL, it) }
+    }
     return DailyChanges(
         days = days,
         baseDate = base?.second?.date,
         teapotIcon = current?.teapotIcon ?: before?.teapotIcon,
         items = changes(keys.distinct(), current?.lookup(), before?.lookup()),
         servants = changes(
-            listOf(SERVANTS_OWNED, SERVANTS_STAR5_NP, SERVANTS_ALL_NP, SERVANTS_BOND_SUM),
-            current?.servants?.asMap(),
-            before?.servants?.asMap(),
+            listOf(SERVANTS_ALL_NP, SERVANTS_BOND_SUM, SERVANTS_ITEM_TOTAL),
+            current?.statMap(),
+            before?.statMap(),
         ),
     )
 }
@@ -284,12 +306,14 @@ internal fun dailyRecentChanges(
     now: Long,
     current: DailySummaryValues? = null,
     keys: List<String> = DEFAULT_CHANGE_KEYS,
+    itemTotal: (Map<String, Long>) -> Long? = { null },
 ): DailyChanges = dailyChanges(
     current ?: currentSummaryRow(rows, now)?.values,
     rows,
     RecentChangePrefsCore.normalize(period),
     now,
     keys,
+    itemTotal,
 )
 
 internal fun dailyRecentChangesOf(
@@ -305,4 +329,5 @@ internal fun dailyRecentChangesOf(
     now,
     state?.let { runCatching { dailySummaryValues(it, names) }.getOrNull() },
     keys,
+    { stockItemTotal(it, names) },
 )

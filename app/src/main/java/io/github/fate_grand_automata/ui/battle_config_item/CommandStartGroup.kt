@@ -225,6 +225,8 @@ private fun kindColors(kind: StartCardKind): Pair<Color, Color>? = when (kind) {
 
 private val RowLabelWidth = 72.dp
 
+private val SegmentShape = RoundedCornerShape(8.dp)
+
 @Composable
 private fun RowLabel(text: String) {
     Text(
@@ -294,6 +296,59 @@ private fun PreCommandBox(preCommand: String, onEdit: () -> Unit) {
 }
 
 @Composable
+private fun ConditionActions(
+    index: Int,
+    count: Int,
+    slots: CommandStartSlotsCore,
+    onMoved: (from: Int, to: Int) -> Unit,
+    onCopied: () -> Unit,
+    onDeleted: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(
+            onClick = {
+                slots.move(index, index - 1)
+                onMoved(index, index - 1)
+            },
+            enabled = index > 0,
+            modifier = Modifier.size(36.dp).testTag(conditionActionTag(index, "up")),
+        ) {
+            Icon(Icons.Default.ArrowUpward, contentDescription = stringResource(R.string.command_start_move_up))
+        }
+        IconButton(
+            onClick = {
+                slots.move(index, index + 1)
+                onMoved(index, index + 1)
+            },
+            enabled = index < count - 1,
+            modifier = Modifier.size(36.dp).testTag(conditionActionTag(index, "down")),
+        ) {
+            Icon(Icons.Default.ArrowDownward, contentDescription = stringResource(R.string.command_start_move_down))
+        }
+        IconButton(
+            onClick = {
+                slots.copy(index)
+                onCopied()
+            },
+            modifier = Modifier.size(36.dp).testTag(conditionActionTag(index, "copy")),
+        ) {
+            Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.command_start_copy))
+        }
+        if (count > 1) {
+            IconButton(
+                onClick = {
+                    slots.delete(index)
+                    onDeleted()
+                },
+                modifier = Modifier.size(36.dp).testTag(conditionActionTag(index, "delete")),
+            ) {
+                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.command_start_delete))
+            }
+        }
+    }
+}
+
+@Composable
 private fun ConditionCard(
     index: Int,
     count: Int,
@@ -343,6 +398,9 @@ private fun ConditionCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(vertical = 8.dp),
                 )
+                if (expanded) {
+                    ConditionActions(index, count, slots, onMoved, onCopied, onDeleted)
+                }
                 Icon(
                     if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                     contentDescription = null,
@@ -357,17 +415,15 @@ private fun ConditionCard(
                                 SegmentedButton(
                                     selected = condition.position == position,
                                     onClick = { servant = position },
-                                    shape = SegmentedButtonDefaults.itemShape(position - 1, 3),
+                                    shape = SegmentedButtonDefaults.itemShape(position - 1, 3, SegmentShape),
                                     icon = {},
                                     label = { Text(stringResource(R.string.command_start_position_label, position)) },
                                     modifier = Modifier.testTag(conditionPositionTag(index, position)),
                                 )
                             }
                         }
-                    }
-                    if (shown.size >= 2) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RowLabel(stringResource(R.string.command_start_label_combine))
+                        Spacer(Modifier.weight(1f))
+                        if (shown.size >= 2) {
                             SingleChoiceSegmentedButtonRow {
                                 listOf(CommandStartCombineMode.And, CommandStartCombineMode.Or).forEachIndexed {
                                         i,
@@ -376,7 +432,7 @@ private fun ConditionCard(
                                     SegmentedButton(
                                         selected = combine == mode,
                                         onClick = { combine = mode },
-                                        shape = SegmentedButtonDefaults.itemShape(i, 2),
+                                        shape = SegmentedButtonDefaults.itemShape(i, 2, SegmentShape),
                                         icon = {},
                                         label = {
                                             Text(
@@ -411,62 +467,6 @@ private fun ConditionCard(
                         enabled = addable != null,
                         modifier = Modifier.padding(start = RowLabelWidth - 12.dp).testTag(addLineTag(index)),
                     ) { Text("+ " + stringResource(R.string.command_start_add_line)) }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = {
-                                slots.move(index, index - 1)
-                                onMoved(index, index - 1)
-                            },
-                            enabled = index > 0,
-                            modifier = Modifier.testTag(conditionActionTag(index, "up")),
-                        ) {
-                            Icon(
-                                Icons.Default.ArrowUpward,
-                                contentDescription = stringResource(R.string.command_start_move_up),
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                slots.move(index, index + 1)
-                                onMoved(index, index + 1)
-                            },
-                            enabled = index < count - 1,
-                            modifier = Modifier.testTag(conditionActionTag(index, "down")),
-                        ) {
-                            Icon(
-                                Icons.Default.ArrowDownward,
-                                contentDescription = stringResource(R.string.command_start_move_down),
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                slots.copy(index)
-                                onCopied()
-                            },
-                            modifier = Modifier.testTag(conditionActionTag(index, "copy")),
-                        ) {
-                            Icon(
-                                Icons.Default.ContentCopy,
-                                contentDescription = stringResource(R.string.command_start_copy),
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        if (count > 1) {
-                            IconButton(
-                                onClick = {
-                                    slots.delete(index)
-                                    onDeleted()
-                                },
-                                modifier = Modifier.testTag(conditionActionTag(index, "delete")),
-                            ) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = stringResource(R.string.command_start_delete),
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }

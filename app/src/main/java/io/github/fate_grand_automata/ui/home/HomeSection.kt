@@ -83,3 +83,62 @@ internal fun HomeColumns(left: @Composable () -> Unit, right: @Composable () -> 
         }
     }
 }
+
+@Composable
+internal fun HomeBalancedColumns(
+    left: @Composable () -> Unit,
+    right: @Composable () -> Unit,
+    shorter: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Layout(
+        content = {
+            Box { left() }
+            Box { right() }
+            Box { shorter() }
+        },
+        modifier = modifier.fillMaxWidth().padding(horizontal = HomeEdge),
+    ) { measurables, constraints ->
+        val total = constraints.maxWidth
+        val gap = HomeColumnGap.roundToPx()
+        val half = pairWidths(total, gap, leftPresent = true, rightPresent = true)
+        val leftPresent = runCatching { measurables[0].minIntrinsicHeight(half.left) > 0 }.getOrDefault(true)
+        val rightPresent = runCatching { measurables[1].minIntrinsicHeight(half.right) > 0 }.getOrDefault(true)
+        val widths = pairWidths(total, gap, leftPresent, rightPresent)
+        val left = measurables[0].measure(Constraints(maxWidth = widths.left))
+        val right = measurables[1].measure(Constraints(maxWidth = widths.right))
+        val underRight = rightPresent && (!leftPresent || right.height < left.height)
+        val extra = measurables[2].measure(Constraints(maxWidth = if (underRight) widths.right else widths.left))
+        val leftHeight = left.height + if (underRight) 0 else extra.height
+        val rightHeight = right.height + if (underRight) extra.height else 0
+        layout(total, maxOf(leftHeight, rightHeight)) {
+            val rightX = if (leftPresent) widths.left + gap else 0
+            if (leftPresent) left.placeRelative(0, 0)
+            if (rightPresent) right.placeRelative(rightX, 0)
+            if (underRight) extra.placeRelative(rightX, right.height) else extra.placeRelative(0, left.height)
+        }
+    }
+}
+
+@Composable
+internal fun HomeMasonry(columns: Int, blocks: List<@Composable () -> Unit>, modifier: Modifier = Modifier) {
+    Layout(
+        content = { blocks.forEach { block -> Box { block() } } },
+        modifier = modifier.fillMaxWidth().padding(horizontal = HomeEdge),
+    ) { measurables, constraints ->
+        val total = constraints.maxWidth
+        val gap = HomeColumnGap.roundToPx()
+        val width = ((total - gap * (columns - 1)) / columns).coerceAtLeast(0)
+        val heights = IntArray(columns)
+        val placed = measurables.map { measurable ->
+            val placeable = measurable.measure(Constraints(maxWidth = width))
+            val column = heights.indices.minBy { heights[it] }
+            val y = heights[column]
+            if (placeable.height > 0) heights[column] += placeable.height
+            Triple(placeable, column, y)
+        }
+        layout(total, heights.maxOrNull() ?: 0) {
+            placed.forEach { (placeable, column, y) -> placeable.placeRelative(column * (width + gap), y) }
+        }
+    }
+}
