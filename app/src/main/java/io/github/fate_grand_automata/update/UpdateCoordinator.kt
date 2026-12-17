@@ -86,7 +86,7 @@ class UpdateCoordinator internal constructor(
 
     @Volatile private var launcher: ((Intent) -> Unit)? = null
 
-    @Volatile private var appInFront = false
+    private val activities = StartedActivities()
 
     private var started = false
 
@@ -107,6 +107,8 @@ class UpdateCoordinator internal constructor(
             ensureRetryLoop()
         }
     }
+
+    internal fun anyActivityStarted() = activities.any
 
     internal fun retryLoopRunning(): Boolean = synchronized(retryLock) { retryJob != null }
 
@@ -158,11 +160,18 @@ class UpdateCoordinator internal constructor(
         }
     }
 
+    fun onActivityStarted() {
+        activities.onStarted()
+        ForegroundGame.onOwnActivityStarted()
+    }
+
+    fun onActivityStopped(changingConfigurations: Boolean) {
+        activities.onStopped(changingConfigurations)
+    }
+
     fun onForeground(launch: (Intent) -> Unit) {
-        appInFront = true
         watchSettings()
         launcher = launch
-        ForegroundGame.onOwnActivityStarted()
         dismissed = busy()
         pendingConfirm?.let { confirm ->
             if (InstallGuard.beginInstall { UpdatePolicy.manualBlock(conditions()) == null }) {
@@ -178,7 +187,6 @@ class UpdateCoordinator internal constructor(
 
     fun onBackground() {
         launcher = null
-        appInFront = false
     }
 
     suspend fun backgroundRun() {
@@ -300,7 +308,7 @@ class UpdateCoordinator internal constructor(
 
     private fun busy(): Boolean = UpdatePolicy.manualBlock(conditions()) != null
 
-    private fun conditions(): UpdateConditions = env.conditions().copy(appInFront = appInFront)
+    private fun conditions(): UpdateConditions = env.conditions().copy(appInFront = activities.any)
 
     private fun declinedNow(version: String): Boolean =
         UpdatePolicy.declinedHold(version, store.declinedVersion, store.declinedUntil, env.nowMs())

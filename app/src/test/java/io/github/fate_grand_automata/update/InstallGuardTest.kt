@@ -53,6 +53,25 @@ class InstallGuardTest {
         assertTrue(ForegroundGame.lastWindowIsFgo)
     }
 
+    @Test fun `started FGA screens are counted across screens and rotations`() {
+        val screens = StartedActivities()
+        assertFalse(screens.any)
+        screens.onStarted()
+        screens.onStarted()
+        screens.onStopped(changingConfigurations = false)
+        assertTrue(screens.any)
+        screens.onStopped(changingConfigurations = true)
+        assertTrue(screens.any)
+        screens.onStarted()
+        assertTrue(screens.any)
+        screens.onStopped(changingConfigurations = false)
+        assertFalse(screens.any)
+        screens.onStopped(changingConfigurations = false)
+        assertFalse(screens.any)
+        screens.onStarted()
+        assertTrue(screens.any)
+    }
+
     @Test fun `an install is refused when the gate is closed`() {
         assertFalse(InstallGuard.beginInstall { false })
         assertFalse(InstallGuard.committed.value)

@@ -35,6 +35,7 @@ class UpdateCoordinatorTest {
     @AfterTest fun clean() {
         TestScopes.cancelAll()
         InstallGuard.resetForTest()
+        ForegroundGame.resetForTest()
         env.dir.deleteRecursively()
     }
 
@@ -95,17 +96,50 @@ class UpdateCoordinatorTest {
     }
 
     @Test fun `automatic installs wait while FGA's screen is open and run after it closes`() = runBlocking<Unit> {
+        coordinator.onActivityStarted()
         coordinator.onForeground { }
         coordinator.backgroundRun()
         assertEquals("1.8.7", store.pendingVersion)
         assertTrue(env.commits.isEmpty())
         assertFalse(coordinator.tryAutoInstall())
         coordinator.onBackground()
+        coordinator.onActivityStopped(changingConfigurations = false)
         assertTrue(coordinator.tryAutoInstall())
         assertEquals(1, env.commits.size)
     }
 
+    @Test fun `automatic installs wait while only another FGA screen is open and run after the last one stops`() =
+        runBlocking<Unit> {
+            coordinator.onActivityStarted()
+            coordinator.onActivityStarted()
+            coordinator.onActivityStopped(changingConfigurations = false)
+            coordinator.backgroundRun()
+            assertEquals("1.8.7", store.pendingVersion)
+            assertTrue(env.commits.isEmpty())
+            assertFalse(coordinator.tryAutoInstall())
+            coordinator.onActivityStopped(changingConfigurations = false)
+            assertTrue(coordinator.tryAutoInstall())
+        }
+
+    @Test fun `a screen rotation leaves no gap for an automatic install`() = runBlocking<Unit> {
+        coordinator.onActivityStarted()
+        coordinator.backgroundRun()
+        coordinator.onActivityStopped(changingConfigurations = true)
+        assertFalse(coordinator.tryAutoInstall())
+        coordinator.onActivityStarted()
+        assertFalse(coordinator.tryAutoInstall())
+        coordinator.onActivityStopped(changingConfigurations = false)
+        assertTrue(coordinator.tryAutoInstall())
+    }
+
+    @Test fun `any FGA screen starting ends the FGO window flag`() {
+        ForegroundGame.onWindowStateChanged(true)
+        coordinator.onActivityStarted()
+        assertFalse(ForegroundGame.lastWindowIsFgo)
+    }
+
     @Test fun `Update now installs at once while FGA's screen is open`() = runBlocking<Unit> {
+        coordinator.onActivityStarted()
         coordinator.onForeground { }
         coordinator.backgroundRun()
         assertTrue(env.commits.isEmpty())

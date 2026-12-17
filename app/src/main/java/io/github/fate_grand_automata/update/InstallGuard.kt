@@ -39,6 +39,26 @@ object InstallGuard {
     }
 }
 
+class StartedActivities {
+    private var started = 0
+    private var relaunching = 0
+
+    val any: Boolean
+        get() = synchronized(this) { started > 0 }
+
+    fun onStarted() = synchronized(this) {
+        if (relaunching > 0) relaunching-- else started++
+    }
+
+    fun onStopped(changingConfigurations: Boolean) = synchronized(this) {
+        if (changingConfigurations) {
+            relaunching++
+        } else if (started > 0) {
+            started--
+        }
+    }
+}
+
 object ForegroundGame {
     private const val AFTER_PROCESS_START = true
 

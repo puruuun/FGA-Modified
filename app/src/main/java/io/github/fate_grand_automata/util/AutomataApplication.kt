@@ -11,6 +11,7 @@ import io.github.fate_grand_automata.capture.deleteLegacyEventCache
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.ui.prefs.AppLanguageStore
+import io.github.fate_grand_automata.update.UpdateActivityCallbacks
 import io.github.fate_grand_automata.update.UpdateCoordinator
 import io.github.fate_grand_automata.widget.WidgetRefresh
 import io.github.fate_grand_automata.widget.WidgetSettingsObserver
@@ -50,6 +51,7 @@ class AutomataApplication : Application() {
         WidgetSettingsObserver.start(prefsCore) { WidgetRefresh.requestUpdate(this@AutomataApplication) }
         CaptureController.ensureProxy(this)
         io.github.fate_grand_automata.capture.SupportListFilterController.init(this, prefsCore)
+        registerActivityLifecycleCallbacks(UpdateActivityCallbacks(updateCoordinator))
         updateCoordinator.start()
 
         CoroutineScope(Dispatchers.IO).launch {
