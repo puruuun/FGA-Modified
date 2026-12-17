@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.ui.home
 
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.battlelog.battleLogFixture
+import io.github.fate_grand_automata.capture.RouletteLine
 import io.github.fate_grand_automata.capture.RunningEventsResult
 import io.github.fate_grand_automata.scripts.event.BasicEvent
 import io.github.fate_grand_automata.scripts.event.RunningEvents
@@ -200,5 +201,49 @@ class EventProgressLineTest {
         val line = eventProgressLine("KR", 5, listOf(open)) as EventProgressLine.Record
         assertEquals(null, line.max)
         assertEquals(null, line.percent)
+    }
+}
+
+class EventRouletteLineTest {
+    private fun account(server: String, id: String, updatedAt: Long, vararg lines: RouletteLine) =
+        AccountEventProgress(server, id, "name-$id", updatedAt, emptyList(), lines.toList())
+
+    private fun roulette(eventId: Long, box: Int, drawn: Int) = RouletteLine(eventId, box, drawn, 300)
+
+    @Test
+    fun noRouletteRecordGivesNoLine() {
+        assertNull(eventRouletteLine("KR", 5, emptyList()))
+        assertNull(eventRouletteLine("KR", 5, listOf(account("KR", "a", 1))))
+        assertNull(eventRouletteLine("KR", 5, listOf(account("KR", "a", 1, roulette(6, 1, 5)))))
+        assertNull(eventRouletteLine("KR", 5, listOf(account("JP", "j", 1, roulette(5, 1, 5)))))
+    }
+
+    @Test
+    fun theRecordGivesBoxDrawnAndSize() {
+        val line = eventRouletteLine("KR", 5, listOf(account("KR", "a", 1, roulette(5, 2, 83))))
+        assertEquals(EventRouletteLine(2, 83, 300, null), line)
+    }
+
+    @Test
+    fun twoAccountsShowTheMostRecentlyUpdatedWithItsName() {
+        val line = eventRouletteLine(
+            "KR",
+            5,
+            listOf(
+                account("KR", "old", 1, roulette(5, 1, 10)),
+                account("KR", "new", 9, roulette(5, 3, 40)),
+            ),
+        )
+        assertEquals(EventRouletteLine(3, 40, 300, "name-new"), line)
+    }
+
+    @Test
+    fun anAccountWithoutTheRecordIsSkippedEvenIfNewer() {
+        val line = eventRouletteLine(
+            "KR",
+            5,
+            listOf(account("KR", "old", 1, roulette(5, 1, 10)), account("KR", "new", 9)),
+        )
+        assertEquals(EventRouletteLine(1, 10, 300, "name-old"), line)
     }
 }

@@ -118,6 +118,9 @@ private fun EventColumnContent(
                 modifier = Modifier.testTag("home-event-left:${event.id}"),
             )
             EventProgressContent(column.server, event.id, eventProgressLine(column.server, event.id, progress))
+            eventRouletteLine(column.server, event.id, progress)?.let {
+                EventRouletteContent(column.server, event.id, it)
+            }
         }
     }
 }
@@ -172,6 +175,38 @@ private fun EventProgressContent(server: String, eventId: Int, line: EventProgre
                     drawStopIndicator = {},
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun EventRouletteContent(server: String, eventId: Int, line: EventRouletteLine) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp).testTag("home-event-roulette:$server:$eventId"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(
+                R.string.event_progress_box_total,
+                line.box,
+                line.drawn.toLong().grouped(),
+                line.size.toLong().grouped(),
+            ),
+            Modifier.testTag("home-event-roulette-total:$server:$eventId"),
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            softWrap = false,
+        )
+        if (line.accountName != null) {
+            Text(
+                line.accountName,
+                Modifier.weight(1f).testTag("home-event-roulette-account:$server:$eventId"),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

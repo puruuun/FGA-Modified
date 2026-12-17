@@ -7,10 +7,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.fate_grand_automata.capture.EventProgress
+import io.github.fate_grand_automata.capture.RouletteLine
 import io.github.fate_grand_automata.scripts.event.BasicEvent
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -124,5 +126,41 @@ class RunningEventProgressUiTest {
         assert(left.bottom <= bar.top)
         composeRule.onNodeWithTag("home-event:KR:11").performClick()
         assertEquals(listOf("KR" to 11), taps)
+    }
+
+    @Test
+    fun aRouletteRecordShowsTheTotalProgressLineBelowTheTimeLeft() {
+        show(listOf(AccountEventProgress("KR", "a", "계정-a", 5, emptyList(), listOf(RouletteLine(11, 2, 83, 300)))))
+        composeRule.onNodeWithTag("home-event-roulette-total:KR:11", useUnmergedTree = true)
+            .assertTextContains("총 진행 상황: 2회차 83 / 300회")
+        composeRule.onNodeWithTag("home-event-progress:KR:11", useUnmergedTree = true).assertDoesNotExist()
+        val left = composeRule.onNodeWithTag("home-event-left:11", useUnmergedTree = true).fetchSemanticsNode()
+        val total = composeRule.onNodeWithTag("home-event-roulette:KR:11", useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(total.boundsInRoot.top >= left.boundsInRoot.bottom)
+    }
+
+    @Test
+    fun pointsShowBeforeTheRouletteLine() {
+        show(
+            listOf(
+                AccountEventProgress(
+                    "KR",
+                    "a",
+                    "계정-a",
+                    5,
+                    listOf(points(250, 1000)),
+                    listOf(RouletteLine(11, 1, 55, 300)),
+                ),
+            ),
+        )
+        val point = composeRule.onNodeWithTag("home-event-progress:KR:11", useUnmergedTree = true).fetchSemanticsNode()
+        val total = composeRule.onNodeWithTag("home-event-roulette:KR:11", useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(total.boundsInRoot.top >= point.boundsInRoot.bottom)
+    }
+
+    @Test
+    fun withoutARouletteRecordNoRouletteLineRenders() {
+        show(listOf(account("KR", "a", 5, points(250, 1000))))
+        composeRule.onNodeWithTag("home-event-roulette:KR:11", useUnmergedTree = true).assertDoesNotExist()
     }
 }

@@ -128,6 +128,33 @@ internal fun eventInfoRawTables(state: AccountState): EventInfoRawTables? {
     )
 }
 
+private fun Long.clampedInt() = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+
+internal fun readUserItems(raw: EventInfoRawTables, itemIds: Set<Long>): Map<Long, Long> {
+    val items = HashMap<Long, Long>()
+    if (itemIds.isNotEmpty()) {
+        raw.items?.byteInputStream()?.use { s ->
+            readTable(s, UserItemRow.serializer()) { it.itemId in itemIds }.rows.forEach { items[it.itemId] = it.num }
+        }
+    }
+    return items
+}
+
+internal fun readUserBoxGacha(raw: EventInfoRawTables, wanted: (Int) -> Boolean): Map<Int, UserBoxGachaEntry> {
+    val boxGacha = HashMap<Int, UserBoxGachaEntry>()
+    raw.boxGacha?.byteInputStream()?.use { s ->
+        readTable(s, UserBoxGachaRow.serializer()) { wanted(it.boxGachaId.clampedInt()) }.rows.forEach {
+            boxGacha[it.boxGachaId.clampedInt()] = UserBoxGachaEntry(
+                it.boxGachaId.clampedInt(),
+                it.resetNum.clampedInt(),
+                it.drawNum.clampedInt(),
+                it.boxIndex.clampedInt(),
+            )
+        }
+    }
+    return boxGacha
+}
+
 internal fun eventAccountData(
     raw: EventInfoRawTables,
     eventId: Int?,
@@ -164,21 +191,8 @@ internal fun eventAccountData(
             clears[id] = maxOf(clears[id] ?: 0, it.clearNum.int())
         }
     }
-    val items = HashMap<Long, Long>()
-    if (itemIds.isNotEmpty()) {
-        raw.items?.byteInputStream()?.use { s ->
-            readTable(s, UserItemRow.serializer()) { it.itemId in itemIds }.rows.forEach { items[it.itemId] = it.num }
-        }
-    }
-    val boxGacha = HashMap<Int, UserBoxGachaEntry>()
-    if (lotteryIds.isNotEmpty()) {
-        raw.boxGacha?.byteInputStream()?.use { s ->
-            readTable(s, UserBoxGachaRow.serializer()) { it.boxGachaId.toInt() in lotteryIds }.rows.forEach {
-                boxGacha[it.boxGachaId.int()] =
-                    UserBoxGachaEntry(it.boxGachaId.int(), it.resetNum.int(), it.drawNum.int(), it.boxIndex.int())
-            }
-        }
-    }
+    val items = readUserItems(raw, itemIds)
+    val boxGacha = readUserBoxGacha(raw) { it in lotteryIds }
     return EventAccountData(events, points, raids, missions, clears, items, boxGacha)
 }
 

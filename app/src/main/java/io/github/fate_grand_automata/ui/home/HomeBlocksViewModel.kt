@@ -15,13 +15,17 @@ import io.github.fate_grand_automata.capture.DailyChanges
 import io.github.fate_grand_automata.capture.DashboardProgressLoader
 import io.github.fate_grand_automata.capture.DashboardStateTables
 import io.github.fate_grand_automata.capture.EventInfoLoader
+import io.github.fate_grand_automata.capture.EventInfoLoaders
+import io.github.fate_grand_automata.capture.EventInfoRawTables
 import io.github.fate_grand_automata.capture.EventInfoStore
-import io.github.fate_grand_automata.capture.EventMissionStore
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.GameNames
+import io.github.fate_grand_automata.capture.RouletteLine
 import io.github.fate_grand_automata.capture.RunningEventsResult
 import io.github.fate_grand_automata.capture.captureFeaturesAvailable
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
+import io.github.fate_grand_automata.capture.eventInfoRawTables
+import io.github.fate_grand_automata.capture.homeRouletteLines
 import io.github.fate_grand_automata.capture.projectProgressInput
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.RecentChangePrefsCore
@@ -74,11 +78,7 @@ internal class HomeBlocksViewModel internal constructor(
         repository: BattleLogRepository,
         prefs: PrefsCore,
     ) : this(
-        EventInfoLoader(
-            EventMissionStore(File(context.cacheDir, "event-missions"), allowDownload = {
-                !ChaldeaSyncManager.isScriptRunning
-            }),
-        )::running,
+        EventInfoLoaders.shared(context.cacheDir)::running,
         CaptureTracker.accounts
             .onStart { withContext(Dispatchers.IO) { CaptureTracker.init(context) } }
             .map { accounts -> accounts.map { it.server } },
@@ -91,6 +91,7 @@ internal class HomeBlocksViewModel internal constructor(
                 EventInfoStore(File(context.cacheDir, "dashboard-events")),
                 allowDownload = { !ChaldeaSyncManager.isScriptRunning },
             ),
+            rouletteFor = homeRoulette(EventInfoLoaders.shared(context.cacheDir)),
         ),
         prefs.recentChange.items.asFlow().map(::homeItemKeys),
         { System.currentTimeMillis() / 1000 },
@@ -168,10 +169,11 @@ internal fun homeAccountEvents(
     loadState: (String) -> AccountState? = CaptureTracker::loadState,
     releaseState: (String) -> Unit = CaptureTracker::releaseState,
     io: CoroutineDispatcher = Dispatchers.IO,
+    rouletteFor: suspend (server: String, raw: EventInfoRawTables) -> List<RouletteLine> = { _, _ -> emptyList() },
 ): Flow<List<AccountEventProgress>> = flow {
     val read = ConcurrentHashMap.newKeySet<String>()
     try {
-        emitAll(homeAccountEventsRead(accounts, enabled, loader, loadState, read))
+        emitAll(homeAccountEventsRead(accounts, enabled, loader, loadState, read, rouletteFor))
     } finally {
         withContext(NonCancellable) { read.forEach(releaseState) }
     }
@@ -183,6 +185,7 @@ private fun homeAccountEventsRead(
     loader: DashboardProgressLoader,
     loadState: (String) -> AccountState?,
     read: MutableSet<String>,
+    rouletteFor: suspend (String, EventInfoRawTables) -> List<RouletteLine>,
 ): Flow<List<AccountEventProgress>> = combine(accounts, enabled) { list, on ->
     if (captureFeaturesAvailable(on, Build.VERSION.SDK_INT)) {
         list.filter { it.server == "KR" || it.server == "JP" }
@@ -197,16 +200,31 @@ private fun homeAccountEventsRead(
     .mapLatest { list ->
         list.map { account ->
             read += account.id
-            val input = loadState(account.id)?.let { state ->
-                val tables = DashboardStateTables(state)
+            val state = loadState(account.id)
+            val input = state?.let {
+                val tables = DashboardStateTables(it)
                 projectProgressInput(
-                    state.snapshotTime,
+                    it.snapshotTime,
                     tables.rows("userEventMission"),
                     tables.rows("userEventPoint"),
                 )
             }
             val events = input?.let { loader.eventLines(it, account.server, network = true) }.orEmpty()
-            AccountEventProgress(account.server, account.id, account.displayName, account.lastUpdateTime, events)
+            val roulette = state?.let(::eventInfoRawTables)?.let { rouletteFor(account.server, it) }.orEmpty()
+            AccountEventProgress(
+                account.server,
+                account.id,
+                account.displayName,
+                account.lastUpdateTime,
+                events,
+                roulette,
+            )
         }
     }
     .catch { emit(emptyList()) }
+
+internal fun homeRoulette(loader: EventInfoLoader): suspend (String, EventInfoRawTables) -> List<RouletteLine> =
+    { server, raw ->
+        val running = loader.running(server, System.currentTimeMillis() / 1000).events?.running.orEmpty()
+        homeRouletteLines(raw, running) { loader.runningDetail(server, it).detail }
+    }

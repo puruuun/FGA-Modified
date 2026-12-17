@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.ui.home
 
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.capture.EventProgress
+import io.github.fate_grand_automata.capture.RouletteLine
 import io.github.fate_grand_automata.capture.RunningEventsResult
 import io.github.fate_grand_automata.scripts.event.BasicEvent
 import io.github.fate_grand_automata.scripts.event.EventListing
@@ -31,6 +32,7 @@ internal data class AccountEventProgress(
     val name: String,
     val updatedAt: Long,
     val events: List<EventProgress>,
+    val roulette: List<RouletteLine> = emptyList(),
 )
 
 internal data class HomeEventsState(
@@ -57,6 +59,21 @@ internal fun eventProgressLine(server: String, eventId: Int, progress: List<Acco
     return EventProgressLine.Record(
         best.second.points,
         best.second.max,
+        best.first.name.takeIf { accounts.size >= 2 },
+    )
+}
+
+internal data class EventRouletteLine(val box: Int, val drawn: Int, val size: Int, val accountName: String?)
+
+internal fun eventRouletteLine(server: String, eventId: Int, progress: List<AccountEventProgress>): EventRouletteLine? {
+    val accounts = progress.filter { it.server == server }
+    val best = accounts.mapNotNull { account ->
+        account.roulette.firstOrNull { it.eventId == eventId.toLong() }?.let { account to it }
+    }.maxByOrNull { it.first.updatedAt } ?: return null
+    return EventRouletteLine(
+        best.second.box,
+        best.second.drawn,
+        best.second.size,
         best.first.name.takeIf { accounts.size >= 2 },
     )
 }

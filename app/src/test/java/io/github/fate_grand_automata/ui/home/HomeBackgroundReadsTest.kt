@@ -3,8 +3,10 @@ package io.github.fate_grand_automata.ui.home
 import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.DashboardProgressLoader
 import io.github.fate_grand_automata.capture.EventInfoStore
+import io.github.fate_grand_automata.capture.RouletteLine
 import io.github.fate_grand_automata.capture.RunningEventsResult
 import io.github.fate_grand_automata.capture.captureAccountFixture
+import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -181,5 +183,37 @@ class HomeBackgroundReadsTest {
         advanceTimeBy(1_100)
         runCurrent()
         assertEquals(listOf("7001", "7002"), f.released.sorted())
+    }
+
+    @Test
+    fun theRouletteLookupGetsTheServerAndTheStoredBoxTableOfEachAccount() = runTest {
+        val asked = Collections.synchronizedList(mutableListOf<Pair<String, String?>>())
+        val state = AccountState(
+            rawTables = mapOf("userEvent" to "[]", "userBoxGacha" to "[]"),
+            rawLoginResponse = "[]",
+            snapshotTime = 1,
+            lastUpdateTime = 1,
+        )
+        val flow = homeAccountEvents(
+            MutableStateFlow(listOf(captureAccountFixture("7001").copy(server = "KR"))),
+            MutableStateFlow(true),
+            DashboardProgressLoader(
+                AtlasRouteRepository(File(dir, "weekly")),
+                EventInfoStore(File(dir, "events")),
+                allowDownload = { false },
+            ),
+            loadState = { state },
+            releaseState = {},
+            io = dispatcher,
+            rouletteFor = { server, raw ->
+                asked += server to raw.boxGacha
+                listOf(RouletteLine(5, 2, 83, 300))
+            },
+        )
+        var result = emptyList<AccountEventProgress>()
+        backgroundScope.launch { flow.collect { result = it } }
+        runCurrent()
+        assertEquals(listOf("KR" to "[]"), asked.toList())
+        assertEquals(listOf(RouletteLine(5, 2, 83, 300)), result.single().roulette)
     }
 }
