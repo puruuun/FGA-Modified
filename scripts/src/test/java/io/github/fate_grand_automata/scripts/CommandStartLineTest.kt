@@ -74,4 +74,26 @@ class CommandStartLineTest {
         assertFalse(and.matches(CardColourCounts(quick = 2), 2))
         assertTrue(and.matches(CardColourCounts(buster = 2, quick = 2), 4))
     }
+
+    @Test
+    fun `overlapping lines of the same kind and direction evaluate each line on its own`() {
+        val lines = "Any>=2;Any>=1"
+        val and = condition(lines, CommandStartCombineMode.And)
+        val or = condition(lines, CommandStartCombineMode.Or)
+        assertFalse(and.matches(CardColourCounts(buster = 1), 1))
+        assertTrue(or.matches(CardColourCounts(buster = 1), 1))
+        assertTrue(and.matches(CardColourCounts(buster = 2), 2))
+        assertTrue(or.matches(CardColourCounts(buster = 2), 2))
+        assertFalse(or.matches(CardColourCounts(), 0))
+    }
+
+    @Test
+    fun `duplicate lines survive parse and serialize in order`() {
+        val lines = listOf(
+            CommandStartLine(StartCardKind.Any, StartDirection.AtLeast, 2),
+            CommandStartLine(StartCardKind.Any, StartDirection.AtLeast, 1),
+            CommandStartLine(StartCardKind.Any, StartDirection.AtLeast, 2),
+        )
+        assertThat(CommandStartLines.parse(CommandStartLines.serialize(lines))).isEqualTo(lines)
+    }
 }

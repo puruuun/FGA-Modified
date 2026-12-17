@@ -97,9 +97,10 @@ private val AllLines = StartDirection.entries.flatMap { direction ->
     StartCardKind.entries.map { kind -> kind to direction }
 }
 
-private fun nextFreeLine(lines: List<CommandStartLine>): CommandStartLine? {
+private fun nextLine(lines: List<CommandStartLine>): CommandStartLine? {
+    if (lines.size >= CommandStartLines.MAX_LINES) return null
     val free = AllLines.firstOrNull { (kind, direction) -> lines.none { it.kind == kind && it.direction == direction } }
-        ?: return null
+        ?: return CommandStartLine(StartCardKind.Any, StartDirection.AtLeast, 1)
     return CommandStartLine(free.first, free.second, if (free.second == StartDirection.AtLeast) 1 else 0)
 }
 
@@ -146,10 +147,6 @@ private fun LineRow(
             )
             DropdownMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
                 for (kind in StartCardKind.entries) {
-                    val taken = lines.withIndex().any { (i, other) ->
-                        i != position && other.kind == kind && other.direction == line.direction
-                    }
-                    if (taken) continue
                     DropdownMenuItem(
                         text = { Text(kindText(context, kind)) },
                         onClick = {
@@ -169,10 +166,6 @@ private fun LineRow(
             )
             DropdownMenu(expanded = directionMenu, onDismissRequest = { directionMenu = false }) {
                 for (direction in StartDirection.entries) {
-                    val taken = lines.withIndex().any { (i, other) ->
-                        i != position && other.kind == line.kind && other.direction == direction
-                    }
-                    if (taken) continue
                     DropdownMenuItem(
                         text = { Text(directionText(context, direction)) },
                         onClick = {
@@ -461,7 +454,7 @@ private fun ConditionCard(
                             Box(Modifier.weight(1f)) { LineRow(index, position, shown, ::write) }
                         }
                     }
-                    val addable = nextFreeLine(shown)
+                    val addable = nextLine(shown)
                     TextButton(
                         onClick = { addable?.let { write(shown + it) } },
                         enabled = addable != null,

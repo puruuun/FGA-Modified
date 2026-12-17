@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -234,6 +235,56 @@ class CommandStartGroupTest {
         repeat(6) { click(addLineTag(0)) }
         assertEquals(8, config.commandStartSlots.slot(0).lines.get().split(';').size)
         composeRule.onNodeWithTag(addLineTag(0)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun theKindMenuOffersAKindAnotherLineAlreadyUsesWithTheSameDirection() {
+        val config = config("group_free_kind")
+        config.commandStartSlots.slot(0).lines.set("Q>=1;Any>=2")
+        renderGroup(config)
+        click(lineKindTag(0, 1))
+        composeRule.onAllNodes(hasText("Q")).assertCountEquals(2)
+        composeRule.onAllNodes(hasText("Q"))[1].performClick()
+        composeRule.waitForIdle()
+        assertEquals("Q>=1;Q>=2", config.commandStartSlots.slot(0).lines.get())
+    }
+
+    @Test
+    fun theDirectionMenuOffersADirectionAnotherLineOfTheSameKindAlreadyUses() {
+        val config = config("group_free_direction")
+        config.commandStartSlots.slot(0).lines.set("B>=1;B<=3")
+        renderGroup(config)
+        click(lineDirectionTag(0, 1))
+        composeRule.onAllNodes(hasText("or more")).assertCountEquals(2)
+        composeRule.onAllNodes(hasText("or more"))[1].performClick()
+        composeRule.waitForIdle()
+        assertEquals("B>=1;B>=3", config.commandStartSlots.slot(0).lines.get())
+    }
+
+    @Test
+    fun addingALineWithDuplicatesPresentSuggestsTheFirstUnusedPairAndStopsAtEight() {
+        val config = config("group_add_duplicates")
+        config.commandStartSlots.slot(0).lines.set("Any>=1;Any>=1;Any>=1;Any>=1;Any>=1;Any>=1;Any>=1")
+        renderGroup(config)
+        composeRule.onNodeWithTag(addLineTag(0)).assertIsEnabled()
+        click(addLineTag(0))
+        assertEquals(
+            "Any>=1;Any>=1;Any>=1;Any>=1;Any>=1;Any>=1;Any>=1;B>=1",
+            config.commandStartSlots.slot(0).lines.get(),
+        )
+        composeRule.onNodeWithTag(addLineTag(0)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun theAddButtonStaysEnabledBelowEightLinesEvenWhenEveryPairIsUsed() {
+        val config = config("group_all_pairs")
+        config.commandStartSlots.slot(0).lines.set("Any>=1;B>=1;A>=1;Q>=1;Any<=1;B<=1;A<=1")
+        renderGroup(config)
+        click(addLineTag(0))
+        assertEquals(
+            "Any>=1;B>=1;A>=1;Q>=1;Any<=1;B<=1;A<=1;Q<=0",
+            config.commandStartSlots.slot(0).lines.get(),
+        )
     }
 
     @Test
