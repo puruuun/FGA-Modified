@@ -93,8 +93,13 @@ internal fun addLineTag(index: Int) = "cs-add-line-$index"
 internal fun combineTag(index: Int, mode: CommandStartCombineMode) = "cs-combine-${mode.name}-$index"
 internal fun conditionActionTag(index: Int, action: String) = "cs-$action-$index"
 
-private fun nextLine(lines: List<CommandStartLine>): CommandStartLine? =
-    if (lines.size >= CommandStartLines.MAX_LINES) null else CommandStartLine(StartCardKind.Any, StartDirection.AtLeast, 2)
+private fun nextLine(lines: List<CommandStartLine>): CommandStartLine? = if (lines.size >=
+    CommandStartLines.MAX_LINES
+) {
+    null
+} else {
+    CommandStartLine(StartCardKind.Any, StartDirection.AtLeast, 2)
+}
 
 private fun Set<Int>.afterMove(from: Int, to: Int) = map {
     when (it) {
