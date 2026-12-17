@@ -43,6 +43,10 @@ internal data class ServantBondResult(val table: ServantBondTable?, val degraded
 private class PastSource(val detail: EventDetail, val wars: List<EventWar>)
 
 internal class EventInfoLoader(private val store: EventMissionStore) {
+    companion object {
+        const val HOME_LIST_MAX_AGE_MS = 10L * 60 * 1000
+    }
+
     private val mutex = Mutex()
     private var started = false
     private val opened = ConcurrentHashMap<String, PastSource>()
@@ -58,10 +62,10 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
     private fun validWar(text: String) = runCatching { EventQuestParser.parseWar(text) }.isSuccess
     private fun validList(text: String) = EventListing.parse(text) != null
 
-    private fun obtainList(server: String): EventMissionObtained {
+    private fun obtainList(server: String, maxAgeMs: Long = EventMissionLoader.LIST_MAX_AGE_MS): EventMissionObtained {
         val nowMs = store.nowMs()
         return store.obtain(listPath(server), EventMissionStore.EVENT_LIST_LIMIT, ::validList) { _, modified ->
-            modified > nowMs || nowMs - modified > EventMissionLoader.LIST_MAX_AGE_MS
+            modified > nowMs || nowMs - modified > maxAgeMs
         }
     }
 
@@ -115,7 +119,7 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
         if (server != "KR" && server != "JP") return RunningEventsResult(server, null, false)
         return try {
             guarded {
-                val list = obtainList(server)
+                val list = obtainList(server, HOME_LIST_MAX_AGE_MS)
                 val events = list.text?.let { EventListing.parse(it) }
                 RunningEventsResult(
                     server,
