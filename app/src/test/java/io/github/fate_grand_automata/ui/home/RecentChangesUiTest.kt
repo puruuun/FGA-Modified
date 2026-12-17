@@ -51,10 +51,9 @@ class RecentChangesUiTest {
             DailyChange("104", 7, -1),
         ),
         servants = listOf(
-            DailyChange("owned", 300, 1),
-            DailyChange("star5Np", 200, 4),
-            DailyChange("allNp", 900, 0),
+            DailyChange("allNp", 900, 4),
             DailyChange("bondSum", 2840, 12),
+            DailyChange("itemTotal", 3200, -7),
         ),
     )
 
@@ -149,7 +148,8 @@ class RecentChangesUiTest {
         assertEquals("No change", description(changesMarkTag("4001")))
         assertEquals("Change unknown", description(changesMarkTag("1")))
         assertEquals("Down 1", description(changesMarkTag("104")))
-        assertEquals("Up 4", description(changesMarkTag("star5Np")))
+        assertEquals("Up 4", description(changesMarkTag("allNp")))
+        assertEquals("Down 7", description(changesMarkTag("itemTotal")))
         composeRule.onNodeWithTag(changesMarkTag("2"), useUnmergedTree = true).assertTextContains("▲ 30")
         composeRule.onNodeWithTag(changesMarkTag("16"), useUnmergedTree = true).assertTextContains("▼ 5")
         composeRule.onNodeWithTag(changesMarkTag("4001"), useUnmergedTree = true).assertTextContains("–")
@@ -160,6 +160,7 @@ class RecentChangesUiTest {
     private val keys = listOf("2", "16", "4001", "1", "100", "101", "104")
 
     private fun assertRows(perRow: Int) {
+        assertTrue(keys.size > perRow)
         keys.forEach { composeRule.onNodeWithTag(changesItemTag(it)).assertExists() }
         keys.chunked(perRow).forEach { row ->
             row.zipWithNext().forEach { (a, b) ->
@@ -171,23 +172,42 @@ class RecentChangesUiTest {
         assertEquals(bounds(keys[0]).left, bounds(keys[perRow]).left, 0.5f)
     }
 
+    private fun cellsInTheFirstRow() = keys.count { bounds(it).top == bounds(keys[0]).top }
+
     @Test
-    fun theItemsAreFourCellsPerRowInTheGivenOrderOnAWideBlock() {
-        show(accounts.take(1), width = 1280) { changes(1000) }
+    fun theItemsAreFourCellsPerRowInTheGivenOrderAtFourFortyDp() {
+        show(accounts.take(1), width = 440) { changes(1000) }
         assertRows(4)
     }
 
     @Test
-    fun theItemsAreTwoCellsPerRowBelowTheFourColumnBreakpoint() {
+    fun theItemsAreThreeCellsPerRowOnAPhoneWidth() {
         show(accounts.take(1), width = 360) { changes(1000) }
+        assertRows(3)
+    }
+
+    @Test
+    fun theItemsAreTwoCellsPerRowOnANarrowBlock() {
+        show(accounts.take(1), width = 280) { changes(1000) }
         assertRows(2)
     }
 
     @Test
-    fun theFourColumnBreakpointIsFourHundredDp() {
-        assertEquals(2, changeColumns(399.dp))
-        assertEquals(4, changeColumns(400.dp))
-        assertEquals(2, changeColumns(328.dp))
+    fun aWideBlockPutsAllTheItemsInOneRow() {
+        show(accounts.take(1), width = 1280) { changes(1000) }
+        assertEquals(keys.size, cellsInTheFirstRow())
+    }
+
+    @Test
+    fun theColumnCountGrowsWithTheWidthInStepsOfAHundredAndEightDp() {
+        assertEquals(2, changeColumns(100.dp))
+        assertEquals(2, changeColumns(216.dp))
+        assertEquals(2, changeColumns(315.dp))
+        assertEquals(3, changeColumns(316.dp))
+        assertEquals(3, changeColumns(324.dp))
+        assertEquals(4, changeColumns(432.dp))
+        assertEquals(5, changeColumns(540.dp))
+        assertEquals(11, changeColumns(1248.dp))
     }
 
     @Test
@@ -205,7 +225,7 @@ class RecentChangesUiTest {
 
     @Test
     fun anOddLastCellKeepsTheColumnWidth() {
-        show(accounts.take(1), width = 1280) { changes(1000) }
+        show(accounts.take(1), width = 440) { changes(1000) }
         assertEquals(bounds("100").width, bounds("104").width, 0.5f)
         assertEquals(bounds("100").left, bounds("2").left, 0.5f)
     }
@@ -213,11 +233,14 @@ class RecentChangesUiTest {
     @Test
     fun servantsStayAtTheBottomAndBelowTheItems() {
         show(accounts.take(1)) { changes(1000) }
-        listOf("owned", "star5Np", "allNp", "bondSum").forEach {
+        listOf("allNp", "bondSum", "itemTotal").forEach {
             composeRule.onNodeWithTag(changesServantTag(it)).assertExists()
         }
         composeRule.onNodeWithText("Total bond level").assertIsDisplayed()
-        val servants = composeRule.onNodeWithTag(changesServantTag("owned")).fetchSemanticsNode().boundsInRoot
+        composeRule.onNodeWithText("Items").assertIsDisplayed()
+        composeRule.onNodeWithTag(changesServantTag("owned")).assertDoesNotExist()
+        composeRule.onNodeWithTag(changesServantTag("star5Np")).assertDoesNotExist()
+        val servants = composeRule.onNodeWithTag(changesServantTag("allNp")).fetchSemanticsNode().boundsInRoot
         assertTrue(servants.top >= bounds("104").bottom)
     }
 

@@ -132,10 +132,11 @@ class HomeSettingsUiTest {
     }
 
     @Test
-    fun theRowSitsBeforeTheLicenseRowAndShowsTheCurrentPeriod() {
+    fun theRowSitsBeforeTheLicenseRowAndHasNoSummary() {
         openSettings()
         compose.onNodeWithText(app.getString(R.string.home_settings_title)).assertIsDisplayed()
-        compose.onNodeWithText("Recent changes period: 7 days").assertIsDisplayed()
+        compose.onNodeWithText("Recent changes period: 7 days").assertDoesNotExist()
+        compose.onNodeWithText("Recent changes period", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("more-tab:Advanced").performScrollToNode(hasText(app.getString(R.string.p_license)))
         val row = compose.onNodeWithText(app.getString(R.string.home_settings_title)).fetchSemanticsNode().boundsInRoot
         val license = compose.onNodeWithText(app.getString(R.string.p_license)).fetchSemanticsNode().boundsInRoot

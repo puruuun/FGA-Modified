@@ -15,7 +15,7 @@ class RecentChangesLogicTest {
         days = days,
         baseDate = base,
         items = listOf(DailyChange("2", 100, change), DailyChange("100", 3, change)),
-        servants = listOf(DailyChange("owned", 10, change)),
+        servants = listOf(DailyChange("allNp", 10, change)),
     )
 
     @Test

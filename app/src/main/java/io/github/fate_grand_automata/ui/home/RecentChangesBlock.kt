@@ -223,8 +223,6 @@ private fun ItemChangeCell(row: DailyChange, names: GameNameMap, teapotIcon: Lon
 @Composable
 private fun ServantChangeCell(row: DailyChange, modifier: Modifier = Modifier) {
     val label = when (row.key) {
-        "owned" -> stringResource(R.string.dashboard_stat_owned)
-        "star5Np" -> stringResource(R.string.dashboard_stat_star5_np)
         "bondSum" -> stringResource(R.string.home_stat_bond_sum)
         "itemTotal" -> stringResource(R.string.home_stat_item_total)
         else -> stringResource(R.string.dashboard_stat_all_np)

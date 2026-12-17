@@ -72,6 +72,39 @@ class HomeBlocksUiTest {
     }
 
     @Test
+    fun twoServersWithNoRunningAndNoNextEventShareOneLine() {
+        show(HomeEventsState(listOf(EventColumn("KR", emptyList(), null), EventColumn("JP", emptyList(), null)), now))
+        composeRule.onNodeWithTag("home-events-none-all").assertTextEquals("No running event · KR · JP")
+        composeRule.onAllNodesWithTag("home-events-none:KR").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home-events-none:JP").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home-events-column:KR").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home-events-column:JP").assertCountEquals(0)
+    }
+
+    @Test
+    fun oneIdleServerNextToARunningOneKeepsItsOwnLine() {
+        show(
+            HomeEventsState(
+                listOf(EventColumn("KR", listOf(event(1, now + 5000)), null), EventColumn("JP", emptyList(), null)),
+                now,
+            ),
+        )
+        composeRule.onAllNodesWithTag("home-events-none-all").assertCountEquals(0)
+        composeRule.onNodeWithTag("home-events-none:JP").assertIsDisplayed()
+        composeRule.onNodeWithTag("home-event:KR:1").assertIsDisplayed()
+    }
+
+    @Test
+    fun aServerWithANextEventIsNotMergedIntoTheSharedLine() {
+        val next = event(5, now + 9000, start = now + 100)
+        show(HomeEventsState(listOf(EventColumn("KR", emptyList(), next), EventColumn("JP", emptyList(), null)), now))
+        composeRule.onAllNodesWithTag("home-events-none-all").assertCountEquals(0)
+        composeRule.onNodeWithTag("home-events-none:KR").assertIsDisplayed()
+        composeRule.onNodeWithTag("home-next-event:KR").assertIsDisplayed()
+        composeRule.onNodeWithTag("home-events-none:JP").assertIsDisplayed()
+    }
+
+    @Test
     fun runningEventShowsTimeLeft() {
         show(
             HomeEventsState(

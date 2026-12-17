@@ -56,35 +56,6 @@ internal fun HomePadded(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun HomeColumns(left: @Composable () -> Unit, right: @Composable () -> Unit, modifier: Modifier = Modifier) {
-    Layout(
-        content = {
-            Box { left() }
-            Box { right() }
-        },
-        modifier = modifier.fillMaxWidth().padding(horizontal = HomeEdge),
-    ) { measurables, constraints ->
-        val total = constraints.maxWidth
-        val gap = HomeColumnGap.roundToPx()
-        val half = pairWidths(total, gap, leftPresent = true, rightPresent = true)
-        val leftPresent = runCatching { measurables[0].minIntrinsicHeight(half.left) > 0 }.getOrDefault(true)
-        val rightPresent = runCatching { measurables[1].minIntrinsicHeight(half.right) > 0 }.getOrDefault(true)
-        val widths = pairWidths(total, gap, leftPresent, rightPresent)
-        val left = measurables[0].measure(Constraints(maxWidth = widths.left))
-        val right = measurables[1].measure(Constraints(maxWidth = widths.right))
-        val height = maxOf(left.height, right.height)
-        layout(total, height) {
-            var x = 0
-            if (leftPresent) {
-                left.placeRelative(x, 0)
-                x += widths.left + gap
-            }
-            if (rightPresent) right.placeRelative(x, 0)
-        }
-    }
-}
-
-@Composable
 internal fun HomeBalancedColumns(
     left: @Composable () -> Unit,
     right: @Composable () -> Unit,

@@ -106,10 +106,9 @@ class HomeBlocksScreenshotTest {
             DailyChange("102", 33, 3),
         ),
         servants = listOf(
-            DailyChange("owned", 312, 2),
-            DailyChange("star5Np", 214, 6),
             DailyChange("allNp", 905, 0),
             DailyChange("bondSum", 2840, 12),
+            DailyChange("itemTotal", 3200, -7),
         ),
     )
 

@@ -3,7 +3,6 @@ package io.github.fate_grand_automata.ui.battle_config_item
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalContext
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.ConditionSlotCore
 import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
@@ -53,13 +52,6 @@ internal fun positionText(context: Context, position: Int) =
 
 internal fun conditionSummaryText(context: Context, condition: CommandStartCondition) =
     positionText(context, condition.position) + " " + linesText(context, condition.lines, condition.combine)
-
-internal fun conditionTitleText(context: Context, index: Int, condition: CommandStartCondition) =
-    context.getString(R.string.command_start_entry_title, index + 1, conditionSummaryText(context, condition))
-
-@Composable
-internal fun conditionTitle(index: Int, condition: CommandStartCondition) =
-    conditionTitleText(LocalContext.current, index, condition)
 
 @Composable
 internal fun slotCondition(slot: ConditionSlotCore): CommandStartCondition {

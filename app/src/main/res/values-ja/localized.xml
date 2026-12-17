@@ -1532,7 +1532,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_support_filter_last">"フィルター結果: %2$d人中%1$d人を表示"</string>
     <string name="capture_support_filter_last_unchanged">"フィルター結果: 変更なし"</string>
     <string name="support_list_filter">"サポート一覧フィルター"</string>
-    <string name="support_list_filter_applied">"フィルター適用"</string>
     <string name="support_list_filter_screen_only">"画面判定のみ"</string>
     <string name="support_list_filter_capture_off">"ログ収集がオフのため、フィルターは動作しません。ツールでログ収集をオンにしてください。"</string>
     <string name="support_list_filter_unmapped">"次の項目をゲームのIDと対応付けられないため、フィルターは動作しません: %1$s"</string>
@@ -1741,9 +1740,6 @@ Shizukuアプリでサービスを開始してください。
     <plurals name="home_recent_change_days">
         <item quantity="other">%1$d日</item>
     </plurals>
-    <plurals name="home_recent_change_period_summary">
-        <item quantity="other">最近の変化の期間 %1$d日</item>
-    </plurals>
     <string name="home_recent_change_items">最近の変化の項目</string>
     <plurals name="home_recent_change_items_count">
         <item quantity="one">%1$d件</item>
@@ -1767,14 +1763,11 @@ Shizukuアプリでサービスを開始してください。
     <string name="home_change_down">%1$s 減少</string>
     <string name="home_change_none">変化なし</string>
     <string name="home_change_unknown">変化量不明</string>
-    <string name="command_start_section_before">"条件判定の前に"</string>
     <string name="command_start_pre_command">"条件判定前のコマンド"</string>
     <string name="command_start_pre_command_none">"未設定"</string>
     <string name="command_start_pre_command_edit">"編集"</string>
     <string name="command_start_pre_command_note">"最後のターンの攻撃(宝具、宝具前のカード)は使いません。そのターンの攻撃は判定結果で決まります。"</string>
-    <string name="command_start_section_conditions">"上から確認し、最初に合った条件で開始"</string>
     <string name="command_start_section_otherwise">"どの条件にも合わないとき"</string>
-    <string name="command_start_entry_title">"条件%1$d · %2$s"</string>
     <string name="command_start_position_label">"%1$d番"</string>
     <string name="command_start_direction_at_least">"以上"</string>
     <string name="command_start_direction_at_most">"以下"</string>

@@ -1727,7 +1727,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_support_filter_last">"Filter result: %1$d of %2$d shown"</string>
     <string name="capture_support_filter_last_unchanged">"Filter result: not changed"</string>
     <string name="support_list_filter">"Support list filter"</string>
-    <string name="support_list_filter_applied">"Filtered"</string>
     <string name="support_list_filter_screen_only">"Screen reading only"</string>
     <string name="support_list_filter_capture_off">"Log collection is off, so the filter does nothing. Turn on log collection under Tools."</string>
     <string name="support_list_filter_unmapped">"The filter does not run: these could not be matched to a game ID: %1$s"</string>
@@ -1945,10 +1944,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
-    <plurals name="home_recent_change_period_summary">
-        <item quantity="one">Recent changes period: %1$d day</item>
-        <item quantity="other">Recent changes period: %1$d days</item>
-    </plurals>
     <string name="home_recent_change_items">Recent changes items</string>
     <plurals name="home_recent_change_items_count">
         <item quantity="one">%1$d item</item>
@@ -1972,14 +1967,11 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="home_change_down">Down %1$s</string>
     <string name="home_change_none">No change</string>
     <string name="home_change_unknown">Change unknown</string>
-    <string name="command_start_section_before">Before the conditions</string>
     <string name="command_start_pre_command">Command before the conditions</string>
     <string name="command_start_pre_command_none">Not set</string>
     <string name="command_start_pre_command_edit">Edit</string>
     <string name="command_start_pre_command_note">The attack of its last turn (NP and cards before NP) is not used. The check decides that attack.</string>
-    <string name="command_start_section_conditions">Checked from the top; the first met condition starts</string>
     <string name="command_start_section_otherwise">When no condition is met</string>
-    <string name="command_start_entry_title">Condition %1$d · %2$s</string>
     <string name="command_start_position_label">Position %1$d</string>
     <string name="command_start_direction_at_least">or more</string>
     <string name="command_start_direction_at_most">or fewer</string>
