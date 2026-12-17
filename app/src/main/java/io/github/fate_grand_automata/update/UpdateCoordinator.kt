@@ -84,6 +84,10 @@ class UpdateCoordinator internal constructor(
 
     private class HeldConfirm(val version: String, val intent: Intent, val sessionId: Int)
 
+    private class InstallSession(val id: Int, val version: String)
+
+    @Volatile private var activeSession: InstallSession? = null
+
     @Volatile private var pendingConfirm: HeldConfirm? = null
 
     private val confirmLock = Any()
@@ -101,6 +105,8 @@ class UpdateCoordinator internal constructor(
     private val retryLock = Any()
 
     private var retryJob: Job? = null
+
+    private val scheduleLock = Any()
 
     private var retryScheduled: Boolean? = null
 
@@ -156,7 +162,7 @@ class UpdateCoordinator internal constructor(
                         }
                     }
                     if (ended) {
-                        scheduleRetry(retryWanted())
+                        scheduleRetry()
                         return@launch
                     }
                     runCatching {
@@ -207,7 +213,9 @@ class UpdateCoordinator internal constructor(
         pendingConfirm?.let { held ->
             if (!confirmWanted(held.version)) {
                 dropConfirm(held)
-            } else if (InstallGuard.beginInstall { UpdatePolicy.manualBlock(conditions()) == null }) {
+            } else if (!laterNow(held.version) &&
+                InstallGuard.beginInstall { UpdatePolicy.manualBlock(conditions()) == null }
+            ) {
                 launchConfirm(launch, held)
             }
         }
@@ -419,7 +427,7 @@ class UpdateCoordinator internal constructor(
             progress = null
             if (failure != null) {
                 Timber.w("Update ${update.version} failed verification: $failure")
-                markFailed(update)
+                markFailed(update.version)
                 return
             }
             store.pendingVersion = update.version
@@ -465,7 +473,7 @@ class UpdateCoordinator internal constructor(
         val failure = verifier.verify(file, update.sha256)
         if (failure != null) {
             Timber.w("Update ${update.version} failed verification before install: $failure")
-            markFailed(update)
+            markFailed(update.version)
             return false
         }
         if (!InstallGuard.beginInstall(gate)) {
@@ -476,40 +484,51 @@ class UpdateCoordinator internal constructor(
         publish()
         try {
             Timber.i("Installing update ${update.version} (${if (manual) "manual" else "automatic"})")
-            env.commitInstall(file)
+            env.commitInstall(file) { id -> activeSession = InstallSession(id, update.version) }
             true
         } catch (e: Exception) {
             Timber.e(e, "Update install could not be committed")
+            activeSession = null
             InstallGuard.installEnded()
             installing = false
-            markFailed(update)
+            markFailed(update.version)
             false
         }
     }
 
     fun onInstallStatus(status: InstallStatus) {
-        val update = current ?: storedResult()
+        val id = status.sessionId
+        val (active, version) = synchronized(confirmLock) {
+            val active = activeSession?.takeIf { id != UpdateInstaller.NO_SESSION && it.id == id }
+            if (active != null) activeSession = null
+            active to (active?.version ?: pendingConfirm?.takeIf { it.sessionId == id }?.version)
+        }
+        if (id == UpdateInstaller.NO_SESSION || version == null) {
+            Timber.w("Ignoring $status: session $id is not the current update install")
+            if (status is InstallStatus.PendingUserAction) abandonLater(id)
+            return
+        }
         when (status) {
-            InstallStatus.Success -> {
+            is InstallStatus.Success -> {
                 clearPending()
                 publish()
             }
 
             is InstallStatus.PendingUserAction -> {
-                val held = HeldConfirm(store.pendingVersion, status.confirm, status.sessionId)
+                val held = HeldConfirm(version, status.confirm, id)
                 installing = false
-                if (!confirmWanted(held.version)) {
-                    Timber.i("Install confirmation for ${held.version} is no longer wanted")
-                    abandonLater(held)
-                    InstallGuard.installEnded()
+                if (!confirmWanted(version)) {
+                    Timber.i("Install confirmation for $version is no longer wanted")
+                    abandonLater(id)
+                    if (active != null) InstallGuard.installEnded()
                     updateRetry()
                     publish()
                     return
                 }
                 synchronized(confirmLock) { pendingConfirm.also { pendingConfirm = held } }
-                    ?.takeIf { it.sessionId != held.sessionId }
-                    ?.let(::abandonLater)
-                InstallGuard.installEnded()
+                    ?.takeIf { it.sessionId != id }
+                    ?.let { abandonLater(it.sessionId) }
+                if (active != null) InstallGuard.installEnded()
                 val launch = launcher
                 if (launch != null &&
                     InstallGuard.beginInstall { UpdatePolicy.manualBlock(conditions()) == null }
@@ -523,23 +542,21 @@ class UpdateCoordinator internal constructor(
 
             is InstallStatus.Failure -> {
                 installing = false
-                pendingConfirm?.let(::dropConfirm)
+                pendingConfirm?.takeIf { it.sessionId == id || it.version == version }?.let(::dropConfirm)
                 if (status.status == PackageInstaller.STATUS_FAILURE_ABORTED) {
-                    Timber.i("Update install was declined")
-                    if (update != null) {
-                        val until = env.nowMs() + UpdatePolicy.laterDuration.inWholeMilliseconds
-                        store.laterVersion = update.version
-                        store.laterUntil = until
-                        store.declinedVersion = update.version
-                        store.declinedUntil = until
-                    }
-                    InstallGuard.installEnded()
+                    Timber.i("Update install of $version was declined")
+                    val until = env.nowMs() + UpdatePolicy.laterDuration.inWholeMilliseconds
+                    store.laterVersion = version
+                    store.laterUntil = until
+                    store.declinedVersion = version
+                    store.declinedUntil = until
+                    if (active != null) InstallGuard.installEnded()
                     updateRetry()
                     publish()
                 } else {
-                    Timber.w("Update install failed: ${status.status} ${status.message}")
-                    if (update != null) markFailed(update) else clearPending()
-                    InstallGuard.installEnded()
+                    Timber.w("Update install of $version failed: ${status.status} ${status.message}")
+                    markFailed(version)
+                    if (active != null) InstallGuard.installEnded()
                 }
             }
         }
@@ -547,7 +564,12 @@ class UpdateCoordinator internal constructor(
 
     private fun launchConfirm(launch: (Intent) -> Boolean, held: HeldConfirm) {
         val taken = synchronized(confirmLock) {
-            (pendingConfirm === held).also { if (it) pendingConfirm = null }
+            (pendingConfirm === held).also {
+                if (it) {
+                    pendingConfirm = null
+                    activeSession = InstallSession(held.sessionId, held.version)
+                }
+            }
         }
         if (!taken) {
             InstallGuard.installEnded()
@@ -558,14 +580,17 @@ class UpdateCoordinator internal constructor(
         if (!launch(held.intent)) {
             Timber.w("Could not open the update install confirmation")
             val kept = synchronized(confirmLock) {
+                if (activeSession?.id == held.sessionId) activeSession = null
                 (pendingConfirm == null && confirmWanted(held.version)).also { if (it) pendingConfirm = held }
             }
-            if (!kept) abandonLater(held)
+            if (!kept) abandonLater(held.sessionId)
             installing = false
             InstallGuard.installEnded()
         }
         updateRetry()
     }
+
+    private fun laterNow(version: String) = store.laterVersion == version && env.nowMs() < (store.laterUntil ?: 0L)
 
     private fun confirmWanted(version: String) = version.isNotEmpty() &&
         version == store.pendingVersion &&
@@ -579,31 +604,32 @@ class UpdateCoordinator internal constructor(
         }
         if (dropped) {
             Timber.i("Dropping the held install confirmation for ${held.version}")
-            abandonLater(held)
+            abandonLater(held.sessionId)
         }
     }
 
-    private fun abandonLater(held: HeldConfirm) {
-        if (held.sessionId == UpdateInstaller.NO_SESSION) return
+    private fun abandonLater(sessionId: Int) {
+        if (sessionId == UpdateInstaller.NO_SESSION) return
         scope.launch {
             installMutex.withLock {
-                runCatching { env.abandonSession(held.sessionId) }
-                    .onFailure { Timber.w(it, "Could not abandon update session ${held.sessionId}") }
+                runCatching { env.abandonSession(sessionId) }
+                    .onFailure { Timber.w(it, "Could not abandon update session $sessionId") }
             }
         }
     }
 
-    private fun markFailed(update: GitHubUpdate) {
-        store.failedVersion = update.version
-        clearPending()
+    private fun markFailed(version: String) {
+        store.failedVersion = version
+        if (store.pendingVersion.isEmpty() || store.pendingVersion == version) clearPending() else updateRetry()
         publish()
     }
 
     private fun clearPending() {
-        pendingConfirm?.let(::dropConfirm)
-        store.pendingPath.takeIf { it.isNotEmpty() }?.let { File(it).delete() }
+        val path = store.pendingPath
         store.pendingVersion = ""
         store.pendingPath = ""
+        pendingConfirm?.let(::dropConfirm)
+        path.takeIf { it.isNotEmpty() }?.let { File(it).delete() }
         if (!downloading()) ApkDownloader.clear(env.downloadDir())
         updateRetry()
     }
@@ -622,15 +648,16 @@ class UpdateCoordinator internal constructor(
     }
 
     private fun updateRetry() {
-        scheduleRetry(retryWanted())
+        scheduleRetry()
         ensureRetryLoop()
     }
 
-    private fun scheduleRetry(wanted: Boolean) {
-        val changed = synchronized(retryLock) {
-            (retryScheduled != wanted).also { retryScheduled = wanted }
+    private fun scheduleRetry() = synchronized(scheduleLock) {
+        val wanted = retryWanted()
+        if (retryScheduled != wanted) {
+            env.scheduleRetry(wanted)
+            retryScheduled = wanted
         }
-        if (changed) env.scheduleRetry(wanted)
     }
 
     private fun publish() {

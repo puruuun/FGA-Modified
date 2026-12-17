@@ -14,6 +14,7 @@ import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -293,6 +294,26 @@ class UpdateCoordinatorTest {
         assertEquals(schedules, env.retrySchedules)
     }
 
+    @Test fun `a retry schedule sent during another ends on the latest wanted state`() = runBlocking<Unit> {
+        env.conditions = env.conditions.copy(scriptBusy = true)
+        coordinator.backgroundRun()
+        assertTrue(env.retryScheduled)
+        env.canInstall = false
+        coordinator.tryAutoInstall()
+        assertFalse(env.retryScheduled)
+        env.canInstall = true
+        var other: Thread? = null
+        env.onScheduleRetry = { wanted ->
+            env.onScheduleRetry = {}
+            assertTrue(wanted)
+            env.canInstall = false
+            other = thread { runBlocking { coordinator.tryAutoInstall() } }.also { it.join(300) }
+        }
+        coordinator.tryAutoInstall()
+        assertNotNull(other).join(5_000)
+        assertFalse(env.retryScheduled)
+    }
+
     @Test fun `start abandons old sessions when no install is committed`() = runBlocking<Unit> {
         coordinator.start()
         assertEquals(1, env.abandoned)
@@ -316,7 +337,7 @@ class UpdateCoordinatorTest {
         val fast = waitingInstall()
         env.conditions = env.conditions.copy(scriptBusy = false)
         withTimeout(5.seconds) { while (env.commits.isEmpty()) delay(10) }
-        fast.onInstallStatus(InstallStatus.Success)
+        fast.onInstallStatus(InstallStatus.Success(env.lastSession))
         awaitRetryEnd(fast)
         assertEquals("", store.pendingVersion)
         assertFalse(env.retryScheduled)
@@ -324,7 +345,9 @@ class UpdateCoordinatorTest {
 
     @Test fun `the retry loop ends after the install fails`() = runBlocking<Unit> {
         val fast = waitingInstall()
-        fast.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE, "failed"))
+        env.conditions = env.conditions.copy(scriptBusy = false)
+        withTimeout(5.seconds) { while (env.commits.isEmpty()) delay(10) }
+        fast.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE, "failed", env.lastSession))
         awaitRetryEnd(fast)
         assertEquals("1.8.7", store.failedVersion)
         assertFalse(env.retryScheduled)
@@ -426,7 +449,7 @@ class UpdateCoordinatorTest {
     @Test fun `a failed install ends the script start lock and deletes the file`() = runBlocking<Unit> {
         coordinator.backgroundRun()
         assertTrue(InstallGuard.committed.value)
-        coordinator.onInstallStatus(InstallStatus.Failure(1, "failed"))
+        coordinator.onInstallStatus(InstallStatus.Failure(1, "failed", env.lastSession))
         assertFalse(InstallGuard.committed.value)
         assertTrue(env.dir.listFiles()!!.isEmpty())
         assertEquals("1.8.7", store.failedVersion)

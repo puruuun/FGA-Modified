@@ -99,7 +99,12 @@ class MemoryStore : UpdateStore {
     override var declinedVersion = ""
     override var declinedUntil: Long? = null
     override var failedVersion = ""
+    var onPendingVersionSet: () -> Unit = {}
     override var pendingVersion = ""
+        set(value) {
+            onPendingVersionSet()
+            field = value
+        }
     override var pendingPath = ""
     override var unknownSourcesExplained = false
     override fun checkEnabledChanges(): Flow<Boolean> = checkFlow
@@ -157,7 +162,11 @@ class FakeEnv : UpdateEnvironment {
             return inspector.archive(file)
         }
     }
-    override fun commitInstall(file: File) {
+    var lastSession = UpdateInstaller.NO_SESSION
+    private var nextSession = SESSION_ID
+    override fun commitInstall(file: File, onSession: (Int) -> Unit) {
+        lastSession = nextSession++
+        onSession(lastSession)
         if (commitFails) throw IOException("session failed")
         commits += file
     }
@@ -173,7 +182,9 @@ class FakeEnv : UpdateEnvironment {
     override fun scheduleDaily(enabled: Boolean) = Unit
     var retryScheduled = false
     var retrySchedules = 0
+    var onScheduleRetry: (Boolean) -> Unit = {}
     override fun scheduleRetry(enabled: Boolean) {
+        onScheduleRetry(enabled)
         retryScheduled = enabled
         retrySchedules++
     }

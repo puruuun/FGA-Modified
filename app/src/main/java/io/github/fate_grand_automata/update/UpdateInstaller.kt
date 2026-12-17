@@ -16,14 +16,16 @@ import timber.log.Timber
 import java.io.File
 
 sealed interface InstallStatus {
-    data object Success : InstallStatus
-    data class PendingUserAction(val confirm: Intent, val sessionId: Int) : InstallStatus
-    data class Failure(val status: Int, val message: String?) : InstallStatus
+    val sessionId: Int
+
+    data class Success(override val sessionId: Int) : InstallStatus
+    data class PendingUserAction(val confirm: Intent, override val sessionId: Int) : InstallStatus
+    data class Failure(val status: Int, val message: String?, override val sessionId: Int) : InstallStatus
 }
 
 class UpdateInstaller(private val context: Context) {
     @RequiresApi(Build.VERSION_CODES.P)
-    fun commit(file: File) {
+    fun commit(file: File, onSession: (Int) -> Unit) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
@@ -34,6 +36,7 @@ class UpdateInstaller(private val context: Context) {
         }
         val sessionId = installer.createSession(params)
         try {
+            onSession(sessionId)
             installer.openSession(sessionId).use { session ->
                 file.inputStream().use { input ->
                     session.openWrite("base.apk", 0, file.length()).use { out ->
@@ -74,21 +77,17 @@ class UpdateInstaller(private val context: Context) {
         fun parse(intent: Intent): InstallStatus {
             val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
             val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+            val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, NO_SESSION)
             return when (status) {
-                PackageInstaller.STATUS_SUCCESS -> InstallStatus.Success
+                PackageInstaller.STATUS_SUCCESS -> InstallStatus.Success(sessionId)
 
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
-                        ?.let {
-                            InstallStatus.PendingUserAction(
-                                it,
-                                intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, NO_SESSION),
-                            )
-                        }
-                        ?: InstallStatus.Failure(status, message)
+                        ?.let { InstallStatus.PendingUserAction(it, sessionId) }
+                        ?: InstallStatus.Failure(status, message, sessionId)
                 }
 
-                else -> InstallStatus.Failure(status, message)
+                else -> InstallStatus.Failure(status, message, sessionId)
             }
         }
     }

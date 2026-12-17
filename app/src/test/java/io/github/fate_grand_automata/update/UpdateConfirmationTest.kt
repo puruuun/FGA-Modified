@@ -5,6 +5,7 @@ import android.content.pm.PackageInstaller
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,7 +15,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
@@ -36,7 +41,7 @@ class UpdateConfirmationTest {
         coordinator.updateNow()
         assertTrue(InstallGuard.committed.value)
         val confirm = Intent("confirm")
-        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, SESSION_ID))
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, env.lastSession))
         assertFalse(InstallGuard.committed.value)
         val launched = mutableListOf<Intent>()
         coordinator.screenOpened { launched += it }
@@ -49,11 +54,12 @@ class UpdateConfirmationTest {
         val fast = testCoordinator(store, silentEnv, retryInterval = 20.milliseconds)
         fast.backgroundRun()
         assertTrue(fast.retryLoopRunning())
+        silentEnv.conditions = silentEnv.conditions.copy(scriptBusy = false)
+        withTimeout(5.seconds) { while (silentEnv.commits.isEmpty()) delay(10) }
         val confirm = Intent("confirm")
-        fast.onInstallStatus(InstallStatus.PendingUserAction(confirm, SESSION_ID))
+        fast.onInstallStatus(InstallStatus.PendingUserAction(confirm, silentEnv.lastSession))
         awaitRetryEnd(fast)
         assertFalse(silentEnv.retryScheduled)
-        silentEnv.conditions = silentEnv.conditions.copy(scriptBusy = false)
         val launched = mutableListOf<Intent>()
         fast.screenOpened { launched += it }
         assertEquals(listOf(confirm), launched)
@@ -66,7 +72,7 @@ class UpdateConfirmationTest {
         coordinator.updateNow()
         assertTrue(InstallGuard.committed.value)
         val confirm = Intent("held")
-        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, SESSION_ID))
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, env.lastSession))
         assertFalse(InstallGuard.committed.value)
         return confirm
     }
@@ -104,7 +110,9 @@ class UpdateConfirmationTest {
 
     @Test fun aHeldConfirmationIsDroppedWhenALaterInstallOfThatVersionIsDeclined() = runBlocking<Unit> {
         val confirm = heldConfirmation()
-        coordinator.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null))
+        coordinator.onInstallStatus(
+            InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null, env.lastSession),
+        )
         assertFalse(confirm in launchedAtTheNextScreen())
         assertEquals(listOf(SESSION_ID), env.abandonedSessions)
     }
@@ -116,7 +124,7 @@ class UpdateConfirmationTest {
         coordinator.updateNow()
         assertTrue(InstallGuard.committed.value)
         coordinator.skip()
-        coordinator.onInstallStatus(InstallStatus.PendingUserAction(Intent("late"), SESSION_ID))
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(Intent("late"), env.lastSession))
         assertTrue(launched.isEmpty())
         assertFalse(InstallGuard.committed.value)
         assertEquals(listOf(SESSION_ID), env.abandonedSessions)
@@ -134,9 +142,11 @@ class UpdateConfirmationTest {
         fast.backgroundRun()
         assertEquals(1, silentEnv.commits.size)
         fast.screenOpened { launched += it }
-        fast.onInstallStatus(InstallStatus.PendingUserAction(Intent("confirm"), SESSION_ID))
+        fast.onInstallStatus(InstallStatus.PendingUserAction(Intent("confirm"), silentEnv.lastSession))
         assertEquals(1, launched.size)
-        fast.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null))
+        fast.onInstallStatus(
+            InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null, silentEnv.lastSession),
+        )
         fast.screenClosed()
         return fast
     }
@@ -187,7 +197,7 @@ class UpdateConfirmationTest {
         val silentEnv = FakeEnv()
         val auto = committedAutomatically(silentEnv)
         silentEnv.onConditions =
-            { auto.onInstallStatus(InstallStatus.PendingUserAction(Intent("confirm"), SESSION_ID)) }
+            { auto.onInstallStatus(InstallStatus.PendingUserAction(Intent("confirm"), silentEnv.lastSession)) }
         assertFalse(auto.tryAutoInstall())
         assertEquals(1, silentEnv.commits.size)
         silentEnv.dir.deleteRecursively()
@@ -197,7 +207,9 @@ class UpdateConfirmationTest {
         val silentEnv = FakeEnv()
         val auto = committedAutomatically(silentEnv)
         silentEnv.onConditions = {
-            auto.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null))
+            auto.onInstallStatus(
+                InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null, silentEnv.lastSession),
+            )
         }
         assertFalse(auto.tryAutoInstall())
         assertEquals(1, silentEnv.commits.size)
@@ -209,7 +221,7 @@ class UpdateConfirmationTest {
         val auto = committedAutomatically(silentEnv)
         val results = mutableListOf<Boolean>()
         tryAutoInstallWhenTheGuardOpens(auto, results)
-        auto.onInstallStatus(InstallStatus.PendingUserAction(Intent("confirm"), SESSION_ID))
+        auto.onInstallStatus(InstallStatus.PendingUserAction(Intent("confirm"), silentEnv.lastSession))
         assertEquals(listOf(false), results)
         assertEquals(1, silentEnv.commits.size)
         silentEnv.dir.deleteRecursively()
@@ -220,7 +232,9 @@ class UpdateConfirmationTest {
         val auto = committedAutomatically(silentEnv)
         val results = mutableListOf<Boolean>()
         tryAutoInstallWhenTheGuardOpens(auto, results)
-        auto.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null))
+        auto.onInstallStatus(
+            InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null, silentEnv.lastSession),
+        )
         assertEquals(listOf(false), results)
         assertEquals(1, silentEnv.commits.size)
         silentEnv.dir.deleteRecursively()
@@ -231,7 +245,7 @@ class UpdateConfirmationTest {
         val auto = committedAutomatically(silentEnv)
         val results = mutableListOf<Boolean>()
         tryAutoInstallWhenTheGuardOpens(auto, results)
-        auto.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE, "broken"))
+        auto.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE, "broken", silentEnv.lastSession))
         assertEquals(listOf(false), results)
         assertEquals(1, silentEnv.commits.size)
         silentEnv.dir.deleteRecursively()
@@ -241,7 +255,7 @@ class UpdateConfirmationTest {
         coordinator.backgroundRun()
         coordinator.updateNow()
         val confirm = Intent("confirm")
-        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, SESSION_ID))
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, env.lastSession))
         coordinator.screenOpenedWith { false }
         assertFalse(InstallGuard.committed.value)
         assertFalse(coordinator.state.value.installing)
@@ -257,7 +271,7 @@ class UpdateConfirmationTest {
         coordinator.backgroundRun()
         coordinator.updateNow()
         val confirm = Intent("confirm")
-        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, SESSION_ID))
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, env.lastSession))
         assertFalse(InstallGuard.committed.value)
         assertFalse(coordinator.state.value.installing)
         coordinator.screenClosed()
@@ -272,14 +286,16 @@ class UpdateConfirmationTest {
         coordinator.backgroundRun()
         coordinator.updateNow()
         val confirm = Intent("confirm")
-        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, SESSION_ID))
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, env.lastSession))
         assertEquals(listOf(confirm), launched)
     }
 
     @Test fun declinedConfirmationKeepsTheFileAndHidesTheVersionForADay() = runBlocking<Unit> {
         coordinator.backgroundRun()
         coordinator.updateNow()
-        coordinator.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null))
+        coordinator.onInstallStatus(
+            InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null, env.lastSession),
+        )
         assertFalse(InstallGuard.committed.value)
         assertEquals("1.8.7", store.pendingVersion)
         assertEquals("1.8.7", store.laterVersion)
@@ -290,6 +306,171 @@ class UpdateConfirmationTest {
         val intent = Intent().putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_PENDING_USER_ACTION)
         assertTrue(UpdateInstaller.parse(intent) is InstallStatus.Failure)
         val success = Intent().putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_SUCCESS)
-        assertEquals(InstallStatus.Success, UpdateInstaller.parse(success))
+        assertEquals(InstallStatus.Success(UpdateInstaller.NO_SESSION), UpdateInstaller.parse(success))
+    }
+
+    @Test fun parsingKeepsTheSessionIdOfEveryStatusAndMarksAMissingOne() {
+        val confirm = Intent("confirm")
+        val pending = Intent()
+            .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_PENDING_USER_ACTION)
+            .putExtra(Intent.EXTRA_INTENT, confirm)
+        assertEquals(UpdateInstaller.NO_SESSION, UpdateInstaller.parse(pending).sessionId)
+        pending.putExtra(PackageInstaller.EXTRA_SESSION_ID, SESSION_ID)
+        assertEquals(SESSION_ID, UpdateInstaller.parse(pending).sessionId)
+        val aborted = Intent()
+            .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_ABORTED)
+            .putExtra(PackageInstaller.EXTRA_SESSION_ID, SESSION_ID)
+        assertEquals(
+            InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null, SESSION_ID),
+            UpdateInstaller.parse(aborted),
+        )
+        val success = Intent()
+            .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_SUCCESS)
+            .putExtra(PackageInstaller.EXTRA_SESSION_ID, SESSION_ID)
+        assertEquals(InstallStatus.Success(SESSION_ID), UpdateInstaller.parse(success))
+    }
+
+    @Test fun aStatusWithoutASessionIdLeavesTheCommittedInstallAlone() = runBlocking<Unit> {
+        coordinator.backgroundRun()
+        coordinator.updateNow()
+        assertTrue(InstallGuard.committed.value)
+        coordinator.onInstallStatus(
+            InstallStatus.Failure(PackageInstaller.STATUS_FAILURE, "x", UpdateInstaller.NO_SESSION),
+        )
+        assertTrue(InstallGuard.committed.value)
+        assertEquals("", store.failedVersion)
+        assertEquals("1.8.7", store.pendingVersion)
+    }
+
+    private suspend fun newerReleaseWhileTheOlderConfirmationIsOpen(launched: MutableList<Intent>): Int {
+        coordinator.backgroundRun()
+        coordinator.screenOpened { launched += it }
+        coordinator.updateNow()
+        val old = env.lastSession
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(Intent("old"), old))
+        assertEquals(1, launched.size)
+        assertTrue(InstallGuard.committed.value)
+        env.json = TestRelease.json(version = "1.8.8")
+        env.now += 31 * 60_000L
+        coordinator.backgroundRun()
+        assertEquals("1.8.8", store.pendingVersion)
+        return old
+    }
+
+    @Test fun aDeclineOfAnOlderVersionsOpenConfirmationLeavesTheNewerDownloadAlone() = runBlocking<Unit> {
+        val old = newerReleaseWhileTheOlderConfirmationIsOpen(mutableListOf())
+        val newer = store.pendingPath
+        coordinator.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null, old))
+        assertFalse(InstallGuard.committed.value)
+        assertEquals("1.8.8", store.pendingVersion)
+        assertTrue(java.io.File(newer).isFile)
+        assertEquals("1.8.7", store.declinedVersion)
+        assertEquals("1.8.7", store.laterVersion)
+        assertEquals("", store.failedVersion)
+    }
+
+    @Test fun aFailureOfAnOlderVersionsOpenConfirmationLeavesTheNewerDownloadAlone() = runBlocking<Unit> {
+        val old = newerReleaseWhileTheOlderConfirmationIsOpen(mutableListOf())
+        val newer = store.pendingPath
+        coordinator.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE, "old", old))
+        assertFalse(InstallGuard.committed.value)
+        assertEquals("1.8.8", store.pendingVersion)
+        assertTrue(java.io.File(newer).isFile)
+        assertEquals("1.8.7", store.failedVersion)
+    }
+
+    @Test fun aStatusOfAnUnknownSessionLeavesTheCommittedAndHeldInstallsAlone() = runBlocking<Unit> {
+        val confirm = heldConfirmation()
+        coordinator.updateNow()
+        assertTrue(InstallGuard.committed.value)
+        coordinator.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null, 99))
+        assertTrue(InstallGuard.committed.value)
+        assertEquals("", store.declinedVersion)
+        assertTrue(env.abandonedSessions.isEmpty())
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(Intent("second"), env.lastSession))
+        assertEquals(listOf(SESSION_ID), env.abandonedSessions)
+        assertFalse(confirm in launchedAtTheNextScreen())
+    }
+
+    @Test fun aDeclineOfTheHeldSessionKeepsTheGuardOfTheCommittedOne() = runBlocking<Unit> {
+        heldConfirmation()
+        coordinator.updateNow()
+        assertTrue(InstallGuard.committed.value)
+        coordinator.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null, SESSION_ID))
+        assertTrue(InstallGuard.committed.value)
+        assertEquals(listOf(SESSION_ID), env.abandonedSessions)
+    }
+
+    @Test fun aLateConfirmationOfAnOlderVersionIsNotOpenedAsTheNewerOne() = runBlocking<Unit> {
+        coordinator.backgroundRun()
+        val launched = mutableListOf<Intent>()
+        coordinator.screenOpened { launched += it }
+        coordinator.updateNow()
+        val old = env.lastSession
+        env.json = TestRelease.json(version = "1.8.8")
+        env.now += 31 * 60_000L
+        coordinator.backgroundRun()
+        assertEquals("1.8.8", store.pendingVersion)
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(Intent("old"), old))
+        assertTrue(launched.isEmpty())
+        assertEquals(listOf(old), env.abandonedSessions)
+        assertFalse(InstallGuard.committed.value)
+        assertTrue(launchedAtTheNextScreen().isEmpty())
+    }
+
+    @Test fun aLateConfirmationOfAnUnknownSessionIsAbandonedNotOpened() = runBlocking<Unit> {
+        coordinator.backgroundRun()
+        val launched = mutableListOf<Intent>()
+        coordinator.screenOpened { launched += it }
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(Intent("stray"), 99))
+        assertTrue(launched.isEmpty())
+        assertEquals(listOf(99), env.abandonedSessions)
+    }
+
+    @Test fun aConfirmationThatFailsToOpenWhileItsVersionIsClearedIsNotKept() = runBlocking<Unit> {
+        coordinator.backgroundRun()
+        val opening = CountDownLatch(1)
+        val fail = CountDownLatch(1)
+        var blockLaunch = false
+        coordinator.screenOpenedWith {
+            if (blockLaunch) {
+                opening.countDown()
+                fail.await(5, TimeUnit.SECONDS)
+            }
+            false
+        }
+        coordinator.updateNow()
+        assertTrue(InstallGuard.committed.value)
+        blockLaunch = true
+        val arrival = thread {
+            coordinator.onInstallStatus(InstallStatus.PendingUserAction(Intent("held"), env.lastSession))
+        }
+        assertTrue(opening.await(5, TimeUnit.SECONDS))
+        store.onPendingVersionSet = {
+            store.onPendingVersionSet = {}
+            fail.countDown()
+            arrival.join(5_000)
+        }
+        env.json = TestRelease.json(version = "1.8.8")
+        env.now += 31 * 60_000L
+        coordinator.check()
+        arrival.join(5_000)
+        assertEquals(listOf(SESSION_ID), env.abandonedSessions)
+        assertFalse(InstallGuard.committed.value)
+    }
+
+    @Test fun aHeldConfirmationIsNotReopenedAfterLaterButUpdateNowStillOpensOne() = runBlocking<Unit> {
+        val confirm = heldConfirmation()
+        coordinator.later()
+        val launched = mutableListOf<Intent>()
+        coordinator.screenOpened { launched += it }
+        assertTrue(launched.isEmpty())
+        assertFalse(InstallGuard.committed.value)
+        coordinator.updateNow()
+        val fresh = Intent("fresh")
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(fresh, env.lastSession))
+        assertEquals(listOf(fresh), launched)
+        assertEquals(listOf(SESSION_ID), env.abandonedSessions)
+        assertFalse(confirm in launched)
     }
 }

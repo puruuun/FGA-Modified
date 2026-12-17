@@ -10,6 +10,8 @@ import io.github.lib_automata.Pattern
 import io.github.lib_automata.ScreenshotService
 import io.github.lib_automata.ScriptAbortException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -38,9 +40,12 @@ class ScriptBusyTest {
     private class HeldScript(private val release: CountDownLatch) : EntryPoint(ExitManager()) {
         @Volatile var thread: Thread? = null
 
+        @Volatile var stopped = false
+
         override fun script(): Nothing {
             thread = Thread.currentThread()
             release.await(10, TimeUnit.SECONDS)
+            stopped = exitManager.isExitRequested
             throw ScriptAbortException()
         }
     }
@@ -166,6 +171,37 @@ class ScriptBusyTest {
         Thread.sleep(200)
         assertNull(script.thread)
         assertTrue(manager.scriptState is ScriptState.Stopped)
+        assertFalse(InstallGuard.scriptBusy.value)
+    }
+
+    @Test fun aScriptClaimedJustBeforeTheServiceEndsIsStoppedAndKeepsBusyUntilItExits() {
+        val service = startService()
+        val script = heldScript()
+        runBlocking {
+            service.manager().runForTest(NoScreenshots, { script }) {
+                destroy(service)
+                it.run()
+            }
+        }
+        assertTrue(InstallGuard.scriptBusy.value)
+        script.end()
+        assertTrue(script.stopped)
+        assertFalse(InstallGuard.scriptBusy.value)
+    }
+
+    @OptIn(InternalCoroutinesApi::class)
+    @Test
+    fun aClaimLandingWhileTheServiceIsBeingDestroyedLaunchesNoThread() {
+        val service = startService()
+        val controller = service.get().controller
+        val script = heldScript()
+        controller.scope.coroutineContext.job.invokeOnCompletion(onCancelling = true, invokeImmediately = true) {
+            runBlocking { controller.scriptManager.runForTest(NoScreenshots, { script }) }
+        }
+        destroy(service)
+        Thread.sleep(200)
+        assertNull(script.thread)
+        assertTrue(controller.scriptManager.scriptState is ScriptState.Stopped)
         assertFalse(InstallGuard.scriptBusy.value)
     }
 

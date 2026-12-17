@@ -30,7 +30,7 @@ interface UpdateEnvironment {
     fun seam(): UpdateTestSeam
     fun releaseSource(): UpdateReleaseSource
     fun inspector(): ApkInspector
-    fun commitInstall(file: File)
+    fun commitInstall(file: File, onSession: (Int) -> Unit)
     fun abandonSessions()
     fun abandonSession(sessionId: Int)
     fun scheduleDaily(enabled: Boolean)
@@ -97,9 +97,9 @@ class AndroidUpdateEnvironment(private val context: Context) : UpdateEnvironment
         }
     }
 
-    override fun commitInstall(file: File) {
+    override fun commitInstall(file: File, onSession: (Int) -> Unit) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) error("In-app install needs Android 9")
-        UpdateInstaller(context).commit(file)
+        UpdateInstaller(context).commit(file, onSession)
     }
 
     override fun abandonSessions() = UpdateInstaller(context).abandonOwnSessions()

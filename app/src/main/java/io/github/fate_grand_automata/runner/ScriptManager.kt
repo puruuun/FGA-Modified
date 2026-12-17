@@ -115,6 +115,7 @@ class ScriptManager @Inject constructor(
 
     fun onServiceDestroyed() = synchronized(runLock) {
         serviceEnded = true
+        stopScript()
         dropStateHold()
     }
 

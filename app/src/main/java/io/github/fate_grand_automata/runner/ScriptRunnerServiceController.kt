@@ -45,7 +45,7 @@ class ScriptRunnerServiceController @Inject constructor(
     @get:VisibleForTesting internal val projectionRestart: ProjectionRestart,
     @get:VisibleForTesting internal val scriptComponentBuilder: ScriptComponentBuilder,
     private val shizukuConnection: ShizukuConnection,
-    @param:ServiceCoroutineScope private val scope: CoroutineScope,
+    @param:ServiceCoroutineScope @get:VisibleForTesting internal val scope: CoroutineScope,
 ) {
     private val screenOffReceiver = ScreenOffReceiver()
 
@@ -58,7 +58,7 @@ class ScriptRunnerServiceController @Inject constructor(
     fun onDestroy() {
         Timber.i("Script runner service destroyed")
 
-        scriptManager.stopScript()
+        scriptManager.onServiceDestroyed()
         scriptManager.releaseEngines()
         // A run being prepared or a stopping script frees its resources itself; otherwise nothing else will
         scriptManager.releaseRunResourcesUnlessRunning()
@@ -70,7 +70,6 @@ class ScriptRunnerServiceController @Inject constructor(
         overlay.hide()
         projectionRestart.reset()
         scope.cancel()
-        scriptManager.onServiceDestroyed()
         gameAreaPreview.endScript()
 
         screenOffReceiver.unregister(service)
