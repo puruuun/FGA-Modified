@@ -36,6 +36,7 @@ Rules:
 
 - A large feature (as defined in "Design stays with the planner") keeps its walkthrough, design review and, where needed, a design document under `docs/design/`; the note is its summary on the issue.
 - Skipped for typo, wording and string fixes, version bumps, validation records and test-only changes with no production code.
+- **A new feature starts with its issue** (owner decision, 2026-12-17). Before the agent prompt for a new feature or new behaviour goes out, the planner files the issue with this note and the prompt and PR link it (`Closes #N`). A change or fix to an existing feature may go without an issue; its PR description then carries the note.
 - The agent prompt refers to the note. When the implementer or a verifier finds that the change touches more than the note says, the planner updates the note and the risk class before merging, and tells the owner if the walkthrough changes.
 - The Rust session writes the same note for its units, on the issue or in the unit's record.
 
