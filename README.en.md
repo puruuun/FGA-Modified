@@ -9,7 +9,7 @@ A modified version of [Fate/Grand Automata (FGA)](https://github.com/Fate-Grand-
 ## Download and updates
 
 - [Latest APK](https://github.com/puruuun/FGA-Modified/releases/latest)
-- [Release notes (Korean)](wiki/releases/1.8.6-KR.md)
+- [Release notes (Korean)](wiki/releases/1.8.7-KR.md)
 - [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522io.github.fate_grand_automata.cardcount%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fpuruuun%252FFGA-Modified%2522%252C%2522author%2522%253A%2522puruuun%2522%252C%2522name%2522%253A%2522FGA%2528mod%2529%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522includePrereleases%255C%2522%253Afalse%252C%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522%255EFGA-mod-.%252A-arm%255C%255C%255C%255C.apk%2524%255C%2522%257D%2522%257D)
 - [Details](wiki/scripts/Modified-Features-EN.md#installation)
 
@@ -22,8 +22,8 @@ Install source: do not install APKs from anywhere other than GitHub Releases and
 | Feature | Summary |
 |---|---|
 | [Log collection](wiki/scripts/Gains-Tracker-EN.md) | Records each script run's gains and changes outside scripts from the game server's responses (Android 10+, KR and JP), with FGA VPN, an external proxy app or root as the connection mode. The engine calculates the account state and shows the reason when it is missing or stopped. |
-| [Account dashboard](wiki/scripts/Gains-Tracker-EN.md) | Shows AP, currencies, Servants, items, formations, quest records, shop purchases and past events in sections from the account cards on Home. |
-| [Walkthrough](wiki/scripts/Event-Progress-EN.md) | Shows the mission order and run counts, or the point and roulette progress, of a running event. It never operates the game. |
+| [Account dashboard](wiki/scripts/Gains-Tracker-EN.md) | Shows AP, currencies, Servants, items, formations, quest records, shop purchases and past events in sections from the account cards on Home. The Servant collection shows the bond level, the points within it (MAX at the cap) and per-class bond totals. Home also shows running events and recent changes. |
+| [Walkthrough](wiki/scripts/Event-Progress-EN.md) | Shows the mission order and run counts, or the point progress, of a running event. For roulettes it shows the current box, the items left and the total progress the held coins reach. It never operates the game. |
 | [Friend manager](wiki/scripts/Friend-Manager-EN.md) | Collects the Servants and CEs in your friends' formations, with filters. |
 | [Chaldea auto sync](wiki/scripts/Chaldea-Sync-EN.md) | Writes collected account data into Chaldea through Shizuku or root. |
 | [Home screen widgets](wiki/scripts/Widgets-EN.md) | A service start/stop widget and a per-account AP widget, following the system theme by default. |
@@ -46,7 +46,7 @@ Install source: do not install APKs from anywhere other than GitHub Releases and
 | [Import original FGA data](wiki/scripts/Original-FGA-Import-EN.md) | Imports scripts and support images from the original FGA. |
 | [FGA script management](wiki/scripts/Script-Management-EN.md) | Imports battle config scripts and support images, and exports chosen scripts, on one screen. |
 | [Chaldea command import](wiki/scripts/Chaldea-Import-EN.md) | Converts a Chaldea share link into script commands, splitting waves and turns by the quest's wave count. |
-| [Card-count command start](wiki/scripts/Card-Count-Start-EN.md) | Starts the command only when the per-colour condition rows (AND/OR) are met; Servant conditions take up to three targets. It can stun with Gandr on the Nth skipped turn. Cards that cannot be recognised are left out of the check with a notice. |
+| [Read command cards, then branch commands by condition](wiki/scripts/Card-Count-Start-EN.md) | After a pre-condition command, checks card-count conditions (at least or at most, AND/OR) on the front-line positions 1-3 from the top and runs the command of the first one that matches. Any number of conditions, each with its own card priority. It can stun with Gandr on the Nth skipped turn. |
 | [First-turn shuffle](wiki/scripts/Modified-Features-EN.md#first-turn-shuffle) | Shuffles and rechecks when first-turn conditions are not met. |
 | [Support Append Skills](wiki/scripts/Support-Append-Skills-EN.md) | Picks supports whose Append Skills are level 10. |
 | [Support scores](wiki/scripts/Support-Score-62-EN.md) | Picks Class +62 / Grand +16 supports, also without a preferred servant, and keeps a weakly read +62 or +16. |
