@@ -117,9 +117,11 @@ class UpdateCoordinator internal constructor(
         }
         scope.launch {
             installMutex.withLock {
-                if (!InstallGuard.committed.value && pendingConfirm == null) {
-                    runCatching { env.abandonSessions() }
-                        .onFailure { Timber.w(it, "Could not abandon old update sessions") }
+                synchronized(confirmLock) {
+                    if (!InstallGuard.committed.value && activeSession == null && pendingConfirm == null) {
+                        runCatching { env.abandonSessions() }
+                            .onFailure { Timber.w(it, "Could not abandon old update sessions") }
+                    }
                 }
             }
             cleanupPending()
@@ -480,6 +482,12 @@ class UpdateCoordinator internal constructor(
             if (manual) closeQuietly()
             return false
         }
+        val replaced = synchronized(confirmLock) { pendingConfirm.also { pendingConfirm = null } }
+        if (replaced != null) {
+            Timber.i("A new install replaces the held confirmation of session ${replaced.sessionId}")
+            runCatching { env.abandonSession(replaced.sessionId) }
+                .onFailure { Timber.w(it, "Could not abandon update session ${replaced.sessionId}") }
+        }
         installing = true
         publish()
         try {
@@ -498,14 +506,21 @@ class UpdateCoordinator internal constructor(
 
     fun onInstallStatus(status: InstallStatus) {
         val id = status.sessionId
-        val (active, version) = synchronized(confirmLock) {
+        val (active, held, otherActive) = synchronized(confirmLock) {
             val active = activeSession?.takeIf { id != UpdateInstaller.NO_SESSION && it.id == id }
             if (active != null) activeSession = null
-            active to (active?.version ?: pendingConfirm?.takeIf { it.sessionId == id }?.version)
+            val held = if (active == null) pendingConfirm?.takeIf { it.sessionId == id } else null
+            Triple(active, held, active == null && activeSession != null)
         }
+        val version = active?.version ?: held?.version
         if (id == UpdateInstaller.NO_SESSION || version == null) {
             Timber.w("Ignoring $status: session $id is not the current update install")
             if (status is InstallStatus.PendingUserAction) abandonLater(id)
+            return
+        }
+        if (held != null && otherActive) {
+            Timber.i("Ignoring $status of held session $id while another install is active")
+            dropConfirm(held)
             return
         }
         when (status) {
@@ -515,8 +530,8 @@ class UpdateCoordinator internal constructor(
             }
 
             is InstallStatus.PendingUserAction -> {
-                val held = HeldConfirm(version, status.confirm, id)
-                installing = false
+                val confirm = HeldConfirm(version, status.confirm, id)
+                if (active != null) installing = false
                 if (!confirmWanted(version)) {
                     Timber.i("Install confirmation for $version is no longer wanted")
                     abandonLater(id)
@@ -525,7 +540,7 @@ class UpdateCoordinator internal constructor(
                     publish()
                     return
                 }
-                synchronized(confirmLock) { pendingConfirm.also { pendingConfirm = held } }
+                synchronized(confirmLock) { pendingConfirm.also { pendingConfirm = confirm } }
                     ?.takeIf { it.sessionId != id }
                     ?.let { abandonLater(it.sessionId) }
                 if (active != null) InstallGuard.installEnded()
@@ -533,7 +548,7 @@ class UpdateCoordinator internal constructor(
                 if (launch != null &&
                     InstallGuard.beginInstall { UpdatePolicy.manualBlock(conditions()) == null }
                 ) {
-                    launchConfirm(launch, held)
+                    launchConfirm(launch, confirm)
                 } else {
                     updateRetry()
                 }
@@ -541,7 +556,7 @@ class UpdateCoordinator internal constructor(
             }
 
             is InstallStatus.Failure -> {
-                installing = false
+                if (active != null) installing = false
                 pendingConfirm?.takeIf { it.sessionId == id || it.version == version }?.let(::dropConfirm)
                 if (status.status == PackageInstaller.STATUS_FAILURE_ABORTED) {
                     Timber.i("Update install of $version was declined")
@@ -590,7 +605,8 @@ class UpdateCoordinator internal constructor(
         updateRetry()
     }
 
-    private fun laterNow(version: String) = store.laterVersion == version && env.nowMs() < (store.laterUntil ?: 0L)
+    private fun laterNow(version: String) =
+        UpdatePolicy.laterHold(version, store.laterVersion, store.laterUntil, env.nowMs())
 
     private fun confirmWanted(version: String) = version.isNotEmpty() &&
         version == store.pendingVersion &&

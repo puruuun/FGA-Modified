@@ -46,6 +46,10 @@ object UpdatePolicy {
         nowMs: Long,
     ): Boolean {
         if (version == skippedVersion) return true
+        return laterHold(version, laterVersion, laterUntilMs, nowMs)
+    }
+
+    fun laterHold(version: String, laterVersion: String, laterUntilMs: Long?, nowMs: Long): Boolean {
         if (version != laterVersion || laterUntilMs == null) return false
         return nowMs < laterUntilMs && laterUntilMs - nowMs <= laterDuration.inWholeMilliseconds
     }

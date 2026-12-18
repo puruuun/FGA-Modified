@@ -379,26 +379,67 @@ class UpdateConfirmationTest {
         assertEquals("1.8.7", store.failedVersion)
     }
 
-    @Test fun aStatusOfAnUnknownSessionLeavesTheCommittedAndHeldInstallsAlone() = runBlocking<Unit> {
+    @Test fun aStatusOfAnUnknownSessionLeavesTheHeldAndThenTheCommittedInstallAlone() = runBlocking<Unit> {
         val confirm = heldConfirmation()
-        coordinator.updateNow()
-        assertTrue(InstallGuard.committed.value)
         coordinator.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null, 99))
-        assertTrue(InstallGuard.committed.value)
         assertEquals("", store.declinedVersion)
         assertTrue(env.abandonedSessions.isEmpty())
-        coordinator.onInstallStatus(InstallStatus.PendingUserAction(Intent("second"), env.lastSession))
-        assertEquals(listOf(SESSION_ID), env.abandonedSessions)
-        assertFalse(confirm in launchedAtTheNextScreen())
+        assertEquals(listOf(confirm), launchedAtTheNextScreen())
+        coordinator.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE, "old", 99))
+        assertTrue(InstallGuard.committed.value)
+        assertEquals("", store.failedVersion)
+        assertEquals("1.8.7", store.pendingVersion)
     }
 
-    @Test fun aDeclineOfTheHeldSessionKeepsTheGuardOfTheCommittedOne() = runBlocking<Unit> {
+    private suspend fun heldThenUpdateNow() {
         heldConfirmation()
         coordinator.updateNow()
         assertTrue(InstallGuard.committed.value)
-        coordinator.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null, SESSION_ID))
-        assertTrue(InstallGuard.committed.value)
+        assertTrue(coordinator.state.value.installing)
+    }
+
+    @Test fun updateNowDropsTheHeldConfirmationBeforeCommittingANewSession() = runBlocking<Unit> {
+        heldThenUpdateNow()
         assertEquals(listOf(SESSION_ID), env.abandonedSessions)
+        assertEquals(SESSION_ID + 1, env.lastSession)
+    }
+
+    private fun assertTheNewSessionCarriesOn() {
+        assertTrue(InstallGuard.committed.value)
+        assertTrue(coordinator.state.value.installing)
+        assertEquals("1.8.7", store.pendingVersion)
+        assertTrue(java.io.File(store.pendingPath).isFile)
+        assertEquals("", store.failedVersion)
+        assertEquals("", store.declinedVersion)
+        assertEquals("", store.laterVersion)
+        val confirm = Intent("new")
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, env.lastSession))
+        assertEquals(listOf(confirm), launchedAtTheNextScreen())
+    }
+
+    @Test fun aFailureOfTheReplacedSessionLeavesTheNewInstallAlone() = runBlocking<Unit> {
+        heldThenUpdateNow()
+        coordinator.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE, "gone", SESSION_ID))
+        assertTheNewSessionCarriesOn()
+    }
+
+    @Test fun aDeclineOfTheReplacedSessionLeavesTheNewInstallAlone() = runBlocking<Unit> {
+        heldThenUpdateNow()
+        coordinator.onInstallStatus(InstallStatus.Failure(PackageInstaller.STATUS_FAILURE_ABORTED, null, SESSION_ID))
+        assertTheNewSessionCarriesOn()
+    }
+
+    @Test fun aLateConfirmationOfTheReplacedSessionLeavesTheNewInstallAlone() = runBlocking<Unit> {
+        heldThenUpdateNow()
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(Intent("replaced"), SESSION_ID))
+        assertTheNewSessionCarriesOn()
+    }
+
+    @Test fun aLaterTimeTooFarAheadForTheClockDoesNotStopTheHeldConfirmation() = runBlocking<Unit> {
+        val confirm = heldConfirmation()
+        store.laterVersion = "1.8.7"
+        store.laterUntil = env.now + 10 * UpdatePolicy.laterDuration.inWholeMilliseconds
+        assertEquals(listOf(confirm), launchedAtTheNextScreen())
     }
 
     @Test fun aLateConfirmationOfAnOlderVersionIsNotOpenedAsTheNewerOne() = runBlocking<Unit> {
