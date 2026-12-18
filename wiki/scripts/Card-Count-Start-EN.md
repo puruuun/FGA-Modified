@@ -2,6 +2,8 @@
 
 Starts commands only when the frontline Servants' face cards satisfy your conditions. You can create any number of conditions, run a command before the conditions are judged, and use both "at least" and "at most" card counts.
 
+![Flow of the command start conditions](../img/command-start-flow-EN.svg)
+
 ## How to configure
 
 Under **Auto Skill → config → Command start**, turn on the **Read command cards, then branch commands by condition** toggle. Turning it off runs **Basic mode**; Basic mode behaves and looks the same as before. With the toggle on you see, in order:
@@ -45,6 +47,8 @@ With Card Priority split by wave the entry is a wave; split by turn it is a turn
 | Waiting turns (no condition met) | Condition 1 | Fixed at the first judgement |
 | After condition N is met | Condition N | Continues from the first judgement (waiting turns are dropped) |
 
+![Turns when condition 2 is met after one waiting turn](../img/command-start-turns-EN.svg)
+
 - Turn example: with `a,b,` turns 1 and 2 use `TURN 1` and `TURN 2`, and turn 3 is judged. If turn 3 waits and turn 4 meets a condition, turns 3 and 4 use `TURN 3` and turn 5 uses `TURN 4`.
 - Wave example: if the first judgement is wave 2 turn 2 and, after one waiting turn, a condition is met on wave 3 turn 1, wave 3 uses the `WAVE 2` entry and wave 4 uses `WAVE 3`.
 - Without this command the first judgement is wave 1 turn 1, so the turn where a condition is met uses `TURN 1` / `WAVE 1`, as before. Waiting attacks use `TURN 1` / `WAVE 1` even after a wave change.
@@ -54,8 +58,10 @@ With Card Priority split by wave the entry is a wave; split by turn it is a turn
 
 A row has the form `[Any/B/A/Q ▾] [at least / at most ▾] − N +`. **At least** takes N of 1–5, **at most** takes N of 0–5.
 
-- **Any** is the target's total usable card count; B/A/Q are Buster, Arts and Quick counts. The same kind can be used once per direction, so you can make a range such as "B 1 or more and B 2 or fewer". A condition has at most 8 rows.
+- **Any** is the target's total usable card count; B/A/Q are Buster, Arts and Quick counts. Each row picks its kind and direction freely, and the same kind and direction may be used more than once. Each row is judged on its own and the rows are combined with AND/OR, so overlapping rows such as "Any 2 or more" and "Any 1 or more" are judged correctly. You can also make a range such as "B 1 or more and B 2 or fewer". A condition has at most 8 rows.
 - **AND** needs every row, **OR** needs one or more. If the rows are all empty, it counts as **Any 1 or more**. The last remaining row cannot be removed.
+
+![Which cards a condition counts](../img/command-start-count-EN.svg)
 
 | Rows | Start condition |
 |---|---|

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 500" width="720" role="img" font-family="Roboto,'Segoe UI','Helvetica Neue',Arial,sans-serif">
+<title>Which cards a condition counts</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#7A7A7A" stroke-width="1.6"/></marker></defs>
+<rect x="0.5" y="0.5" width="719" height="499" rx="12" fill="#FFFFFF" stroke="#D9D9D9"/>
+<g>
+<rect x="90" y="24" width="540" height="46" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.0"/>
+<text x="360.0" y="47.0" font-size="15" font-weight="600" fill="#3C3489" text-anchor="middle" dominant-baseline="central">Condition: position 2, B 1 or more AND Q 1 or more</text>
+</g>
+<g>
+<rect x="40" y="100" width="116" height="96" rx="8" fill="#FCEBEB" stroke="#A32D2D" stroke-width="2.2"/>
+<text x="98.0" y="137.0" font-size="22" font-weight="600" fill="#791F1F" text-anchor="middle" dominant-baseline="central">B</text>
+<text x="98.0" y="160.0" font-size="13" fill="#A32D2D" text-anchor="middle" dominant-baseline="central">Pos. 2</text>
+</g>
+<text x="98.0" y="216" font-size="13" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">counted</text>
+<g opacity="0.4">
+<rect x="166" y="100" width="116" height="96" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1.0"/>
+<text x="224.0" y="137.0" font-size="22" font-weight="600" fill="#27500A" text-anchor="middle" dominant-baseline="central">Q</text>
+<text x="224.0" y="160.0" font-size="13" fill="#3B6D11" text-anchor="middle" dominant-baseline="central">Pos. 1</text>
+</g>
+<text x="224.0" y="216" font-size="13" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">other servant</text>
+<g>
+<rect x="292" y="100" width="116" height="96" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="2.2"/>
+<text x="350.0" y="137.0" font-size="22" font-weight="600" fill="#27500A" text-anchor="middle" dominant-baseline="central">Q</text>
+<text x="350.0" y="160.0" font-size="13" fill="#3B6D11" text-anchor="middle" dominant-baseline="central">Pos. 2</text>
+</g>
+<text x="350.0" y="216" font-size="13" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">counted</text>
+<g>
+<rect x="418" y="100" width="116" height="96" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="476.0" y="137.0" font-size="22" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">B</text>
+<text x="476.0" y="160.0" font-size="13" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">Pos. 2 · stunned</text>
+</g>
+<text x="476.0" y="216" font-size="13" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">unusable</text>
+<g opacity="0.4">
+<rect x="544" y="100" width="116" height="96" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.0"/>
+<text x="602.0" y="137.0" font-size="22" font-weight="600" fill="#0C447C" text-anchor="middle" dominant-baseline="central">A</text>
+<text x="602.0" y="160.0" font-size="13" fill="#185FA5" text-anchor="middle" dominant-baseline="central">Pos. 3</text>
+</g>
+<text x="602.0" y="216" font-size="13" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">other servant</text>
+<path d="M360 232 L360 258" fill="none" stroke="#7A7A7A" stroke-width="1.4" marker-end="url(#a)"/>
+<g>
+<rect x="150" y="260" width="420" height="46" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="360.0" y="283.0" font-size="15" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">Cards of position 2: B 1 · A 0 · Q 1</text>
+</g>
+<path d="M300 306 L262 336" fill="none" stroke="#7A7A7A" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M420 306 L458 336" fill="none" stroke="#7A7A7A" stroke-width="1.4" marker-end="url(#a)"/>
+<g>
+<rect x="110" y="338" width="240" height="46" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.0"/>
+<text x="230.0" y="361.0" font-size="15" font-weight="600" fill="#085041" text-anchor="middle" dominant-baseline="central">B 1 or more: met</text>
+</g>
+<g>
+<rect x="370" y="338" width="240" height="46" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.0"/>
+<text x="490.0" y="361.0" font-size="15" font-weight="600" fill="#085041" text-anchor="middle" dominant-baseline="central">Q 1 or more: met</text>
+</g>
+<path d="M262 384 L310 414" fill="none" stroke="#7A7A7A" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M458 384 L410 414" fill="none" stroke="#7A7A7A" stroke-width="1.4" marker-end="url(#a)"/>
+<g>
+<rect x="150" y="416" width="420" height="46" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.0"/>
+<text x="360.0" y="439.0" font-size="15" font-weight="600" fill="#085041" text-anchor="middle" dominant-baseline="central">AND: both rows met → condition met</text>
+</g>
+</svg>
