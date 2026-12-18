@@ -57,6 +57,7 @@ Install source: do not install APKs from anywhere other than GitHub Releases and
 | [Teapots / Storm Pods](wiki/scripts/Quest-Items-EN.md) | Sets ON/OFF before the quest starts. |
 | [Bond tracking / MAX stop](wiki/scripts/Bond-Tracking-EN.md) | Adds up bond gains and stops at MAX. |
 | [Battle log](wiki/scripts/Battle-Log-EN.md) | Keeps up to 200 finished runs and outside-script changes per kind, filtered by date, source and resource, and viewable by game day. |
+| [In-app update](wiki/scripts/Modified-Features-EN.md) | Downloads a new stable release inside the app and installs it after checking its SHA-256, package, version and signer (Android 9+). Automatic updates install only while FGA, scripts, log capture and the game are not in use. Settings are under Options → Advanced → Update settings. |
 
 See the [full guide](wiki/scripts/Modified-Features-EN.md) and the [manual site](https://puruuun.github.io/FGA-Modified/en/) for setup and behavior.
 

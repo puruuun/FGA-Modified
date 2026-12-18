@@ -197,7 +197,7 @@ Before installing, the downloaded APK must match the SHA-256 value GitHub report
 - When a newer release comes out, the file of an older version that was waiting to install is deleted.
 - Turning **Check for updates** off deletes a downloaded file. Turning only **Update automatically** off keeps it for **Update now** and stops automatic installs.
 - If **Install unknown apps** is not allowed, the dialog explains it once and opens the settings screen. Automatic updates cannot install until it is allowed.
-- If you update through Obtainium, turn automatic updates off.
+- If you installed through Obtainium, on Android 14 and later the first in-app update shows one Android confirmation saying the app usually gets updates from Obtainium. Tap Update; after that, automatic updates work as usual. To keep updating only with Obtainium, turn off **Check for updates**. Turning off only **Update automatically** still shows the dialog.
 
 On Android 7 and 8 the app does not install updates itself; only **Open release** is offered.
 
