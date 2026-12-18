@@ -39,15 +39,22 @@ class CommandStartGateExhaustiveTest {
             (0..5).map { CommandStartLine(kind, StartDirection.AtMost, it) }
     }
 
-    private fun gateOf(conditions: List<CommandStartCondition>, limit: Int = 0): CommandStartGate {
-        val config = mockk<IBattleConfig>()
+    private var configConditions: List<CommandStartCondition> = emptyList()
+    private var configLimit = 0
+
+    private val config = mockk<IBattleConfig>().also { config ->
         every { config.commandStartMode } returns CommandStartMode.CardCount
-        every { config.commandStartConditions } returns conditions
+        every { config.commandStartConditions } answers { configConditions }
         every { config.commandStartPreCommand } returns ""
-        every { config.commandStartMaxTurns } returns limit
+        every { config.commandStartMaxTurns } answers { configLimit }
         every { config.commandStartStunEnabled } returns false
         every { config.commandStartStunTarget } returns ""
         every { config.commandStartStunSkip } returns 1
+    }
+
+    private fun gateOf(conditions: List<CommandStartCondition>, limit: Int = 0): CommandStartGate {
+        configConditions = conditions
+        configLimit = limit
         return CommandStartGate(config)
     }
 
