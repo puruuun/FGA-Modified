@@ -3,7 +3,8 @@
 `app/src/main/assets/{En,Jp,Cn,Tw,Kr}/` hold per-server template images, named by `Images`
 enum entries (`scripts/.../Images.kt`). `ImageLoader` looks up the current server's folder
 and **falls back to `En`** when the file is absent, so only add a server-specific copy when
-JP to support TranslateFGO. `assets/Support/` holds the built-in servant and CE images.
+the artwork differs. On JP, if the current image does not match, `IFgoAutomataApi.findImage`
+also checks the `En` image for TranslateFGO. `assets/Support/` holds built-in servant and CE images.
 For the matching scale, search area and similarity measurements see [coordinates.md](coordinates.md).
 
 Keep original screenshots and temporary crops under local `build/`. Commit only the needed
