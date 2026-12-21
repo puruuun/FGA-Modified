@@ -16,7 +16,7 @@ Read [coordinates](../../../docs/agents/coordinates.md) and [assets](../../../do
 ## Locate and cut
 
 1. Pass the 1440p script region. Use `--anchor center`, `right`, `left-edge` or `right-edge` for the corresponding helper and `--anchor-y bottom` for bottom offsets. Edge helpers apply the wide header inset. Do not add it again. For custom action offsets resolve the location expression first.
-2. On a full display screenshot use `--window X,Y,W,H` for a calibrated game window in physical pixels, before removing game borders. Omit it for an ordinary full game window. Avoid rescaling an already normalized frame. Check the printed capture and game bounds.
+2. On a full display screenshot use `--window X,Y,W,H` for a calibrated game window in physical pixels, before removing game borders. Omit it for an ordinary full game window. For a frame that contains only the game area at matching scale, use `--match-frame W,H` with the original physical window dimensions before removing any borders. These dimensions recover the script anchors even if resizing rounded a wide frame to 18:9. Do not combine the two options. Use the original capture if the dimensions are unknown or the frame was clipped. Check the printed capture and game bounds.
 3. Inspect the region and the enlarged grid. Choose stable UI pixels clear of variable text, names, scenery and animation. Add `--template` in region-relative matching pixels and review the verification image. Yellow marks the search region, green the candidate and red an optional match-based tap.
 
 ```bash

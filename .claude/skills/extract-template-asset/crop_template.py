@@ -1,19 +1,4 @@
 #!/usr/bin/env python3
-"""Cut a 720p template image for app/src/main/assets out of a game screenshot.
-
-Mirrors FgoGameAreaManager + RealScale so a Region taken from scripts/.../locations
-resolves to the same pixels the script would search at runtime. Requires Pillow.
-
-Stage 1 - see what the search region covers:
-
-    crop_template.py shot.png --region -590,180,190,120 --anchor right --out-dir /tmp/cs
-
-Stage 2 - cut the template, using coordinates read off the gridded view from stage 1:
-
-    crop_template.py shot.png --region -590,180,190,120 --anchor right \
-        --template 46,31,22,13 --click-y 150 --out app/src/main/assets/Tw/command_spell.png
-"""
-
 import argparse
 import math
 import os
@@ -25,9 +10,9 @@ try:
 except ImportError:
     sys.exit("Pillow is required: pip install pillow")
 
-SCRIPT_W, SCRIPT_H = 2560, 1440          # FgoGameAreaManager.scriptSize
-IMAGE_W, IMAGE_H = 1280, 720             # FgoGameAreaManager.imageSize
-ULTRA_WIDE_SCRIPT_W = 3360               # blue side borders appear beyond 21:9
+SCRIPT_W, SCRIPT_H = 2560, 1440
+IMAGE_W, IMAGE_H = 1280, 720
+ULTRA_WIDE_SCRIPT_W = 3360
 WIDE_EDGE_INSET = 171
 
 
@@ -76,6 +61,15 @@ def capture_geometry(size, window=None) -> CaptureGeometry:
     return CaptureGeometry(scaled(size, scale), scaled((x + ax, y + ay, aw, ah), scale), (aw, ah), by_width)
 
 
+def match_geometry(size, window_size):
+    if len(window_size) != 2 or min(window_size) <= 0:
+        raise ValueError("expected positive W,H for the original game window")
+    original = capture_geometry(window_size)
+    if size != original.crop[2:]:
+        raise ValueError(f"match frame size {size} does not match the expected game area {original.crop[2:]}")
+    return CaptureGeometry(size, (0, 0, *size), original.area_size, original.by_width)
+
+
 def script_region(args, area_w, area_h, by_width=None):
     if by_width is None:
         by_width = area_w / SCRIPT_W <= area_h / SCRIPT_H
@@ -101,7 +95,7 @@ def game_image(src, geometry: CaptureGeometry):
             import cv2
             import numpy as np
         except ImportError:
-            sys.exit("Resizing a full capture requires OpenCV and NumPy. Use an existing match-scale frame if unavailable.")
+            sys.exit("Resizing a full capture requires OpenCV and NumPy. Use --match-frame W,H with an existing game-area crop if unavailable.")
         mode = cv2.INTER_CUBIC if geometry.size[0] > src.width else cv2.INTER_AREA
         src = Image.fromarray(cv2.resize(np.asarray(src), geometry.size, interpolation=mode))
     x, y, w, h = geometry.crop
@@ -109,7 +103,6 @@ def game_image(src, geometry: CaptureGeometry):
 
 
 def gridded(crop: Image.Image, zoom: int = 9) -> Image.Image:
-    """Upscale with a labelled 5px grid, for reading template coordinates off by eye."""
     try:
         font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 16)
     except OSError:
@@ -136,15 +129,10 @@ def gridded(crop: Image.Image, zoom: int = 9) -> Image.Image:
 
 
 def merge_negative_values(argv: list[str]) -> list[str]:
-    """Let `--region -590,180,190,120` work.
-
-    Regions are routinely anchored from the right and so start with a minus sign, which
-    argparse would otherwise read as the next option.
-    """
     out, i = [], 0
     while i < len(argv):
         arg = argv[i]
-        if arg in ("--region", "--template", "--window") and i + 1 < len(argv):
+        if arg in ("--region", "--template", "--window", "--match-frame") and i + 1 < len(argv):
             value = argv[i + 1]
             if value.startswith("-") and all(v.lstrip("-").isdigit() for v in value.split(",")):
                 out.append(f"{arg}={value}")
@@ -156,12 +144,14 @@ def merge_negative_values(argv: list[str]) -> list[str]:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description="Cut a template from a game capture at FGA matching scale.")
     p.add_argument("screenshot")
     p.add_argument("--region", required=True, type=lambda s: [int(v) for v in s.split(",")],
                    metavar="X,Y,W,H", help="Region(...) from locations/*.kt, in 1440p script coords")
-    p.add_argument("--window", type=lambda s: [int(v) for v in s.split(",")], metavar="X,Y,W,H",
+    source = p.add_mutually_exclusive_group()
+    source.add_argument("--match-frame", type=lambda s: [int(v) for v in s.split(",")], metavar="W,H",
+                        help="input is a match-scale game crop, W,H are the original window size before borders were removed")
+    source.add_argument("--window", type=lambda s: [int(v) for v in s.split(",")], metavar="X,Y,W,H",
                    help="calibrated game window in full screenshot pixels before removing the game borders")
     p.add_argument("--anchor", choices=["left", "center", "right", "left-edge", "right-edge"], default="left",
                    help="horizontal script anchor. Edge anchors apply the wide header inset.")
@@ -182,7 +172,10 @@ def main() -> None:
     with Image.open(args.screenshot) as frame:
         src = frame.convert("RGB")
     try:
-        geometry = capture_geometry(src.size, args.window)
+        if args.match_frame is not None:
+            geometry = match_geometry(src.size, args.match_frame)
+        else:
+            geometry = capture_geometry(src.size, args.window)
         img = game_image(src, geometry)
         rx, ry, rw, rh = resolve(args, *geometry.area_size, geometry.by_width)
         require_inside((rx, ry, rw, rh), img.size)
@@ -211,7 +204,7 @@ def main() -> None:
     tpl.save(out)
     print(f"template {tw}x{th} at 720p ({x},{y}) -> {out}")
 
-    # Verification: search region, template, and where a match-anchored click would land.
+
     v = img.copy()
     d = ImageDraw.Draw(v)
     d.rectangle((rx, ry, rx + rw - 1, ry + rh - 1), outline=(255, 215, 0), width=2)

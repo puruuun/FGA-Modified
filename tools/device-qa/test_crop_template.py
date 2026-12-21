@@ -66,6 +66,33 @@ class CropGeometryTest(unittest.TestCase):
                 self.assertEqual(result.getpixel((0, 0)), (23, 45, 67))
             self.assertIn("match x in script coords: 101", stdout.getvalue())
 
+    def test_match_frame_uses_original_window_for_wide_edges_without_cropping_twice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "frame.png"
+            frame = crop.Image.new("RGB", (1440, 720))
+            frame.putpixel((86, 0), (23, 45, 67))
+            frame.save(path)
+            argv = ["crop_template.py", str(path), "--region", "0,0,20,20", "--anchor", "left-edge",
+                    "--match-frame", "3201,1600", "--out-dir", tmp]
+            with mock.patch.object(sys, "argv", argv), mock.patch.object(sys, "stdout", io.StringIO()):
+                crop.main()
+            with crop.Image.open(Path(tmp) / "frame-region.png") as result:
+                self.assertEqual(result.getpixel((0, 0)), (23, 45, 67))
+            self.assertEqual(crop.capture_geometry(frame.size).crop, (80, 0, 1280, 720))
+
+    def test_match_frame_rejects_inconsistent_geometry_before_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "frame.png"
+            crop.Image.new("RGB", (1440, 720)).save(path)
+            argv = ["crop_template.py", str(path), "--region", "0,0,20,20", "--out-dir", tmp, "--match-frame"]
+            for args, reason in ((["1920,1080"], "match frame size"), (["3201"], "positive W,H"),
+                                 (["0,720"], "positive W,H"), (["3201,1600", "--window", "0,0,1440,720"], "--window")):
+                with self.subTest(args=args), mock.patch.object(sys, "argv", argv + args), \
+                        mock.patch.object(sys, "stderr", io.StringIO()) as errors, self.assertRaises(SystemExit):
+                    crop.main()
+                self.assertIn(reason, errors.getvalue().split("error: ")[-1])
+            self.assertEqual(list(Path(tmp).iterdir()), [path])
+
     def test_windowed_crop_is_taken_from_the_resized_display(self):
         import cv2
         import numpy as np
