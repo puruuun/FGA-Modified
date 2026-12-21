@@ -32,6 +32,8 @@ jobs:
           persist-credentials: false
       - name: Test the CI scripts
         run: python3 -m unittest discover -s tools/ci -p 'test_*.py'
+      - name: Test the offline QA runner
+        run: python3 -S -m unittest tools/device-qa/test_run.py
       - name: Check the beta version against the PR base
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
         env:
@@ -50,6 +52,7 @@ jobs:
         run: |
           code=true
           native=true
+          images=true
           list="$RUNNER_TEMP/changed-files"
           range=""
           case "$EVENT_NAME" in
@@ -79,6 +82,7 @@ jobs:
             if git diff --name-only --no-renames -z "$range" > "$list" 2> "$RUNNER_TEMP/diff-err"; then
               code=$(python3 tools/ci/ci_gate.py classify < "$list") || code=true
               native=$(python3 tools/ci/ci_gate.py classify-native < "$list") || native=true
+              images=$(python3 tools/ci/ci_gate.py classify-images < "$list") || images=true
             else
               echo "git diff failed for $range; building."
               cat "$RUNNER_TEMP/diff-err"
@@ -88,9 +92,11 @@ jobs:
           fi
           [ "$code" = false ] || code=true
           [ "$native" = false ] || native=true
-          echo "code=$code native=$native"
+          [ "$images" = false ] || images=true
+          echo "code=$code native=$native images=$images"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "native=$native" >> "$GITHUB_OUTPUT"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
           echo "range=$range" >> "$GITHUB_OUTPUT"
       - name: Refuse model files, large files and build output
         env:
@@ -129,6 +135,16 @@ jobs:
             range="$base...HEAD"
           fi
           python3 tools/ci/comment_check.py check "$range" $held
+      - name: Set up Python for image tests
+        if: steps.classify.outputs.images != 'false'
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.13'
+      - name: Test template crops
+        if: steps.classify.outputs.images != 'false'
+        run: |
+          python -m pip install --only-binary=:all: -r tools/device-qa/requirements.txt
+          python -m unittest tools/device-qa/test_crop_template.py
 
   test-and-build:
     needs: changes
