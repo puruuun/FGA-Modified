@@ -102,14 +102,20 @@ class CropGeometryTest(unittest.TestCase):
         actual = crop.game_image(src, crop.capture_geometry(src.size))
         np.testing.assert_array_equal(np.asarray(actual), resized[:, 1:1281])
 
-    def test_invalid_template_cannot_write_a_padded_result(self):
+    def test_invalid_boxes_cannot_write_a_padded_result(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "frame.png"
             crop.Image.new("RGB", (1280, 720)).save(path)
-            argv = ["crop_template.py", str(path), "--region", "100,100,20,20", "--template", "1,1,10,10", "--out-dir", tmp]
-            with mock.patch.object(sys, "argv", argv), mock.patch.object(sys, "stderr", io.StringIO()), self.assertRaises(SystemExit):
-                crop.main()
-            self.assertEqual(list(Path(tmp).iterdir()), [path])
+            argv = ["crop_template.py", str(path), "--out-dir", tmp]
+            for args in (["--region", "100,100,20,20", "--template", "1,1,10,10"],
+                         ["--region", "2550,100,20,20"],
+                         ["--region", "100,100,20,20", "--window", "1,0,1280,720"]):
+                with self.subTest(args=args), mock.patch.object(sys, "argv", argv + args), \
+                        mock.patch.object(sys, "stderr", io.StringIO()) as errors:
+                    with self.assertRaises(SystemExit):
+                        crop.main()
+                    self.assertIn("outside", errors.getvalue())
+                    self.assertEqual(list(Path(tmp).iterdir()), [path])
 
     def test_invalid_window_and_template_boxes_are_rejected(self):
         for box in ((-1, 0, 10, 10), (0, 0, 0, 2), (0, 0, 101, 10), (0, 90, 10, 11), (1, 2, 3)):
