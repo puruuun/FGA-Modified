@@ -14,10 +14,8 @@ names and account data, then verify the test pixels are intact. Store regression
 The entire frame can be taller when it includes letterboxing. Keep the original locally
 for sub-pixel tests and future crops.
 
-Templates are cut from the owner's screenshots first (`extract-template-asset`). Only when no
-screenshot of a screen can be had does the `apk-template-asset` skill
-(`.claude/skills/apk-template-asset/`) draw one from the APK. Its "When to use this skill" section says
-which element types may be used that way and what margins they must clear on real screens.
+Start with the [screenshot cropper](../../tools/templates/extract-template-asset/README.md).
+If the owner cannot provide a capture, use the [APK fallback](../../tools/templates/apk-template-asset/README.md) only within the documented limits for that element type. Require measured margins on real screens before accepting a draft.
 
 ## NA: not a target
 

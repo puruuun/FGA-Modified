@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draft a screen element's template and Region from a server's extracted APK data (extract_apk_ui.py output).
+CLI_HELP = """Draft a screen element's template and Region from a server's extracted APK data (extract_apk_ui.py output).
 
 Pick the element by what you know about it; every widget that matches is listed:
 
@@ -60,19 +60,17 @@ import numpy as np
 from PIL import Image
 
 sys.dont_write_bytecode = True
-# Korean and Japanese text; a Korean Windows console defaults to cp949, which cannot print Japanese
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, 'reconfigure'):
         _stream.reconfigure(encoding='utf-8')
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import element as el  # noqa: E402
-import ngui_layout as nl  # noqa: E402
-import ngui_render as nr  # noqa: E402
-import screen_score as ss  # noqa: E402
+import element as el
+import ngui_layout as nl
+import ngui_render as nr
+import screen_score as ss
 
 MAX_LIST = 40
-# below this the best located widget leaves most of the box unexplained (art not in the APK, or not a widget)
 MIN_BOX_SCORE = 0.5
 INSET_LIMIT = 12
 
@@ -81,7 +79,6 @@ _DATA = {}
 
 
 def load_data(folder):
-    """nl.Data and its Rule, kept for repeated main() calls in one process."""
     key = os.path.abspath(folder)
     if key not in _DATA:
         d = nl.Data(folder)
@@ -90,7 +87,6 @@ def load_data(folder):
     return _DATA[key]
 
 
-# ---------------------------------------------------------------- selecting widgets
 def select(data, rule, a):
     loc = data.localization()
     out = []
@@ -134,7 +130,6 @@ def with_siblings(data, chosen, rx):
 
 
 def same_widget(data, w):
-    """The widget of `data` with the path, class and sprite name of w (another server's), or None."""
     if not hasattr(data, '_by_path'):
         data._by_path = {}
         for x in data.widgets:
@@ -145,7 +140,6 @@ def same_widget(data, w):
     return cands[0] if cands else None
 
 
-# ---------------------------------------------------------------- locating on the other server's screenshot
 def locate_on(a, target):
     other = load_data(a.locate_data)
     orule = other._rule
@@ -160,7 +154,6 @@ def locate_on(a, target):
                                                          os.path.basename(a.locate_on)))
     only = re.compile(a.locate_path) if a.locate_path else None
     found = el.locate(other, orule, shot, box, text=a.shown_text, only=only, only_sprite=a.locate_sprite)
-    # only widgets the target build also has can be drafted there
     missing = [f for f in found if same_widget(target, f['widget']) is None]
     if missing:
         print('locate: %d located widget(s) are not in the target data and are skipped' % len(missing))
@@ -227,12 +220,10 @@ def locate_on(a, target):
 
 
 def sprite_as(w, sprite):
-    """w drawn with another sprite of its atlas (set by code), or w."""
     return dict(w, sprite=sprite) if sprite and w['class'] in ('UISprite', 'UISkinSprite') else w
 
 
 def map_text(other, target, shown):
-    """The target server's text of the localization entries that show `shown` on the other server."""
     ol, tl = other.localization(), target.localization()
     keys = [k for k, v in ol.items() if el.strip_markup(v).strip() == shown.strip()]
     vals = {}
@@ -255,7 +246,6 @@ def load_shot(path):
     return g
 
 
-# ---------------------------------------------------------------- drafting
 def border_median(path):
     rgb = np.array(Image.open(path).convert('RGB'))
     b = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
@@ -263,7 +253,6 @@ def border_median(path):
 
 
 def draft_variants(data, rule, widgets, roles, decided, text_override):
-    """[(variant name, [layers], notes)]: one variant, or two (_N, _W) when a sprite's mode is open."""
     open_ = []
     for w in widgets:
         if w['class'] in ('UISprite', 'UISkinSprite') and data.sprite_data(w)[1] is not None:
@@ -290,7 +279,6 @@ def draft_variants(data, rule, widgets, roles, decided, text_override):
 
 
 def render_draft(layers, roles, background, insets):
-    """(rgb uint8, uncovered fraction, box (left, top, w, h) centre-relative)."""
     parts = [(lay['prgb'], lay['alpha'], (lay['left'], lay['top'])) for _, lay in layers]
     rgb, al, (L, T) = nr.compose(parts)
     fg = [lay for w, lay in layers if roles.get((w['file'], w['pid'])) != 'background'] or [lay for _, lay in layers]
@@ -315,7 +303,7 @@ def render_draft(layers, roles, background, insets):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=CLI_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--data', required=True, help='extract_apk_ui.py output of the server to draft for')
     ap.add_argument('--path')
     ap.add_argument('--text')
@@ -388,7 +376,6 @@ def main(argv=None):
     if a.decide_from:
         decide_shot, decide_data = load_shot(a.decide_from), load_data(a.decide_data or a.locate_data)
 
-    # modes decided from the other server's screenshot
     decided, report = {}, {'widgets': [], 'notes': []}
     for w in widgets:
         if w['class'] not in ('UISprite', 'UISkinSprite') or data.sprite_data(w)[1] is None:
@@ -397,7 +384,6 @@ def main(argv=None):
         if len(cands) < 2 and cands[0][0] != 'D':
             continue
         if roles.get((w['file'], w['pid'])) == 'background':
-            # only its pixels under the element are used: the rule's choice is kept
             decided[(w['file'], w['pid'])] = cands[0][0] if cands[0][0] in ('N', 'W') else None
             continue
         if cands[0][0] == 'D':

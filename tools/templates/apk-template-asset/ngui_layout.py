@@ -1,27 +1,3 @@
-"""One server's extracted NGUI data (extract_apk_ui.py output) and the size rule: where a widget is drawn and how large.
-
-The size rule was learned on KR 8.1.0 and frozen before JP was scored (90 KR and 106 JP elements measured on the
-screenshots of docs/reference-images; selfcheck.py replays both). Decision list, first match wins:
-
-  D  driven  - a UIScrollBar / UIProgressBar / UISlider in the same file references the widget: the bar sets its
-               length at run time. The cross axis follows W; the long axis is not predicted ("needs a screen").
-  N  native  - Simple or Filled sprite whose slot (last three path names) holds two or more sprite names in the APK,
-               whose widget does not fit the sprite (+padding) within 2 units, and whose widget aspect ratio differs
-               from the sprite's by more than 25 %: code swaps the sprite and calls MakePixelPerfect, so the stored
-               widget size belongs to another sprite. Drawn = sprite px x atlas pixelSize x |world scale| x ppu.
-  W  widget  - everything else: NGUI UISprite.drawingDimensions of the widget rect. Simple/Filled shrink the widget by
-               the sprite's padding in proportion (+1 on the right/top when the padded sprite is odd), Sliced subtract
-               padding x pixelSize. Drawn = that x |world scale| x ppu.
-  world scale = product of localScale from the widget up to (not including) UI Root; ppu = 720 / UIRoot.manualHeight
-  (576 on FGO, so 1.25 px per unit at 720p).
-
-N and W cannot always be told apart from data (a sprite set from code in a slot that only ever names one sprite);
-`candidates()` returns both whenever they differ, and one screenshot of either server decides (decide.py).
-
-Position: centre = pivot point (sum of localPosition x parent scale) moved by (0.5 - pivot) x drawn size, relative to
-the screen centre. Edge anchors (UIAnchor, UIRect anchors) that move an element on wide screens are reported, not
-applied.
-"""
 import collections
 import json
 import os
@@ -35,7 +11,6 @@ TYPES = {0: 'Simple', 1: 'Sliced', 2: 'Tiled', 3: 'Filled', 4: 'Advanced'}
 ODD_FIX = True
 ASPECT_OFF = 0.25
 FIT_UNITS = 2
-# Prefab widgets (no UI Root above them) are assumed to sit under FGO's 576-unit root.
 DEFAULT_PPU = 720 / 576
 LOC_ENTRY = re.compile(r'"((?:[^"\\\n]|\\.)*)"\s*:\s*"((?:[^"\\\n]|\\.)*)"')
 BAR_CLASSES = ('UIProgressBar', 'UIScrollBar', 'UISlider')
@@ -47,7 +22,6 @@ def safe_name(name):
 
 
 class Data:
-    """layout.json, index.json, sprites/, textures/, fonts/, text/ and uifonts.json of one extracted APK."""
 
     def __init__(self, folder):
         self.folder = folder
@@ -72,7 +46,6 @@ class Data:
         self._tex, self._spr, self._loc = {}, {}, None
         self.by_key = {(w['file'], int(w['pid'])): w for w in self.widgets}
 
-    # ---- text
     def font_path(self):
         for n in os.listdir(os.path.join(self.folder, 'fonts')):
             if n.startswith('FGO-Main-Font'):
@@ -80,15 +53,12 @@ class Data:
         raise SystemExit('no FGO-Main-Font in %s/fonts' % self.folder)
 
     def localization(self):
-        """Key -> text of text/LocalizationJpn.txt (the table the game ships; on KR it holds the Korean texts).
-        Keys are message ids (RECOMMENDED_MATERIAL_BUTTON_LABEL) or label scene paths."""
         if self._loc is None:
             self._loc = {}
             folder = os.path.join(self.folder, 'text')
             for n in sorted(os.listdir(folder)):
                 with open(os.path.join(folder, n), encoding='utf-8-sig', errors='replace') as f:
                     raw = f.read()
-                # JSON-like, but the JP table has comments and trailing commas: read "key" : "value" pairs
                 for m in LOC_ENTRY.finditer(raw):
                     try:
                         self._loc[json.loads('"%s"' % m.group(1))] = json.loads('"%s"' % m.group(2))
@@ -97,14 +67,11 @@ class Data:
         return self._loc
 
     def label_text(self, w):
-        """(text, source) the game shows on a label: the localization entry keyed by the label's path, else the text
-        stored in the scene."""
         loc = self.localization()
         if w['path'] in loc:
             return loc[w['path']], 'localization[path]'
         return (w.get('label') or {}).get('text', ''), 'scene text'
 
-    # ---- sprites
     def sprite_data(self, w):
         a = self.atlases.get(tuple(w['atlas_ref'])) if w.get('atlas_ref') else None
         if a is None:
@@ -147,7 +114,6 @@ class Data:
         return tex
 
     def sprite_rgba(self, atlas, s):
-        """The sprite's own pixels (RGBA uint8), or None when its atlas texture is not in the APK."""
         key = (atlas['name'], s['name'])
         if key in self._spr:
             return self._spr[key]
@@ -168,9 +134,7 @@ class Data:
         p = os.path.join(self.folder, 'textures', safe_name(name) + '.png')
         return np.array(Image.open(p).convert('RGBA')) if os.path.exists(p) else None
 
-    # ---- transforms
     def root_of(self, w):
-        """(ppu, root record or None, index of 'UI Root' in the chain or None)."""
         for i, n in enumerate(w['chain']):
             if n[0] == 'UI Root':
                 r = self.roots.get((n[1], n[2]))
@@ -179,7 +143,6 @@ class Data:
         return None, None, None
 
     def components_on_chain(self, w):
-        """[(depth from the widget, class, path)] of layout components on the widget's Transform and its parents."""
         out = []
         for i, n in enumerate(w['chain']):
             for c in self.comps.get((n[1], n[2]), []):
@@ -188,8 +151,6 @@ class Data:
 
 
 def world(w, upto=None):
-    """Widget pivot position (x, y) and total scale (sx, sy) in units of the node at index `upto` of the chain
-    (None: the topmost node), and whether a rotation is on the way."""
     ch = w['chain']
     top = len(ch) if upto is None else upto
     x = y = 0.0
@@ -211,7 +172,6 @@ def tail(w):
 
 
 class Rule:
-    """The frozen size rule (see the module docstring)."""
 
     def __init__(self, data):
         self.d = data
@@ -241,10 +201,6 @@ class Rule:
         return 'W', fits
 
     def predict(self, w, sprite=None, mode=None, parent_scale=(1.0, 1.0)):
-        """dict(W, H (720p px), cx, cy (720p px from the screen centre, or from the prefab's top node when the
-        widget has no UI Root: rooted False), branch, rooted,
-        long_axis_free, ox, oy). sprite: (atlas, sprite data) to use instead of the widget's own (another server's
-        art). mode: force 'N' or 'W' instead of the rule's choice (a D widget keeps D)."""
         a, s = sprite if sprite else self.d.sprite_data(w)
         ppu, _, ri = self.d.root_of(w)
         rooted = ri is not None
@@ -290,8 +246,6 @@ class Rule:
                 'scale': (sx * ppu, sy * ppu), 'pixelSize': ps}
 
     def candidates(self, w, sprite=None):
-        """[(mode, prediction)]: the rule's choice first, then the other of N/W when its size differs by more than
-        2 px or 3 % (the size-right tolerance of the measurements)."""
         p = self.predict(w, sprite)
         out = [(p['branch'], p)]
         if p['branch'] in ('N', 'W'):
@@ -307,8 +261,6 @@ def same_size(p, q, px=2.0, rel=0.03):
 
 
 def label_box(data, w):
-    """(cx, cy, W, H, rooted) of a label or plain widget rect in 720p px from the screen centre (or from the prefab's
-    top node without a UI Root)."""
     ppu, _, ri = data.root_of(w)
     if ri is None:
         ppu = DEFAULT_PPU
@@ -320,7 +272,5 @@ def label_box(data, w):
 
 
 def region_1440(cx, cy, W, H, margin=0):
-    """FGA Region of a box centred (cx, cy) relative to the 720p screen centre: x from the centre (`xFromCenter()`),
-    y from the top, 1440p script units (2 x 720p). Returns (x, y, w, h)."""
     return (int(round(2 * (cx - W / 2 - margin))), int(round(2 * (360 + cy - H / 2 - margin))),
             int(round(2 * (W + 2 * margin))), int(round(2 * (H + 2 * margin))))

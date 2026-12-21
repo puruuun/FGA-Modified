@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find which atlas sprite each existing template was cut from, to confirm the scale and the method.
+CLI_HELP = """Find which atlas sprite each existing template was cut from, to confirm the scale and the method.
 
 Requires Pillow, numpy and opencv-python-headless. Run on Windows with `py -3 -E -P`.
 Every sprite of an extract_apk_ui.py folder is tried at scales 1.0-1.5 against every template of
@@ -22,16 +22,14 @@ import sys
 import numpy as np
 from PIL import Image
 
-sys.dont_write_bytecode = True  # no __pycache__ inside the skill folder
-# Korean and Japanese text; a Korean Windows console defaults to cp949, which cannot print Japanese
+sys.dont_write_bytecode = True
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, 'reconfigure'):
         _stream.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import template_lib as lib  # noqa: E402
+import template_lib as lib
 
 SCALES = [1.0, 1.1, 1.2, 1.25, 1.3, 1.4, 1.5]
-# Below this a sprite and a template overlap too little for the score to mean anything
 MIN_SIZE_RATIO = 0.5
 MIN_SPRITE_SIDE = 8
 
@@ -52,12 +50,10 @@ def load_sprites(extracted: str) -> list[tuple[str, str, np.ndarray]]:
 
 
 def lib_safe(name: str) -> str:
-    """Same file naming as extract_apk_ui.safe_name."""
     return re.sub(r"[^\w.\-]+", "_", name or "unnamed")
 
 
 class Scaled:
-    """Sprites resized once per scale; only the cheap background flattening depends on the template."""
 
     def __init__(self, sprites, device_height):
         self.sprites = sprites
@@ -101,7 +97,7 @@ def best_sprites(scaled: Scaled, template_rgb: np.ndarray, top: int) -> list[tup
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=CLI_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--extracted", required=True, help="folder written by extract_apk_ui.py")
     parser.add_argument("--templates", required=True, help="folder of 720p templates, e.g. app/src/main/assets/Kr")
     parser.add_argument("--names", help="comma-separated template files to match; default: every .png")
@@ -132,7 +128,6 @@ def main() -> None:
         for rank, (score, atlas, sprite, scale, _) in enumerate(found):
             print(f"{name if rank == 0 else '':40s} {score:.3f}  {atlas}/{sprite}  x{scale:g}")
         score, atlas, sprite, scale, i = found[0]
-        # How well the best sprite also matches the other screens: a high value means a false match
         rgba = scaled.get(i, scale)
         others = []
         for other, image in templates.items():

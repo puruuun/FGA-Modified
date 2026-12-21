@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".claude/skills/extract-template-asset"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/templates/extract-template-asset"))
 import crop_template as crop
 
 

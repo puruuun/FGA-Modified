@@ -1,19 +1,3 @@
-"""Draw NGUI widgets the way a phone screenshot shows them after FGA shrinks it to 720p.
-
-Every layer is drawn on a device-sized screen (DEVICE_HEIGHT, bilinear, as the GPU samples) and then shrunk with
-INTER_AREA to 720p, like a screenshot. Layers come back premultiplied: (rgb * a float32 HxWx3 in 0..255, a HxW).
-
-Labels (UILabel with a dynamic font), following NGUI 3:
-- glyphs on the label's own unit grid at the printed size (keepCrispWhenShrunk OnDesktop: a phone rasterizes at
-  fontSize), pen moved by the rounded advance plus spacingX, no kerning; anti-aliasing is box coverage;
-- the baseline is NGUIText's: the ')' glyph centred in a line of fontSize units;
-- effect copies drawn first in effectColor (Shadow +dx,+dy; Outline the four diagonals; Outline8 the diagonals and
-  the four axis offsets), then the glyphs in color x the vertical gradient;
-- ShrinkContent: the largest integer size whose pen width fits the widget width (one line);
-- placed in the widget rect by its alignment (Automatic follows the pivot) and pivot (vertical).
-Bitmap-font labels (UIFont, digits) are drawn from the font's glyph table at label size / font size.
-Sprites: Simple/Filled stretched to the drawn size, Sliced with corners kept at border x pixelSize x scale.
-"""
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -24,7 +8,6 @@ SS = 8
 DEVICE_HEIGHT = 1080
 
 
-# ---------------------------------------------------------------- labels (dynamic font)
 def _font(path, px):
     return ImageFont.truetype(path, px, layout_engine=ImageFont.Layout.BASIC)
 
@@ -35,7 +18,6 @@ def pen_width(font_path, text, size, spacing_x=0):
 
 
 def baseline_from_top(font_path, size):
-    """NGUIText.Update for a dynamic font: baseline = round(maxY + (size - maxY + minY) / 2) of ')'."""
     f = _font(font_path, size * SS)
     l, t, r, b = f.getbbox(')', anchor='ls')
     max_y, min_y = -t / SS, -b / SS
@@ -45,7 +27,6 @@ def baseline_from_top(font_path, size):
 
 
 def printed_size(font_path, text, st, width, height):
-    """(size, shrunk) NGUI prints a one-line label at."""
     size = st['fontSize']
     if st.get('overflow') != 'ShrinkContent':
         return size, False
@@ -87,8 +68,6 @@ _TEXT = {}
 
 
 def render_text(font_path, text, size, st, px_per_unit, color=None, device_height=DEVICE_HEIGHT, pad=6):
-    """(prgb, alpha, origin, pen width) of one line of text; origin = (x, y) in units of the layer's top-left
-    relative to (pen start, line top). Cached: many labels share one style."""
     key = (font_path, text, size, px_per_unit, device_height, pad, tuple(color or st['color']),
            tuple(st.get(k) if not isinstance(st.get(k), list) else tuple(st.get(k)) for k in
                  ('spacingX', 'effect', 'effectColor', 'effectDistance', 'gradient', 'gradientTop', 'gradientBottom')))
@@ -117,7 +96,6 @@ def _render_text(font_path, text, size, st, px_per_unit, color=None, device_heig
         a = la + a * (1 - la)
 
     ec = st.get('effectColor', [0, 0, 0, 1])
-    # NGUI's effect distance is in units; the shadow goes down (positive y on screen)
     for ox, oy in _offsets(st.get('effect', 'None'), st.get('effectDistance', [1, 1])):
         over(sample(ox, oy) * ec[3] * color[3], np.broadcast_to(np.array(ec[:3], np.float32) * 255, (dh, dw, 3)))
     base_col = np.array(color[:3], np.float32)
@@ -137,7 +115,6 @@ def _render_text(font_path, text, size, st, px_per_unit, color=None, device_heig
 
 
 def label_layer(data, w, text, px_per_unit, font_path=None):
-    """(prgb, alpha, top-left offset from the widget rect's top-left in 720p px, info) of a dynamic-font label."""
     st = w['label']
     font_path = font_path or data.font_path()
     size, shrunk = printed_size(font_path, text, st, w['w'], w['h'])
@@ -165,9 +142,7 @@ def label_layer(data, w, text, px_per_unit, font_path=None):
     return prgb, pa, ((x0 + ox) * px_per_unit, (y0 + oy) * px_per_unit), info
 
 
-# ---------------------------------------------------------------- labels (bitmap font)
 def glyph_layer(data, w, text, px_per_unit):
-    """(prgb, alpha, offset, info) of a UIFont (bitmap) label, or None when the font or its texture is missing."""
     st = w['label']
     name = (st.get('uifontName') or '').split(':', 1)[-1]
     font = data.uifonts.get(name)
@@ -210,9 +185,7 @@ def glyph_layer(data, w, text, px_per_unit):
     return prgb, pa, (x0 * px_per_unit, y0 * px_per_unit), {'uifont': name, 'scale': k * px_per_unit}
 
 
-# ---------------------------------------------------------------- sprites
 def _scale_rgba(rgba, W, H, device_height=DEVICE_HEIGHT):
-    """Premultiplied (rgb, a) of an RGBA float/uint8 image drawn W x H at 720p via a device screen."""
     W, H = max(1, int(round(W))), max(1, int(round(H)))
     f = rgba.astype(np.float32)
     a = f[..., 3] / 255.0
@@ -224,8 +197,6 @@ def _scale_rgba(rgba, W, H, device_height=DEVICE_HEIGHT):
 
 
 def sprite_layer(rgba, W, H, kind=0, border=(0, 0, 0, 0), border_scale=1.25, color=(1, 1, 1, 1), flip=0):
-    """(prgb, alpha) of a sprite drawn W x H (720p px). kind 1 (Sliced) keeps the corners: border = NGUI
-    (left, right, top, bottom) in sprite px, drawn at border_scale px per sprite px."""
     src = rgba.astype(np.float32).copy()
     src[..., :3] *= np.array(color[:3], np.float32)
     src[..., 3] *= color[3]
@@ -257,11 +228,7 @@ def sprite_layer(rgba, W, H, kind=0, border=(0, 0, 0, 0), border_scale=1.25, col
     return rgb, al
 
 
-# ---------------------------------------------------------------- composition
 def compose(layers, background=None, pad=0):
-    """Composite [(prgb, alpha, (left, top) in 720p px)] in order on the union box (plus pad px).
-    Returns (rgb uint8 or None, coverage alpha, (left, top) of the image). Without a background the RGB is the
-    premultiplied colour over black and the alpha tells where nothing was drawn."""
     left = min(l for _, _, (l, _) in layers) - pad
     top = min(t for _, _, (_, t) in layers) - pad
     right = max(l + a.shape[1] for _, a, (l, _) in layers) + pad

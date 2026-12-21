@@ -1,8 +1,3 @@
-"""Shared helpers of the apk-template-asset scripts: font rendering, sprite compositing, scoring.
-
-render() and shift_scores() follow upstream FGA v3073's render_template.py, so a score here means
-what it means in that script and in the app (grayscale TM_CCOEFF_NORMED at 720p).
-"""
 
 import os
 import sys
@@ -16,12 +11,9 @@ except ImportError:
 
 RENDER_SCALE = 4
 SHIFTS = [(0, 0), (0.5, 0), (0, 0.5), (0.5, 0.5)]
-# NGUI UI to 720p, measured on KR 8.1.0: the best match of every atlas sprite was at this scale
 DEFAULT_SPRITE_SCALE = 1.25
-# Measured on KR 8.1.0 against 270 screenshots: drawing via a 1080p screen scores 0.01-0.03 above a single INTER_AREA step
 DEFAULT_DEVICE_HEIGHT = 1080
 
-# Keeps a __pycache__ out of the other skill's folder when crop_template is imported from here
 sys.dont_write_bytecode = True
 
 
@@ -39,11 +31,6 @@ def median_color(rgb: np.ndarray) -> tuple[int, int, int]:
 
 
 def render(font_path: str, text: str, color, size: float, stroke: float, background) -> np.ndarray:
-    """The text in RGB at 720p, rendered large and shrunk like a screenshot of a high-res device.
-
-    The result is cropped to the glyphs, minus their anti-aliased edge, so it holds no pixels
-    from beside the label.
-    """
     font = ImageFont.truetype(font_path, round(size * RENDER_SCALE))
     stroke_width = round(stroke * RENDER_SCALE)
     pad = 8 * RENDER_SCALE
@@ -66,21 +53,12 @@ def render(font_path: str, text: str, color, size: float, stroke: float, backgro
 
 
 def sprite_on_background(rgba: np.ndarray, background) -> np.ndarray:
-    """Composite a sprite's alpha over a flat color, as RGB, so it can be compared with a screenshot."""
     alpha = rgba[:, :, 3:4].astype(np.float32) / 255
     rgb = rgba[:, :, :3].astype(np.float32) * alpha + np.array(background, np.float32) * (1 - alpha)
     return np.clip(rgb + 0.5, 0, 255).astype(np.uint8)
 
 
 def scale_sprite(rgba: np.ndarray, scale, device_height: int = DEFAULT_DEVICE_HEIGHT) -> np.ndarray:
-    """A sprite at 720p scale `scale` (a number, or an (x, y) pair for a sprite stretched to its widget),
-    the way a screenshot of a device with a `device_height` screen shows it.
-
-    The game draws the sprite with bilinear filtering on a device-sized screen and FGA then shrinks
-    the screenshot with INTER_AREA. A single INTER_AREA enlargement acts like nearest neighbour and
-    makes a blockier draft than any screenshot (measured: 0.01-0.03 lower scores on KR).
-    device_height 720 keeps that single step.
-    """
     h, w = rgba.shape[:2]
     sx, sy = scale if isinstance(scale, (tuple, list)) else (scale, scale)
     size = (max(1, round(w * sx)), max(1, round(h * sy)))
@@ -92,10 +70,6 @@ def scale_sprite(rgba: np.ndarray, scale, device_height: int = DEFAULT_DEVICE_HE
 
 
 def composite_layers(layers: list[np.ndarray], offsets: list[tuple[int, int]]) -> np.ndarray:
-    """RGBA layers alpha-composited bottom to top on the union of their boxes.
-
-    offsets[i] is where layer i's top-left sits relative to layer 0's, in pixels.
-    """
     x0 = min(dx for dx, _ in offsets)
     y0 = min(dy for _, dy in offsets)
     x1 = max(dx + layer.shape[1] for layer, (dx, _) in zip(layers, offsets))
@@ -116,8 +90,6 @@ def composite_layers(layers: list[np.ndarray], offsets: list[tuple[int, int]]) -
 
 
 def locate(container_gray: np.ndarray, needle_gray: np.ndarray) -> tuple[float, int, int] | None:
-    """(score, x, y) of the needle's top-left relative to the container's; x and y are negative
-    when the needle is the larger image and the container sits inside it. None for a flat image."""
     ch, cw = container_gray.shape
     nh, nw = needle_gray.shape
     if nw <= cw and nh <= ch:
@@ -133,11 +105,6 @@ def locate(container_gray: np.ndarray, needle_gray: np.ndarray) -> tuple[float, 
 
 
 def arrange(image_a: np.ndarray, image_b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(container, needle): the smaller grayscale image is searched inside the larger.
-
-    When one is wider and the other taller, neither contains the other; the container then grows
-    with its own edge pixels so the whole needle can still be placed.
-    """
     (ah, aw), (bh, bw) = image_a.shape[:2], image_b.shape[:2]
     if bw <= aw and bh <= ah:
         return image_a, image_b
@@ -154,7 +121,6 @@ def to_gray(rgb: np.ndarray) -> np.ndarray:
 
 
 def best_score(image_a_gray: np.ndarray, image_b_gray: np.ndarray) -> float | None:
-    """Best TM_CCOEFF_NORMED of the smaller image inside the larger; None for a flat image."""
     container, needle = arrange(image_a_gray, image_b_gray)
     if needle.std() < 3 or container.std() < 3:
         return None
@@ -162,11 +128,6 @@ def best_score(image_a_gray: np.ndarray, image_b_gray: np.ndarray) -> float | No
 
 
 def shift_scores(image_a: np.ndarray, image_b: np.ndarray) -> list[float] | None:
-    """Best score at each of SHIFTS, the way a screenshot at another resolution would land.
-
-    The container gets a 1px edge margin first so it can move by half a pixel without losing
-    its border. Needs RGB inputs. None when either image is flat.
-    """
     container, needle = arrange(to_gray(image_a), to_gray(image_b))
     if needle.std() < 3 or container.std() < 3:
         return None
@@ -182,7 +143,6 @@ def shift_scores(image_a: np.ndarray, image_b: np.ndarray) -> list[float] | None
 
 
 def crop_template_module():
-    """crop_template.py of the extract-template-asset skill, so both skills resolve the same pixels."""
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path.insert(0, os.path.join(here, "..", "extract-template-asset"))
     import crop_template
@@ -190,7 +150,6 @@ def crop_template_module():
 
 
 def load_search_region(path: str, region_args) -> np.ndarray:
-    """The search region of a full screenshot at 720p in RGB, with a 1px margin."""
     ct = crop_template_module()
     image = cv2.cvtColor(cv2.imread(path), cv2.COLOR_BGR2RGB)
     ax, ay, aw, ah = ct.game_area(image.shape[1], image.shape[0])

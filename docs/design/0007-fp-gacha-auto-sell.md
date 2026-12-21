@@ -77,7 +77,7 @@
 - `app`
   - FP 소환 설정 화면(지금 `limitFP`를 설정하는 곳)에 "자동 판매" 섹션: 기능 켜기, 종류별 스위치 6개, NEW!만, 시험 모드
   - `ScriptManager`/종료 화면: 새 종료 사유 문구(en/ko/ja), 시험 모드 종료 시 "선택만 하고 판매하지 않았습니다"
-- `assets/Kr`, `assets/Jp`: 버튼·제목 템플릿(가득 참 경고의 판매 버튼, 영기변환 제목, 서번트 탭, 확인/변환/닫기, 다빈치 공방, MENU, 소환 메뉴, 소환 화면 화살표·점). 칸 판별 템플릿(라벨, 별, NEW! 밝음/어두움, 잠금, 선택 테두리)은 서버 공통이면 `En`에 둡니다([`docs/agents/servers-and-assets.md`](../agents/servers-and-assets.md)). 템플릿은 `.claude/skills/extract-template-asset` 절차로 자릅니다.
+- `assets/Kr`, `assets/Jp`: 버튼·제목 템플릿(가득 참 경고의 판매 버튼, 영기변환 제목, 서번트 탭, 확인/변환/닫기, 다빈치 공방, MENU, 소환 메뉴, 소환 화면 화살표·점). 칸 판별 템플릿(라벨, 별, NEW! 밝음/어두움, 잠금, 선택 테두리)은 서버 공통이면 `En`에 둡니다([`docs/agents/servers-and-assets.md`](../agents/servers-and-assets.md)). 템플릿은 [스크린샷 추출](../../tools/templates/extract-template-asset/README.md) 절차로 자릅니다.
 - 문서: `wiki/scripts/FP-Auto-Sell-KR.md`(사용 안내), README 기능 표 한 줄
 
 ## 5. 검증

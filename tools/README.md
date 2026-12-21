@@ -26,3 +26,9 @@ The following scripts read Python-side labels and run on the PC with OpenCV. The
 `verify_support_score_images.py`, `verify_support_grand_score_images.py`, `validate_support_scores.py`, `verify_support_np_images.py` and `validate_support_np.py` were removed when the support score and the NP level became engine-only (issue #811 step 4): they read the Tesseract profiles out of `SupportScoreReader.kt` and `SupportNpLevelReader.kt`, and their labels live on in `docs/reference-images/cases/`.
 
 `verify_bond_images.py` and its labels `bond-image-cases.json` were removed when the bond screen became engine-only (issue #811 step 3b): the script read the Tesseract profiles out of `BondReader.kt`, and its labels live on in `docs/reference-images/cases/bond.json` (design 0004, D-7).
+
+## Template tools
+
+Use the [screenshot cropper](templates/extract-template-asset/README.md) first. The [APK fallback](templates/apk-template-asset/README.md) keeps its type-specific acceptance rules. Both tools work from a plain checkout without an AI plugin. Keep working images and measurement outputs under `build/`.
+
+[FP template recipes](device-qa/extract_fp_templates.py) use Pillow and 1280×720 KR game images. The original captures were 1988×1140 with a 48-pixel title bar, 52-pixel toolbar and 3-pixel bottom strip. The source crop was (0,48)–(1936,1137), resized with Lanczos. The recipe doubles matching coordinates to obtain the script search region. Inspect `build/fp-template-review/*/*verify.png` before accepting any output. This tool writes app templates and the regression manifest.

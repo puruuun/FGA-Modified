@@ -1,4 +1,4 @@
-"""The text half of selfcheck.py: labels drawn from their decoded UILabel settings, found on a named screenshot.
+CLI_HELP = """The text half of selfcheck.py: labels drawn from their decoded UILabel settings, found on a named screenshot.
 
 Each row of selfcheck_text.csv names a label (server, Transform path, the text it shows) and a screenshot of
 docs/reference-images on which that label is visible. The label is drawn by ngui_render at its data scale (font
@@ -16,15 +16,14 @@ import os
 import sys
 
 sys.dont_write_bytecode = True
-# Korean and Japanese text; a Korean Windows console defaults to cp949, which cannot print Japanese
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, 'reconfigure'):
         _stream.reconfigure(encoding='utf-8')
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import element as el  # noqa: E402
-import ngui_layout as nl  # noqa: E402
-import screen_score as ss  # noqa: E402
+import element as el
+import ngui_layout as nl
+import screen_score as ss
 
 FIELDS = ['server', 'text', 'path', 'screen', 'research', 'expected']
 
@@ -44,7 +43,6 @@ def score_row(data, rule, row, screens):
     x, y = el.screen_xy(lay, g.shape[1])
     xs = {x}
     if g.shape[1] > 1290:
-        # wider than 16:9: the label may follow the left or right edge instead of the centre
         xs |= {x - (g.shape[1] - 1280) / 2, x + (g.shape[1] - 1280) / 2}
     mx, my = lay['W'] / 2 + 30, lay['H'] / 2 + 30
     rs = [el.match_layer(g, t, m, (xx - mx, y - my, t.shape[1] + 2 * mx, t.shape[0] + 2 * my)) for xx in xs]
@@ -93,7 +91,7 @@ def run(datas, repo, csv_path, tolerance, record=False):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=CLI_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--kr', required=True)
     ap.add_argument('--jp', required=True)
     ap.add_argument('--repo', default=os.path.abspath(os.path.join(HERE, '..', '..', '..')))
