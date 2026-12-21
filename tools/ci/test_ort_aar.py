@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -55,6 +56,27 @@ class OrtAarTest(unittest.TestCase):
     def test_download_error_cannot_reuse_a_leftover_file(self):
         self.aar.write_bytes(self.expected)
         self.assertNotEqual(self.run_step('', 'curl() { return 22; }\n').returncode, 0)
+
+    def test_build_rechecks_the_verified_archive_before_extraction(self):
+        member = 'jni/armeabi-v7a/libonnxruntime.so'
+        with zipfile.ZipFile(self.aar, 'w') as archive:
+            archive.writestr(member, b'original')
+        self.expected = self.aar.read_bytes()
+        self.assertEqual(self.run_step('true').returncode, 0)
+        build = step_named(self.steps, 'Android build, ort-probe')
+        script = 'cargo() { return 101; }\n' + step_script(build)
+        env = dict(os.environ, RUNNER_TEMP=self.temp.as_posix(), ANDROID_NDK_LATEST_HOME=self.temp.as_posix(),
+                   ORT_AAR_SHA256=hashlib.sha256(self.expected).hexdigest())
+        extracted = self.temp / 'onnxruntime' / member
+        with zipfile.ZipFile(self.aar, 'w') as archive:
+            archive.writestr(member, b'changed')
+        result = subprocess.run(['sh', '-e', '-c', script], cwd=self.temp, env=env, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(extracted.exists())
+        self.aar.write_bytes(self.expected)
+        result = subprocess.run(['sh', '-e', '-c', script], cwd=self.temp, env=env, capture_output=True)
+        self.assertEqual(result.returncode, 101, result.stderr)
+        self.assertEqual(extracted.read_bytes(), b'original')
 
     def test_only_verified_main_pushes_save_the_exact_key_before_building(self):
         restore = step_named(self.steps, 'Restore the ONNX Runtime AAR')
