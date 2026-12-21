@@ -370,6 +370,12 @@ class SuiteSelectionTest(unittest.TestCase):
         for reason, args in [
             ("required", []),
             ("cannot be blank", ["--serial", " "]),
+            ("only once", ["--serial", "first", "--serial", "second"]),
+            ("only once", ["--serial", "device", "--suite", "typo", "--suite", "bond"]),
+            ("only once", ["--serial", "device", "--suite", "all", "--suite", "bond"]),
+            ("only once", ["--serial", "device", "--suite", "bond", "--suite", "bond"]),
+            ("only once", ["--serial", "device", "--suite", "bond", "--cases", "bad.json",
+                           "--cases", "docs/reference-images/cases/bond.json"]),
             ("unknown suite", ["--serial", "test-device", "--suite", " "]),
             ("unknown suite", ["--serial", "test-device", "--suite", "support,,bond"]),
             ("unknown suite", ["--serial", "test-device", "--suite", "support,typo"]),
@@ -387,6 +393,31 @@ class SuiteSelectionTest(unittest.TestCase):
                     run.main()
                 self.assertEqual(stop.exception.code, 2)
                 self.assertIn(reason, errors.getvalue())
+
+    def test_case_suite_must_match_instrumentation_for_default_and_alternate_files(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "REPO", Path(tmp)):
+            root = Path(tmp) / "docs/reference-images/cases"
+            root.mkdir(parents=True)
+            for data in ({"cases": [{"suite": "support"}]}, {"cases": [{"name": "no-label"}]},
+                         {"suite": "bond", "cases": [{"name": "no-label"}]},
+                         {"suite": "support", "cases": [{"suite": "bond"}]}, {"cases": []}):
+                (root / "bond.json").write_text(json.dumps(data), encoding="utf-8")
+                for extra in ([], ["--cases", "docs/reference-images/cases/bond.json"]):
+                    with self.subTest(data=data, extra=extra), mock.patch.object(sys, "stderr", io.StringIO()) as errors:
+                        with self.assertRaises(SystemExit):
+                            self.parse("--suite", "bond", *extra)
+                        self.assertIn("cases for suite bond", errors.getvalue())
+            (root / "support.json").write_text('{"cases":[{"name":"legacy"}]}', encoding="utf-8")
+            self.assertEqual(self.parse("--suite", "support"), ["support"])
+
+    def test_unknown_required_flag_stops_before_build_and_device_access(self):
+        argv = ["run.py", "--serial", "device", "--build", "--suite", "bond"]
+        data = {"cases": [{"suite": "bond", "requires": "unknown"}]}
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(run, "load_cases", return_value=data), \
+                mock.patch.object(run, "gradle_build", side_effect=AssertionError("unexpected build")), \
+                mock.patch.object(run, "find_adb", side_effect=AssertionError("unexpected device access")):
+            with self.assertRaisesRegex(SystemExit, "requires unknown flag"):
+                run.main()
 
     def test_combined_summary_names_missing_and_unselected_suites(self):
         with tempfile.TemporaryDirectory() as tmp:

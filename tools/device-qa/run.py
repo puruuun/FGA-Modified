@@ -332,9 +332,16 @@ def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_vers
     return not report.get("error") and not failed and not native_missing and not undeclared and bool(report.get("passed"))
 
 
+class SingleValue(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        if getattr(namespace, self.dest) is not None:
+            parser.error(f"{option_string} can be given only once")
+        setattr(namespace, self.dest, values)
+
+
 def parse_options(argv=None):
     parser = argparse.ArgumentParser(description="Run recorded device QA suites", formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--serial", required=True, type=str.strip, help="current device serial from adb devices -l")
+    parser.add_argument("--serial", action=SingleValue, required=True, type=str.strip, help="current device serial from adb devices -l")
     parser.add_argument("--build", action="store_true", help="build the deviceTest APKs first")
     parser.add_argument("--native", action="store_true", help="build and package the Rust library with --build (needs cargo-ndk); a skipped native probe then fails the run")
     parser.add_argument("--native-ort", action="store_true", help="as --native, with the ONNX Runtime probes (-Pfga.native.ort=true); a skipped ONNX Runtime case then fails the run too")
@@ -342,14 +349,14 @@ def parse_options(argv=None):
     parser.add_argument("--native-crypto", action="store_true", help="as --native, with the crypto and TLS probes (-Pfga.native.crypto=true); a skipped crypto probe then fails the run too")
     parser.add_argument("--ocr-model", type=Path, help="with --build and --native: a local copy of the pinned OCR model, so Gradle does not download it (-Pfga.ocr.model)")
     parser.add_argument("--ocr-model-kr", type=Path, help="with --build and --native: a local copy of the pinned Korean OCR model (-Pfga.ocr.model.kr)")
-    parser.add_argument("--suite", default=",".join(DEFAULT_SUITES), metavar="NAMES",
-                        help=f"comma-separated suites (default: %(default)s) or 'all' for all {len(KNOWN_SUITES)} registered suites")
-    parser.add_argument("--cases", help="repo-relative case JSON to use instead of the suite default")
+    parser.add_argument("--suite", action=SingleValue, metavar="NAMES",
+                        help=f"comma-separated suites (default: {','.join(DEFAULT_SUITES)}) or 'all' for all {len(KNOWN_SUITES)} registered suites")
+    parser.add_argument("--cases", action=SingleValue, help="repo-relative case JSON to use instead of the suite default")
     parser.add_argument("--local-fixtures", type=Path, help="local folder with device-only fixture images; files for paths under the device QA root are pushed before each suite")
     args = parser.parse_args(argv)
     if not args.serial:
         parser.error("--serial cannot be blank")
-    names = [s.strip() for s in args.suite.split(",")]
+    names = list(DEFAULT_SUITES) if args.suite is None else [s.strip() for s in args.suite.split(",")]
     if names == ["all"]:
         names = list(KNOWN_SUITES)
     for name in names:
@@ -366,10 +373,10 @@ def parse_options(argv=None):
                 continue
             parser.error(f"no case file for {name}: {path}")
         data = load_cases(path)
-        if args.cases is not None:
-            labels = {case.get("suite", data.get("suite", name)) for case in data.get("cases", [])}
-            if data.get("suite", name) != name or labels != {name}:
-                parser.error(f"{path} must contain cases for suite {name}")
+        cases = data.get("cases")
+        if (data.get("suite", name) != name or not isinstance(cases, list) or not cases
+                or any(not isinstance(case, dict) or case.get("suite", "support") != name for case in cases)):
+            parser.error(f"{path} must contain cases for suite {name}")
         check_requires(data, path)
     args.suite = names
     if args.native_ort or args.native_threads or args.native_crypto:

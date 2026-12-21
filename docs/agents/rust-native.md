@@ -256,8 +256,8 @@ A measurement of where one OCR read's time goes. It changes nothing a product re
 
 ```bash
 # The local folder holds ocr/samples/ (index.json and the 370 PNGs) and ocr/weekly-kr/ (the 16 KR crops).
-py -3 tools/device-qa/run.py --serial "$serial" --build --native --suite ocrProbe --cases docs/reference-images/cases/ocrProbe-stages.json --local-fixtures <folder> --serial <serial>
-py -3 tools/device-qa/run.py --serial "$serial" --build --native-threads --suite ocrProbe --cases docs/reference-images/cases/ocrProbe-stages-threads.json --local-fixtures <folder> --serial <serial>
+py -3 tools/device-qa/run.py --serial "$serial" --build --native --suite ocrProbe --cases docs/reference-images/cases/ocrProbe-stages.json --local-fixtures "$fixtures"
+py -3 tools/device-qa/run.py --serial "$serial" --build --native-threads --suite ocrProbe --cases docs/reference-images/cases/ocrProbe-stages-threads.json --local-fixtures "$fixtures"
 ```
 
 - **PC tool.** It prints the load, first-read and median, 90 % and max tables for the same bodies. At the product setting it compares every staged answer (`Debug` of the whole reader result) with the answer of `Engine<TractBackend>`, and it exits 1 on a difference. `--threads` above 1 needs `--features tract-threads`. It is not run on CI.
@@ -280,7 +280,7 @@ A device measurement of where an OCR read runs: whether keeping it on the fast c
 
 ```bash
 # The local folder holds ocr/samples/ (index.json and the 370 PNGs).
-py -3 tools/device-qa/run.py --serial "$serial" --build --native-threads --suite ocrProbe --cases docs/reference-images/cases/ocrProbe-cores.json --local-fixtures <folder> --serial <serial>
+py -3 tools/device-qa/run.py --serial "$serial" --build --native-threads --suite ocrProbe --cases docs/reference-images/cases/ocrProbe-cores.json --local-fixtures "$fixtures"
 ```
 
 The PC tests (`cargo test -p fga-ffi --features tract-threads --test ocr_cores`) run the stand-in model through one, two and four workers, and with `FGA_OCR_MODEL` and `FGA_OCR_SAMPLES` the 25 fixed samples through two workers and through two tract threads, against the Python texts.
@@ -303,7 +303,7 @@ A device measurement of whether two or more workers can read through one loaded 
 
 ```bash
 # The local folder holds ocr/samples/ (index.json and the 370 PNGs).
-py -3 tools/device-qa/run.py --serial "$serial" --build --native-threads --suite ocrProbe --cases docs/reference-images/cases/ocrProbe-shared.json --local-fixtures <folder> --serial <serial>
+py -3 tools/device-qa/run.py --serial "$serial" --build --native-threads --suite ocrProbe --cases docs/reference-images/cases/ocrProbe-shared.json --local-fixtures "$fixtures"
 ```
 
 The PC tests: `cargo test -p fga-sensing --features tract --lib shared_tract` (two threads through one model equal one `TractBackend` recogniser on every crop, including a crop that needs a second width; a dropped model plans a new width from the file, drops it again, and fails once the file is gone while the planned width still reads; a kept model plans without the file) and `cargo test -p fga-ffi --features tract-threads --test ocr_shared` (the report of every mode on the stand-in model, and with `FGA_OCR_MODEL` and `FGA_OCR_SAMPLES` the 25 fixed samples through two workers in each mode against the Python texts).
