@@ -55,6 +55,8 @@ Mix in `IFgoAutomataApi` (delegating to an injected `FgoAutomataApi`) to get `pr
   in the actual search region. Keep any justified override local to the detector.
 - For assigned reader QA follow [devices-and-safety.md](devices-and-safety.md). Specify the
   listed device with `--serial`, the affected `--suite` names and `--native` for engine reads.
+  For changes to support selection, bond or quest-item readers, include and report this assigned group.
+  Run `python tools/device-qa/run.py --serial "$serial" --build --native --suite support,bond,questItems`.
   Report skipped or unrun cases separately. Check both `skillLevel` and `skillLevelPanel`
   for skill changes. The other engine paths include `support`, `npSqueeze`, `bond`, `npType`,
   `giftBox` and `weeklyRoute`. `nativeProbe` and `ocrProbe` exercise the engine itself.

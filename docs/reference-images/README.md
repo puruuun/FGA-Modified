@@ -21,10 +21,13 @@ Device-screen fixtures for the on-device reader QA. The authoritative check is `
 | `cases/skillLevel.json` | skillLevel | 0008 owner screens `Jp/skill-level/`, `Kr/skill-level/` (24 frames normalized to 1280x720 by `tools/device-qa/normalize_skill_level.py`; title/mode, instruction band, confirm dialog, `Lv.current` OCR, append padlocks, result), plus #504 selected-slot glow: 16 icon-row crops `Jp/skill-select/`, `Kr/skill-select/` (region720 `[400, 186, 860, 150]`, file names carry mode and selected slot) and 19 full frames with a selected slot, the same files `cases/skillLevelPanel.json` uses (14 at 21:9, 5 at 16:9) | 194 |
 | `cases/giftBox.json` | giftBox | #804 gift box gold ember count crops: 20 crops of 150x50 (720p, `{Jp,Kr}/gift-box/`), cut where `AutoGiftBox.countRegion` cuts them from the owner's KR and JP captures (`작업/선물함`) by `build/orchestration/rust/giftbox/make_cases.py` (local): 17 with a count (6 to 200: 11 real crops and 6 shifted, scaled or resized copies) and 3 that show an item name and no count. Crops only, no account data. `frame: "crop"`, `region720` is `[320 or 315, 193, 150, 50]` and `giftLocation1440` the check box the region is measured from | 20 |
 
-Run one suite or all of them:
+Pass the assigned device serial and suite names. For example, with `SERIAL` set to the
+current device serial, run the three reader suites below. Replace the list with `all`
+for every registered suite. See the [runner instructions](../../tools/README.md) for
+optional engine flags and local fixtures.
 
 ```bash
-py -3 tools/device-qa/run.py --build --suite support,bond,questItems
+py -3 tools/device-qa/run.py --serial "$SERIAL" --build --native --suite support,bond,questItems
 ```
 
 ## Case format (v1)
