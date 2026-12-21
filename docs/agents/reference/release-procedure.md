@@ -18,7 +18,8 @@ published (unless the owner explicitly requests an immediate stable release):
      release until beta verification is complete.
 2. **Merge to `main` via PR and verify `Main CI`**:
    - Run `./gradlew :app:testCiUnitTest :prefs:testCiUnitTest :scripts:test :libautomata:test`
-     locally, open the PR, and fast-forward merge to `main` once `Main CI` passes.
+     locally, even for version values alone. Check the [selected plan](android-build.md#main-ci-plans)
+     and applicable PR checks before fast-forwarding `main`. A `version` run produces no APK.
 3. **Build and install the Beta APK for device testing**:
    - The beta and stable APKs carry the Rust support-score reader (design 0026: `libfga_ffi.so`
      for both ABIs, both OCR models and third-party notices). Check the Android SDK, JDK 21,
@@ -87,8 +88,9 @@ After explicit owner approval and full recorded-frame QA, when promoting to stab
    - **Upstream base line** ("수정 기준: 공식 FGA v<code>" and its English and Japanese forms, with the commit link): set it to the newest upstream version in the sync log of [`upstream-sync.md`](../upstream-sync.md) that this stable tag contains.
 
    Publishing the non-prerelease GitHub Release in step 6 rebuilds the user manual from that tag automatically. Check that the `Publish manual site` run succeeded.
-3. Deliver via PR (`release/<version>`), wait for `Main CI` to pass, and fast-forward merge into
-   `main`.
+3. Deliver via PR (`release/<version>`). Require the [full Main CI plan](android-build.md#main-ci-plans)
+   on the exact release commit and all applicable PR checks before fast-forwarding `main`.
+   Record the run. Recheck before building if the commit changes.
 4. Build the stable APK. It is the `ci` build type, which carries the Rust engine only with
    `-Pfga.native=true` (without it, `ci` is what Main CI builds and has no engine; design 0026,
    D-6). The build PC needs what the beta needs (step 3 of the beta workflow above):

@@ -31,13 +31,14 @@ Choose the next target version (`X.Y.Z`) according to the scope of the change:
 
 ## Beta checks
 
-- Update only `beta.*` during development. Keep stable promotion and the next beta separate. Check final metadata including any overrides on the built artifact.
+- Update only `beta.*` during development. Include a planned beta in the feature PR when the version is known. For a later version-only PR verify the `version` [CI plan](reference/android-build.md#main-ci-plans). Keep stable promotion separate. Check the final artifact metadata including overrides.
 - After PR and CI, build `:app:assembleBeta` from checked `main`. Follow the [full procedure](reference/release-procedure.md) for engine prerequisites, signs of incorrect packaging, signing, notes and delivery. Never use the private `rust` test APK as a release.
 - Verify the exact signed beta before an assigned install. Follow [device safety and coverage](devices-and-safety.md). Record replay, the owner's live results and gaps separately. Publish a beta only on explicit request.
 
 ## Stable promotion
 
 - Confirm explicit owner approval and full device QA before stable promotion. Set `stable.versionName` and increment `stable.versionCode` by one from the last stable.
+- Require a passing `full` [Main CI run](reference/android-build.md#main-ci-plans) for the exact release commit. Record its link. A newer commit requires fresh verification.
 - Follow the [manual guide](docs-site.md) for release notes and the three READMEs. Build `:app:assembleCi -Pfga.native=true` from `main` after promotion PR and CI.
 - Record the artifact and install result in `docs/releases/<version>-validation.md`. Match the tag to the tested commit and verify `v<version>` publication and Pages.
 

@@ -176,69 +176,99 @@ class NativeClassifyTest(unittest.TestCase):
             self.assertEqual(r.stdout, b'', cmd)
 
 
-def expected_gate(changes, code, native, build, rust, engine):
-    if changes != 'success' or code not in ('true', 'false') or native not in ('true', 'false'):
-        return False
-    if native == 'true' and code == 'false':
-        return False
-    if code == 'true':
-        if build != 'success' or engine != 'success':
-            return False
-    elif build not in ('success', 'skipped') or engine not in ('success', 'skipped'):
-        return False
-    if native == 'true':
-        return rust == 'success'
-    return rust in ('skipped', 'success')
+class PlanTest(unittest.TestCase):
+    app = 'app/src/main/java/io/github/fate_grand_automata/'
+    scripts = 'scripts/src/main/java/io/github/fate_grand_automata/scripts/'
+    ui = app + 'ui/home/Home.kt'
+    script = scripts + 'modules/Battle.kt'
 
+    def test_ordinary_changes_and_beta_can_share_a_build(self):
+        for path in (self.ui, self.script, self.app + 'widget/ApWidget.kt',
+                     self.app + 'ui/prefs/Preference.kt', self.app + 'util/ScriptMessages.kt',
+                     self.app + 'capture/EventMissionProgressReader.kt', self.app + 'capture/RouletteLine.kt',
+                     'app/src/main/res/values-ko/strings.xml',
+                     'app/src/main/assets/JP/Support.png', 'scripts/src/test/resources/game.png',
+                     'docs/reference-images/kr.png', 'tools/templates/crop.py'):
+            with self.subTest(path=path):
+                self.assertEqual(g.plan([path, 'docs/help.md']), 'beta')
+                self.assertEqual(g.plan([path, 'version.properties'], beta_only=True), 'beta')
 
-RESULTS = ['success', 'failure', 'cancelled', 'skipped', '']
-FLAGS = ['true', 'false', '', 'weird']
+    def test_core_change_wins_even_in_a_mixed_beta(self):
+        for path in ('native/fga-ffi/src/lib.rs', self.app + 'sensing/Reader.kt',
+                     self.app + 'capture/Network.kt', self.app + 'update/Install.kt',
+                     self.app + 'ui/home/BackupMigration.kt', self.app + 'ui/Store.kt',
+                     self.scripts + 'capture/Parser.kt', self.scripts + 'prefs/Wire.kt',
+                     self.scripts + 'modules/NativeBridge.kt', self.scripts + 'modules/JniReader.kt',
+                     self.scripts + 'modules/FfiBridge.kt', self.app + 'imaging/MediaProjectionMirror.kt',
+                     self.app + 'runner/ScreenshotServiceHolder.kt', self.scripts + 'models/SpamConfig.kt',
+                     'app/src/main/AndroidManifest.xml', 'app/src/main/res/xml/file_paths.xml',
+                     'app/build.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.jar',
+                     'app/proguard-rust.pro', 'prefs/src/main/java/Persist.kt', 'tools/ci/ci_gate.py',
+                     '.github/workflows/engine-apk.yml', 'unknown.kt', 'native/AGENTS.md'):
+            with self.subTest(path=path):
+                self.assertEqual(g.plan([self.ui, 'version.properties', path], beta_only=True), 'full')
 
+    def test_only_a_verified_beta_bump_can_skip_all_builds(self):
+        version = 'version.properties'
+        self.assertEqual(g.plan([version], beta_only=True), 'version')
+        self.assertEqual(g.plan([version, 'docs/x.md'], beta_only=True), 'beta')
+        self.assertEqual(g.plan([version]), 'full')
+        self.assertEqual(g.plan([version, self.script]), 'full')
+        self.assertEqual(g.plan(['docs/x.md']), 'docs')
+        self.assertEqual(g.plan([]), 'full')
 
-def grid():
-    return itertools.product(RESULTS, FLAGS, FLAGS, RESULTS, RESULTS, RESULTS)
+    def test_cli_untrusted_lists_cannot_skip_builds(self):
+        for data in (b'', b'docs/file.md', b'app/src/test/x\xff.kt\0', b'docs/\xff.md\0', b'docs/a.md\0\0'):
+            result = subprocess.check_output([sys.executable, SCRIPT, 'plan'], input=data)
+            self.assertEqual(result.strip(), b'full', data)
+
+    def test_target_app_tests_or_take_the_whole_app_suite(self):
+        src = self.app + 'ui/home/'
+        tests = src.replace('/main/', '/test/')
+        files = {tests + name + '.kt' for name in ('HomeTest', 'MenuTest', 'Fixture', 'Bad;Test')}
+        self.assertEqual(g.app_tests([src + 'Home.kt', tests + 'MenuTest.kt', tests + 'HomeTest.kt'],
+                                     files.__contains__), 'HomeTest MenuTest')
+        self.assertEqual(g.app_tests([self.script, src + 'Unrelated.kt'], files.__contains__), 'none')
+        for path in (tests + 'DeletedTest.kt', tests + 'Fixture.kt', tests + 'Bad;Test.kt',
+                     'app/src/test/resources/test.json'):
+            self.assertEqual(g.app_tests([path], files.__contains__), 'all', path)
+
+    def test_focused_gradle_arguments(self):
+        base = ['./gradlew', '-I', 'tools/ci/robolectric-offline.init.gradle',
+                ':prefs:testCiUnitTest', ':scripts:test', ':libautomata:test']
+        self.assertEqual(g.beta_command('none'), base)
+        self.assertEqual(g.beta_command('all'), base + [':app:testCiUnitTest'])
+        self.assertEqual(g.beta_command('HomeTest MenuTest'), base + [
+            ':app:testCiUnitTest', '--tests', '*.Home*Test', '--tests', '*.Menu*Test'])
+        for value in ('', 'Test;echo hello', 'bad', '--dry-run', '*'):
+            with self.assertRaises(ValueError):
+                g.beta_command(value)
 
 
 class GateTest(unittest.TestCase):
-    def test_full_grid(self):
-        for t in grid():
-            self.assertEqual(g.gate_ok(*t), expected_gate(*t), t)
-
-    def test_passing_rows_are_exactly_these(self):
-        passing = {t for t in grid() if g.gate_ok(*t)}
-        either = ('success', 'skipped')
-        want = {('success', 'true', 'true', 'success', 'success', 'success')}
-        want |= {('success', 'true', 'false', 'success', r, 'success') for r in either}
-        want |= {('success', 'false', 'false', b, r, e) for b in either for r in either for e in either}
-        self.assertEqual(passing, want)
-
-    def test_named_rows(self):
-        ok = g.gate_ok
-        self.assertTrue(ok('success', 'true', 'true', 'success', 'success', 'success'))
-        self.assertTrue(ok('success', 'true', 'false', 'success', 'skipped', 'success'))
-        self.assertTrue(ok('success', 'false', 'false', 'skipped', 'skipped', 'skipped'))
-        self.assertFalse(ok('success', 'true', 'false', 'success', 'skipped', 'skipped'))
-        self.assertFalse(ok('success', 'true', 'false', 'success', 'skipped', 'failure'))
-        self.assertFalse(ok('success', 'true', 'true', 'success', 'success', 'cancelled'))
-        self.assertFalse(ok('success', 'true', 'true', 'success', 'success', ''))
-        self.assertFalse(ok('success', 'true', 'true', 'success', 'skipped', 'success'))
-        self.assertFalse(ok('success', 'true', 'true', 'success', 'failure', 'success'))
-        self.assertFalse(ok('success', 'false', 'true', 'skipped', 'success', 'success'))
-        self.assertFalse(ok('success', 'false', 'false', 'skipped', 'skipped', 'failure'))
-        self.assertFalse(ok('success', 'true', 'weird', 'success', 'success', 'success'))
-        self.assertFalse(ok('failure', 'false', 'false', 'skipped', 'skipped', 'skipped'))
-        self.assertFalse(ok('success', 'true', 'false', 'skipped', 'skipped', 'success'))
+    def test_all_conclusions_and_attestations(self):
+        results = ('success', 'failure', 'cancelled', 'skipped', '')
+        levels = ('beta', 'full', '', 'invalid')
+        passing = {t for t in itertools.product(results, ('docs', 'version', 'beta', 'full', '', 'invalid'),
+                                                results, results, results, levels, levels) if g.gate_ok(*t)}
+        self.assertEqual(passing, {
+            ('success', 'docs', 'skipped', 'skipped', 'skipped', '', ''),
+            ('success', 'version', 'skipped', 'skipped', 'skipped', '', ''),
+            ('success', 'beta', 'success', 'skipped', 'success', 'beta', 'beta'),
+            ('success', 'full', 'success', 'success', 'success', 'full', 'full'),
+        })
 
     def test_cli_exit_codes(self):
         def rc(*a):
             return subprocess.run([sys.executable, SCRIPT, 'gate', *a], capture_output=True).returncode
-        self.assertEqual(rc('success', 'false', 'false', 'skipped', 'skipped', 'skipped'), 0)
-        self.assertEqual(rc('success', 'true', 'true', 'success', 'success', 'success'), 0)
-        self.assertEqual(rc('success', 'true', 'false', 'success', 'skipped', 'success'), 0)
-        self.assertEqual(rc('success', 'true', 'false', 'success', 'skipped', 'skipped'), 1)
-        self.assertEqual(rc('success', 'true', 'true', 'success', 'cancelled', 'success'), 1)
-        self.assertEqual(rc('success', 'true', 'true', 'success', 'success'), 2)
-        self.assertEqual(rc('success', 'true', 'true', 'success', 'success', 'success', 'extra'), 2)
+        self.assertEqual(rc('success', 'docs', 'skipped', 'skipped', 'skipped', '', ''), 0)
+        self.assertEqual(rc('success', 'version', 'skipped', 'skipped', 'skipped', '', ''), 0)
+        self.assertEqual(rc('success', 'beta', 'success', 'skipped', 'success', 'beta', 'beta'), 0)
+        full = ('success', 'full', 'success', 'success', 'success', 'full', 'full')
+        self.assertEqual(rc(*full), 0)
+        self.assertEqual(rc(*full[:-1], 'beta'), 1)
+        self.assertEqual(rc(*full[:-1]), 2)
+        self.assertEqual(rc(*full, 'extra'), 2)
         self.assertEqual(rc(), 2)
 
 

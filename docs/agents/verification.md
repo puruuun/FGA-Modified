@@ -1,6 +1,6 @@
 # Verification
 
-The planner classifies the actual effects before implementation and revisits the decision when scope changes. Each level includes planner review. Apply the highest relevant level to the affected paths.
+The planner classifies the actual effects before implementation and revisits the decision when scope changes. Each level includes planner review. Apply the highest relevant level to the affected paths. The [Main CI plan](reference/android-build.md#main-ci-plans) never reduces the verifier count, local tests or required device QA. Flag an undersized plan before approving.
 
 | Level | Independent verifiers | Examples |
 | --- | --- | --- |

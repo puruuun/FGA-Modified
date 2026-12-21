@@ -30,8 +30,18 @@ def check_beta_version(base, proposed):
         raise ValueError(f'beta.versionCode must be {expected}, got {code}')
 
 
+def is_beta_only(base, proposed):
+    check_beta_version(base, proposed)
+    form = re.compile(
+        r'(stable\.versionName=[0-9]+\.[0-9]+\.[0-9]+\nstable\.versionCode=[1-9][0-9]*\n)'
+        r'beta\.versionName=[0-9.]+-beta\.[0-9]+\nbeta\.versionCode=[1-9][0-9]*\n')
+    before, after = form.fullmatch(base), form.fullmatch(proposed)
+    return bool(before and after and before[1] == after[1] and base != proposed)
+
+
 if __name__ == '__main__':
     try:
-        check_beta_version(sys.stdin.read(), Path('version.properties').read_text(encoding='utf-8'))
+        only = is_beta_only(sys.stdin.read(), Path('version.properties').read_text(encoding='utf-8'))
+        print('true' if only else 'false')
     except (configparser.Error, KeyError, OSError, ValueError) as error:
         sys.exit(f'Beta version check failed: {error}')

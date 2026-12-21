@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
+import os
 import re
+import subprocess
 import sys
+from pathlib import Path
 
 DOC_PATTERNS = [
     '.idea/**',
@@ -111,44 +114,140 @@ def needs_images(paths):
         return True
 
 
-def gate_ok(changes, code, native, build, rust, engine):
+APP = 'app/src/main/java/io/github/fate_grand_automata/'
+SCRIPTS = 'scripts/src/main/java/io/github/fate_grand_automata/scripts/'
+BETA_PATTERNS = [
+    APP + 'ui/**/*.kt',
+    APP + 'widget/**/*.kt',
+    APP + 'imaging/**/*.kt',
+    APP + 'runner/**/*.kt',
+    APP + 'util/ScriptMessages.kt',
+    APP + 'capture/EventMissionProgressReader.kt',
+    APP + 'capture/RouletteLine.kt',
+    SCRIPTS + '**/*.kt',
+    'libautomata/src/main/java/io/github/lib_automata/**/*.kt',
+    'app/src/main/assets/**',
+    'app/src/main/res/values*/*.xml',
+    'app/src/main/res/drawable*/*',
+    'app/src/main/res/layout*/*.xml',
+    'app/src/main/res/mipmap*/*',
+    'app/src/test/**',
+    'app/src/androidTest/**',
+    'scripts/src/test/**',
+    'prefs/src/test/**',
+    'libautomata/src/test/**',
+    'docs/reference-images/**',
+    'tools/templates/**',
+    'tools/device-qa/**',
+    'tools/README.md',
+]
+_BETA_REGEXES = [_glob_to_regex(p) for p in BETA_PATTERNS]
+_CORE = re.compile(
+    r'scripts/(capture|prefs)/|sensing/|native|engine|rust|jni|ffi|binding|wireformat|'
+    r'spamconfig|screenshotservice|mediaprojection|screencap|screenmirror|screenrecorder|'
+    r'stor(?:e|age)|migrat|database|serializ|import|export|backup|schema|'
+    r'proxy|vpn|network|certific|keystore|signing|install|update|security',
+    re.IGNORECASE)
+_TEST_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*Test')
+
+
+def plan(paths, beta_only=False):
+    if not needs_build(paths):
+        return 'docs'
+    if not paths:
+        return 'full'
+    if beta_only and paths == ['version.properties']:
+        return 'version'
+    for path in paths:
+        if is_native_path(path):
+            return 'full'
+        if is_doc_path(path) or (beta_only and path == 'version.properties'):
+            continue
+        if not any(r.match(path) for r in _BETA_REGEXES):
+            return 'full'
+        if path.endswith('.kt') and '/src/main/' in path and _CORE.search(path):
+            return 'full'
+    return 'beta'
+
+
+def app_tests(paths, exists=os.path.isfile):
+    names = set()
+    for path in paths:
+        if path.startswith(APP) and path.endswith('.kt'):
+            path = path.replace('/main/', '/test/', 1)[:-3] + 'Test.kt'
+            if not exists(path):
+                continue
+        elif not path.startswith('app/src/test/'):
+            continue
+        test = Path(path)
+        if test.suffix != '.kt' or not _TEST_NAME.fullmatch(test.stem) or not exists(path):
+            return 'all'
+        names.add(test.stem)
+    return ' '.join(sorted(names)) or 'none'
+
+
+def beta_command(tests):
+    args = ['./gradlew', '-I', 'tools/ci/robolectric-offline.init.gradle',
+            ':prefs:testCiUnitTest', ':scripts:test', ':libautomata:test']
+    if tests == 'none':
+        return args
+    args.append(':app:testCiUnitTest')
+    if tests != 'all':
+        for name in tests.split(' '):
+            if not _TEST_NAME.fullmatch(name):
+                raise ValueError('Invalid app test name')
+            args.extend(['--tests', '*.' + name[:-4] + '*Test'])
+    return args
+
+
+def gate_ok(changes, selected, build, rust, engine, build_scope, apk_scope):
     if changes != 'success':
         return False
-    if code not in ('true', 'false') or native not in ('true', 'false'):
+    if selected in ('docs', 'version'):
+        return (build, rust, engine, build_scope, apk_scope) == ('skipped', 'skipped', 'skipped', '', '')
+    if selected not in ('beta', 'full') or build_scope != selected or apk_scope != selected:
         return False
-    if native == 'true' and code != 'true':
-        return False
+    return build == engine == 'success' and rust == ('success' if selected == 'full' else 'skipped')
 
-    def needed(flag, result):
-        return result == 'success' if flag == 'true' else result in ('success', 'skipped')
 
-    return needed(code, build) and needed(code, engine) and needed(native, rust)
+def changed_paths(data):
+    paths = data.decode('utf-8').split('\0')
+    if paths.pop() or '' in paths:
+        return []
+    return paths
 
 
 def main(argv):
-    checks = {'classify': needs_build, 'classify-native': needs_native, 'classify-images': needs_images}
-    if len(argv) == 2 and argv[1] in checks:
-        check = checks[argv[1]]
+    if len(argv) == 2 and argv[1] == 'beta-tests':
+        return subprocess.call(beta_command(os.environ['APP_TESTS']))
+    if len(argv) == 2 and argv[1] in ('plan', 'app-tests', 'classify-images'):
         try:
-            data = sys.stdin.buffer.read()
-            if argv[1] == 'classify-images':
-                paths = data.decode('utf-8').split('\0')
-                result = paths.pop() != '' or '' in paths or check(paths)
-            else:
-                result = check(data.decode('utf-8', errors='surrogateescape').split('\0'))
+            paths = changed_paths(sys.stdin.buffer.read())
+        except (OSError, UnicodeError):
+            paths = []
+        if argv[1] == 'plan':
+            print(plan(paths, os.environ.get('BETA_ONLY') == 'true'))
+        elif argv[1] == 'app-tests':
+            print(app_tests(paths) if paths else 'all')
+        else:
+            print('true' if needs_images(paths) else 'false')
+        return 0
+    checks = {'classify': needs_build, 'classify-native': needs_native}
+    if len(argv) == 2 and argv[1] in checks:
+        try:
+            result = checks[argv[1]](sys.stdin.buffer.read().decode('utf-8', errors='surrogateescape').split('\0'))
         except Exception:
             result = True
         print('true' if result else 'false')
         return 0
-    if len(argv) == 8 and argv[1] == 'gate':
-        _, _, changes, code, native, build, rust, engine = argv
-        print('changes=%s code=%s native=%s test-and-build=%s native-checks=%s engine-apk=%s'
-              % (changes, code, native, build, rust, engine))
-        ok = gate_ok(changes, code, native, build, rust, engine)
+    if len(argv) == 9 and argv[1] == 'gate':
+        print('changes=%s plan=%s test-and-build=%s native-checks=%s engine-apk=%s build-scope=%s apk-scope=%s'
+              % tuple(argv[2:]))
+        ok = gate_ok(*argv[2:])
         print('Main CI gate: ' + ('pass' if ok else 'FAIL'))
         return 0 if ok else 1
-    print('usage: ci_gate.py classify | classify-native | classify-images | gate CHANGES CODE NATIVE BUILD RUST ENGINE',
-          file=sys.stderr)
+    print('usage: ci_gate.py plan | app-tests | beta-tests | classify | classify-native | classify-images | '
+          'gate CHANGES PLAN BUILD RUST ENGINE BUILD_SCOPE APK_SCOPE', file=sys.stderr)
     return 2
 
 

@@ -310,13 +310,17 @@ class EngineApkJobTest(unittest.TestCase):
         self.assertIn('python3 tools/ci/apk_check.py stable "$apk"', steps[stable_check])
         self.assertNotIn('apk/beta', steps[stable_check])
 
-    def test_no_build_or_check_step_is_switched_off(self):
+    def test_only_stable_build_and_check_can_be_switched_off(self):
         steps = self.steps()
         builds = [self.one_step(steps, ':app:assembleBeta'), self.one_step(steps, ':app:assembleCi')]
         checks = [self.one_step(steps, 'apk_check.py beta'), self.one_step(steps, 'apk_check.py stable')]
         for i in builds + checks:
             self.assertNotRegex(steps[i], r'(?m)^\s*(?:-\s+)?continue-on-error\s*:', steps[i])
-            self.assertNotRegex(steps[i], r'(?m)^\s*(?:-\s+)?if\s*:', steps[i])
+            condition = re.findall(r'(?m)^        if: (.*)$', steps[i])
+            self.assertEqual(condition, ['inputs.beta_only != true'] if i in (builds[1], checks[1]) else [])
+        self.assertIn('      beta_only:\n        type: boolean\n        default: false', read(ENGINE_CI))
+        for key in ('zipalign', 'llvm-readelf', 'seeds.txt'):
+            self.assertNotIn('        if:', steps[self.one_step(steps, key)])
         for i in checks:
             lines = steps[i].split('\n')
             self.assertEqual(lines.count('        run: |'), 1, steps[i])
@@ -622,7 +626,7 @@ class MainCiGradleCacheTest(unittest.TestCase):
         self.assertRegex(main, r'(?m)^  push:\n    branches: \[rust\]\n')
         lines = [l.strip() for l in self.pr_job.split('\n')]
         self.assertIn('needs: changes', lines)
-        self.assertIn("if: needs.changes.outputs.code == 'true'", lines)
+        self.assertIn("if: needs.changes.outputs.plan == 'beta' || needs.changes.outputs.plan == 'full'", lines)
 
 
 class WorkflowWiringTest(unittest.TestCase):
@@ -634,17 +638,19 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertEqual(block, [
             '  native:',
             '    needs: changes',
-            "    if: needs.changes.outputs.native == 'true'",
+            "    if: needs.changes.outputs.plan == 'full'",
             '    uses: ./.github/workflows/native-ci.yml',
         ])
 
-    def test_engine_apk_job_runs_for_every_code_change(self):
+    def test_engine_apk_only_shortens_an_explicit_beta_plan(self):
         block = job_block(self.text, 'engine-apk').split('\n')
         self.assertEqual(block, [
             '  engine-apk:',
             '    needs: changes',
-            "    if: needs.changes.outputs.code == 'true'",
+            "    if: needs.changes.outputs.plan == 'beta' || needs.changes.outputs.plan == 'full'",
             '    uses: ./.github/workflows/engine-apk.yml',
+            '    with:',
+            "      beta_only: ${{ needs.changes.outputs.plan == 'beta' }}",
         ])
 
     def test_comment_check_holds_main_only_for_rust_targets(self):
@@ -662,19 +668,40 @@ class WorkflowWiringTest(unittest.TestCase):
                      'needs: [changes, test-and-build, native, engine-apk]',
                      'if: always()',
                      'CHANGES_RESULT: ${{ needs.changes.result }}',
-                     'CODE: ${{ needs.changes.outputs.code }}',
-                     'NATIVE: ${{ needs.changes.outputs.native }}',
+                     'PLAN: ${{ needs.changes.outputs.plan }}',
+                     'BUILD_SCOPE: ${{ needs.test-and-build.outputs.scope }}',
+                     'APK_SCOPE: ${{ needs.engine-apk.outputs.scope }}',
                      'BUILD_RESULT: ${{ needs.test-and-build.result }}',
                      'NATIVE_RESULT: ${{ needs.native.result }}',
                      'ENGINE_RESULT: ${{ needs.engine-apk.result }}',
-                     'run: python3 tools/ci/ci_gate.py gate "$CHANGES_RESULT" "$CODE" "$NATIVE" '
-                     '"$BUILD_RESULT" "$NATIVE_RESULT" "$ENGINE_RESULT"'):
+                     'run: python3 tools/ci/ci_gate.py gate "$CHANGES_RESULT" "$PLAN" '
+                     '"$BUILD_RESULT" "$NATIVE_RESULT" "$ENGINE_RESULT" "$BUILD_SCOPE" "$APK_SCOPE"'):
             self.assertEqual(lines.count(want), 1, want)
 
     def test_changes_job_outputs(self):
         lines = [l.strip() for l in job_block(self.text, 'changes').split('\n')]
-        self.assertIn('code: ${{ steps.classify.outputs.code }}', lines)
-        self.assertIn('native: ${{ steps.classify.outputs.native }}', lines)
+        self.assertIn('plan: ${{ steps.classify.outputs.plan }}', lines)
+        self.assertIn('app_tests: ${{ steps.classify.outputs.app_tests }}', lines)
+        self.assertIn('PR_HEAD_REF: ${{ github.head_ref }}', lines)
+        self.assertIn('BETA_ONLY: ${{ steps.version.outputs.beta_only }}', lines)
+        self.assertIn('id: version', lines)
+
+    def test_required_build_steps_and_scope(self):
+        build = job_block(self.text, 'test-and-build')
+        steps = re.split(r'(?m)^      - (?=\S)', build)
+        for command, plan in ((':app:assembleCi', 'full'), ('apk_check.py absent', 'full'),
+                              (':app:testCiUnitTest :prefs:testCiUnitTest :scripts:test :libautomata:test', 'full'),
+                              ('tools/ci/ci_gate.py beta-tests', 'beta')):
+            step, = [s for s in steps if command in s]
+            self.assertIn(f"if: needs.changes.outputs.plan == '{plan}'", step)
+            self.assertNotIn('continue-on-error:', step)
+        self.assertIn('APP_TESTS: ${{ needs.changes.outputs.app_tests }}', build)
+        self.assertIn("scope: ${{ steps.absent.outcome == 'success' && steps.units.outcome == 'success' "
+                      "&& 'full' || steps.focused.outcome == 'success' && 'beta' || '' }}", build)
+        engine = strip_comments(read(ENGINE_CI))
+        self.assertIn('value: ${{ jobs.engine-apk.outputs.scope }}', engine)
+        self.assertIn("scope: ${{ steps.beta.outcome == 'success' && (steps.stable.outcome == 'success' "
+                      "&& 'full' || 'beta') || '' }}", engine)
 
     def test_native_ci_is_defined_once(self):
         self.assertNotIn('cargo ', strip_comments(self.text))
@@ -736,6 +763,10 @@ class ClassifyStepTest(unittest.TestCase):
         shutil.copy(GATE_SCRIPT, os.path.join(self.repo, 'tools', 'ci', 'ci_gate.py'))
         self.write('docs/x.md', 'docs\n')
         self.write('app/src/main/A.kt', 'kotlin\n')
+        shutil.copy(os.path.join(HERE, 'beta_version.py'), os.path.join(self.repo, 'tools', 'ci'))
+        self.version = ('stable.versionName=1.8.7\nstable.versionCode=3108\n'
+                        'beta.versionName=1.8.7-beta.3\nbeta.versionCode=1008703\n')
+        self.write('version.properties', self.version)
         self.write('native/fga-ffi/src/lib.rs', 'rust\n')
         self.write('native/old.rs', 'a file that is long enough to be detected as a rename\n' * 5)
         self.write('.github/workflows/native-ci.yml', 'name: x\n')
@@ -762,12 +793,13 @@ class ClassifyStepTest(unittest.TestCase):
         self.git('commit', '-q', '-m', 'change')
         return self.git('rev-parse', 'HEAD').strip()
 
-    def run_step(self, event='pull_request', base='', head='', before='', after='', base_ref='', ref=''):
+    def run_step(self, event='pull_request', base='', head='', before='', after='', base_ref='main', ref='', head_ref='codex/work', beta_only='false'):
         out = os.path.join(self.tmp, 'github-output')
         open(out, 'w').close()
         env = dict(os.environ)
         env.update({
             'RUNNER_TEMP': self.runner_temp, 'GITHUB_OUTPUT': out, 'EVENT_NAME': event,
+            'PR_HEAD_REF': head_ref, 'BETA_ONLY': beta_only,
             'PR_BASE': base, 'PR_HEAD': head, 'PR_BASE_REF': base_ref, 'PUSH_REF': ref, 'PUSH_BEFORE': before, 'PUSH_AFTER': after,
             'PATH': self.shim + os.pathsep + env.get('PATH', ''),
         })
@@ -780,39 +812,77 @@ class ClassifyStepTest(unittest.TestCase):
                 values[k] = v
         return values
 
-    def check_pr(self, change, code, native):
+    def check_pr(self, change, plan):
         head = self.commit_change(change)
         v = self.run_step(base=self.base, head=head)
-        self.assertEqual((v.get('code'), v.get('native')), (code, native), v)
+        self.assertEqual(v.get('plan'), plan, v)
         self.assertEqual(v.get('range'), '%s...%s' % (self.base, head))
         return v
 
     def test_docs_only(self):
-        result = self.check_pr(lambda: self.write('docs/x.md', 'changed\n'), 'false', 'false')
+        result = self.check_pr(lambda: self.write('docs/x.md', 'changed\n'), 'docs')
         self.assertEqual(result.get('images'), 'false')
 
     def test_image_changes_and_empty_diffs_need_image_tests(self):
-        result = self.check_pr(lambda: self.write('tools/templates/crop.py', 'x\n'), 'true', 'false')
+        result = self.check_pr(lambda: self.write('tools/templates/crop.py', 'x\n'), 'beta')
         self.assertEqual(result.get('images'), 'true')
         self.assertEqual(self.run_step(base=self.base, head=self.base).get('images'), 'true')
 
     def test_kotlin_only(self):
-        self.check_pr(lambda: self.write('app/src/main/A.kt', 'changed\n'), 'true', 'false')
+        ui = 'app/src/main/java/io/github/fate_grand_automata/ui/Screen.kt'
+        test = ui.replace('/main/', '/test/').replace('.kt', 'Test.kt')
+        v = self.check_pr(lambda: (self.write(ui, 'changed\n'), self.write(test, 'class ScreenTest\n')), 'beta')
+        self.assertEqual(v.get('app_tests'), 'ScreenTest')
+        head = self.git('rev-parse', 'HEAD').strip()
+        for branch in ('codex/full-ci-review', 'codex/upstream-sync-1.8', 'sync/upstream-v42',
+                       'release/1.8.8', 'codex/release-1.8.8', 'rust'):
+            self.assertEqual(self.run_step(base=self.base, head=head, head_ref=branch).get('plan'), 'full', branch)
+        self.assertEqual(self.run_step(base=self.base, head=head, base_ref='rust').get('plan'), 'full')
+
+    def test_only_the_checked_beta_version_can_take_the_shortest_path(self):
+        head = self.commit_change(lambda: self.write('version.properties', 'changed\n'))
+        for checked, plan in (('true', 'version'), ('false', 'full'), ('', 'full'), ('other', 'full')):
+            v = self.run_step(base=self.base, head=head, beta_only=checked, head_ref='release/1.8.7-beta.4')
+            self.assertEqual(v.get('plan'), plan)
+
+    def test_main_version_step_to_plan(self):
+        step = step_named(job_steps(read(MAIN_CI), 'changes'), 'Check the beta version against the PR base')
+        self.assertIn("        if: github.event_name == 'pull_request' && github.base_ref == 'main'", step)
+        self.assertIn('        shell: bash', step)
+        out = os.path.join(self.tmp, 'version-output')
+        env = dict(os.environ, GITHUB_OUTPUT=out, PR_BASE=self.base,
+                   PATH=self.shim + os.pathsep + os.environ.get('PATH', ''))
+        bump = self.version.replace('beta.3', 'beta.4').replace('1008703', '1008704')
+        for proposed, plan in ((bump, 'version'), (bump.replace('3108', '3109'), 'full'),
+                               (bump.replace('1008704', '1008705'), None)):
+            head = self.commit_change(lambda: self.write('version.properties', proposed))
+            open(out, 'w').close()
+            result = subprocess.run(['sh', '-e', '-c', step_script(step)], cwd=self.repo, env=env, capture_output=True)
+            if not plan:
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(b'must be 1008704', result.stderr)
+                self.assertEqual(read(out), '')
+                continue
+            self.assertEqual(result.returncode, 0, result.stderr)
+            key, value = read(out).strip().split('=')
+            self.assertEqual(key, 'beta_only')
+            actual = self.run_step(base=self.base, head=head, beta_only=value, head_ref='release/1.8.7-beta.4')
+            self.assertEqual(actual.get('plan'), plan)
 
     def test_native_only(self):
-        self.check_pr(lambda: self.write('native/fga-ffi/src/lib.rs', 'changed\n'), 'true', 'true')
+        self.check_pr(lambda: self.write('native/fga-ffi/src/lib.rs', 'changed\n'), 'full')
 
     def test_native_workflow_only(self):
-        self.check_pr(lambda: self.write('.github/workflows/native-ci.yml', 'name: y\n'), 'true', 'true')
+        self.check_pr(lambda: self.write('.github/workflows/native-ci.yml', 'name: y\n'), 'full')
 
     def test_deleted_native_file(self):
-        self.check_pr(lambda: self.git('rm', '-q', 'native/old.rs'), 'true', 'true')
+        self.check_pr(lambda: self.git('rm', '-q', 'native/old.rs'), 'full')
 
     def test_file_moved_out_of_native(self):
         def move():
             os.makedirs(os.path.join(self.repo, 'docs'), exist_ok=True)
             self.git('mv', 'native/old.rs', 'docs/old.rs')
-        self.check_pr(move, 'true', 'true')
+        self.check_pr(move, 'full')
 
     def test_no_usable_range(self):
         for kwargs in ({'event': 'workflow_dispatch'},
@@ -821,12 +891,12 @@ class ClassifyStepTest(unittest.TestCase):
                        {'event': 'pull_request'}):
             v = self.run_step(**kwargs)
             self.assertEqual(v.get('images'), 'true', kwargs)
-            self.assertEqual((v.get('code'), v.get('native'), v.get('range')), ('true', 'true', ''), kwargs)
+            self.assertEqual((v.get('plan'), v.get('range')), ('full', ''), kwargs)
 
     def test_failing_git_diff(self):
         v = self.run_step(base='1' * 40, head='2' * 40)
         self.assertEqual(v.get('images'), 'true')
-        self.assertEqual((v.get('code'), v.get('native')), ('true', 'true'))
+        self.assertEqual(v.get('plan'), 'full', v)
         self.assertEqual(v.get('range'), '%s...%s' % ('1' * 40, '2' * 40))
 
     def rust_head(self, code_ahead, docs_head):
@@ -846,26 +916,26 @@ class ClassifyStepTest(unittest.TestCase):
         # #831
         rust_base, head = self.rust_head(True, True)
         v = self.run_step(base=rust_base, head=head, base_ref='rust')
-        self.assertEqual((v.get('code'), v.get('native')), ('true', 'false'), v)
+        self.assertEqual(v.get('plan'), 'full', v)
         self.assertEqual(v.get('range'), '%s...%s' % (self.base, head))
 
     def test_rust_push_documentation_on_top_of_rust_code_builds(self):
         rust_base, head = self.rust_head(True, True)
         v = self.run_step(event='push', before=rust_base, after=head, ref='refs/heads/rust')
-        self.assertEqual((v.get('code'), v.get('native')), ('true', 'false'), v)
+        self.assertEqual(v.get('plan'), 'full', v)
         self.assertEqual(v.get('range'), '%s...%s' % (self.base, head))
 
     def test_rust_equal_to_main_plus_documentation_keeps_the_fast_path(self):
         rust_base, head = self.rust_head(False, True)
         v = self.run_step(base=rust_base, head=head, base_ref='rust')
-        self.assertEqual((v.get('code'), v.get('native')), ('false', 'false'), v)
+        self.assertEqual(v.get('plan'), 'docs', v)
         v = self.run_step(event='push', before=rust_base, after=head, ref='refs/heads/rust')
-        self.assertEqual((v.get('code'), v.get('native')), ('false', 'false'), v)
+        self.assertEqual(v.get('plan'), 'docs', v)
 
     def test_pr_into_main_keeps_its_own_base_even_when_origin_main_differs(self):
         rust_base, head = self.rust_head(True, True)
         v = self.run_step(base=rust_base, head=head, base_ref='main')
-        self.assertEqual((v.get('code'), v.get('native')), ('false', 'false'), v)
+        self.assertEqual(v.get('plan'), 'docs', v)
         self.assertEqual(v.get('range'), '%s...%s' % (rust_base, head))
 
     def test_push_to_another_branch_keeps_its_own_before(self):
@@ -879,7 +949,7 @@ class ClassifyStepTest(unittest.TestCase):
         for kwargs in ({'base': rust_base, 'head': head, 'base_ref': 'rust'},
                        {'event': 'push', 'before': rust_base, 'after': head, 'ref': 'refs/heads/rust'}):
             v = self.run_step(**kwargs)
-            self.assertEqual((v.get('code'), v.get('native'), v.get('range')), ('true', 'true', ''), kwargs)
+            self.assertEqual((v.get('plan'), v.get('range')), ('full', ''), kwargs)
 
     def test_rust_run_without_a_merge_base_builds(self):
         rust_base, head = self.rust_head(False, True)
@@ -887,7 +957,7 @@ class ClassifyStepTest(unittest.TestCase):
         self.git('commit', '-q', '--allow-empty', '-m', 'unrelated')
         self.git('update-ref', 'refs/remotes/origin/main', self.git('rev-parse', 'HEAD').strip())
         v = self.run_step(base=rust_base, head=head, base_ref='rust')
-        self.assertEqual((v.get('code'), v.get('native'), v.get('range')), ('true', 'true', ''), v)
+        self.assertEqual((v.get('plan'), v.get('range')), ('full', ''), v)
 
     def broken_script(self, body):
         with open(os.path.join(self.repo, 'tools', 'ci', 'ci_gate.py'), 'w', newline='\n') as f:
@@ -898,13 +968,13 @@ class ClassifyStepTest(unittest.TestCase):
         self.broken_script(body)
         v = self.run_step(base=self.base, head=head)
         self.assertEqual(v.get('images'), 'true', v)
-        self.assertEqual((v.get('code'), v.get('native')), ('true', 'true'), v)
+        self.assertEqual(v.get('plan'), 'full', v)
 
     def test_script_missing(self):
         head = self.commit_change(lambda: self.write('docs/x.md', 'changed\n'))
         os.remove(os.path.join(self.repo, 'tools', 'ci', 'ci_gate.py'))
         v = self.run_step(base=self.base, head=head)
-        self.assertEqual((v.get('code'), v.get('native')), ('true', 'true'), v)
+        self.assertEqual(v.get('plan'), 'full', v)
 
     def test_script_exits_non_zero_after_printing_false(self):
         self.check_broken('import sys\nprint("false")\nsys.exit(1)\n')
