@@ -6,11 +6,11 @@
 
 1. **유의적 버전(SemVer) 결정 및 베타 우선 검증.** 상세 규칙은 [`docs/agents/releases-and-versioning.md`](../agents/releases-and-versioning.md)를 따릅니다.
    - 기존 기능 개선·버그 수정·번역/에셋 정리·업스트림 동기화는 **패치 버전(`X.Y.(Z+1)`)**, 새로운 기능 추가는 **마이너 버전(`X.(Y+1).0`)**으로 올립니다.
-   - 기능·코드 변경 단계에서는 먼저 `beta.versionName`(`X.Y.Z-beta.N`)과 `beta.versionCode`(`major*1000000 + minor*1000 + patch*100 + beta`)만 올리고 `./gradlew :app:assembleBeta`로 베타 APK를 만들어 블루스택·태블릿에서 검증합니다.
+   - 새 베타는 `beta.versionName`을 `X.Y.Z-beta.N`으로 정하고, 최신 `main`의 `beta.versionCode`에 1을 더합니다. 같은 베타를 다시 빌드하거나 정규판으로 승격할 때는 베타 번호를 유지합니다. `./gradlew :app:assembleBeta`로 베타 APK를 만들어 블루스택·태블릿에서 검증합니다.
    - 베타 검증이 끝나고 정규판 출시가 결정되면 `stable.versionName`(`X.Y.Z`)과 `stable.versionCode`(직전 정규판 값 + 1)를 올립니다.
 2. **Main CI 확인.** 버전을 올린 커밋의 `Main CI` 실행이 성공했는지 확인합니다.
 3. **베타 APK 설치.** 이 PC에서 `./gradlew :app:assembleBeta`로 만듭니다(오너 키로 서명). 블루스택에 업데이트로 설치합니다(`install --no-streaming -r`). `.sha256` 파일은 만들지 않습니다.
-4. **기기 검사.** 정규판 전에는 블루스택에서 11개 suite 전체(`support,bond,questItems,noblePhantasm,fpSell,skillLevel,weeklyRoute,rankUp,skillLevelPanel,ceEnhance,hakunoShuffle`)를 `py -3 tools/device-qa/run.py --build --serial 127.0.0.1:5555 --suite …`로 실행합니다. 모든 suite가 실패 없이 끝나야 합니다. skip은 `docs/reference-images/README.md`의 목록과 같아야 합니다.
+4. **기기 검사.** 정규판 전에는 블루스택에서 [기기 QA 지침](../agents/devices-and-safety.md)에 따라 실행기에 등록된 전체 검사 항목을 지정합니다. 현재 연결된 기기의 일련번호와 필요한 엔진 옵션을 사용합니다. 결과에서 미실행 항목과 실패가 없는지 확인하고 건너뛴 사례는 [기준 목록](../reference-images/README.md)과 대조합니다.
 5. **실제 게임 수동 확인 (소유자).** 범위와 결과를 검증 리포트에 적습니다.
 6. **정규 APK 만들기.** 릴리스 PR을 병합한 `main`에서 `./gradlew :app:assembleCi -Pfga.native=true`(두 OCR 모델 경로 포함)로 만듭니다. `aapt2`로 패키지·버전·앱 이름·ABI를, `apksigner`로 서명(v3 오너 키, v2 `fgadebug`, lineage 인증서 2개)을, `zipalign -c -P 16 4`를 확인합니다. 블루스택의 이전 정규판 위에 업데이트로 설치되는지 확인합니다.
    - strip 전 엔진 라이브러리(`libfga_ffi.so`, ABI별)를 `build/release-assets/native-symbols/<versionCode>/`에 보관하고, APK와 같은지 확인합니다. 방법은 [`docs/agents/releases-and-versioning.md`](../agents/releases-and-versioning.md)의 "Kept engine libraries"를 따릅니다.
