@@ -127,10 +127,15 @@ Keep `-E -P` to prevent imports from the current directory. Report missing depen
 
    The threshold is read from `scripts/` (`--threshold code`, the default: every call of the `Images` entry, its
    `similarity = ...` or minSimilarity 0.8; the highest is used and each call is listed) or given as a number.
-   Positives are the screenshots where the reference scores at least the threshold (or `--positive RX`), negatives
-   where it scores under 0.6. Printed and written per draft: the true score (worst positive, best match within
-   +-12 px of the element), the best false positive (whole screen, an upper bound; `--region` for the Region),
-   and both margins, true - threshold and threshold - false.
+   By default, scores for the reference at or above the threshold select positives. Scores below
+   0.60 select negatives. Verify these labels against the images, including the omitted cases.
+   With `--positive RX`, matching names select positives and every other name selects negatives.
+   Keep `--reference` in both modes to locate the expected target. A regex alone gives no target
+   position and produces no true score. A missing true or false score cannot establish a margin.
+
+   For each draft, compare the lowest positive score near the reference position (within 12 pixels
+   plus the template size adjustment) and the strongest false match (whole screen or `--region`).
+   Check both margins, true score minus threshold and threshold minus false score.
 
 5. **Implement**, with the Region from step 2 (add the margin the call needs, and the `isWide` value where the
    element follows an edge), then **the owner's in-game check**. Templates that fail there are re-cut from the
