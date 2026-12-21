@@ -400,7 +400,8 @@ class SuiteSelectionTest(unittest.TestCase):
             root.mkdir(parents=True)
             for data in ({"cases": [{"suite": "support"}]}, {"cases": [{"name": "no-label"}]},
                          {"suite": "bond", "cases": [{"name": "no-label"}]},
-                         {"suite": "support", "cases": [{"suite": "bond"}]}, {"cases": []}):
+                         {"suite": "support", "cases": [{"suite": "bond"}]}, {"cases": []},
+                         {"cases": 1}, {"cases": ["bad"]}):
                 (root / "bond.json").write_text(json.dumps(data), encoding="utf-8")
                 for extra in ([], ["--cases", "docs/reference-images/cases/bond.json"]):
                     with self.subTest(data=data, extra=extra), mock.patch.object(sys, "stderr", io.StringIO()) as errors:
@@ -409,6 +410,33 @@ class SuiteSelectionTest(unittest.TestCase):
                         self.assertIn("cases for suite bond", errors.getvalue())
             (root / "support.json").write_text('{"cases":[{"name":"legacy"}]}', encoding="utf-8")
             self.assertEqual(self.parse("--suite", "support"), ["support"])
+
+    def test_case_file_requires_a_suite_object(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "invalid.json"
+            path.write_text("[]", encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "expected a suite object"):
+                run.load_cases(path)
+
+    def test_text_paste_cannot_run_as_a_suite(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "REPO", Path(tmp)):
+            path = Path(tmp) / "alternate.json"
+            path.write_text('{"inputText":"","cases":[{"suite":"bond","name":"test"}]}', encoding="utf-8")
+            with mock.patch.object(sys, "stderr", io.StringIO()), self.assertRaisesRegex(SystemExit, "inputText"):
+                self.parse("--suite", "bond", "--cases", "alternate.json")
+
+    def test_text_paste_cannot_pass_as_a_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = {"passed": True, "textPasted": True}
+            self.assertFalse(run.write_summary(report, Path(tmp), "bond", "device", "adb", []))
+            self.assertIn("전체 결과: 실패", (Path(tmp) / "summary-bond.md").read_text(encoding="utf-8"))
+
+    def test_missing_support_cases_stop_before_device_access(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "REPO", Path(tmp)), \
+                mock.patch.object(sys, "stderr", io.StringIO()) as errors:
+            with self.assertRaises(SystemExit):
+                self.parse("--suite", "support")
+            self.assertIn("no case file", errors.getvalue())
 
     def test_unknown_required_flag_stops_before_build_and_device_access(self):
         argv = ["run.py", "--serial", "device", "--build", "--suite", "bond"]

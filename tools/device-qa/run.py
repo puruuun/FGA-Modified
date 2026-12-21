@@ -15,7 +15,6 @@ DEVICE_ROOT = "/sdcard/Download/fga-device-qa"
 RUNNER_CLASS = "io.github.fate_grand_automata.qa.SupportDeviceTestRunner"
 SAFE_DEVICE_PATH = re.compile(r"^[A-Za-z0-9._/-]+$")
 MAX_REPORT_BYTES = 256 * 1024
-LEGACY_DEVICE_CASES = {"support": f"{DEVICE_ROOT}/cases-final.json"}
 DEFAULT_SUITES = (
     "support", "bond", "questItems", "noblePhantasm", "fpSell", "skillLevel",
     "weeklyRoute", "rankUp", "commandCode", "supportLayout",
@@ -145,6 +144,10 @@ def test_package(apk: Path) -> str:
 
 def load_cases(path: Path) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        sys.exit(f"{path.name}: expected a suite object")
+    if "inputText" in data:
+        sys.exit(f"{path.name}: inputText is not a QA suite")
     if data.get("schema", 1) != 1 and "schema" in data:
         sys.exit(f"unsupported case schema {data['schema']}")
     return data
@@ -270,7 +273,9 @@ def undeclared_requires(results: list[dict], declared: dict[str, str] | None) ->
 
 def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_version: str, skipped: list[str], require_native: bool = False, require_ort: bool = False, require_threads: bool = False, require_crypto: bool = False,
                   left_out: list[tuple[str, str]] | None = None, declared: dict[str, str] | None = None) -> bool:
-    results = report.get("results", [])
+    if not isinstance(report.get("results"), list):
+        report = {"passed": False, "error": report.get("error") or "missing suite results", "results": []}
+    results = report["results"]
     left_out = left_out or []
     undeclared = undeclared_requires(results, declared)
     failed = [r for r in results if not r.get("passed")]
@@ -369,8 +374,6 @@ def parse_options(argv=None):
     for name in names:
         path = REPO / (args.cases if args.cases is not None else f"docs/reference-images/cases/{name}.json")
         if not path.is_file():
-            if args.cases is None and name in LEGACY_DEVICE_CASES:
-                continue
             parser.error(f"no case file for {name}: {path}")
         data = load_cases(path)
         cases = data.get("cases")
@@ -417,9 +420,6 @@ def main() -> int:
         case_file = REPO / (args.cases or f"docs/reference-images/cases/{suite}.json")
         if case_file.exists():
             device_case, skipped, left_out, declared = stage_repo_cases(adb_path, args.serial, case_file, args.local_fixtures, enabled)
-        elif suite in LEGACY_DEVICE_CASES:
-            print(f"warning: {case_file.relative_to(REPO)} not found; using legacy device file (0002 stage 1 only)")
-            device_case, skipped, left_out, declared = LEGACY_DEVICE_CASES[suite], [], [], None
         else:
             sys.exit(f"no case file for suite {suite}: {case_file.relative_to(REPO)}")
         report = instrument(adb_path, args.serial, package, device_case)
