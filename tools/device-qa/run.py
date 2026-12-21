@@ -201,8 +201,7 @@ def left_out_line(left_out: list[tuple[str, str]]) -> str:
     return f"flag-gated cases left out: {len(left_out)} ({counts})"
 
 
-def stage_repo_cases(adb_path: str, serial: str, case_file: Path, local_fixtures: Path | None = None, enabled: frozenset[str] = frozenset()) -> tuple[str, list[str], list[tuple[str, str]], dict[str, str]]:
-    data = load_cases(case_file)
+def stage_repo_cases(adb_path: str, serial: str, case_file: Path, data: dict, local_fixtures: Path | None = None, enabled: frozenset[str] = frozenset()) -> tuple[str, list[str], list[tuple[str, str]], dict[str, str]]:
     check_requires(data, case_file)
     skipped = [c["name"] for c in data.get("cases", []) if "skip" in c and ("requires" not in c or c["requires"] in enabled)]
     declared = {c["name"]: c["requires"] for c in data.get("cases", []) if "requires" in c}
@@ -371,6 +370,7 @@ def parse_options(argv=None):
         parser.error("duplicate suite names would overwrite reports")
     if args.cases is not None and len(names) != 1:
         parser.error("--cases requires exactly one named --suite")
+    args.inputs = {}
     for name in names:
         path = REPO / (args.cases if args.cases is not None else f"docs/reference-images/cases/{name}.json")
         if not path.is_file():
@@ -381,6 +381,7 @@ def parse_options(argv=None):
                 or any(not isinstance(case, dict) or case.get("suite", "support") != name for case in cases)):
             parser.error(f"{path} must contain cases for suite {name}")
         check_requires(data, path)
+        args.inputs[name] = (path, data)
     args.suite = names
     if args.native_ort or args.native_threads or args.native_crypto:
         args.native = True
@@ -417,11 +418,8 @@ def main() -> int:
         adb(adb_path, args.serial, "install", "--no-streaming", "-r", "-t", str(apk), retry=True)
 
     def run_suite(suite: str) -> bool:
-        case_file = REPO / (args.cases or f"docs/reference-images/cases/{suite}.json")
-        if case_file.exists():
-            device_case, skipped, left_out, declared = stage_repo_cases(adb_path, args.serial, case_file, args.local_fixtures, enabled)
-        else:
-            sys.exit(f"no case file for suite {suite}: {case_file.relative_to(REPO)}")
+        case_file, data = args.inputs[suite]
+        device_case, skipped, left_out, declared = stage_repo_cases(adb_path, args.serial, case_file, data, args.local_fixtures, enabled)
         report = instrument(adb_path, args.serial, package, device_case)
         (out_dir / f"report-{suite}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         ok = write_summary(report, out_dir, suite, args.serial, adb_version, skipped, require_native=args.native, require_ort=args.native_ort, require_threads=args.native_threads, require_crypto=args.native_crypto, left_out=left_out, declared=declared)

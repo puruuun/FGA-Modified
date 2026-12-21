@@ -117,7 +117,7 @@ class FlagGatedStagingTest(unittest.TestCase):
     def stage(self, data, enabled=frozenset()):
         case_file = Path(self.tmp.name) / "ocrProbe.json"
         case_file.write_text(json.dumps(data), encoding="utf-8")
-        _, skipped, left_out, declared = run.stage_repo_cases("adb", "serial", case_file, None, enabled)
+        _, skipped, left_out, declared = run.stage_repo_cases("adb", "serial", case_file, run.load_cases(case_file), None, enabled)
         staged = json.loads((Path(self.tmp.name) / "build" / "device-qa-staged-ocrProbe.json").read_text(encoding="utf-8"))
         return [c["name"] for c in staged["cases"]], skipped, left_out, declared
 
@@ -410,6 +410,28 @@ class SuiteSelectionTest(unittest.TestCase):
                         self.assertIn("cases for suite bond", errors.getvalue())
             (root / "support.json").write_text('{"cases":[{"name":"legacy"}]}', encoding="utf-8")
             self.assertEqual(self.parse("--suite", "support"), ["support"])
+
+    def test_staging_uses_the_cases_checked_before_the_build(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "REPO", Path(tmp)):
+            path = Path(tmp) / "alternate.json"
+            path.write_text('{"cases":[{"name":"checked","suite":"bond"}]}', encoding="utf-8")
+            argv = ["run.py", "--build", "--serial", "device", "--suite", "bond", "--cases", path.name]
+
+            def replace_file(*args):
+                path.write_text('{"cases":[{"name":"other","suite":"support"}]}', encoding="utf-8")
+
+            def check_staged(*args):
+                staged = json.loads((Path(tmp) / "build/device-qa-staged-alternate.json").read_text(encoding="utf-8"))
+                self.assertEqual(staged["cases"], [{"name": "checked", "suite": "bond"}])
+                return {"passed": True, "results": [result("checked", {})]}
+
+            with mock.patch.object(sys, "argv", argv), mock.patch.object(sys, "stdout", io.StringIO()), \
+                    mock.patch.object(run, "gradle_build", side_effect=replace_file), \
+                    mock.patch.object(run, "find_adb", return_value="adb"), mock.patch.object(run, "adb", return_value="version"), \
+                    mock.patch.object(run, "find_apk", return_value=Path(tmp) / "test.apk"), \
+                    mock.patch.object(run, "test_package", return_value="test"), \
+                    mock.patch.object(run, "instrument", side_effect=check_staged):
+                self.assertEqual(run.main(), 0)
 
     def test_case_file_requires_a_suite_object(self):
         with tempfile.TemporaryDirectory() as tmp:
