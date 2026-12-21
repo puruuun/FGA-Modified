@@ -60,3 +60,5 @@ Mix in `IFgoAutomataApi` (delegating to an injected `FgoAutomataApi`) to get `pr
   Report skipped or unrun cases separately. Check both `skillLevel` and `skillLevelPanel`
   for skill changes. The other engine paths include `support`, `npSqueeze`, `bond`, `npType`,
   `giftBox` and `weeklyRoute`. `nativeProbe` and `ocrProbe` exercise the engine itself.
+  With `--native`, skipping a required native probe fails the run. Optional probes
+  become required when their matching `--native-ort`, `--native-threads` or `--native-crypto` flag is set.
