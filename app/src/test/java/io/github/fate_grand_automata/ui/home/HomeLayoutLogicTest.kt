@@ -23,6 +23,15 @@ class HomeLayoutLogicTest {
     fun aTabletInLandscapeGetsTwoColumns() = assertTrue(useTwoColumns(1020.dp))
 
     @Test
+    fun twoColumnsJustBelowNineHundredSixtyDp() = assertFalse(useThreeColumns(959.dp))
+
+    @Test
+    fun threeColumnsFromNineHundredSixtyDp() = assertTrue(useThreeColumns(960.dp))
+
+    @Test
+    fun aTwoColumnWidthIsNotThreeColumns() = assertFalse(useThreeColumns(TWO_COLUMN_MIN_WIDTH))
+
+    @Test
     fun twoPresentBlocksShareTheWidthAroundTheGap() {
         val widths = pairWidths(1000, 16, leftPresent = true, rightPresent = true)
         assertEquals(PairWidths(492, 492), widths)

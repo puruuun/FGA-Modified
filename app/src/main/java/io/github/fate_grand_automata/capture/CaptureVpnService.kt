@@ -22,6 +22,7 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.capture.DnsPackets
 import io.github.fate_grand_automata.ui.main.MainActivity
+import io.github.fate_grand_automata.ui.prefs.AppLanguageStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,11 +36,6 @@ import java.net.InetAddress
 import java.util.concurrent.Executors
 import javax.inject.Inject
 
-/**
- * Routes installed KR and enabled JP game apps into a local read-only proxy. The VPN needs default routes and a DNS
- * server: with a narrow route Android does not deliver [Builder.setHttpProxy] to the app. Packets
- * that reach the tun are dropped, except DNS to the fake resolver, which is forwarded.
- */
 @RequiresApi(Build.VERSION_CODES.Q)
 @AndroidEntryPoint
 class CaptureVpnService : VpnService() {
@@ -51,6 +47,10 @@ class CaptureVpnService : VpnService() {
     private val dnsPool = Executors.newCachedThreadPool()
     private var stopReason = CaptureStopReason.User
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguageStore.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -58,7 +58,6 @@ class CaptureVpnService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // startForegroundService() must be answered with startForeground() even when we stop at once.
         startForegroundNotification()
         if (intent?.action == ACTION_STOP) {
             stopAll(CaptureStopReason.User)
@@ -103,7 +102,6 @@ class CaptureVpnService : VpnService() {
                     builder.addAllowedApplication(name)
                     allowed++
                 } catch (_: PackageManager.NameNotFoundException) {
-                    // The app may have been removed after the installed-package check.
                 }
             }
             if (allowed == 0) {
@@ -145,7 +143,6 @@ class CaptureVpnService : VpnService() {
                 }
             },
             onFatal = {
-                // Stop on the main thread only if this drain's fd is still active; stopAll mutates service state.
                 Handler(Looper.getMainLooper()).post {
                     if (tun === fd) {
                         stopAll(CaptureStopReason.Error)
@@ -155,7 +152,6 @@ class CaptureVpnService : VpnService() {
         )
     }
 
-    /** Sends one DNS payload through a protected socket to the underlying network's resolvers. */
     private fun forwardDns(payload: ByteArray): ByteArray? {
         for (server in dnsServers()) {
             try {
@@ -218,7 +214,6 @@ class CaptureVpnService : VpnService() {
             .addAction(Notification.Action.Builder(null, getString(R.string.capture_notification_stop), stop).build())
             .setOngoing(true)
             .build()
-        // The specialUse type is unknown before Android 14; passing it earlier can throw.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
@@ -242,7 +237,6 @@ class CaptureVpnService : VpnService() {
     }
 
     override fun onRevoke() {
-        // Another VPN took over, or the user removed the permission.
         stopAll(CaptureStopReason.Revoked)
     }
 
@@ -268,11 +262,6 @@ class CaptureVpnService : VpnService() {
     }
 }
 
-/**
- * Drains packets from the VPN tun until the fd is closed or an unhandled [Throwable] escapes.
- * Non-[Exception] throwables (such as [OutOfMemoryError] from the DNS pool) are reported via [onFatal]
- * so the caller can tear down the VPN cleanly instead of leaving DNS dead.
- */
 internal fun runTunDrainLoop(
     readPacket: (ByteArray) -> Int,
     submitDns: (DnsPackets.Query) -> Unit,
@@ -286,7 +275,6 @@ internal fun runTunDrainLoop(
                 Thread.sleep(20)
                 continue
             }
-            // Everything but DNS to the fake resolver is dropped.
             val query = DnsPackets.parse(buf, n) ?: continue
             submitDns(query)
         }

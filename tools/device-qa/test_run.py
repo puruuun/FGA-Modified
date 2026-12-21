@@ -7,6 +7,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import run
@@ -116,7 +117,7 @@ class FlagGatedStagingTest(unittest.TestCase):
     def stage(self, data, enabled=frozenset()):
         case_file = Path(self.tmp.name) / "ocrProbe.json"
         case_file.write_text(json.dumps(data), encoding="utf-8")
-        _, skipped, left_out, declared = run.stage_repo_cases("adb", "serial", case_file, None, enabled)
+        _, skipped, left_out, declared = run.stage_repo_cases("adb", "serial", case_file, run.load_cases(case_file), None, enabled)
         staged = json.loads((Path(self.tmp.name) / "build" / "device-qa-staged-ocrProbe.json").read_text(encoding="utf-8"))
         return [c["name"] for c in staged["cases"]], skipped, left_out, declared
 
@@ -341,6 +342,144 @@ class AdbRetryTest(unittest.TestCase):
             run.adb("adb", "s", "version", retry=True)
         for cmd in self.calls:
             self.assertFalse({"start-server", "kill-server", "reconnect", "connect"} & set(cmd))
+
+
+class SuiteSelectionTest(unittest.TestCase):
+    def parse(self, *args):
+        return run.parse_options(["--serial", "test-device", *args]).suite
+
+    def test_default_keeps_the_original_ten_in_order(self):
+        self.assertEqual(self.parse(), [
+            "support", "bond", "questItems", "noblePhantasm", "fpSell", "skillLevel",
+            "weeklyRoute", "rankUp", "commandCode", "supportLayout",
+        ])
+
+    def test_all_selects_every_registered_suite_once(self):
+        suites = self.parse("--suite", "all")
+        self.assertCountEqual(suites, set(run.KNOWN_SUITES))
+        self.assertTrue({"skillLevelPanel", "cardSwap", "nativeProbe", "ocrProbe"} <= set(suites))
+        self.assertEqual(suites[:len(self.parse())], self.parse())
+
+    def test_named_suites_keep_the_requested_order(self):
+        self.assertEqual(self.parse("--suite", "skillLevelPanel, skillLevel"), ["skillLevelPanel", "skillLevel"])
+
+    def test_one_alternate_case_file_is_allowed(self):
+        self.assertEqual(self.parse("--suite", "nativeProbe", "--cases", "docs/reference-images/cases/captureProbe.json"), ["nativeProbe"])
+
+    def test_bad_options_stop_before_build_or_device_access(self):
+        for reason, args in [
+            ("required", []),
+            ("cannot be blank", ["--serial", " "]),
+            ("only once", ["--serial", "first", "--serial", "second"]),
+            ("only once", ["--serial", "device", "--suite", "typo", "--suite", "bond"]),
+            ("only once", ["--serial", "device", "--suite", "all", "--suite", "bond"]),
+            ("only once", ["--serial", "device", "--suite", "bond", "--suite", "bond"]),
+            ("only once", ["--serial", "device", "--suite", "bond", "--cases", "bad.json",
+                           "--cases", "docs/reference-images/cases/bond.json"]),
+            ("unknown suite", ["--serial", "test-device", "--suite", " "]),
+            ("unknown suite", ["--serial", "test-device", "--suite", "support,,bond"]),
+            ("unknown suite", ["--serial", "test-device", "--suite", "support,typo"]),
+            ("unknown suite", ["--serial", "test-device", "--suite", "all,bond"]),
+            ("duplicate suite", ["--serial", "test-device", "--suite", "bond,bond"]),
+            ("exactly one", ["--serial", "test-device", "--suite", "all", "--cases", "docs/reference-images/cases/bond.json"]),
+            ("no case file", ["--serial", "test-device", "--suite", "support", "--cases", "missing.json"]),
+            ("cases for suite", ["--serial", "test-device", "--suite", "support", "--cases", "docs/reference-images/cases/bond.json"]),
+        ]:
+            with self.subTest(args=args), mock.patch.object(sys, "argv", ["run.py", "--build", *args]), \
+                    mock.patch.object(run, "gradle_build", side_effect=AssertionError("unexpected build")), \
+                    mock.patch.object(run, "find_adb", side_effect=AssertionError("unexpected device access")), \
+                    mock.patch.object(sys, "stderr", io.StringIO()) as errors:
+                with self.assertRaises(SystemExit) as stop:
+                    run.main()
+                self.assertEqual(stop.exception.code, 2)
+                self.assertIn(reason, errors.getvalue())
+
+    def test_case_suite_must_match_instrumentation_for_default_and_alternate_files(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "REPO", Path(tmp)):
+            root = Path(tmp) / "docs/reference-images/cases"
+            root.mkdir(parents=True)
+            for data in ({"cases": [{"suite": "support"}]}, {"cases": [{"name": "no-label"}]},
+                         {"suite": "bond", "cases": [{"name": "no-label"}]},
+                         {"suite": "support", "cases": [{"suite": "bond"}]}, {"cases": []},
+                         {"cases": 1}, {"cases": ["bad"]}):
+                (root / "bond.json").write_text(json.dumps(data), encoding="utf-8")
+                for extra in ([], ["--cases", "docs/reference-images/cases/bond.json"]):
+                    with self.subTest(data=data, extra=extra), mock.patch.object(sys, "stderr", io.StringIO()) as errors:
+                        with self.assertRaises(SystemExit):
+                            self.parse("--suite", "bond", *extra)
+                        self.assertIn("cases for suite bond", errors.getvalue())
+            (root / "support.json").write_text('{"cases":[{"name":"legacy"}]}', encoding="utf-8")
+            self.assertEqual(self.parse("--suite", "support"), ["support"])
+
+    def test_staging_uses_the_cases_checked_before_the_build(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "REPO", Path(tmp)):
+            path = Path(tmp) / "alternate.json"
+            path.write_text('{"cases":[{"name":"checked","suite":"bond"}]}', encoding="utf-8")
+            argv = ["run.py", "--build", "--serial", "device", "--suite", "bond", "--cases", path.name]
+
+            def replace_file(*args):
+                path.write_text('{"cases":[{"name":"other","suite":"support"}]}', encoding="utf-8")
+
+            def check_staged(*args):
+                staged = json.loads((Path(tmp) / "build/device-qa-staged-alternate.json").read_text(encoding="utf-8"))
+                self.assertEqual(staged["cases"], [{"name": "checked", "suite": "bond"}])
+                return {"passed": True, "results": [result("checked", {})]}
+
+            with mock.patch.object(sys, "argv", argv), mock.patch.object(sys, "stdout", io.StringIO()), \
+                    mock.patch.object(run, "gradle_build", side_effect=replace_file), \
+                    mock.patch.object(run, "find_adb", return_value="adb"), mock.patch.object(run, "adb", return_value="version"), \
+                    mock.patch.object(run, "find_apk", return_value=Path(tmp) / "test.apk"), \
+                    mock.patch.object(run, "test_package", return_value="test"), \
+                    mock.patch.object(run, "instrument", side_effect=check_staged):
+                self.assertEqual(run.main(), 0)
+
+    def test_case_file_requires_a_suite_object(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "invalid.json"
+            path.write_text("[]", encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "expected a suite object"):
+                run.load_cases(path)
+
+    def test_text_paste_cannot_run_as_a_suite(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "REPO", Path(tmp)):
+            path = Path(tmp) / "alternate.json"
+            path.write_text('{"inputText":"","cases":[{"suite":"bond","name":"test"}]}', encoding="utf-8")
+            with mock.patch.object(sys, "stderr", io.StringIO()), self.assertRaisesRegex(SystemExit, "inputText"):
+                self.parse("--suite", "bond", "--cases", "alternate.json")
+
+    def test_text_paste_cannot_pass_as_a_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = {"passed": True, "textPasted": True}
+            self.assertFalse(run.write_summary(report, Path(tmp), "bond", "device", "adb", []))
+            self.assertIn("전체 결과: 실패", (Path(tmp) / "summary-bond.md").read_text(encoding="utf-8"))
+
+    def test_missing_support_cases_stop_before_device_access(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "REPO", Path(tmp)), \
+                mock.patch.object(sys, "stderr", io.StringIO()) as errors:
+            with self.assertRaises(SystemExit):
+                self.parse("--suite", "support")
+            self.assertIn("no case file", errors.getvalue())
+
+    def test_unknown_required_flag_stops_before_build_and_device_access(self):
+        argv = ["run.py", "--serial", "device", "--build", "--suite", "bond"]
+        data = {"cases": [{"suite": "bond", "requires": "unknown"}]}
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(run, "load_cases", return_value=data), \
+                mock.patch.object(run, "gradle_build", side_effect=AssertionError("unexpected build")), \
+                mock.patch.object(run, "find_adb", side_effect=AssertionError("unexpected device access")):
+            with self.assertRaisesRegex(SystemExit, "requires unknown flag"):
+                run.main()
+
+    def test_combined_summary_names_missing_and_unselected_suites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "summary-bond.md").write_text("bond results", encoding="utf-8")
+            run.write_combined_summary(out, ["support", "bond"], ["support"])
+            summary = (out / "summary.md").read_text(encoding="utf-8")
+            self.assertIn("요청 (2) — support, bond", summary)
+            self.assertIn("결과 있음 (1) — bond", summary)
+            self.assertIn("미실행 (1) — support", summary)
+            self.assertIn("미선택 (18)", summary)
+            self.assertIn("bond results", summary)
 
 
 class RunSuitesTest(unittest.TestCase):

@@ -106,10 +106,10 @@ class ChainPriorityOffStateTest {
         }
         if (secondary != null) {
             every { config.commandStartMode } returns CommandStartMode.CardCount
-            every { config.secondaryStartEnabled } returns true
-            every { config.secondaryExecution } returns secondary
-            every { config.tertiaryStartEnabled } returns (tertiary != null)
-            if (tertiary != null) every { config.tertiaryExecution } returns tertiary
+            config.stubStartConditions(
+                List(if (tertiary != null) 3 else 2) { legacyCondition(it + 1) },
+                *listOfNotNull(secondary, tertiary).toTypedArray(),
+            )
         }
     }
 

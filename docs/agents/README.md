@@ -1,21 +1,18 @@
-# Agent topic guides
+# Agent guide index
 
-The path-specific half of this repo's AI-agent guidance; the always-loaded half is
-[`AGENTS.md`](../../AGENTS.md) at the repo root. These files are the single source of
-truth — keep them provider-neutral (plain prose, no frontmatter, no tool names, no
-`@`-imports) so any agent can read them, and never copy their prose elsewhere.
+Begin with the [shared instructions](../../AGENTS.md). Roles are selected by responsibility. Technical guides follow the files and runtime behaviour involved. Historical assignments and counts describe their original work. Use the current [verification rules](verification.md) for new work.
 
-Three layers point at them, so an agent only pulls in a topic when it is relevant:
+| Role | Read when |
+| --- | --- |
+| [Planner](agent-team.md) | Planning, assigning, reviewing, integrating or releasing |
+| [Implementation](development.md) | Designing or delivering any code change |
+| [Verification](verification.md) | Classifying work, checking guards or verifying a PR |
 
-| Layer | Files | Mechanism |
-| --- | --- | --- |
-| Universal | `AGENTS.md` router section | Every agent reads the root file; each entry names a trigger and the guide to read. |
-| GitHub Copilot | `.github/instructions/*.instructions.md` | `applyTo:` glob, applied when a matching file is in context. |
-| Claude Code | `.claude/rules/*.md` | `paths:` glob, loaded when the model touches a matching file. |
+## Technical routes
 
-The vendor files are stubs: a glob, a one-line reason, a pointer here. Adding a guide means
-a stub in each vendor directory and a trigger line in the root router; adding an agent
-(Cursor's `.cursor/rules/*.mdc`, Windsurf's `.windsurf/rules/`) means copying a stub and
-renaming the glob key.
+- [Automation](automation-scripts.md) covers run scope and lifecycle. For a reader or tap, add [coordinates](coordinates.md), [assets](servers-and-assets.md) and [device safety](devices-and-safety.md).
+- For an engine boundary, read [Rust and Android](rust-native.md), [build settings](dependencies.md) and the verification guide.
+- For [upstream sync](upstream-sync.md), check shared behaviour, [translations](translations.md), server assets and the release baseline.
+- For [versioning and publication](releases-and-versioning.md), check device coverage and the [manual and site](docs-site.md).
 
-`agent-team.md` and `verification.md` have no vendor stubs. They cover the planner's procedures and the verification of risky changes, which no file path triggers, so only the root router points at them.
+Keep active rules in the guide that owns them. Detailed measurements and procedures live in [reference](reference/). Preserve existing identifiers, links and history when moving evidence. Editor-specific files in `.github/instructions/` and `.claude/rules/` should only map paths to these guides. Role and sync procedures are selected by task. Model choices, tool permissions and personal machine settings stay local.

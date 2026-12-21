@@ -47,14 +47,9 @@ class BattleConfigCore private constructor(
 
     val folder = maker.string("battle_config_folder", "")
     val execution = ExecutionProfileCore(maker)
-    val secondaryExecution = ExecutionProfileCore(maker, "secondary_")
-    val tertiaryExecution = ExecutionProfileCore(maker, "tertiary_")
-    fun executionProfile(index: Int): ExecutionProfileCore = when (index) {
-        0 -> execution
-        1 -> secondaryExecution
-        2 -> tertiaryExecution
-        else -> error("Invalid execution profile: $index")
-    }
+    val commandStartSlots = CommandStartSlotsCore(maker)
+    fun executionProfile(index: Int): ExecutionProfileCore =
+        if (index == 0) execution else commandStartSlots.slot(index).profile
     val skillCommand get() = execution.skillCommand
     val cardPriority get() = execution.cardPriority
     val cardPrioritySplit get() = execution.cardPrioritySplit
@@ -74,33 +69,10 @@ class BattleConfigCore private constructor(
     val shuffleCardsWave get() = shuffle.wave
     val spam = SpamConfigCore(maker).spam
     val commandStartMode = maker.enum("command_start_mode", CommandStartMode.Basic)
-    val commandStartServant = maker.int("command_start_servant", 1)
-    val commandStartCardCount = maker.int("command_start_card_count", 2)
-    private val commandStartColours = CommandStartColoursCore(maker, "command_start_")
-    val commandStartBuster get() = commandStartColours.buster
-    val commandStartArts get() = commandStartColours.arts
-    val commandStartQuick get() = commandStartColours.quick
-    val commandStartCombineMode get() = commandStartColours.combineMode
     val commandStartMaxTurns = maker.int("command_start_max_turns", 0)
     val commandStartStunEnabled = maker.bool("command_start_stun", false)
     val commandStartStunSkip = maker.int("command_start_stun_skip", 1)
     val commandStartStunTarget = maker.string("command_start_stun_target", "")
-    val secondaryStartEnabled = maker.bool("secondary_start_enabled")
-    val secondaryStartServant = maker.int("secondary_start_servant", 2)
-    val secondaryStartCardCount = maker.int("secondary_start_card_count", 2)
-    private val secondaryStartColours = CommandStartColoursCore(maker, "secondary_start_")
-    val secondaryStartBuster get() = secondaryStartColours.buster
-    val secondaryStartArts get() = secondaryStartColours.arts
-    val secondaryStartQuick get() = secondaryStartColours.quick
-    val secondaryStartCombineMode get() = secondaryStartColours.combineMode
-    val tertiaryStartEnabled = maker.bool("tertiary_start_enabled")
-    val tertiaryStartServant = maker.int("tertiary_start_servant", 3)
-    val tertiaryStartCardCount = maker.int("tertiary_start_card_count", 2)
-    private val tertiaryStartColours = CommandStartColoursCore(maker, "tertiary_start_")
-    val tertiaryStartBuster get() = tertiaryStartColours.buster
-    val tertiaryStartArts get() = tertiaryStartColours.arts
-    val tertiaryStartQuick get() = tertiaryStartColours.quick
-    val tertiaryStartCombineMode get() = tertiaryStartColours.combineMode
     val bond = BondPrefsCore(maker)
     val notes = maker.string("autoskill_notes")
 

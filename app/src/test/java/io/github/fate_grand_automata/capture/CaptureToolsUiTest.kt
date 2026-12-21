@@ -40,7 +40,7 @@ class CaptureToolsUiTest {
         compose.onNodeWithText("FGA script management").performClick()
         assertEquals(1, portraits)
         assertEquals(1, original)
-        compose.onNodeWithText("Export Chaldea file").performClick()
+        compose.onNodeWithText("Export account data to Chaldea").performClick()
         assertNull(exported)
         compose.onNodeWithText("마스터 2").performClick()
         assertEquals("sample-2", exported)
@@ -49,20 +49,20 @@ class CaptureToolsUiTest {
     @Test fun singleAccountExportsDirectly() {
         var exported: String? = null
         compose.setContent { FGATheme { AdditionalToolsContent(mainProfiles(1), {}, {}, { exported = it }) } }
-        compose.onNodeWithText("Export Chaldea file").performClick()
+        compose.onNodeWithText("Export account data to Chaldea").performClick()
         assertEquals("sample-1", exported)
         compose.onNodeWithText("Choose an account").assertDoesNotExist()
     }
 
     @Test fun noDataHidesExport() {
         compose.setContent { FGATheme { AdditionalToolsContent(emptyList(), {}, {}, {}) } }
-        compose.onNodeWithText("Export Chaldea file").assertDoesNotExist()
+        compose.onNodeWithText("Export account data to Chaldea").assertDoesNotExist()
     }
 
     @Test
     @Config(sdk = [28])
     fun oldAndroidHidesExportEvenWithData() {
         compose.setContent { FGATheme { AdditionalToolsContent(mainProfiles(1), {}, {}, {}) } }
-        compose.onNodeWithText("Export Chaldea file").assertDoesNotExist()
+        compose.onNodeWithText("Export account data to Chaldea").assertDoesNotExist()
     }
 }

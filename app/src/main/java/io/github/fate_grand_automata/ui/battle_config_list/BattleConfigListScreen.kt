@@ -602,6 +602,8 @@ private fun ListPane(
     }
 }
 
+internal const val CONFIG_NOTES_TAG_PREFIX = "config-notes:"
+
 @Composable
 private fun ConfigRow(
     core: BattleConfigCore,
@@ -613,6 +615,7 @@ private fun ConfigRow(
     inFolder: Boolean = false,
 ) {
     val name by core.name.remember()
+    val notes by core.notes.remember()
     val server = core.server.get().asGameServer()
     val checked = selectionMode && core.id in selectedConfigs
     val highlighted = checked || (!selectionMode && wide && core.id == selectedId)
@@ -669,18 +672,33 @@ private fun ConfigRow(
             )
         }
 
-        Text(
-            name,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            color = if (highlighted) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-        )
+        Column(modifier = Modifier.weight(1f).padding(vertical = if (notes.isBlank()) 0.dp else 6.dp)) {
+            Text(
+                name,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                color = if (highlighted) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+            if (notes.isNotBlank()) {
+                Text(
+                    notes.lineSequence().first { it.isNotBlank() }.trim(),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (highlighted) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.testTag("$CONFIG_NOTES_TAG_PREFIX${core.id}"),
+                )
+            }
+        }
 
         if (server != null) {
             ServerBadge(server)

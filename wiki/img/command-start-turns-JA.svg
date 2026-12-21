@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 396" width="720" role="img" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic',Meiryo,sans-serif">
+<title>条件判定前のコマンド a, のあと1ターン待って条件2が合った例</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#7A7A7A" stroke-width="1.6"/></marker></defs>
+<rect x="0.5" y="0.5" width="719" height="395" rx="12" fill="#FFFFFF" stroke="#D9D9D9"/>
+<text x="88.0" y="32" font-size="13" font-weight="600" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">実際のターン</text>
+<text x="322.0" y="32" font-size="13" font-weight="600" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">動作</text>
+<text x="594.0" y="32" font-size="13" font-weight="600" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">カード優先順位の項目</text>
+<g>
+<rect x="28" y="59" width="120" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="88.0" y="81.0" font-size="15" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">1ターン目</text>
+</g>
+<g>
+<rect x="162" y="52" width="320" height="58" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.0"/>
+<text x="322.0" y="70.0" font-size="15" font-weight="600" fill="#3C3489" text-anchor="middle" dominant-baseline="central">条件判定前のコマンド a,</text>
+<text x="322.0" y="93.0" font-size="13" fill="#534AB7" text-anchor="middle" dominant-baseline="central">aを使って通常攻撃</text>
+</g>
+<g>
+<rect x="496" y="59" width="196" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="594.0" y="81.0" font-size="14" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">条件1 · ターン1</text>
+</g>
+<path d="M322.0 110 L322.0 126" fill="none" stroke="#7A7A7A" stroke-width="1.4" marker-end="url(#a)"/>
+<g>
+<rect x="28" y="135" width="120" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="88.0" y="157.0" font-size="15" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">2ターン目</text>
+</g>
+<g>
+<rect x="162" y="128" width="320" height="58" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1.0"/>
+<text x="322.0" y="146.0" font-size="15" font-weight="600" fill="#712B13" text-anchor="middle" dominant-baseline="central">最初の判定: 合わない</text>
+<text x="322.0" y="169.0" font-size="13" fill="#993C1D" text-anchor="middle" dominant-baseline="central">通常攻撃 (待機1ターン目)</text>
+</g>
+<g>
+<rect x="496" y="135" width="196" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="594.0" y="157.0" font-size="14" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">条件1 · ターン2</text>
+</g>
+<path d="M322.0 186 L322.0 202" fill="none" stroke="#7A7A7A" stroke-width="1.4" marker-end="url(#a)"/>
+<g>
+<rect x="28" y="211" width="120" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="88.0" y="233.0" font-size="15" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">3ターン目</text>
+</g>
+<g>
+<rect x="162" y="204" width="320" height="58" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.0"/>
+<text x="322.0" y="222.0" font-size="15" font-weight="600" fill="#085041" text-anchor="middle" dominant-baseline="central">判定: 条件2が合う</text>
+<text x="322.0" y="245.0" font-size="13" fill="#0F6E56" text-anchor="middle" dominant-baseline="central">条件2のコマンドを1ターン目から</text>
+</g>
+<g>
+<rect x="496" y="211" width="196" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="594.0" y="233.0" font-size="14" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">条件2 · ターン2</text>
+</g>
+<path d="M322.0 262 L322.0 278" fill="none" stroke="#7A7A7A" stroke-width="1.4" marker-end="url(#a)"/>
+<g>
+<rect x="28" y="287" width="120" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="88.0" y="309.0" font-size="15" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">4ターン目</text>
+</g>
+<g>
+<rect x="162" y="280" width="320" height="58" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.0"/>
+<text x="322.0" y="298.0" font-size="15" font-weight="600" fill="#085041" text-anchor="middle" dominant-baseline="central">条件2を続ける</text>
+<text x="322.0" y="321.0" font-size="13" fill="#0F6E56" text-anchor="middle" dominant-baseline="central">コマンドの2ターン目</text>
+</g>
+<g>
+<rect x="496" y="287" width="196" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="594.0" y="309.0" font-size="14" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">条件2 · ターン3</text>
+</g>
+<text x="360" y="370" font-size="13" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">待機したターンはカード優先順位の項目を進めません。</text>
+</svg>

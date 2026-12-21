@@ -20,7 +20,12 @@ Choose what each entry follows under **Card Priority → Split by**. This is sav
 | Turn | `TURN 1…10` | Uses the entry matching the cumulative turn number counted from the start of the quest. The counter continues across wave changes. |
 
 - Under Turn splitting, the first turn is `TURN 1`.
-- When using **Command card count mode**, waited turns are not counted; the turn in which the command starts is counted as `TURN 1`. Face-card attacks while waiting use the `TURN 1` entry.
+- In **Read command cards, then branch commands by condition**, the entry is chosen as follows under both Wave and Turn splitting. Turns count the actual turns of the battle.
+  - Turns of the command before the conditions: condition 1's setting, the entry of the actual position.
+  - Waiting turns (no condition met): condition 1's setting, fixed at the entry of the first judgement.
+  - After a condition is met: that condition's setting, counting on from the entry of the first judgement. Waiting turns are not counted.
+  - Example: with the command before the conditions `a,b,`, turns 1 and 2 use `TURN 1` and `TURN 2`, and turn 3 is judged. If turn 3 waits and turn 4 meets a condition, turns 3 and 4 use `TURN 3` and turn 5 uses `TURN 4`.
+  - Without a command before the conditions the first judgement is turn 1, so the turn in which the command starts is `TURN 1`, and attacks while waiting use `TURN 1` (`WAVE 1` under Wave splitting). See [Servant Condition Mode](Card-Count-Start-EN.md) for details.
 - Card priority, Servant priority, Rearrange Cards, and Brave Chains all follow the same entry. Skill commands, card shuffle, and other behaviors are unchanged.
 
 ## Style: Affinity / Servant
@@ -59,19 +64,17 @@ The Servant face-card check identifies which Servant owns each command card by m
 - A Brave Chains `Always` imported from original FGA, on an entry with Chain Priority off, acts as `With NP` and turns the face-card check on.
 - **Shuffle cards** is set to **No cards matching NP**.
 - The skill command contains a Hakuno Shuffle.
-- **Command card count mode** is enabled. When a second or third start setting is enabled, its entries and command are checked as well.
+- **Read command cards, then branch commands by condition** is enabled. When a second or third start setting is enabled, its entries and command are checked as well.
 
 Below Card Priority in the Battle Config editor, the result appears as `Servant face-card check: auto — on (brave chains W2)` or `Servant face-card check: auto — skipped`, updating immediately when settings change. Battle runs use the same decision and write a line (`face-card check: on (…)`) to the log at start.
 
 ### Distinguishing Support cards
 
-Support Servant cards are identified in the following order:
+Support Servant cards are identified only by the `SUPPORT` badge on the card.
 
-1. If the `SUPPORT` badge (the trailing `ORT` portion) is visible on a card, it is treated as a Support card and excluded from face matching.
-2. When a Support Servant appears on the frontline, FGA opens its status details screen and saves its face portrait. If this portrait is virtually identical to one of your own Servants (similarity 0.99 or higher, when two copies of the same Servant are in the party), the Support portrait is not used for face matching in that run and only the badge is checked.
-3. Any card whose badge was missed is assigned to the deployed Servant with the closest face match (0.5 or higher). When usable, the Support face portrait is also included as a candidate, reducing misidentification of Support cards as your own Servants when buff icons cover the badge.
-
-The result is recorded as a single line (`Support face of … `) in the log.
+1. If the `SUPPORT` badge (the trailing `ORT` portion) is visible on a card, it is a Support card and is excluded from face matching.
+2. Any card without the badge is assigned to the deployed Servant of yours with the closest face match (0.5 or higher). If no Servant matches at 0.5 or higher, the card is assigned to nobody.
+3. The Support face portrait is not used to group cards. With the same Servant twice in the party the two faces are nearly identical, so using it made the result depend on chance. The badge stays recognizable even when buff icons cover part of it.
 
 ## Chain Priority
 
@@ -147,7 +150,7 @@ The **Detect Aoko card change** switch sits in a box matching the per-entry sett
 - It defaults to **Off**; when off, card reading and priority behavior are identical to before.
 - When on, it applies to **all waves and turns (across all profiles)** in that battle config.
 - If a command card has the **swap icon** (red/blue circular arrows) at the bottom right of its card-type label, that card is treated as an **Arts** card. Stunned cards and cards whose type cannot be read are not checked.
-- Converted cards are counted as Arts for Card Priority, Brave Chains, Direct cards, Shuffle cards, and Command card count start conditions.
+- Converted cards are counted as Arts for Card Priority, Brave Chains, Direct cards, Shuffle cards, and the start conditions of Read command cards, then branch commands by condition.
 
 ## Things to note
 

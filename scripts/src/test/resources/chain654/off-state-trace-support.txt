@@ -45,7 +45,6 @@ wait 250ms true
 capture Region(x=595, y=410, width=110, height=60) 'Face [3]'
 click Location(x=2260, y=940) x1
 wait 250ms true
-log SupportFaceDecision
 == next turn
 exists Region(x=535, y=1225, width=120, height=120) ServantExist 0s 0.7
 exists Region(x=344, y=865, width=40, height=80) capture1 0s null
@@ -80,7 +79,6 @@ wait 250ms true
 capture Region(x=595, y=410, width=110, height=60) 'Face [3]'
 click Location(x=2260, y=940) x1
 wait 250ms true
-log SupportFaceDecision
 == turn after the support change
 exists Region(x=535, y=1225, width=120, height=120) ServantExist 0s 0.7
 exists Region(x=344, y=865, width=40, height=80) capture1 0s null

@@ -7,8 +7,10 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.github.fate_grand_automata.capture.DashboardData
 import io.github.fate_grand_automata.capture.EventInfoLoaders
 import io.github.fate_grand_automata.capture.EventInfoRawTables
+import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.RecordsKey
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import io.github.fate_grand_automata.scripts.event.BasicEvent
@@ -224,5 +226,50 @@ class PastEventsUiTest {
         compose.onNodeWithTag(pastEventRecordedTag(5), useUnmergedTree = true).assertExists()
         compose.onNodeWithTag(pastEventRecordedTag(5), useUnmergedTree = true)
             .assertTextContains("기록", substring = true)
+    }
+
+    private val emptyData = DashboardData(
+        profile = emptyMap(),
+        snapshotTime = 0,
+        lastUpdateTime = 0,
+        game = null,
+        resources = emptyMap(),
+        freePaid = null,
+        storage = null,
+        servants = null,
+        inventory = null,
+        equips = null,
+    )
+
+    private fun showCollection(source: PastEventsSource?) {
+        compose.setContent {
+            FGATheme {
+                androidx.compose.foundation.layout.Column {
+                    DashboardCollectionSection(emptyData, GameNameMap(), null, source) {}
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theCollectionSectionHasAPastEventsButtonThatOpensTheListAndBackReturns() {
+        val source = PastEventsFixture.sourceOf(PastEventsFixture.loader(tmp.newFolder(), PastEventsFixture.source()))
+        showCollection(source)
+        compose.onNodeWithTag(PAST_EVENTS_BUTTON_TAG).assertIsDisplayed()
+        compose.onNodeWithText("지난 이벤트").assertIsDisplayed()
+        compose.onNodeWithTag(PAST_EVENTS_BUTTON_TAG).performClick()
+        waitFor(pastEventTag(5))
+        compose.onNodeWithTag(pastEventTag(5)).assertIsDisplayed()
+        compose.onNodeWithTag(PAST_EVENTS_BUTTON_TAG).assertDoesNotExist()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithTag(PAST_EVENTS_BUTTON_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun withoutAPastEventsSourceTheCollectionSectionHasNoButton() {
+        showCollection(null)
+        compose.onNodeWithTag(PAST_EVENTS_BUTTON_TAG).assertDoesNotExist()
     }
 }

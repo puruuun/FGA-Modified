@@ -141,7 +141,6 @@ fun AutoBattle.ExitReason.battleLogKey(): String = when (this) {
     AutoBattle.ExitReason.CommandStartReturnFailed -> "command_start_return_failed"
     AutoBattle.ExitReason.ShuffleUntilReturnFailed -> "shuffle_until_return_failed"
     is AutoBattle.ExitReason.ShuffleUntilUnmet -> "shuffle_until_unmet"
-    AutoBattle.ExitReason.CommandStartDuplicateTargets -> "command_start_duplicate_targets"
     AutoBattle.ExitReason.CommandStartTargetsUnavailable -> "command_start_targets_unavailable"
     AutoBattle.ExitReason.TurnLimitRetreatFailed -> "turn_limit_retreat_failed"
     is AutoBattle.ExitReason.TurnLimitRetreatStreak -> "turn_limit_retreat_streak"

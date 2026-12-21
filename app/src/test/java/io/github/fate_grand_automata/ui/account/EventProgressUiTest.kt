@@ -6,11 +6,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.sampleCaptureSummary
+import io.github.fate_grand_automata.scripts.event.UserBoxGachaEntry
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
@@ -51,6 +53,7 @@ class EventProgressUiTest {
         info: EventInfoState = EventInfoState.Loading,
         accountList: List<CaptureAccount> = accounts,
         missionSource: EventMissionsSource? = null,
+        onBackToList: (() -> Unit)? = { picked += 0 },
     ) {
         FGATheme {
             CompositionLocalProvider(LocalNavigateBack provides {}) {
@@ -60,9 +63,8 @@ class EventProgressUiTest {
                     onSelect = { selected += it },
                     running = running,
                     pickedId = pickedId,
-                    openedFromPicker = true,
                     onPick = { picked += it },
-                    onBackToList = { picked += 0 },
+                    onBackToList = onBackToList,
                     info = info,
                     onRetry = { retries += Unit },
                     missionSource = missionSource,
@@ -193,6 +195,122 @@ class EventProgressUiTest {
         compose.onNodeWithTag("event-progress-spins:${lottery.id}").assertTextContains("7", substring = true)
         compose.onNodeWithTag(EVENT_PROGRESS_BOX_TAG).assertIsDisplayed()
         compose.onNodeWithTag(EVENT_PROGRESS_POINTS_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun rouletteWithABoxRowShowsTheBoxLinesAndNotTheOldOnes() {
+        val detail = EventProgressFixture.detail(80586)
+        val lottery = detail.lotteries.first()
+        val row = UserBoxGachaEntry(lottery.id, 1, 33, 0)
+        show {
+            Screen(
+                pickedId = 80586,
+                info = EventProgressFixture.ready(
+                    detail,
+                    EventProgressFixture.lotteryAccount(detail, lottery.costAmount * 22L, row),
+                ),
+            )
+        }
+        compose.onNodeWithTag("event-progress-box-current:${lottery.id}").assertTextEquals("지금 상자: 1회차")
+        compose.onNodeWithTag("event-progress-box-drawn:${lottery.id}").assertTextEquals("33 / 300회")
+        compose.onNodeWithTag("event-progress-box-left:${lottery.id}").assertTextEquals("이 상자 남은 상품: 267개")
+        compose.onNodeWithTag("event-progress-spins:${lottery.id}").assertTextContains("22", substring = true)
+        compose.onNodeWithTag("event-progress-box-total:${lottery.id}")
+            .assertTextEquals("총 진행 상황: 1회차 55 / 300회")
+        compose.onNodeWithTag("event-progress-rounds:${lottery.id}").assertDoesNotExist()
+        compose.onNodeWithTag("event-progress-box-size:${lottery.id}").assertDoesNotExist()
+        compose.onNodeWithTag(EVENT_PROGRESS_BOX_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun rouletteShowsTheBoxesThatTheTicketsCover() {
+        val detail = EventProgressFixture.detail(80586)
+        val lottery = detail.lotteries.first()
+        show {
+            Screen(
+                pickedId = 80586,
+                info = EventProgressFixture.ready(detail, EventProgressFixture.lotteryAccount(detail, 4321)),
+            )
+        }
+        compose.onNodeWithTag("event-progress-rounds:${lottery.id}").assertTextEquals("돌릴 수 있는 회차: 7회차 + 60회")
+        compose.onNodeWithTag("event-progress-box-size:${lottery.id}").assertTextEquals("1회차 300회")
+    }
+
+    @Test
+    fun rouletteWithAWholeNumberOfBoxesShowsNoRemainder() {
+        val detail = EventProgressFixture.detail(80586)
+        val lottery = detail.lotteries.first()
+        show {
+            Screen(
+                pickedId = 80586,
+                info = EventProgressFixture.ready(detail, EventProgressFixture.lotteryAccount(detail, 1200)),
+            )
+        }
+        compose.onNodeWithTag("event-progress-rounds:${lottery.id}").assertTextEquals("돌릴 수 있는 회차: 2회차")
+    }
+
+    @Test
+    fun rouletteWithoutAnAccountShowsTheBoxSizeButNoRounds() {
+        val detail = EventProgressFixture.detail(80586)
+        val lottery = detail.lotteries.first()
+        show { Screen(pickedId = 80586, info = EventProgressFixture.ready(detail, null)) }
+        compose.onNodeWithTag("event-progress-rounds:${lottery.id}").assertDoesNotExist()
+        compose.onNodeWithTag("event-progress-box-size:${lottery.id}").assertTextEquals("1회차 300회")
+    }
+
+    @Test
+    fun theBackArrowReturnsToTheListWhenTheEventWasPickedFromIt() {
+        var back = 0
+        val detail = EventProgressFixture.detail(80586)
+        show { Screen(pickedId = 80586, info = EventProgressFixture.ready(detail, null), onBackToList = { back++ }) }
+        compose.onNodeWithContentDescription("뒤로").performClick()
+        assertEquals(1, back)
+    }
+
+    @Test
+    fun withoutAListToReturnToTheBackArrowLeavesTheScreen() {
+        var left = 0
+        val detail = EventProgressFixture.detail(80586)
+        compose.setContent {
+            FGATheme {
+                CompositionLocalProvider(LocalNavigateBack provides { left++ }) {
+                    EventProgressContent(
+                        accounts = accounts,
+                        selectedId = "a1",
+                        onSelect = {},
+                        running = RunningListState.Ready(listOf(EventProgressFixture.running80586), false),
+                        pickedId = 80586,
+                        onPick = {},
+                        onBackToList = null,
+                        info = EventProgressFixture.ready(detail, null),
+                        onRetry = {},
+                        missionSource = null,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("뒤로").performClick()
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun aLoneRunningEventOpensWithoutTheList() {
+        val one = RunningListState.Ready(listOf(EventProgressFixture.running80586), false)
+        assertEquals(80586, activeEventId(0, one))
+        assertEquals(false, canGoBackToList(true, 0, one))
+        assertEquals(false, canGoBackToList(true, 80586, one))
+    }
+
+    @Test
+    fun severalRunningEventsShowTheListAndOfferTheWayBack() {
+        val two = RunningListState.Ready(
+            listOf(EventProgressFixture.running80639, EventProgressFixture.running80586),
+            false,
+        )
+        assertEquals(0, activeEventId(0, two))
+        assertEquals(80639, activeEventId(80639, two))
+        assertEquals(true, canGoBackToList(true, 80639, two))
+        assertEquals(false, canGoBackToList(false, 80639, two))
     }
 
     @Test

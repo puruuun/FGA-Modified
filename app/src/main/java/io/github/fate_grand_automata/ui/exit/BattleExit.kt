@@ -49,7 +49,7 @@ import java.text.NumberFormat
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-private val Duration.stringify: String
+internal val Duration.stringify: String
     get() =
         toComponents { hours, minutes, seconds, _ ->
             (

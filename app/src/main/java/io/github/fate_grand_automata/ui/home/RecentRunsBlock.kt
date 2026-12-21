@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -18,21 +17,24 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
+import io.github.fate_grand_automata.ui.exit.stringify
 import java.text.DateFormat
 import java.util.Date
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 internal fun HomeRecentRunsBlock(modifier: Modifier = Modifier, vm: HomeBlocksViewModel = viewModel()) {
-    val state by vm.recent.collectAsState()
+    val state by vm.recent.collectAsStateWithLifecycle()
     RecentRunsBlockContent(state, modifier)
 }
 
 @Composable
 internal fun HomeTopScriptsBlock(modifier: Modifier = Modifier, vm: HomeBlocksViewModel = viewModel()) {
-    val state by vm.recent.collectAsState()
+    val state by vm.recent.collectAsStateWithLifecycle()
     TopScriptsBlockContent(state, modifier)
 }
 
@@ -84,6 +86,16 @@ internal fun TopScriptsBlockContent(state: RecentRunsState?, modifier: Modifier 
 @Composable
 private fun RecentRunRow(entry: BattleLogEntry, format: DateFormat) {
     val completed = entry.completedRuns()
+    val result = entry.recentRunResult()
+    val outcome = completed?.let { pluralStringResource(R.plurals.home_block_completed_runs, it, it) }
+        ?: entry.shownReason()
+    val date = format.format(Date(entry.endedAt))
+    val resultParts = listOfNotNull(
+        result.averageTurns?.let { stringResource(R.string.battle_log_card_runs, result.runs, it) }
+            ?: stringResource(R.string.home_run_count, result.runs),
+        result.totalMs.milliseconds.stringify,
+        result.apples?.let { stringResource(R.string.home_run_apples, it) },
+    )
     Column(Modifier.fillMaxWidth().padding(vertical = HomeRowPadding).testTag("home-recent-run:${entry.id}")) {
         Text(
             entry.configName,
@@ -92,13 +104,13 @@ private fun RecentRunRow(entry: BattleLogEntry, format: DateFormat) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            stringResource(
-                R.string.home_block_result_separator,
-                format.format(Date(entry.endedAt)),
-                completed?.let {
-                    pluralStringResource(R.plurals.home_block_completed_runs, it, it)
-                } ?: entry.reasonText,
-            ),
+            outcome?.let { stringResource(R.string.home_block_result_separator, date, it) } ?: date,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            resultParts.joinToString(" · "),
+            modifier = Modifier.testTag("home-recent-run-result:${entry.id}"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

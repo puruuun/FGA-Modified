@@ -49,12 +49,15 @@ fun LazyListScope.advancedGroup(
     goToLicense: () -> Unit,
     goToHomeSettings: () -> Unit = {},
     goToWidgetSettings: () -> Unit = {},
+    goToUpdateSettings: () -> Unit = {},
 ) {
     item {
-        prefs.checkForUpdates.SwitchPreference(
-            title = stringResource(R.string.p_check_for_updates),
-            summary = stringResource(R.string.p_check_for_updates_summary),
+        Preference(
+            title = stringResource(R.string.p_update_settings),
+            summary = stringResource(R.string.p_update_settings_summary),
             icon = icon(Icons.Default.SystemUpdate),
+            onClick = goToUpdateSettings,
+            modifier = Modifier.testTag("update-settings-row"),
         )
     }
     if (readerDiagnosticsOffered()) {
@@ -188,11 +191,8 @@ fun LazyListScope.advancedGroup(
     }
 
     item {
-        val period by prefs.recentChange.periodDays.remember()
-        val days = RecentChangePrefsCore.normalize(period)
         Preference(
             title = stringResource(R.string.home_settings_title),
-            summary = pluralStringResource(R.plurals.home_recent_change_period_summary, days, days),
             icon = icon(Icons.Default.Home),
             onClick = goToHomeSettings,
             modifier = Modifier.testTag("home-settings-row"),

@@ -51,8 +51,6 @@ object EventListing {
         return RunningEvents(running, next)
     }
 
-    fun serversToShow(appLanguage: String, accountServers: Collection<String>): List<String> {
-        val primary = if (appLanguage.lowercase().startsWith("ko")) "KR" else "JP"
-        return (listOf(primary) + accountServers.filter { it == "KR" || it == "JP" }).distinct()
-    }
+    fun serversToShow(chosen: List<String>, accountServers: Collection<String>): List<String> =
+        (chosen.filter { it == "KR" || it == "JP" } + accountServers.filter { it == "KR" || it == "JP" }).distinct()
 }

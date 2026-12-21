@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,11 +18,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,6 +34,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -46,12 +50,14 @@ import io.github.fate_grand_automata.capture.captureFeaturesAvailable
 import io.github.fate_grand_automata.prefs.core.WalkthroughView
 import io.github.fate_grand_automata.scripts.capture.PlayerName
 import io.github.fate_grand_automata.scripts.event.BasicEvent
+import io.github.fate_grand_automata.scripts.event.BoxProgress
 import io.github.fate_grand_automata.scripts.event.EventKind
 import io.github.fate_grand_automata.scripts.event.LotteryProgress
 import io.github.fate_grand_automata.scripts.event.PointGroupProgress
 import io.github.fate_grand_automata.scripts.event.RewardGift
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
+import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.home.timeLeft
 import io.github.fate_grand_automata.ui.home.timeLeftText
 import kotlinx.coroutines.delay
@@ -101,7 +107,8 @@ fun EventProgressScreen(
         value = RunningListState.Loading
         value = vm.running(target.server)
     }
-    val activeId = pickedId.takeIf { it > 0 && (pickedServer == null || pickedServer == target.server) } ?: 0
+    val chosenId = pickedId.takeIf { it > 0 && (pickedServer == null || pickedServer == target.server) } ?: 0
+    val activeId = activeEventId(chosenId, running)
     val info by produceState<EventInfoState>(
         EventInfoState.Loading,
         target,
@@ -130,18 +137,27 @@ fun EventProgressScreen(
         },
         running = running,
         pickedId = activeId,
-        openedFromPicker = eventId == 0,
         onPick = {
             pickedId = it
             pickedServer = target.server
         },
-        onBackToList = { pickedId = 0 },
+        onBackToList = if (canGoBackToList(eventId == 0, chosenId, running)) {
+            { pickedId = 0 }
+        } else {
+            null
+        },
         info = info,
         onRetry = { attempt++ },
         missionSource = missionSource,
         names = names,
     )
 }
+
+internal fun activeEventId(chosenId: Int, running: RunningListState): Int =
+    if (chosenId > 0) chosenId else (running as? RunningListState.Ready)?.events?.singleOrNull()?.id ?: 0
+
+internal fun canGoBackToList(openedFromList: Boolean, chosenId: Int, running: RunningListState): Boolean =
+    openedFromList && chosenId > 0 && (running as? RunningListState.Ready)?.events?.singleOrNull() == null
 
 internal fun EventMissionsSource.forEvent(eventId: Int) = EventMissionsSource(
     state.map { s ->
@@ -165,9 +181,8 @@ internal fun EventProgressContent(
     onSelect: (String) -> Unit,
     running: RunningListState,
     pickedId: Int,
-    openedFromPicker: Boolean,
     onPick: (Int) -> Unit,
-    onBackToList: () -> Unit,
+    onBackToList: (() -> Unit)?,
     info: EventInfoState,
     onRetry: () -> Unit,
     missionSource: EventMissionsSource?,
@@ -180,11 +195,14 @@ internal fun EventProgressContent(
             delay(60_000)
         }
     }
-    if (pickedId > 0 && openedFromPicker) BackHandler(onBack = onBackToList)
+    val backToList = onBackToList.takeIf { pickedId > 0 }
+    backToList?.let { BackHandler(onBack = it) }
 
     CappedWidth {
         Column(Modifier.fillMaxSize()) {
-            Heading(stringResource(R.string.tools_event_walkthrough))
+            CompositionLocalProvider(LocalNavigateBack provides (backToList ?: LocalNavigateBack.current)) {
+                Heading(stringResource(R.string.tools_event_walkthrough))
+            }
 
             if (accounts.isNotEmpty()) {
                 LazyRow(
@@ -213,7 +231,6 @@ internal fun EventProgressContent(
                         info = info,
                         now = now,
                         onRetry = onRetry,
-                        onBackToList = if (openedFromPicker) onBackToList else null,
                         missionSource = missionSource,
                         names = names,
                     )
@@ -295,7 +312,6 @@ private fun EventBody(
     info: EventInfoState,
     now: Long,
     onRetry: () -> Unit,
-    onBackToList: (() -> Unit)?,
     missionSource: EventMissionsSource?,
     names: GameNameMap,
 ) {
@@ -308,11 +324,6 @@ private fun EventBody(
     fun Cards() {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.testTag(EVENT_PROGRESS_HEADER_TAG), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                onBackToList?.let {
-                    OutlinedButton(onClick = it, modifier = Modifier.testTag("event-progress-back")) {
-                        Text(stringResource(R.string.event_progress_back_to_list))
-                    }
-                }
                 EventHeaderText(headerName, event, now)
             }
             when (info) {
@@ -478,16 +489,67 @@ private fun RouletteCard(lotteries: List<LotteryProgress>, hasAccount: Boolean, 
         lotteries.forEach { lottery ->
             Column(Modifier.testTag(lotteryTag(lottery.lotteryId)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val coin = names.items[lottery.itemId] ?: "#${lottery.itemId}"
+                val box = lottery.boxProgress
+                if (box != null) {
+                    BoxProgressLines(lottery.lotteryId, box)
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                }
                 lottery.held?.let {
                     Text(stringResource(R.string.event_progress_coins_held, coin, formatCount(it)))
                 }
-                Text(stringResource(R.string.event_progress_coins_per_spin, lottery.costPerDraw))
+                if (box == null) {
+                    Text(stringResource(R.string.event_progress_coins_per_spin, lottery.costPerDraw))
+                }
                 lottery.draws?.let {
                     Text(
                         stringResource(R.string.event_progress_spins, it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()),
                         Modifier.testTag("event-progress-spins:${lottery.lotteryId}"),
                         fontWeight = FontWeight.Bold,
                     )
+                }
+                if (box != null) {
+                    Text(
+                        stringResource(
+                            R.string.event_progress_box_total,
+                            box.total.box,
+                            formatCount(box.total.drawn.toLong()),
+                            formatCount(box.totalBoxSize.toLong()),
+                        ),
+                        Modifier.testTag("event-progress-box-total:${lottery.lotteryId}"),
+                        fontWeight = FontWeight.Bold,
+                    )
+                } else {
+                    lottery.drawsPerBox?.let { perBox ->
+                        val boxes = lottery.boxes
+                        val extra = lottery.extraDraws
+                        if (boxes != null && extra != null) {
+                            Text(
+                                if (extra > 0) {
+                                    stringResource(
+                                        R.string.event_progress_rounds,
+                                        formatCount(boxes),
+                                        formatCount(extra),
+                                    )
+                                } else {
+                                    stringResource(R.string.event_progress_rounds_even, formatCount(boxes))
+                                },
+                                Modifier.testTag("event-progress-rounds:${lottery.lotteryId}"),
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.event_progress_box_size, formatCount(perBox.toLong())),
+                            Modifier.testTag("event-progress-box-size:${lottery.lotteryId}"),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        if (boxes != null) {
+                            Text(
+                                stringResource(R.string.event_progress_rounds_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -498,11 +560,42 @@ private fun RouletteCard(lotteries: List<LotteryProgress>, hasAccount: Boolean, 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (lotteries.any { it.boxProgress == null }) {
+            Text(
+                stringResource(R.string.event_progress_box_pending),
+                Modifier.testTag(EVENT_PROGRESS_BOX_TAG),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BoxProgressLines(lotteryId: Int, box: BoxProgress) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.event_progress_box_current, box.currentBox),
+                Modifier.weight(1f).testTag("event-progress-box-current:$lotteryId"),
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                stringResource(
+                    R.string.event_progress_box_drawn,
+                    formatCount(box.drawn.toLong()),
+                    formatCount(box.boxSize.toLong()),
+                ),
+                Modifier.testTag("event-progress-box-drawn:$lotteryId"),
+            )
+        }
+        LinearProgressIndicator(
+            progress = { (box.drawn.toFloat() / box.boxSize).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Text(
-            stringResource(R.string.event_progress_box_pending),
-            Modifier.testTag(EVENT_PROGRESS_BOX_TAG),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            stringResource(R.string.event_progress_box_left, formatCount((box.boxSize - box.drawn).toLong())),
+            Modifier.testTag("event-progress-box-left:$lotteryId"),
         )
     }
 }

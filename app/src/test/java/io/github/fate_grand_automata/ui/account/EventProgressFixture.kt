@@ -8,6 +8,7 @@ import io.github.fate_grand_automata.scripts.event.EventDetailParser
 import io.github.fate_grand_automata.scripts.event.EventInfo
 import io.github.fate_grand_automata.scripts.event.PointReward
 import io.github.fate_grand_automata.scripts.event.RewardGift
+import io.github.fate_grand_automata.scripts.event.UserBoxGachaEntry
 import io.github.fate_grand_automata.scripts.event.UserPointEntry
 import java.io.File
 
@@ -29,8 +30,10 @@ internal object EventProgressFixture {
     fun pointAccount(detail: EventDetail, value: Long) =
         EventAccountData(points = listOf(UserPointEntry(detail.id, detail.rewards.first().groupId, value)))
 
-    fun lotteryAccount(detail: EventDetail, coins: Long) =
-        EventAccountData(items = mapOf(detail.lotteries.first().costItemId to coins))
+    fun lotteryAccount(detail: EventDetail, coins: Long, box: UserBoxGachaEntry? = null) = EventAccountData(
+        items = mapOf(detail.lotteries.first().costItemId to coins),
+        boxGacha = box?.let { mapOf(it.lotteryId to it) }.orEmpty(),
+    )
 
     val missionAndPoint = EventDetail(
         id = 7,

@@ -113,8 +113,7 @@ class PerEntryCardPriorityTest {
             if (secondary != null) {
                 every { config.commandStartMode } returns
                     io.github.fate_grand_automata.scripts.enums.CommandStartMode.CardCount
-                every { config.secondaryStartEnabled } returns true
-                every { config.secondaryExecution } returns secondary
+                config.stubStartConditions(listOf(legacyCondition(1), legacyCondition(2)), secondary)
             }
         }
 

@@ -1,39 +1,28 @@
 # Upstream sync
 
-This repository is a fork of [Fate-Grand-Automata/FGA](https://github.com/Fate-Grand-Automata/FGA)
-(default branch `master`). The fork keeps taking upstream updates while developing its own
-features, so every sync follows the same rules instead of being decided again each time
-(owner decision, 2026-10-24).
+Track [Fate-Grand-Automata/FGA](https://github.com/Fate-Grand-Automata/FGA) when it publishes a release and before starting a fork release. The default boundary is the latest published, non-prerelease version. Keep upstream history and authorship.
 
-## Remote and cadence
+## Select the release
 
-- Remote: `git remote add upstream https://github.com/Fate-Grand-Automata/FGA.git` (once), then
-  `git fetch upstream`.
-- Upstream tags every published build as `v<versionCode>` (for example `v3065`). Check
-  `git log --no-merges main..upstream/master` when upstream publishes a new tag, and before
-  starting a fork release.
+1. Confirm the `upstream` remote points to the original repository. If absent, add it with `git remote add upstream https://github.com/Fate-Grand-Automata/FGA.git`. Fetch the remote and identify the official release tag (`v<versionCode>`), not merely the highest tag name.
+2. Fetch the named tag from that remote. Resolve annotated or lightweight tags to the actual commit and compare with the published release. Save the full SHA in the PR before another fetch. The commands below use a shell variable `tag` set to that verified name.
+3. Compare the last sync, selected release and later development. If history diverged or the commit is already included, investigate before merging. Defer later commits to the next release. Assess urgent fixes separately with an explicit scope, SHA and reason.
 
-## How to sync
+```sh
+git fetch upstream || exit 1
+git fetch upstream "refs/tags/$tag" || exit 1
+release_sha=$(git rev-parse --verify 'FETCH_HEAD^{commit}') || exit 1
+git log --no-merges "origin/main..$release_sha"
+git log --no-merges "$release_sha..upstream/master"
+```
 
-1. Branch `sync/upstream-v<code>` from the latest `origin/main`.
-2. `git merge --no-ff upstream/master`. Always merge — never rebase or cherry-pick upstream
-   commits — so upstream history and authorship stay intact and the next merge base is exact.
-3. Resolve conflicts with the ownership table below. Title the merge commit
-   `Merge upstream FGA master (<short sha>) into the fork`; the body lists what was taken and
-   what was not, and why.
-4. **Built-in Craft Essence curation check**: Never blindly adopt upstream CE additions, renames,
-   or restorations of deleted CEs. Inspect
-   `git diff main..upstream/master -- app/src/main/assets/Support/ce/ app/src/main/java/io/github/fate_grand_automata/util/SupportNameResources.kt`,
-   look up any newly added or modified CEs on Atlas Academy (`collectionNo`, `id`, Korean
-   translation, and whether MLB grants a 20% Bond Point bonus), present the candidate list to the
-   owner, and only include/exclude/format them (plus regenerate `builtin-ids.json`) per the
-   owner's decision.
-5. Fork follow-ups (the owner's Korean/Japanese text for new or conflicting upstream strings,
-   adaptations of fork code) go in separate commits after the merge commit.
-6. Deliver it like any code change: full unit suite, PR, `Main CI`, `--ff-only` merge
-   (see `AGENTS.md`). Device QA on BlueStacks covers the upstream behaviour changes that touch
-   KR/JP play.
-7. Add a row to the sync log below (in the sync PR, or in a documentation-only PR).
+## Inspect and integrate
+
+1. Trace existing fork fixes, settings, row anchors, shared readers and asset fallbacks. Check KR and official JP separately. Different files can alter the same screen position. For a possible duplicate correction compare current, upstream-only and combined results on the same frames.
+2. From current `origin/main` on a short branch, run `git merge --no-ff --no-commit "$release_sha"`. Never rebase or cherry-pick upstream history. Resolve ownership below. Use `Merge upstream FGA <tag> (<short SHA>) into the fork` and explain adoptions, adaptations and exclusions.
+3. Inspect CE additions, renames and restorations from the sync baseline using `git diff "origin/main...$release_sha" -- app/src/main/assets/Support/ce/ app/src/main/java/io/github/fate_grand_automata/util/SupportNameResources.kt`. Present collection number, ID, Korean name and whether MLB grants 20% bond from Atlas Academy. Apply the owner's selection to images, names and `builtin-ids.json` together.
+4. Separate follow-up commits for fork adaptations and owner-selected [translations](translations.md). Record equivalents for migrated features or explain omissions. Preserve the ownership table and append date, tag, actual merged SHA, PR and exceptions to the log below.
+5. Use [verification](verification.md) for overlap or new risk. Run required code tests and Main CI before a fast-forward merge. An upstream beta needs [full device replay](devices-and-safety.md). Record live KR and official JP observations separately. Update the upstream baseline in the three READMEs only at stable promotion.
 
 ## Ownership
 
@@ -52,8 +41,8 @@ features, so every sync follows the same rules instead of being decided again ea
 | Removed upstream leftovers: `fastlane/`, `Gemfile`, `Gemfile.lock`, `FUNDING.yml`, `.github/ISSUE_TEMPLATE/`, `.github/workflows/publish-wiki.yml` | **Fork (deleted)** | Keep them deleted (owner, 2026-10-30). The fork does not publish to the Play Store or the GitHub wiki, does not take donations for upstream, and files issues through the planner |
 | Removed upstream wiki pages: `wiki/Home.md`, `_Sidebar.md`, `_Footer.md`, `Donations.md`, `Privacy-Policy.md`, `Troubleshooting.md`, `Running-on-Emulators.md`, `Game-Area-detection.md`, `Fine-tune.md`, `Friend-Point-Summon.md`, `Gift-Box.md`, `wiki/scripts/_Sidebar.md`, `Battle.md`, `Lottery.md`, `Support-Image-Maker.md`, `wiki/img/` | **Fork (deleted)** | Keep them deleted (owner, 2026-10-30). `wiki/` holds only the fork's manual; readers who need the original guides use the upstream wiki linked from the README |
 
-Upstream's `.claude/skills/render-template-asset/` (v3073) is not taken (owner, 2026-11-19): the fork
-drafts templates from a server's APK with `.claude/skills/apk-template-asset/` instead. Keep it
+Upstream's `render-template-asset` (v3073) is not taken (owner, 2026-11-19): the fork
+drafts templates from a server's APK with `tools/templates/apk-template-asset/` instead. Keep it
 deleted if a sync brings it in.
 
 When upstream changes something the fork has deleted (modify/delete conflict), keep it deleted

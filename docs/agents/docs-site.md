@@ -41,9 +41,10 @@ The landing pages are `tools/docs-site/index.md` (Korean), `index.en.md` (Englis
 
 ## Checking a change locally
 
+Use an existing environment matching `tools/docs-site/requirements.txt`. If a dependency is missing, report it to the planner. Check navigation, localized links, Korean fallbacks and the generated release page.
+
 ```bash
-pip install -r tools/docs-site/requirements.txt
-mkdocs build --strict
+python -m mkdocs build --strict
 ```
 
 `--strict` turns broken links into errors; the workflow uses it too. The output goes to `build/site/`, which is git-ignored.

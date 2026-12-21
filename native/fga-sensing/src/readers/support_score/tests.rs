@@ -109,6 +109,7 @@ fn config() -> ScoreConfig {
         row_trim: RowTrim::NONE,
         sign_correction: true,
         slash_correction: true,
+        target_loose_floor: None,
     }
 }
 
@@ -345,6 +346,7 @@ fn the_defaults_are_pinned() {
     assert_eq!(default.row_trim, RowTrim { top: 3, bottom: 4 });
     assert!(default.sign_correction);
     assert!(default.slash_correction);
+    assert_eq!(default.target_loose_floor, Some(0.60));
 }
 
 #[test]
@@ -714,6 +716,14 @@ fn a_trim_larger_than_the_crop_is_an_error_not_a_panic() {
 }
 
 fn read_as(text: &str, char_confidences: &[f32], confidence: f64) -> SupportScore {
+    assert_eq!(text.chars().count(), char_confidences.len(), "{text}");
+    decide(
+        sign_observation(text, char_confidences, confidence),
+        &strict(),
+    )
+}
+
+fn read_default(text: &str, char_confidences: &[f32], confidence: f64) -> SupportScore {
     assert_eq!(text.chars().count(), char_confidences.len(), "{text}");
     decide(
         sign_observation(text, char_confidences, confidence),
@@ -1364,4 +1374,174 @@ fn without_the_sign_correction_the_repair_takes_only_a_plus_as_second_sign() {
     );
     assert_eq!(values(&on), (Some(62), Some(16)));
     assert!(on.slash_corrected && on.sign_corrected);
+}
+
+fn strict() -> ScoreConfig {
+    ScoreConfig {
+        target_loose_floor: None,
+        ..ScoreConfig::default()
+    }
+}
+
+type KrRead = (&'static str, [f32; 7], f64, Option<u8>, Option<u8>);
+
+fn kr_tablet() -> [KrRead; 3] {
+    [
+        (
+            "+45/+16",
+            [0.982, 1.0, 1.0, 0.585, 0.393, 1.0, 1.0],
+            0.85142,
+            None,
+            Some(16),
+        ),
+        (
+            "+621\u{00F7}16",
+            [0.984, 0.999, 1.0, 0.786, 0.368, 1.0, 1.0],
+            0.87686,
+            Some(62),
+            Some(16),
+        ),
+        (
+            "+591+16",
+            [0.987, 1.0, 1.0, 0.683, 0.487, 1.0, 1.0],
+            0.87958,
+            None,
+            Some(16),
+        ),
+    ]
+}
+
+#[test]
+fn the_kr_tablet_plus_16_reads_keep_only_their_targets() {
+    for (text, confidences, confidence, class, grand) in kr_tablet() {
+        let score = read_default(text, &confidences, confidence);
+        assert_eq!(values(&score), (class, grand), "{text}");
+        assert_eq!(score.display, Display::Compound, "{text}");
+        if class.is_none() {
+            assert_eq!(score.class, Score::Unknown(Reason::LowConfidence), "{text}");
+        }
+    }
+    let division = read_default("+621\u{00F7}16", &kr_tablet()[1].1, 0.87686);
+    assert!(division.sign_corrected && division.slash_corrected);
+    let slash = read_default("+591+16", &kr_tablet()[2].1, 0.87958);
+    assert!(slash.slash_corrected && !slash.sign_corrected);
+}
+
+#[test]
+fn the_kr_tablet_plus_16_reads_are_unknown_under_the_strict_rule_alone() {
+    for (text, confidences, confidence, ..) in kr_tablet() {
+        let score = decide(sign_observation(text, &confidences, confidence), &strict());
+        assert!(refused(&score), "{text}: {score:?}");
+    }
+}
+
+#[test]
+fn a_weak_read_of_another_value_stays_unknown() {
+    for (text, confidences, confidence) in [
+        ("+50", vec![0.759, 0.780, 0.956], 0.83170),
+        ("+40", vec![0.992, 0.999, 0.560], 0.85037),
+        (
+            "+18/+10",
+            vec![0.998, 1.0, 1.0, 0.998, 0.999, 0.999, 0.493],
+            0.92685,
+        ),
+        (
+            "+0/+10",
+            vec![0.999, 0.999, 0.994, 0.997, 1.0, 0.441],
+            0.90513,
+        ),
+        (
+            "+45/+15",
+            vec![0.982, 1.0, 1.0, 0.585, 0.393, 1.0, 1.0],
+            0.85142,
+        ),
+        ("+61/+6", vec![0.982, 1.0, 1.0, 0.585, 0.393, 1.0], 0.82),
+    ] {
+        let score = read_default(text, &confidences, confidence);
+        assert!(refused(&score), "{text}: {score:?}");
+        assert_eq!(score.class, Score::Unknown(Reason::LowConfidence), "{text}");
+        assert!(!score.sign_corrected && !score.slash_corrected, "{text}");
+    }
+}
+
+#[test]
+fn a_weak_compound_keeps_its_target_and_leaves_the_other_field_unknown() {
+    let class_kept = read_default(
+        "+62/+10",
+        &[0.998, 1.0, 1.0, 0.997, 0.998, 0.999, 0.477],
+        0.92406,
+    );
+    assert_eq!(values(&class_kept), (Some(62), None));
+    assert_eq!(class_kept.grand, Score::Unknown(Reason::LowConfidence));
+    assert_eq!(class_kept.display, Display::Compound);
+    let ordinary = read_default("+62", &[0.312, 0.879, 0.689], 0.62657);
+    assert_eq!(values(&ordinary), (Some(62), None));
+    assert_eq!(ordinary.grand, Score::Unknown(Reason::NotShown));
+    assert_eq!(ordinary.display, Display::Ordinary);
+}
+
+#[test]
+fn a_target_read_below_the_loose_floor_stays_unknown() {
+    let confidences = [0.3, 0.6, 0.6, 0.6, 0.3, 0.6, 0.6];
+    let below = read_default("+62/+16", &confidences, 0.59999);
+    assert!(refused(&below), "{below:?}");
+    assert_eq!(below.class, Score::Unknown(Reason::LowConfidence));
+    assert_eq!(
+        values(&read_default("+62/+16", &confidences, 0.60)),
+        (Some(62), Some(16))
+    );
+    assert!(refused(&read_default("+62", &[0.3, 0.6, 0.6], 0.5)));
+}
+
+#[test]
+fn the_loose_step_keeps_every_other_rule() {
+    let weak = [0.3, 0.9, 0.9, 0.9, 0.3, 0.9, 0.9];
+    let mut cut = sign_observation("+62/+16", &weak, 0.7);
+    cut.clip.vertical = true;
+    assert!(refused(&decide(cut, &ScoreConfig::default())));
+    let mut blank = sign_observation("+62/+16", &weak, 0.7);
+    blank.featureless = true;
+    assert_eq!(
+        decide(blank, &ScoreConfig::default()).class,
+        Score::Unknown(Reason::Blank)
+    );
+    for text in [
+        "+62/+17", "+63/+16", "62/+16", "+62/16", "+62/t16", "+621-16",
+    ] {
+        let confidences = vec![0.7; text.chars().count()];
+        let score = read_default(text, &confidences, 0.7);
+        assert!(refused(&score), "{text}: {score:?}");
+    }
+}
+
+#[test]
+fn a_read_that_passes_the_strict_rule_is_unchanged() {
+    for (text, confidences, confidence) in [
+        ("+45/+16", vec![0.99; 7], 0.99),
+        ("+45/+15", vec![0.99; 7], 0.99),
+        ("+40", vec![0.99; 3], 0.99),
+        ("+11+16", vec![0.99; 6], 0.99),
+        ("+62/-16", COMPOUND.to_vec(), 0.944),
+    ] {
+        let observation = sign_observation(text, &confidences, confidence);
+        assert_eq!(
+            decide(observation.clone(), &ScoreConfig::default()),
+            decide(observation, &strict()),
+            "{text}"
+        );
+    }
+    let ambiguous = read_default("+11+16", &[0.99; 6], 0.99);
+    assert_eq!(ambiguous.class, Score::Unknown(Reason::Format));
+    assert_eq!(ambiguous.grand, Score::Value(16));
+}
+
+#[test]
+fn switched_off_the_loose_step_reads_no_weak_target() {
+    let weak = [0.3, 0.9, 0.9, 0.9, 0.3, 0.9, 0.9];
+    let observation = sign_observation("+62/+16", &weak, 0.7);
+    assert!(refused(&decide(observation.clone(), &strict())));
+    assert_eq!(
+        values(&decide(observation, &ScoreConfig::default())),
+        (Some(62), Some(16))
+    );
 }

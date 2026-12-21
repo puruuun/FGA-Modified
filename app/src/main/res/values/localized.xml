@@ -235,7 +235,7 @@ NOTE: You might have to use 'Show Internal Storage' in your device's file picker
     <string name="p_auto_start_service">"Auto-start service"</string>
     <string name="p_thresholded_stage_counter">"Thresholded stage counter detection"</string>
     <string name="p_check_for_updates">Check for updates</string>
-    <string name="p_check_for_updates_summary">Check FGA-Modified GitHub releases when the app starts and offer to open a newer stable release.</string>
+    <string name="p_check_for_updates_summary">Check FGA-Modified GitHub releases when the app opens and once a day, and offer a newer release.</string>
     <string name="p_game_server_summary">"The FGO server you play on. Auto-detect uses the FGO app that is open."</string>
     <string name="p_stop_on_first_clear_rewards_summary">"Stop on the rewards for clearing a quest the first time, like Saint Quartz or Mana Prisms"</string>
     <string name="support_menu_extract_default_support_images_summary">"Copy the support images that come with FGA into the folder again"</string>
@@ -745,9 +745,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="p_command_start">Command start</string>
     <string name="p_command_start_mode">Start mode</string>
     <string name="command_start_mode_basic">Basic mode</string>
-    <string name="command_start_mode_card_count">Command card count mode</string>
+    <string name="command_start_mode_card_count">Read command cards, then branch commands by condition</string>
     <string name="p_command_start_servant">Target Servant</string>
-    <string name="command_start_servant_slot">Starting party slot %1$d</string>
     <string name="p_command_start_max_turns">Maximum skipped turns</string>
     <string name="command_start_unlimited">Unlimited</string>
     <string name="command_start_turns">turns</string>
@@ -758,26 +757,15 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_stun_target">Stun target</string>
     <string name="command_start_stun_target_none">None</string>
     <string name="command_start_description">Wait with face cards only until the target has at least this many usable face cards. Then start the existing command once, shifting its waves and turns to the start position. Waiting continues across waves. Servant face-card checks are enabled for this config; skills, NPs and automatic shuffle are held while waiting.</string>
-    <string name="command_start_waiting">Waiting for cards: Servant %1$d, %2$d / at least %3$d</string>
     <string name="command_started">Command started at actual wave %1$d, turn %2$d</string>
     <string name="command_start_skipped">Quest ended before the command started (%1$d turns skipped).</string>
     <string name="command_start_recognition_failed">Cannot reliably recognize the face cards after three checks. Stopped without consuming another turn.</string>
     <string name="command_start_target_unavailable">Target Servant %1$d is no longer on the field. Command start cancelled.</string>
     <string name="command_start_wait_limit">Card condition not met after %1$d skipped turns.</string>
     <string name="command_start_return_failed">Cannot return to the skill screen. Stopped before starting the command.</string>
-    <string name="command_start_first_servant">First condition: target Servant</string>
-    <string name="command_start_second_servant">Second condition: target Servant</string>
-    <string name="command_start_second_enabled">Enable second condition and separate settings</string>
-    <string name="command_start_edit_command">Edit command for setting %1$d</string>
-    <string name="command_start_edit_priority">Card and Servant priorities for setting %1$d</string>
     <string name="command_start_profile_caption">Setting %1$d</string>
-    <string name="command_start_waiting_both">Waiting: Servant %1$d %2$d/%3$d; Servant %4$d %5$d/%6$d (at least)</string>
-    <string name="command_started_profile">Setting %1$d started at actual wave %2$d, turn %3$d</string>
-    <string name="command_start_duplicate_targets">Choose different Servants for the first and second conditions.</string>
-    <string name="command_start_targets_unavailable">Neither configured target is deployed. Command start cancelled.</string>
-    <string name="command_start_second_disabled">Not used</string>
+    <string name="command_start_targets_unavailable">None of the condition positions has a Servant on the field. Command start cancelled.</string>
 
-    <!-- Launcher item controls; Korean labels requested for this modified build. -->
     <string name="p_quest_item_usage">Item auto-use</string>
     <string name="p_use_storm_pod">Use Storm Pods</string>
     <string name="p_use_teapot">Use Teapots</string>
@@ -793,6 +781,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="bond_slot_reads">Read: %1$d quests · Missing: %2$d quests</string>
     <string name="bond_max_observed">MAX confirmed</string>
     <string name="battle_log_card_runs">%1$d runs · avg %2$.1f turns</string>
+    <string name="home_run_count">%d runs</string>
+    <string name="home_run_apples">Apples %d</string>
     <string name="bond_levelup_missed">Missing due to bond level-up popups: %1$d quests</string>
     <string name="bond_no_results">No bond results have been recorded yet.</string>
     <string name="p_additional_features">Additional features</string>
@@ -801,6 +791,27 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="github_update_message">Installed: %1$s\nNew version: %2$s\nOpen GitHub to download the update APK.</string>
     <string name="github_update_open">Open release</string>
     <string name="github_update_later">Later</string>
+    <string name="p_update_settings_summary">Check for updates, automatic updates and mobile data</string>
+    <string name="p_update_settings">Update settings</string>
+    <string name="github_update_wifi_only">Downloads only on Wi-Fi. To use mobile data, turn it on in Options → Advanced → Update settings.</string>
+    <string name="update_script_start_refused_message">FGA is installing an update and will close shortly. Start the script after the new version opens.</string>
+    <string name="update_script_start_refused_title">Update in progress</string>
+    <string name="github_update_open_settings">Open settings</string>
+    <string name="github_update_unknown_sources_message">To install updates in the app, allow FGA(mod) under \"Install unknown apps\". Until then, automatic updates cannot install and only Open release works.</string>
+    <string name="github_update_unknown_sources_title">Allow FGA to install updates</string>
+    <string name="github_update_cancel">Cancel</string>
+    <string name="github_update_downloading">Downloading %1$s / %2$s</string>
+    <string name="github_update_download_failed">The download failed. Try again, or open the release on GitHub.</string>
+    <string name="github_update_failed">The downloaded update could not be verified or installed. Open the release on GitHub to update.</string>
+    <string name="github_update_installing">Installing the update. FGA closes during the install; open FGA again when it is done.</string>
+    <string name="github_update_ready">Installed: %1$s\nNew version: %2$s\nThe update is downloaded and checked. Update now installs it. FGA closes while it installs.</string>
+    <string name="github_update_message_install">Installed: %1$s\nNew version: %2$s (%3$s)\nUpdate now downloads the APK, checks it and installs it. FGA closes while it installs.</string>
+    <string name="github_update_skip">Skip this version</string>
+    <string name="github_update_now">Update now</string>
+    <string name="p_update_on_mobile_data_summary">Download updates, from Update now and automatic updates, on mobile data and other metered networks too. Off: Wi-Fi only. An update is about 130 MB.</string>
+    <string name="p_update_on_mobile_data">Download updates on mobile data</string>
+    <string name="p_update_automatically_summary">Download new releases on unmetered networks and install them when FGA is not open, no script is running, log capture is off and the game is not being played. Android 12 and later install without asking; Android 9 to 11 ask the next time the update dialog opens.</string>
+    <string name="p_update_automatically">Update automatically</string>
     <string name="p_enable_quest_item_control">Enable Teapot/Storm Pod control</string>
     <string name="chaldea_import_button">Import from link</string>
     <string name="chaldea_import_title">Import Chaldea command</string>
@@ -890,7 +901,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="portrait_class_beast">Beast</string>
     <string name="portrait_class_unbeast">Unbeast</string>
 
-    <!-- FP auto-sell beta: owner-requested en/ko/ja strings. -->
     <string name="fp_sell_title">Auto-sell</string>
     <string name="fp_sell_safety">Locked, unselectable, temporary, Grand Servant and PARTY cards are never selected. Dry run cancels the final sale, returns to the FP banner and verifies the next full-box warning.</string>
     <string name="fp_auto_sell">Enable auto-sell</string>
@@ -1043,14 +1053,9 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="added_tuning_quest_hint">Base wait before the feature multiplier. Tap settling uses only this feature’s multiplier; polling also uses the global multiplier. The retry count remains 10.</string>
     <string name="added_tuning_reset_section">Reset section</string>
     <string name="added_tuning_reset_all">Reset all sections</string>
-    <string name="command_start_waiting_colours">Waiting: Servant %1$d, cards %2$d (minimum %3$s), %4$s</string>
-    <string name="command_start_waiting_both_colours">Waiting: Servant %1$d, cards %2$d (minimum %3$s), %7$s; Servant %4$d, cards %5$d (minimum %6$s), %8$s</string>
     <string name="command_start_waiting_many">Waiting: %1$s</string>
-    <string name="command_start_waiting_many_item">Servant %1$d, cards %2$d (minimum %3$s), %4$s</string>
-    <string name="command_start_third_servant">Third condition: target Servant</string>
-    <string name="command_start_duplicate_targets_all">Choose a different Servant for each condition.</string>
+    <string name="command_start_waiting_many_item">Condition %1$d (position %2$d): cards %3$d (%4$s), needs %5$s</string>
     <string name="command_started_profile_colours">Command profile %1$d started at wave %2$d, turn %3$d (%4$s)</string>
-    <string name="command_start_conditions">Start conditions</string>
     <string name="command_start_cond_any">Any</string>
     <string name="command_start_add_condition">Add condition</string>
     <string name="command_start_remove_condition">Remove condition</string>
@@ -1058,11 +1063,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_combine_or">OR</string>
     <string name="command_start_join_and"> and </string>
     <string name="command_start_join_or"> or </string>
-    <string name="command_start_sum_any">any cards %1$d+</string>
-    <string name="command_start_sum_buster">Buster %1$d+</string>
-    <string name="command_start_sum_arts">Arts %1$d+</string>
-    <string name="command_start_sum_quick">Quick %1$d+</string>
-    <string name="command_start_summary">Start when %1$s</string>
     <string name="p_game_area_calibrate">Calibrate from screenshot</string>
     <string name="p_game_area_calibrate_summary">Open the JP or KR main screen and close popups. Check the preview before saving.</string>
     <string name="game_area_calibrating">Calibrating…</string>
@@ -1171,7 +1171,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_gains_bond">Bond</string>
     <string name="capture_gains_bond_max">MAX</string>
     <string name="capture_gains_unknown">Unknown</string>
-    <string name="capture_gains_holdings">Holdings at end: %1$s</string>
+    <string name="capture_gains_holdings">Held: %1$s</string>
     <string name="capture_gains_breakdown">Show battles</string>
     <string name="capture_gains_collapse">Hide battles</string>
     <string name="capture_gains_battle">Battle %1$s · Quest %2$s</string>
@@ -1230,7 +1230,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_source_other">Other</string>
     <string name="capture_source_external_payment">External payment</string>
     <string name="capture_log_confirm_clear">Delete all records?</string>
-    <string name="tools_chaldea_export">Export Chaldea file</string>
+    <string name="tools_chaldea_export">Export account data to Chaldea</string>
     <string name="tools_choose_account">Choose an account</string>
     <string name="accessibility_status_enabled">Accessibility service: Enabled</string>
     <string name="accessibility_status_disabled">Accessibility service: Disabled</string>
@@ -1255,7 +1255,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_log_reset_filters">Reset</string>
     <string name="capture_log_resources_more">%1$s and %2$d more</string>
 
-    <!-- Account dashboard -->
     <string name="dashboard_title">Account dashboard</string>
     <string name="dashboard_no_data">No stored data for this account.</string>
     <string name="dashboard_profile">Profile</string>
@@ -1318,6 +1317,10 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="dashboard_stat_owned">Owned</string>
     <string name="dashboard_stat_star5_np">★5 NP total</string>
     <string name="dashboard_stat_all_np">All NP total</string>
+    <string name="dashboard_stat_bond_sum">Bond total</string>
+    <string name="dashboard_stat_bond_sum_extra_1">Bond total (Extra I)</string>
+    <string name="dashboard_stat_bond_sum_extra_2">Bond total (Extra II)</string>
+    <string name="dashboard_servant_bond_points">Bond %1$d · %2$s</string>
     <string name="dashboard_items_no_match">No matching items</string>
     <string name="dashboard_items_show_more">Show more (%1$d)</string>
     <string name="dashboard_items_none">none</string>
@@ -1408,7 +1411,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_jp_start_failed">JP CA installation failed. JP data will not be collected this time.</string>
     <string name="capture_jp_restart">Please restart FGO JP</string>
 
-    <!-- Home-screen widgets -->
     <string name="widget_service_name">FGA service</string>
     <string name="widget_service_start">Start</string>
     <string name="widget_service_stop">Stop</string>
@@ -1443,11 +1445,10 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_picker_delete_confirm_message">"Are you sure you want to delete %d image(s)?"</string>
     <string name="support_picker_delete_failed">"Could not delete some images."</string>
     <string name="support_picker_builtin_locked">"Built-in images come back with app updates, so they cannot be deleted."</string>
-    <!-- Log screen profile filter -->
     <string name="capture_log_profile">Profile</string>
     <string name="capture_log_all_profiles">All profiles</string>
     <string name="capture_log_no_profile">No profile</string>
-    <!-- Outside-log friend points (#290). -->
+    <!-- #290 -->
     <string name="capture_friend_points">Friend points</string>
     <string name="friends_deck_grand">Grand formation</string>
     <string name="friends_filter_all">All</string>
@@ -1529,14 +1530,14 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="chaldea_sync_status_owner_changed">"The owner or permissions of the Chaldea files changed and could not be restored. The backup is kept."</string>
     <string name="chaldea_sync_status_recovery_blocked">"A sync that was interrupted earlier could not be checked (%s). Nothing is written until this is resolved; the backup is kept."</string>
     <string name="screen_capture_permission_denied">"Screen capture permission was not granted, so nothing was started."</string>
-    <!-- Dashboard account cards (#379) -->
+    <!-- #379 -->
     <string name="dashboard_present_box_header">Present box (%1$d)</string>
     <string name="dashboard_present_box_empty">No gifts</string>
     <string name="dashboard_command_code_collection">Command code collection</string>
     <string name="dashboard_command_codes_progress">Command codes: %1$d / %2$d owned</string>
     <string name="dashboard_command_codes_owned_only">Command codes: %1$d owned</string>
     <string name="dashboard_command_codes_owned_group">Owned</string>
-    <!-- Dashboard account cards (#380) -->
+    <!-- #380 -->
     <string name="dashboard_class_score">Class score</string>
     <string name="dashboard_class_score_squares_locks">Squares %1$d / %2$d · Locks %3$d / %4$d</string>
     <string name="dashboard_class_score_counts_only">Squares %1$d · Locks %2$d</string>
@@ -1630,7 +1631,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="p_mission_popup_clear_summary">"On the Repeat dialog, taps the top centre (where mission popups show) rapidly for the set time before pressing Repeat. Turn on for quests where many popups pile up and cover the wave and turn display."</string>
     <string name="p_mission_popup_clear_seconds">"Tapping time"</string>
     <string name="p_mission_popup_clear_seconds_value">"%1$d s"</string>
-    <!-- External proxy app capture mode (#416, #421) -->
+    <!-- #416, #421 -->
     <string name="capture_connection_mode_label">"Connection mode"</string>
     <string name="capture_connection_mode_vpn">"FGA VPN"</string>
     <string name="capture_connection_mode_adguard">"External proxy app"</string>
@@ -1672,7 +1673,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_adguard_battery_excluded">"Battery optimization: excluded"</string>
     <string name="capture_adguard_battery_not_excluded">"Battery optimization: not excluded — if FGA is stopped in the background, FGO loses its connection"</string>
     <string name="capture_adguard_battery_button">"Exclude from battery optimization"</string>
-    <!-- Root capture mode (#419) -->
+    <!-- #419 -->
     <string name="capture_connection_mode_root">"Root"</string>
     <string name="capture_root_notification_collecting">"Root mode · collecting · port %d"</string>
     <string name="capture_root_notification_cleanup">"Root mode · cleaning up rules"</string>
@@ -1716,7 +1717,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_log_filter_on">Filter logs (filter on)</string>
     <string name="capture_log_selected_count">%1$d selected</string>
     <string name="capture_log_select_to_delete">Select record to delete</string>
-    <!-- Dashboard: in-progress block, login counts, parties, servant command codes (#615) -->
+    <!-- #615 -->
     <string name="dashboard_overview_progress">In progress</string>
     <string name="dashboard_progress_weekly">Weekly missions · %1$s ~ %2$s · %3$d / %4$d done</string>
     <string name="dashboard_progress_event_open">%1$s · Points %2$s</string>
@@ -1742,7 +1743,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="capture_support_filter_last">"Filter result: %1$d of %2$d shown"</string>
     <string name="capture_support_filter_last_unchanged">"Filter result: not changed"</string>
     <string name="support_list_filter">"Support list filter"</string>
-    <string name="support_list_filter_applied">"Filtered"</string>
     <string name="support_list_filter_screen_only">"Screen reading only"</string>
     <string name="support_list_filter_capture_off">"Log collection is off, so the filter does nothing. Turn on log collection under Tools."</string>
     <string name="support_list_filter_unmapped">"The filter does not run: these could not be matched to a game ID: %1$s"</string>
@@ -1776,7 +1776,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_list_filter_part_grand_bond">"grand bond total %1$d+"</string>
     <string name="support_list_filter_part_bond_ce">"bond CE: %1$s"</string>
     <string name="support_list_filter_part_both_ces">"both CE slots match"</string>
-    <string name="support_list_filter_summary_profile">"Copied into the support list filter when you load this profile in the play button menu or choose \"Use as active filter\". Only the conditions marked \"Filtered\" are applied. Changing the profile later does not change the active filter: load it again."</string>
+    <string name="support_list_filter_summary_profile">"Copied into the support list filter when you load this profile in the play button menu or choose \"Use as active filter\". Conditions marked \"Screen reading only\" are not applied to the list. Changing the profile later does not change the active filter: load it again."</string>
     <string name="support_filter_profiles">"Profiles"</string>
     <string name="support_filter_profiles_none">"No profiles yet."</string>
     <string name="support_filter_profile_add">"Add profile"</string>
@@ -1895,6 +1895,14 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="event_progress_spins">Spins available: %1$d</string>
     <string name="event_progress_roulette_no_account">No account data, so held coins are not shown.</string>
     <string name="event_progress_box_pending">Box progress: shown after it is confirmed</string>
+    <string name="event_progress_rounds">Boxes you can clear: %1$s + %2$s draws</string>
+    <string name="event_progress_rounds_even">Boxes you can clear: %1$s</string>
+    <string name="event_progress_box_size">%1$s draws per box</string>
+    <string name="event_progress_rounds_note">Counted from a fresh box: draws already made in the current box are not subtracted.</string>
+    <string name="event_progress_box_current">Current box: %1$d</string>
+    <string name="event_progress_box_drawn">%1$s / %2$s draws</string>
+    <string name="event_progress_box_left">Left in this box: %1$s</string>
+    <string name="event_progress_box_total">Total progress: box %1$d, %2$s / %3$s</string>
     <string name="past_events_empty">No past events.</string>
     <string name="past_events_recorded">Recorded %1$s</string>
     <string name="past_events_running">Running events: %1$d · open walkthrough</string>
@@ -1956,13 +1964,46 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
-    <plurals name="home_recent_change_period_summary">
-        <item quantity="one">Recent changes period: %1$d day</item>
-        <item quantity="other">Recent changes period: %1$d days</item>
+    <string name="home_recent_change_items">Recent changes items</string>
+    <plurals name="home_recent_change_items_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
     </plurals>
+    <string name="home_items_group_resources">Resources and apples</string>
+    <string name="home_items_reset">Reset to default</string>
+    <string name="home_items_close">Close</string>
+    <string name="home_events_server">Running events server</string>
+    <string name="home_events_server_kr">KR</string>
+    <string name="home_events_server_jp">JP</string>
+    <string name="home_events_server_both">KR and JP</string>
+    <string name="home_event_points">Points %1$s / %2$s</string>
+    <string name="home_event_points_only">Points %1$s</string>
+    <string name="home_event_percent">%1$d%%</string>
+    <string name="home_stat_bond_sum">Total bond level</string>
+    <string name="home_stat_item_total">Items</string>
     <string name="home_changes_title">Recent changes</string>
     <string name="home_change_up">Up %1$s</string>
     <string name="home_change_down">Down %1$s</string>
     <string name="home_change_none">No change</string>
     <string name="home_change_unknown">Change unknown</string>
+    <string name="command_start_pre_command">Command before the conditions</string>
+    <string name="command_start_pre_command_none">Not set</string>
+    <string name="command_start_pre_command_edit">Edit</string>
+    <string name="command_start_pre_command_note">The conditions are judged on the turn where this command ends, including a Next Turn or Next Wave written at its end. The attack of that turn (NP and cards before NP) is not used: the judgement decides it.</string>
+    <string name="command_start_section_otherwise">When no condition is met</string>
+    <string name="command_start_position_label">Position %1$d</string>
+    <string name="command_start_direction_at_least">or more</string>
+    <string name="command_start_direction_at_most">or fewer</string>
+    <string name="command_start_line_at_least">%1$s %2$d or more</string>
+    <string name="command_start_line_at_most">%1$s %2$d or fewer</string>
+    <string name="command_start_add_line">Add card condition</string>
+    <string name="command_start_move_up">Move up</string>
+    <string name="command_start_move_down">Move down</string>
+    <string name="command_start_copy">Copy</string>
+    <string name="command_start_delete">Delete</string>
+    <string name="command_start_condition_badge">Condition %1$d</string>
+    <string name="command_start_command_title">Condition %1$d commands</string>
+    <string name="command_start_priority_title">Condition %1$d card priority</string>
+    <string name="command_start_label_target">Target servant</string>
+    <string name="command_start_label_cards">Cards</string>
 </resources>

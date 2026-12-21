@@ -60,6 +60,9 @@ sealed interface Route : NavKey {
     data object WidgetSettings : Route
 
     @Serializable
+    data object UpdateSettings : Route
+
+    @Serializable
     data object GainsTracker : Route
 
     @Serializable

@@ -92,10 +92,65 @@ class BattleConfigPaneTest {
     }
 
     @Test
-    fun `the pane has no name card`() {
+    fun `the pane has no name card and only the add memo row sits under the name`() {
         renderPane(config())
 
         composeRule.onNodeWithText(str(R.string.p_battle_config_notes)).assertDoesNotExist()
+        composeRule.onNodeWithTag(NOTES_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.battle_config_notes_hint)).assertIsDisplayed()
+        composeRule.onNodeWithTag(NOTES_FIELD_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the add memo row opens a multi line field`() {
+        renderPane(config())
+
+        composeRule.onNodeWithTag(NOTES_TAG).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(NOTES_FIELD_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(NOTES_SAVE_TAG).assertIsDisplayed()
+        composeRule.onNodeWithText(str(android.R.string.cancel)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `saving a memo trims it and stores it in the config`() {
+        val config = config()
+        renderPane(config)
+
+        composeRule.onNodeWithTag(NOTES_TAG).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(NOTES_FIELD_TAG).performTextReplacement("  first line\nsecond line  ")
+        composeRule.onNodeWithTag(NOTES_SAVE_TAG).performClick()
+        composeRule.waitForIdle()
+
+        assertThat(config.notes.get()).isEqualTo("first line\nsecond line")
+        composeRule.onNodeWithTag(NOTES_FIELD_TAG).assertDoesNotExist()
+        composeRule.onNodeWithText("first line\nsecond line").assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.battle_config_notes_hint)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `cancelling the memo edit leaves the stored memo as it was`() {
+        val config = config().apply { notes.set("kept memo") }
+        renderPane(config)
+
+        composeRule.onNodeWithContentDescription(str(R.string.p_battle_config_notes)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(NOTES_FIELD_TAG).performTextReplacement("discarded")
+        composeRule.onNodeWithText(str(android.R.string.cancel)).performClick()
+        composeRule.waitForIdle()
+
+        assertThat(config.notes.get()).isEqualTo("kept memo")
+        composeRule.onNodeWithText("kept memo").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a stored memo shows in a box with an edit button instead of the add row`() {
+        renderPane(config().apply { notes.set("stored memo") })
+
+        composeRule.onNodeWithText("stored memo").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(str(R.string.p_battle_config_notes)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.battle_config_notes_hint)).assertDoesNotExist()
     }
 

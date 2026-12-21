@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -72,6 +73,39 @@ class HomeBlocksUiTest {
     }
 
     @Test
+    fun twoServersWithNoRunningAndNoNextEventShareOneLine() {
+        show(HomeEventsState(listOf(EventColumn("KR", emptyList(), null), EventColumn("JP", emptyList(), null)), now))
+        composeRule.onNodeWithTag("home-events-none-all").assertTextEquals("No running event · KR · JP")
+        composeRule.onAllNodesWithTag("home-events-none:KR").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home-events-none:JP").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home-events-column:KR").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("home-events-column:JP").assertCountEquals(0)
+    }
+
+    @Test
+    fun oneIdleServerNextToARunningOneKeepsItsOwnLine() {
+        show(
+            HomeEventsState(
+                listOf(EventColumn("KR", listOf(event(1, now + 5000)), null), EventColumn("JP", emptyList(), null)),
+                now,
+            ),
+        )
+        composeRule.onAllNodesWithTag("home-events-none-all").assertCountEquals(0)
+        composeRule.onNodeWithTag("home-events-none:JP").assertIsDisplayed()
+        composeRule.onNodeWithTag("home-event:KR:1").assertIsDisplayed()
+    }
+
+    @Test
+    fun aServerWithANextEventIsNotMergedIntoTheSharedLine() {
+        val next = event(5, now + 9000, start = now + 100)
+        show(HomeEventsState(listOf(EventColumn("KR", emptyList(), next), EventColumn("JP", emptyList(), null)), now))
+        composeRule.onAllNodesWithTag("home-events-none-all").assertCountEquals(0)
+        composeRule.onNodeWithTag("home-events-none:KR").assertIsDisplayed()
+        composeRule.onNodeWithTag("home-next-event:KR").assertIsDisplayed()
+        composeRule.onNodeWithTag("home-events-none:JP").assertIsDisplayed()
+    }
+
+    @Test
     fun runningEventShowsTimeLeft() {
         show(
             HomeEventsState(
@@ -92,6 +126,29 @@ class HomeBlocksUiTest {
         composeRule.onNodeWithTag("home-event-left:1", useUnmergedTree = true).assertTextEquals("2 days 4 hours left")
         composeRule.onNodeWithTag("home-event-left:2", useUnmergedTree = true).assertTextEquals("1 day left")
         composeRule.onNodeWithTag("home-event-left:3", useUnmergedTree = true).assertTextEquals("Less than 1 hour left")
+    }
+
+    @Test
+    fun aRunningEventShowsTitleThenTimeLeftBelowItWithNoDateLineAndNoServerLabel() {
+        show(
+            HomeEventsState(
+                listOf(
+                    EventColumn("KR", listOf(event(1, now + SECONDS_PER_DAY)), null),
+                    EventColumn("JP", emptyList(), null),
+                ),
+                now,
+            ),
+        )
+        composeRule.onNodeWithTag("home-event:KR:1", useUnmergedTree = true).assertIsDisplayed()
+        val title = composeRule.onNodeWithText("Event 1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val left = composeRule.onNodeWithTag("home-event-left:1", useUnmergedTree = true).fetchSemanticsNode()
+            .boundsInRoot
+        assertTrue(title.bottom <= left.top)
+        assertTrue(left.left <= title.left + 1f)
+        composeRule.onAllNodesWithText("~", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("· KR", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithTag("home-events-none:JP").assertIsDisplayed()
+        composeRule.onAllNodesWithText("· JP", substring = true).assertCountEquals(1)
     }
 
     @Test
@@ -116,7 +173,7 @@ class HomeBlocksUiTest {
     }
 
     @Test
-    fun recentRunsShowCompletedCountAndStopReason() {
+    fun recentRunsShowCompletedCountAndTheReasonExceptTheUserStop() {
         val done = battleLogFixture(
             "done",
         ).copy(configName = "Farm", endedAt = 3_000_000, timesRan = 8, reasonKey = LIMIT_RUNS_KEY)
@@ -137,8 +194,68 @@ class HomeBlocksUiTest {
             }
         }
         composeRule.onNodeWithText("8 runs completed", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Stopped by user", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Stopped by user", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("1 session · 8 runs").assertIsDisplayed()
+    }
+
+    private fun showRuns(vararg entries: io.github.fate_grand_automata.battlelog.BattleLogEntry) {
+        val state = recentRunsState(entries.toList())
+        composeRule.setContent { FGATheme { RecentRunsBlockContent(state) } }
+    }
+
+    @Test
+    fun aRunRowShowsCountAverageTurnsTimeAndApples() {
+        showRuns(
+            battleLogFixture("a").copy(
+                timesRan = 12,
+                averageTurnsPerRun = 3.46,
+                totalTime = 3_725_000,
+                timesRefilled = 2,
+                gains = io.github.fate_grand_automata.scripts.capture.RunGains(
+                    fruitUsed = mapOf(
+                        100L to 3L,
+                        101L to null,
+                    ),
+                ),
+            ),
+        )
+        composeRule.onNodeWithTag(
+            "home-recent-run-result:a",
+        ).assertTextEquals("12 runs · avg 3.5 turns · 01:02:05 · Apples 3")
+    }
+
+    @Test
+    fun aRunRowWithoutApplesShowsNoApplePart() {
+        showRuns(
+            battleLogFixture("b").copy(timesRan = 4, averageTurnsPerRun = 2.0, totalTime = 65_000, timesRefilled = 0),
+        )
+        composeRule.onNodeWithTag("home-recent-run-result:b").assertTextEquals("4 runs · avg 2.0 turns · 01:05")
+    }
+
+    @Test
+    fun theRefillCountStandsInForApplesWhenNoFruitWasRecorded() {
+        showRuns(
+            battleLogFixture("c").copy(timesRan = 4, averageTurnsPerRun = 2.0, totalTime = 65_000, timesRefilled = 2),
+        )
+        composeRule.onNodeWithTag("home-recent-run-result:c").assertTextContains("Apples 2", substring = true)
+    }
+
+    @Test
+    fun aRunRowWithNoRunsHidesTheAverageTurns() {
+        showRuns(
+            battleLogFixture("d").copy(timesRan = 0, averageTurnsPerRun = 0.0, totalTime = 5_000, timesRefilled = 0),
+        )
+        composeRule.onNodeWithTag("home-recent-run-result:d").assertTextEquals("0 runs · 00:05")
+    }
+
+    @Test
+    fun theUserStopReasonIsHiddenAndOtherReasonsAreShown() {
+        showRuns(
+            battleLogFixture("e").copy(timesRan = 3, reasonKey = "abort", reasonText = "Script stopped by user"),
+            battleLogFixture("f").copy(timesRan = 3, reasonKey = "ap_ran_out", reasonText = "AP ran out"),
+        )
+        composeRule.onNodeWithText("Script stopped by user", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("AP ran out", substring = true).assertIsDisplayed()
     }
 
     @Test

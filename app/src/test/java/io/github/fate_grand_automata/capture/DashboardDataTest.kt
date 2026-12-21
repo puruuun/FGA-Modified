@@ -11,6 +11,7 @@ import kotlinx.serialization.json.put
 import java.util.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -877,5 +878,84 @@ class DashboardDataTest {
         assertNull(logOnly.friendPointTotal)
         assertTrue(logOnly.otherSummons.isEmpty())
         assertEquals(1, logOnly.recentLog.size)
+    }
+
+    private val bondCurve = listOf(
+        3000L, 9125L, 15250L, 21375L, 27500L, 310000L, 610000L, 930000L, 1270000L, 1640000L, 2730000L, 3960000L,
+        5320000L, 6820000L, 8460000L, 13460000L,
+    )
+    private val bondTable = ServantBondTable(listOf(1L, 2L, 4L, 5L, 7L).associateWith { bondCurve })
+    private val bondRows get() = listOf(
+        servant(1, 3, 10, 2_700_000, 100),
+        servant(2, 3, 10, 2_000_000, 100),
+        servant(99, 3, 10, 2_500_000, 100),
+        servant(4, 3, 15, 13_460_000, 100).copy(bondExceed = 5),
+        servant(5, 3, 14, 8_000_000, 100),
+        servant(98, 3, 14, 8_300_000, 100),
+        servant(7, 3, null, null, 100),
+    )
+
+    @Test fun bondSortDescendingIsLevelThenPointsWithinTheLevelWithUnknownPointsLast() {
+        assertEquals(
+            listOf(4L, 5L, 98L, 1L, 2L, 99L, 7L),
+            bondRows.reversed().selectServants(ServantSort.Bond, true, null, bondTable).map { it.id },
+        )
+    }
+
+    @Test fun bondSortAscendingIsTheExactReverseWithinEachLevel() {
+        assertEquals(
+            listOf(99L, 2L, 1L, 98L, 5L, 4L, 7L),
+            bondRows.selectServants(ServantSort.Bond, false, null, bondTable).map { it.id },
+        )
+    }
+
+    @Test fun bondSortPutsACappedServantAfterOthersWithPointsInItsLevelAndReversesExactly() {
+        val rows = listOf(
+            servant(1, 3, 13, 5_900_000, 100).copy(bondExceed = 5),
+            servant(2, 3, 13, 5_400_000, 100).copy(bondExceed = 3),
+            servant(4, 3, 13, 5_600_000, 100).copy(bondExceed = 5),
+        )
+        assertEquals(listOf(1L, 4L, 2L), rows.selectServants(ServantSort.Bond, true, null, bondTable).map { it.id })
+        assertEquals(listOf(2L, 4L, 1L), rows.selectServants(ServantSort.Bond, false, null, bondTable).map { it.id })
+    }
+
+    @Test fun bondSortPutsACappedServantBeforeOneWithUnknownPointsInTheSameLevel() {
+        val rows = listOf(
+            servant(99, 3, 13, 5_900_000, 100).copy(bondExceed = 5),
+            servant(2, 3, 13, 5_400_000, 100).copy(bondExceed = 3),
+        )
+        assertEquals(listOf(2L, 99L), rows.selectServants(ServantSort.Bond, true, null, bondTable).map { it.id })
+    }
+
+    @Test fun aServantAtLevelFifteenIsNotCappedWithoutTheExceedCount() {
+        assertFalse(servant(1, 3, 15, 13_460_000, 100).bondMax)
+        assertTrue(servant(1, 3, 15, 13_460_000, 100).copy(bondExceed = 5).bondMax)
+    }
+
+    @Test fun aServantIsCappedOnlyAtTenPlusItsExceedCountAndMashAtFivePlus() {
+        assertFalse(servant(1, 3, 12, 0, 100).copy(bondExceed = 3).bondMax)
+        assertTrue(servant(1, 3, 13, 0, 100).copy(bondExceed = 3).bondMax)
+        assertFalse(servant(800100, 3, 7, 0, 100).copy(bondExceed = 3).bondMax)
+        assertTrue(servant(800100, 3, 8, 0, 100).copy(bondExceed = 3).bondMax)
+    }
+
+    @Test fun bondSortKeepsEqualPointsInTheSharedTieOrder() {
+        val tied = listOf(
+            servant(2, 3, 10, 2_700_000, 100),
+            servant(1, 5, 10, 2_700_000, 100),
+        )
+        val table = ServantBondTable(mapOf(1L to bondCurve, 2L to bondCurve))
+        assertEquals(listOf(1L, 2L), tied.selectServants(ServantSort.Bond, true, null, table).map { it.id })
+        assertEquals(listOf(1L, 2L), tied.selectServants(ServantSort.Bond, false, null, table).map { it.id })
+    }
+
+    @Test fun theBondCapReadsTheExceedCountFromTheCollectionRow() {
+        val state = dashboardState(
+            "userSvtCollection" to
+                """[{"svtId":10,"status":2,"friendshipRank":13,"friendship":5520000,"friendshipExceedCount":3}]""",
+        )
+        val data = dashboardData(state, dashboardNames())
+        assertEquals(3L, data.servants!!.single { it.id == 10L }.bondExceed)
+        assertTrue(data.servants!!.single { it.id == 10L }.bondMax)
     }
 }

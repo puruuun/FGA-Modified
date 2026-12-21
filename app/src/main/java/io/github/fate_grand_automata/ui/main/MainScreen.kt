@@ -67,8 +67,10 @@ import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.OnResume
 import io.github.fate_grand_automata.ui.StartMediaProjection
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
-import io.github.fate_grand_automata.ui.home.HomeColumns
+import io.github.fate_grand_automata.ui.home.HomeBalancedColumns
+import io.github.fate_grand_automata.ui.home.HomeMasonry
 import io.github.fate_grand_automata.ui.home.HomePadded
+import io.github.fate_grand_automata.ui.home.useThreeColumns
 import io.github.fate_grand_automata.ui.home.useTwoColumns
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
@@ -325,6 +327,7 @@ internal fun MainScreenContent(
         CappedWidth {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val twoColumns = useTwoColumns(maxWidth)
+                val threeColumns = useThreeColumns(maxWidth)
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -351,17 +354,21 @@ internal fun MainScreenContent(
                         }
                     }
 
-                    if (twoColumns) {
+                    if (threeColumns) {
                         item {
-                            HomeColumns(
+                            HomeMasonry(3, listOf(events, recentRuns, recentChanges, topScripts))
+                        }
+                    } else if (twoColumns) {
+                        item {
+                            HomeBalancedColumns(
                                 left = {
                                     Column {
                                         events()
                                         recentRuns()
-                                        topScripts()
                                     }
                                 },
                                 right = recentChanges,
+                                shorter = topScripts,
                             )
                         }
                     } else {

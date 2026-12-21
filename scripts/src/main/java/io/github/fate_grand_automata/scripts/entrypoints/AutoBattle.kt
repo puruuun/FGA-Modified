@@ -109,7 +109,6 @@ class AutoBattle @Inject constructor(
             val reason: io.github.fate_grand_automata.scripts.modules.ShuffleEndReason,
             val presses: Int,
         ) : ExitReason()
-        data object CommandStartDuplicateTargets : ExitReason()
         data object CommandStartTargetsUnavailable : ExitReason()
         data object TurnLimitRetreatFailed : ExitReason()
         data class TurnLimitRetreatStreak(val count: Int) : ExitReason()

@@ -1,9 +1,6 @@
 ---
-applyTo: "gradle/libs.versions.toml,gradle/wrapper/**,**/build.gradle.kts,settings.gradle.kts,.github/workflows/**"
-description: Toolchain pins (JDK/bytecode/AGP/compileSdk) and the order dependency bumps must follow.
+applyTo: "gradle/libs.versions.toml,gradle/wrapper/**,**/build.gradle.kts,settings.gradle.kts,.github/workflows/**,build.gradle.kts"
+description: Android build configuration, SDK requirements, notices and update order.
 ---
-
-The AGP, Gradle, Kotlin and androidx bumps are interlocked and only succeed in one order; the
-JDK, bytecode-target and `compileSdk` pins are deliberate.
 
 Read [`docs/agents/dependencies.md`](../../docs/agents/dependencies.md).

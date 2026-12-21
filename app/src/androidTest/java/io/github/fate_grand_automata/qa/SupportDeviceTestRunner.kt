@@ -28,6 +28,7 @@ import io.github.fate_grand_automata.qa.suites.verifySkillLevel
 import io.github.fate_grand_automata.qa.suites.verifySkillLevelPanel
 import io.github.fate_grand_automata.qa.suites.verifySupport
 import io.github.fate_grand_automata.qa.suites.verifySupportLayout
+import io.github.fate_grand_automata.qa.suites.verifySupportTag
 import io.github.fate_grand_automata.qa.suites.verifyWeeklyRoute
 import org.json.JSONArray
 import org.json.JSONObject
@@ -108,6 +109,7 @@ class SupportDeviceTestRunner : Instrumentation() {
                                 "hakunoShuffle" -> api.verifyHakunoShuffle()
                                 "ceEnhance" -> api.verifyCEEnhance()
                                 "cardSwap" -> api.verifyCardSwap()
+                                "supportTag" -> api.verifySupportTag()
                                 "npType" -> api.verifyNpType()
                                 "npSqueeze" -> api.verifyNpSqueeze()
                                 "giftBox" -> api.verifyGiftBox()

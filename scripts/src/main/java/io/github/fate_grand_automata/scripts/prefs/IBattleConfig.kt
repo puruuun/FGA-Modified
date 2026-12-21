@@ -1,42 +1,22 @@
 package io.github.fate_grand_automata.scripts.prefs
 
-import io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode
 import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.MaterialEnum
 import io.github.fate_grand_automata.scripts.enums.ShuffleCardsEnum
+import io.github.fate_grand_automata.scripts.models.CommandStartCondition
 import io.github.fate_grand_automata.scripts.models.ServantSpamConfig
 
 interface IBattleConfig : IExecutionProfile {
     val id: String
     var name: String
     val commandStartMode: CommandStartMode
-    val commandStartServant: Int
-    val commandStartCardCount: Int
-    val commandStartBuster: Int
-    val commandStartArts: Int
-    val commandStartQuick: Int
-    val commandStartCombineMode: CommandStartCombineMode
+    val commandStartConditions: List<CommandStartCondition>
+    val commandStartPreCommand: String
     val commandStartMaxTurns: Int
     val commandStartStunEnabled: Boolean
     val commandStartStunSkip: Int
     val commandStartStunTarget: String
-    val secondaryStartEnabled: Boolean
-    val secondaryStartServant: Int
-    val secondaryStartCardCount: Int
-    val secondaryStartBuster: Int
-    val secondaryStartArts: Int
-    val secondaryStartQuick: Int
-    val secondaryStartCombineMode: CommandStartCombineMode
-    val secondaryExecution: IExecutionProfile
-    val tertiaryStartEnabled: Boolean
-    val tertiaryStartServant: Int
-    val tertiaryStartCardCount: Int
-    val tertiaryStartBuster: Int
-    val tertiaryStartArts: Int
-    val tertiaryStartQuick: Int
-    val tertiaryStartCombineMode: CommandStartCombineMode
-    val tertiaryExecution: IExecutionProfile
     var spam: List<ServantSpamConfig>
     val trackBond: Boolean
     val stopOnBondMax: Boolean
@@ -45,12 +25,12 @@ interface IBattleConfig : IExecutionProfile {
     val shuffleCardsWave: Int
     val cardSwapDetection: Boolean
 
-    fun executionProfile(index: Int): IExecutionProfile = when (index) {
-        0 -> this
-        1 -> secondaryExecution
-        2 -> tertiaryExecution
-        else -> error("Invalid execution profile: $index")
+    fun executionProfile(index: Int): IExecutionProfile
+
+    companion object {
+        const val PRE_COMMAND_PROFILE = -1
     }
+
     val party: Int
     val materials: Set<MaterialEnum>
     val support: ISupportPreferences

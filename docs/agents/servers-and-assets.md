@@ -3,29 +3,23 @@
 `app/src/main/assets/{En,Jp,Cn,Tw,Kr}/` hold per-server template images, named by `Images`
 enum entries (`scripts/.../Images.kt`). `ImageLoader` looks up the current server's folder
 and **falls back to `En`** when the file is absent, so only add a server-specific copy when
-the art actually differs. `IFgoAutomataApi.findImage` additionally tries the `En` image on
-JP to support TranslateFGO. `assets/Support/` holds user-provided servant/CE images. Template images must be 720p — see the coordinates guide.
+the artwork differs. On JP, if the current image does not match, `IFgoAutomataApi.findImage`
+also checks the `En` image for TranslateFGO. `assets/Support/` holds built-in servant and CE images.
+For the matching scale, search area and similarity measurements see [coordinates.md](coordinates.md).
 
-`docs/reference-images/{En,Jp,Cn,Tw,Kr}/<category>/` holds device screenshots, usually
-contributed by users, that the per-server templates were cut from. The category folders are
-per game screen (`battle`, `support`, `friend-summon`, …); put a new screenshot in the
-matching one or add a new one. Keep the screenshot a template came from so a later fix can be
-re-cut and checked against the same source. They never ship in the APK.
+Keep original screenshots and temporary crops under local `build/`. Commit only the needed
+app assets and anonymized regression images referenced by a device QA case. Remove player
+names and account data, then verify the test pixels are intact. Store regression images in
+`docs/reference-images/<Server>/<category>/` with the game area scaled to 720 pixels high.
+The entire frame can be taller when it includes letterboxing. Keep the original locally
+for sub-pixel tests and future crops.
 
-**Store them at 720p**, scaled so the *game area* is 720px tall — on a screen with letterbox
-bars that leaves the image itself taller. That is the resolution matching runs at, so a crop
-taken from a reference image is exactly the pixels the script compares, with no resampling in
-between. Downscale a contributed screenshot before committing it.
+Start with the [screenshot cropper](../../tools/templates/extract-template-asset/README.md).
+If the owner cannot provide a capture, use the [APK fallback](../../tools/templates/apk-template-asset/README.md) only within the documented limits for that element type. Require measured margins on real screens before accepting a draft.
 
-Templates are cut from the owner's screenshots first (`extract-template-asset`). Only when no
-screenshot of a screen can be had does the `apk-template-asset` skill
-(`.claude/skills/apk-template-asset/`) draw one from the APK. Its "When to use this skill" section says
-which element types may be used that way and what margins they must clear on real screens.
+## Server coverage
 
-## NA: not a target
-
-The owner decided on 2026-11-20 that the fork's features are for KR and official JP only. NA cannot be
-checked on a device, so no NA branches, templates or tests are added for the fork's features. Upstream NA
+Target KR and official JP (`GameServer.Jp.Original`) for fork features. Leave other server extensions to upstream. Upstream NA
 behaviour and the `En/` templates stay as they are, and upstream syncs keep merging them.
 
 Server choice and app language are independent: a user can run the JP server with the app's
