@@ -149,7 +149,7 @@ _CORE = re.compile(
     r'stor(?:e|age)|migrat|database|serializ|import|export|backup|schema|'
     r'proxy|vpn|network|certific|keystore|signing|install|update|security',
     re.IGNORECASE)
-_TEST_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*Test')
+_TEST_PACKAGE = re.compile(r'io\.github\.fate_grand_automata(?:\.[A-Za-z_][A-Za-z0-9_]*)+')
 
 
 def plan(paths, beta_only=False):
@@ -171,20 +171,34 @@ def plan(paths, beta_only=False):
     return 'beta'
 
 
-def app_tests(paths, exists=os.path.isfile):
-    names = set()
+def app_tests(paths, root=Path('.')):
+    packages = set()
     for path in paths:
-        if path.startswith(APP) and path.endswith('.kt'):
-            path = path.replace('/main/', '/test/', 1)[:-3] + 'Test.kt'
-            if not exists(path):
-                continue
+        source = path.startswith(APP) and path.endswith('.kt')
+        if source:
+            path = path.replace('/main/', '/test/', 1)
         elif not path.startswith('app/src/test/'):
             continue
-        test = Path(path)
-        if test.suffix != '.kt' or not _TEST_NAME.fullmatch(test.stem) or not exists(path):
+        if not path.startswith('app/src/test/java/'):
             return 'all'
-        names.add(test.stem)
-    return ' '.join(sorted(names)) or 'none'
+        test = root / path
+        folder = test.parent
+        if source and not folder.is_dir():
+            continue
+        package = '.'.join(Path(path).parent.parts[4:])
+        if not _TEST_PACKAGE.fullmatch(package):
+            return 'all'
+        if not source:
+            if not test.name.endswith('Test.kt') or not test.is_file() or test.is_symlink():
+                return 'all'
+            with test.open(encoding='utf-8-sig') as stream:
+                if stream.readline().strip() != 'package ' + package:
+                    return 'all'
+        if package not in packages:
+            if not any(not p.name.endswith('ScreenshotTest.kt') for p in folder.glob('*Test.kt')):
+                return 'all'
+            packages.add(package)
+    return ' '.join(sorted(packages)) or 'none'
 
 
 def beta_command(tests):
@@ -194,10 +208,10 @@ def beta_command(tests):
         return args
     args.append(':app:testCiUnitTest')
     if tests != 'all':
-        for name in tests.split(' '):
-            if not _TEST_NAME.fullmatch(name):
-                raise ValueError('Invalid app test name')
-            args.extend(['--tests', '*.' + name[:-4] + '*Test'])
+        for package in tests.split(' '):
+            if not _TEST_PACKAGE.fullmatch(package):
+                raise ValueError('Invalid app test package')
+            args.extend(['--tests', package + '.*'])
     return args
 
 

@@ -3,7 +3,9 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
 import ci_gate as g
@@ -226,25 +228,48 @@ class PlanTest(unittest.TestCase):
             result = subprocess.check_output([sys.executable, SCRIPT, 'plan'], input=data)
             self.assertEqual(result.strip(), b'full', data)
 
-    def test_target_app_tests_or_take_the_whole_app_suite(self):
+    def test_app_packages_cover_other_class_names_and_screen_only_edits(self):
         src = self.app + 'ui/home/'
         tests = src.replace('/main/', '/test/')
-        files = {tests + name + '.kt' for name in ('HomeTest', 'MenuTest', 'Fixture', 'Bad;Test')}
-        self.assertEqual(g.app_tests([src + 'Home.kt', tests + 'MenuTest.kt', tests + 'HomeTest.kt'],
-                                     files.__contains__), 'HomeTest MenuTest')
-        self.assertEqual(g.app_tests([self.script, src + 'Unrelated.kt'], files.__contains__), 'none')
-        for path in (tests + 'DeletedTest.kt', tests + 'Fixture.kt', tests + 'Bad;Test.kt',
-                     'app/src/test/resources/test.json'):
-            self.assertEqual(g.app_tests([path], files.__contains__), 'all', path)
+        package = 'io.github.fate_grand_automata.ui.home'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / tests
+            folder.mkdir(parents=True)
+            for name in ('HomeBlocksLogicTest', 'WidgetScreenshotTest', 'Fixture'):
+                (folder / (name + '.kt')).write_text(f'package {package}\nclass {name}\n', encoding='utf8')
+            with (folder / 'HomeBlocksLogicTest.kt').open('a', encoding='utf8') as f:
+                f.write('class EventProgressLineTest\nclass EventRouletteLineTest\n')
+            self.assertEqual(g.app_tests([tests + 'HomeBlocksLogicTest.kt'], root), package)
+            self.assertEqual(g.app_tests([tests + 'WidgetScreenshotTest.kt'], root), package)
+            self.assertEqual(g.app_tests([src + 'Home.kt', tests + 'HomeBlocksLogicTest.kt'], root), package)
+            self.assertEqual(g.app_tests([src + 'Unrelated.kt'], root), package)
+            self.assertEqual(g.app_tests([self.script, self.app + 'ui/empty/Screen.kt'], root), 'none')
+            for path in (tests + 'DeletedTest.kt', tests + 'Fixture.kt', 'app/src/test/resources/test.json'):
+                self.assertEqual(g.app_tests([path], root), 'all', path)
+            (folder / 'MisplacedTest.kt').write_text('package another.folder\nclass MisplacedTest\n', encoding='utf8')
+            self.assertEqual(g.app_tests([tests + 'MisplacedTest.kt'], root), 'all')
+
+    def test_new_screenshot_only_package_does_not_pass_an_empty_gradle_filter(self):
+        tests = self.app.replace('/main/', '/test/') + 'ui/screen/'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = tests + 'OnlyScreenshotTest.kt'
+            (root / tests).mkdir(parents=True)
+            (root / path).write_text('package io.github.fate_grand_automata.ui.screen\n'
+                                     'class OnlyScreenshotTest\n', encoding='utf8')
+            self.assertEqual(g.app_tests([path], root), 'all')
 
     def test_focused_gradle_arguments(self):
         base = ['./gradlew', '-I', 'tools/ci/robolectric-offline.init.gradle',
                 ':prefs:testCiUnitTest', ':scripts:test', ':libautomata:test']
         self.assertEqual(g.beta_command('none'), base)
         self.assertEqual(g.beta_command('all'), base + [':app:testCiUnitTest'])
-        self.assertEqual(g.beta_command('HomeTest MenuTest'), base + [
-            ':app:testCiUnitTest', '--tests', '*.Home*Test', '--tests', '*.Menu*Test'])
-        for value in ('', 'Test;echo hello', 'bad', '--dry-run', '*'):
+        home = 'io.github.fate_grand_automata.ui.home'
+        widget = 'io.github.fate_grand_automata.widget'
+        self.assertEqual(g.beta_command(home + ' ' + widget), base + [
+            ':app:testCiUnitTest', '--tests', home + '.*', '--tests', widget + '.*'])
+        for value in ('', 'Test;echo hello', 'bad', '--dry-run', '*', home + '.*', 'io.github..ui'):
             with self.assertRaises(ValueError):
                 g.beta_command(value)
 

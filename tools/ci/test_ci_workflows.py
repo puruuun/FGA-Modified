@@ -832,8 +832,10 @@ class ClassifyStepTest(unittest.TestCase):
     def test_kotlin_only(self):
         ui = 'app/src/main/java/io/github/fate_grand_automata/ui/Screen.kt'
         test = ui.replace('/main/', '/test/').replace('.kt', 'Test.kt')
-        v = self.check_pr(lambda: (self.write(ui, 'changed\n'), self.write(test, 'class ScreenTest\n')), 'beta')
-        self.assertEqual(v.get('app_tests'), 'ScreenTest')
+        package = 'io.github.fate_grand_automata.ui'
+        v = self.check_pr(lambda: (self.write(ui, 'changed\n'),
+                                   self.write(test, f'package {package}\nclass ScreenTest\n')), 'beta')
+        self.assertEqual(v.get('app_tests'), package)
         head = self.git('rev-parse', 'HEAD').strip()
         for branch in ('codex/full-ci-review', 'codex/upstream-sync-1.8', 'sync/upstream-v42',
                        'release/1.8.8', 'codex/release-1.8.8', 'rust'):
