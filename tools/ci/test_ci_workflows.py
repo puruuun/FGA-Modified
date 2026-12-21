@@ -317,7 +317,8 @@ class EngineApkJobTest(unittest.TestCase):
         for i in builds + checks:
             self.assertNotRegex(steps[i], r'(?m)^\s*(?:-\s+)?continue-on-error\s*:', steps[i])
             condition = re.findall(r'(?m)^        if: (.*)$', steps[i])
-            self.assertEqual(condition, ['inputs.beta_only != true'] if i in (builds[1], checks[1]) else [])
+            stable = "inputs.beta_only != true && steps.push.outputs.beta_only != 'true'"
+            self.assertEqual(condition, [stable] if i in (builds[1], checks[1]) else [])
         self.assertIn('      beta_only:\n        type: boolean\n        default: false', read(ENGINE_CI))
         for key in ('zipalign', 'llvm-readelf', 'seeds.txt'):
             self.assertNotIn('        if:', steps[self.one_step(steps, key)])
@@ -844,6 +845,33 @@ class ClassifyStepTest(unittest.TestCase):
         for checked, plan in (('true', 'version'), ('false', 'full'), ('', 'full'), ('other', 'full')):
             v = self.run_step(base=self.base, head=head, beta_only=checked, head_ref='release/1.8.7-beta.4')
             self.assertEqual(v.get('plan'), plan)
+
+    def test_main_push_shortens_only_verified_beta_and_ordinary_builds(self):
+        step = step_named(job_steps(read(ENGINE_CI), 'engine-apk'), 'Select the main push package checks')
+        self.assertIn("        if: github.event_name == 'push' && github.ref == 'refs/heads/main'", step)
+        self.assertIn('          PUSH_BEFORE: ${{ github.event.before }}', step)
+        self.assertIn('          PUSH_AFTER: ${{ github.sha }}', step)
+        ui = 'app/src/main/java/io/github/fate_grand_automata/ui/Screen.kt'
+        bump = self.version.replace('beta.3', 'beta.4').replace('1008703', '1008704')
+
+        def select(before, head):
+            out = os.path.join(self.tmp, 'push-out')
+            open(out, 'w').close()
+            env = dict(os.environ, RUNNER_TEMP=self.runner_temp, GITHUB_OUTPUT=out,
+                       PUSH_BEFORE=before, PUSH_AFTER=head, PATH=self.shim + os.pathsep + os.environ.get('PATH', ''))
+            result = subprocess.run(['sh', '-e', '-c', step_script(step)], cwd=self.repo, env=env, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return read(out).strip()
+
+        for change, beta in ((lambda: self.write(ui, 'ui\n'), 'true'),
+                             (lambda: self.write('version.properties', bump), 'true'),
+                             (lambda: self.write('version.properties', bump.replace('3108', '3109')), 'false'),
+                             (lambda: self.write('version.properties', bump.replace('1008704', '1008705')), 'false'),
+                             (lambda: (self.write(ui, 'ui\n'), self.write('native/old.rs', 'rust\n')), 'false')):
+            head = self.commit_change(change)
+            self.assertEqual(select(self.base, head), 'beta_only=' + beta)
+        self.assertEqual(select('1' * 40, head), 'beta_only=false')
+        self.assertEqual(select(head, head), 'beta_only=false')
 
     def test_main_version_step_to_plan(self):
         step = step_named(job_steps(read(MAIN_CI), 'changes'), 'Check the beta version against the PR base')

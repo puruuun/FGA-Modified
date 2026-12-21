@@ -119,8 +119,9 @@ SCRIPTS = 'scripts/src/main/java/io/github/fate_grand_automata/scripts/'
 BETA_PATTERNS = [
     APP + 'ui/**/*.kt',
     APP + 'widget/**/*.kt',
-    APP + 'imaging/**/*.kt',
-    APP + 'runner/**/*.kt',
+    APP + 'imaging/DroidCvPattern.kt',
+    APP + 'imaging/ImageExtensions.kt',
+    APP + 'imaging/PatternFileLoader.kt',
     APP + 'util/ScriptMessages.kt',
     APP + 'capture/EventMissionProgressReader.kt',
     APP + 'capture/RouletteLine.kt',
@@ -144,7 +145,7 @@ BETA_PATTERNS = [
 _BETA_REGEXES = [_glob_to_regex(p) for p in BETA_PATTERNS]
 _CORE = re.compile(
     r'scripts/(capture|prefs)/|sensing/|native|engine|rust|jni|ffi|binding|wireformat|'
-    r'spamconfig|screenshotservice|mediaprojection|screencap|screenmirror|screenrecorder|'
+    r'spamconfig|screenshot|projection|ui/main/mainscreen(?:viewmodel)?\.kt$|'
     r'stor(?:e|age)|migrat|database|serializ|import|export|backup|schema|'
     r'proxy|vpn|network|certific|keystore|signing|install|update|security',
     re.IGNORECASE)
