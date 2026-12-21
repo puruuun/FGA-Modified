@@ -931,7 +931,7 @@ A request that names a crop kind (skill level, bond, weekly) does so by a code (
 
 A classifier model changes what a reader returns, so it is handled like a template image.
 
-- The training script and its fixed settings live in `tools/`. The trained model file is committed next to the reader that uses it.
+- Keep training scripts and settings in `tools/`. Keep model binaries under local `build/` by default. Record provenance and the model hash. Committing a named exception requires the planner's explicit decision and the repository guard checks in [agent-team.md](agent-team.md#merging).
 - Each model has a record: the training script version, the count of training and evaluation samples per label, and the evaluation result table. Evaluation samples are never used for training.
 - A PR that replaces a model shows the before and after accuracy table on the same evaluation set.
 

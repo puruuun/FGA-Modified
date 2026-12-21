@@ -50,8 +50,11 @@ Mix in `IFgoAutomataApi` (delegating to an injected `FgoAutomataApi`) to get `pr
 - **User-facing text** never goes in `scripts/` (no Android `R`). Emit a
   `ScriptNotify`/`ScriptLog` through `messages: IScriptMessages`;
   `app/util/ScriptMessages.kt` maps it to a localized string, toast, or notification.
-- **Never hardcode wait/similarity magic numbers casually** — `PlatformPrefs` exposes
-  user-tunable `minSimilarity`, `waitMultiplier`, `swipeMultiplier` (the Fine-Tune screen).
-  Explicit `similarity` arguments in `Region.exists` should be rare; anything under ~0.65
-  means the template image is wrong.
-- **Reader changes** (`supportSelection/`, `modules/BondReader`, `modules/QuestItemReader`): report the result of `py -3 tools/device-qa/run.py --build --suite support,bond,questItems` with the change, not only the unit tests. The support score, the NP level, the bond screen, the NP change turns, the gift box count and the skill levels are read by the engine only (issue #811), so `support`, `npSqueeze`, `bond`, `npType`, `giftBox`, `skillLevel`, `skillLevelPanel` and `weeklyRoute` need `--native`; without it their engine reads are skipped. `ocrProbe` and `nativeProbe` test the engine itself: their cases skip without the library or the model, and `--native` fails a run that skipped them.
+- Respect `PlatformPrefs` for wait, swipe and default similarity. Before changing an image
+  check, [measure positive and negative matches](coordinates.md#choosing-a-template-threshold)
+  in the actual search region. Keep any justified override local to the detector.
+- For assigned reader QA follow [devices-and-safety.md](devices-and-safety.md). Specify the
+  listed device with `--serial`, the affected `--suite` names and `--native` for engine reads.
+  Report skipped or unrun cases separately. Check both `skillLevel` and `skillLevelPanel`
+  for skill changes. The other engine paths include `support`, `npSqueeze`, `bond`, `npType`,
+  `giftBox` and `weeklyRoute`. `nativeProbe` and `ocrProbe` exercise the engine itself.

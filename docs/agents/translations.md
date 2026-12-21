@@ -41,11 +41,14 @@ instead, resolved through `SupportNameResources`
 (`app/src/main/java/io/github/fate_grand_automata/util/SupportNameResources.kt`), which maps
 each servant folder name and each CE file name (minus the extension) to a string resource.
 
-Adding, renaming or removing anything under `assets/Support` therefore takes three edits:
+When adding, renaming or removing built-ins, reconcile all four items.
 
-1. the asset — a folder under `servant/`, or a `.png` under `ce/`;
-2. a `servant_name_*` / `ce_name_*` entry in `values/localized.xml`;
-3. the matching line in `servantNameResIds` or `ceNameResIds`.
+1. Check the servant folder or CE PNG in `assets/Support/`.
+2. Match the English, Korean and Japanese resources.
+3. Map the folder or extensionless CE name in `servantNameResIds` or `ceNameResIds`.
+4. Check `builtin-ids.json` (CE names here include the extension). If the IDs or asset
+   keys change, review the tables and manual written by `tools/chaldea/generate_builtin_ids.py`.
+   A display-only edit needs no ID regeneration.
 
 A missing entry fails silently: the lookup falls back to the raw English name, which is also
 how user-added custom supports are meant to display. A rename that skips step 3 breaks the
@@ -71,9 +74,7 @@ rather than translating them by hand. The language folders map to servers: `valu
 - Short names a region uses in battle are in the `nice` endpoint
   (`/nice/<region>/servant/<id>`) under `ascensionAdd.overWriteServantBattleName`.
 
-Servant labels stay short, at most 15 characters, like the English ones:
-
-- Use the first name alone when no other servant shares it (マシュ, not マシュ・キリエライト).
-- Add the class in parentheses when the asset is one of several versions of a servant:
-  クロエ(アヴェンジャー), 克洛伊(Avenger), 클로에(어벤저).
-CE names stay in their full official form.
+Use full official Korean servant names. Treat 15 characters as a prompt to check
+layout and truncation, never as a reason to silently shorten the Korean name.
+Keep Japanese servant labels concise and distinguish variants by class when needed.
+Use full official CE names. Preserve the English keys when updating display labels.

@@ -1,34 +1,42 @@
-# The two coordinate systems (most common source of bugs)
+# Coordinates and image matching
 
-Two resolutions are in play at once, and mixing them up is the most frequent bug in this
-repo. The essentials:
+## Measuring a screenshot
 
-- **Image matching happens at 720p grayscale.** Screenshots are captured at native
-  resolution, converted to grayscale, scaled to 720p, cropped to the game area
-  (letterbox/notch bars removed), then cropped to the search region. **Template images
-  added to `app/src/main/assets/` must be 720p** and are grayscaled unless matched inside
-  `useColor { }`.
-- **Small templates on scrolling content lose match score at sub-pixel offsets.** On a
-  freely scrolling list (e.g. the support screen), content can land half a 720p pixel off
-  the grid, which drops a template of ~20 px or less by 0.15–0.2 — below the default
-  `minSimilarity` of 0.8. Give such templates an explicit `similarity` at the call site,
-  chosen between the worst true-match score and the best false-match score inside the
-  search region. Measure both by replaying the app's pipeline (INTER_AREA downscale to
-  720p, grayscale via `cvtColor`, `TM_CCOEFF_NORMED`) at fractional shifts from 0.0 to 0.9 px, on
-  original-resolution screenshots: a resized copy adds a resampling step that skews scores.
-  Don't load screenshots with `IMREAD_GRAYSCALE`: for a PNG with an sRGB chunk, which device
-  screenshots usually have, libpng gamma-corrects the conversion and saturated colors such
-  as red text come out tens of levels off what the app sees.
-- **Coordinates are expressed at 1440p** (`scriptDimension` 1440p, `compareDimension`
-  720p; `Scale` converts between script/screen/image space). Origin is the top-left of the
-  *game area*, not the physical screen.
-- Y ranges 0..1440; the right edge X depends on aspect ratio, so absolute X is almost
-  always wrong. Use the `IScriptAreaTransforms` helpers — `xFromCenter()`, `xFromRight()`,
-  `yFromBottom()` — on both `Location` and `Region`. `isWide` (wider than 18:9) selects
-  alternate coordinates for many UI elements; follow the existing `if (isWide) … else …`
-  style in `locations/`.
-- Coordinates belong in `scripts/.../locations/*.kt` as named `val`s on the `Locations`
-  graph, not inline in modules.
+- Start from the calibrated game window. `FgoGameAreaManager` removes borders.
+  Exactly 18:9 still uses the 16:9 layout. Wider windows use the wide layout,
+  with side bars removed above 21:9. Include 16:10 and windowed tablets when affected.
+- Use the game area's top left as the origin. Script height is 1440 and matching height
+  is 720. `Transformer.toImage` scales a search region. `toScreen` adds the game offset
+  for input. Check rounding on odd origins and sizes. Avoid adding the offset twice.
+- Name locations in `scripts/.../locations/` and anchor them to the moving UI. Use
+  `xFromCenter`, `xFromRight`, `yFromBottom` or the edge helpers as appropriate.
+  Check derived rows, slot containment and tap locations after changing a template.
+- Match the capture path. MediaProjection and the Shizuku mirror use the calculated
+  capture size. For resized screenshots follow `ResizedScreenshotProvider` and
+  `DroidCvPattern` (`INTER_AREA` to shrink, `INTER_CUBIC` to enlarge). For offline
+  screenshot replay decode in color and use `cvtColor` as in the app. Direct grayscale
+  decoding of sRGB screenshots can change scores. Load the template as the app does,
+  including any `useColor` or alpha mask. See [assets](servers-and-assets.md).
+
+## Choosing a template threshold
+
+1. **Measure before implementing or changing the detector.** Start from the upstream
+   detector and the user's `minSimilarity` (default 0.80). An explicit argument overrides
+   that setting. A match requires `score >= threshold`. These scores are not probabilities.
+2. In the intended search region, score the correct locations and the strongest wrong
+   candidates with `TM_CCOEFF_NORMED`. Include lookalikes, adjacent rows and screens
+   without the target. Check affected KR and official JP layouts separately. For small
+   scrolling icons also test fractional shifts from 0.0 to 0.9 match pixels on original
+   captures. A half-pixel shift can cost a small template 0.15–0.20 in score.
+3. Prefer the existing setting when it separates the samples reliably. Otherwise choose
+   a detector-specific value with room on both sides of
+   `highest false score < threshold <= lowest true score`. Recheck the crop and region
+   below about 0.65 and justify any lower value. If the ranges overlap, improve
+   the feature, region or mask, or add an independent check. Never lower the threshold
+   on repeated misses or to make a test pass.
+4. Verify on separate frames, including the resulting selection or tap. Record sample
+   counts, capture conditions, score ranges, chosen threshold, misses and false positives
+   in the PR or QA record. Report missing examples and unverified cases.
 
 ## Every aspect ratio from 16:9 to 21:9 (owner, 2026-10-30)
 

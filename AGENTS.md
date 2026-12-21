@@ -8,7 +8,7 @@ Fate/Grand Automata (FGA) — an Android app that automates farming in the game 
 
 ## Topic guides — read before touching these paths
 
-- **Any on-screen coordinate, any file in `scripts/.../locations/`, any template image added to `app/src/main/assets/`** — [`docs/agents/coordinates.md`](docs/agents/coordinates.md). Matching runs at 720p, coordinates are 1440p, and the X origin depends on aspect ratio.
+- **Screen coordinates, `scripts/.../locations/`, templates or image similarity changes** — [`docs/agents/coordinates.md`](docs/agents/coordinates.md). Measure true and false matches before choosing a threshold. Matching runs at 720p and script coordinates at 1440p.
 - **`gradle/libs.versions.toml`, the Gradle wrapper, any `build.gradle.kts`** — [`docs/agents/dependencies.md`](docs/agents/dependencies.md). The AGP/Gradle/Kotlin/androidx bumps only succeed in one order; it also holds the JDK, bytecode-target and `compileSdk` pins.
 - **Automation logic in `scripts/`, or the Hilt wiring in `app/di/` and `app/runner/`** — [`docs/agents/automation-scripts.md`](docs/agents/automation-scripts.md). Every run gets its own Hilt component, and `script()` never returns normally.
 - **Any file in `app/src/main/assets/`** — [`docs/agents/servers-and-assets.md`](docs/agents/servers-and-assets.md). Template images are per-server with an `En` fallback; server choice and app language are independent.
@@ -76,20 +76,20 @@ Before the planner merges a PR with a risky change, a separate verification agen
 ```bash
 ./gradlew :app:compileDebugKotlin # Compiles the kotlin code for the android app.
 ./gradlew :app:testCiUnitTest :prefs:testCiUnitTest :scripts:test :libautomata:test # Full unit test suite, same as Main CI.
-./gradlew :scripts:test          # the scripts module's tests only (JUnit 5 + assertk + mockk)
+./gradlew :scripts:test          # JVM tests for scripts (JUnit 6, assertk, mockk)
 ./gradlew :scripts:test --tests '*SupportSelectionTest'          # single test class
 ./gradlew :scripts:test --tests '*SupportSelectionTest.someName' # single test method
-./gradlew lint                   # abortOnError = false, so lint never fails the build
+./gradlew :app:lintCi :prefs:lintCi  # Android Lint fails on new errors outside the baselines
 ./gradlew dependencyUpdates      # ben-manes versions plugin
 ./gradlew spotlessApply          # run before committing Kotlin
 ./gradlew spotlessCheck          # Main CI runs this and refuses unformatted Kotlin
 ```
 
-Unit tests live in three modules, next to the code they cover: `scripts` (plain JVM; JUnit 5, assertk, mockk), `app` (Robolectric and Roborazzi; `:app:testCiUnitTest`) and `prefs` (`:prefs:testCiUnitTest`). `libautomata` has none.
+Unit tests live alongside the code they cover in `scripts` (plain JVM), `app` (Robolectric and Roborazzi) and `prefs`. See [dependencies.md](docs/agents/dependencies.md) for test targets and lint baselines.
 
 Device QA and APK builds need the Android SDK. If the shell has no `ANDROID_HOME` and there is no `local.properties`, set `ANDROID_HOME` to the SDK, which is `%LOCALAPPDATA%\Android\Sdk` on the owner's PC. Without it, Gradle stops with "SDK location not found".
 
-Everything builds on **JDK 21** via a Gradle toolchain pin; emitted bytecode stays at **Java 11**.
+The Gradle toolchain uses **JDK 21**. Production bytecode targets **Java 11**. The `scripts` test compilation targets **Java 17**.
 
 ## Module layout and dependency direction
 
