@@ -91,6 +91,31 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(run(b'\xff\0'), 'true')
 
 
+class ImageClassifyTest(unittest.TestCase):
+    def test_cli_requires_images_on_incomplete_or_undecodable_lists(self):
+        for data in (b'docs/x.md', b'docs/x.md\x00\xff\x00', b'docs/x.md\x00\x00'):
+            with self.subTest(data=data):
+                output = subprocess.check_output([sys.executable, SCRIPT, 'classify-images'], input=data)
+                self.assertEqual(output.strip(), b'true')
+
+    def test_image_qa_follows_the_tools_inputs_dependencies_and_geometry(self):
+        for path in ('tools/templates/extract-template-asset/crop_template.py',
+                     'tools/device-qa/test_crop_template.py', 'tools/device-qa/requirements.txt',
+                     'tools/append-skill-vision-requirements.txt', 'tools/ci/ci_gate.py',
+                     '.github/workflows/main-ci.yml', 'docs/reference-images/Kr/frame.png',
+                     'app/src/main/assets/Jp/button.png', 'app/src/main/java/x/imaging/Capture.kt',
+                     'libautomata/src/main/java/x/Transformer.kt', 'scripts/src/main/x/locations/A.kt',
+                     'scripts/src/main/x/FgoGameAreaManager.kt'):
+            with self.subTest(path=path):
+                self.assertTrue(g.needs_images(['docs/x.md', path]))
+
+    def test_image_qa_skips_unrelated_files_and_runs_on_unknown_input(self):
+        self.assertFalse(g.needs_images(['docs/guide.md', 'app/src/main/res/values/strings.xml',
+                                         'native/fga-capture/src/json.rs', 'tools/templates-old/x.py']))
+        for paths in ([], [''], None, [None]):
+            self.assertTrue(g.needs_images(paths))
+
+
 class NativeClassifyTest(unittest.TestCase):
     def test_native_paths(self):
         for p in ('native/Cargo.toml', 'native/fga-ffi/src/lib.rs', 'native/THIRD_PARTY_NOTICES.txt',
@@ -141,7 +166,7 @@ class NativeClassifyTest(unittest.TestCase):
         self.assertEqual(run(b''), 'true')
 
     def test_classify_commands_reject_extra_arguments(self):
-        for cmd in ('classify', 'classify-native'):
+        for cmd in ('classify', 'classify-native', 'classify-images'):
             r = subprocess.run([sys.executable, SCRIPT, cmd, 'extra'], input=b'docs/a.md\0', capture_output=True)
             self.assertEqual(r.returncode, 2, cmd)
             self.assertEqual(r.stdout, b'', cmd)

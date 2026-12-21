@@ -1,22 +1,7 @@
 #!/usr/bin/env python3
-"""Decision logic for Main CI: classify changed files and evaluate the gate.
-
-  ci_gate.py classify   reads NUL-separated paths on stdin, prints true or false
-                        (true = the change needs the build).
-  ci_gate.py classify-native   same input, prints true or false
-                        (true = the change needs the Rust checks of native-ci.yml).
-  ci_gate.py gate CHANGES CODE NATIVE BUILD RUST ENGINE   exits 0 only for an acceptable combination.
-
-A change that needs the build (CODE) also needs the engine APK of engine-apk.yml (the owner's rule):
-the same classification decides both.
-
-Every error path must lead to "true" / failure, never to a skipped build.
-"""
 import re
 import sys
 
-# Glob meaning as in GitHub's paths filters. .gitattributes is not here: it decides the line ends,
-# and so the bytes, of files that the APK packages (LICENSE, the notices) on a Windows checkout.
 DOC_PATTERNS = [
     '.idea/**',
     '.github/instructions/**',
@@ -50,18 +35,11 @@ def _glob_to_regex(pattern):
     return re.compile('(?s)' + ''.join(out) + r'\Z')
 
 
-# Under a documentation folder but read by unit tests (:scripts:test reads the saved device frames
-# of docs/reference-images through RepoFiles.kt; the Rust model tests read them too), so a change
-# to them is code. The most specific rule wins: these beat DOC_PATTERNS (docs/** stays
-# documentation). engine-apk.yml lists them after the '!' lines, which GitHub reads in order.
 CODE_PATTERNS = [
     'docs/reference-images/**',
 ]
 
-# Must equal the paths: filter of native-ci.yml (test_ci_workflows.py compares them): the gate runs
-# the Rust checks (format, clippy, tests, cargo-deny, the Android lint and build, the third-party
-# notices) for exactly these changes, the inputs of those checks. Everything else that is code
-# needs the build and the engine APK only (design 0025, D-7; design 0026, D-8).
+# docs/design/0025-rust-engine-migration.md, docs/design/0026-rust-score-reader-release.md
 NATIVE_PATTERNS = [
     'native/**',
     '.github/workflows/native-ci.yml',
@@ -69,9 +47,24 @@ NATIVE_PATTERNS = [
     'tools/ci/native_notices.py',
 ]
 
+IMAGE_PATTERNS = [
+    '.github/workflows/main-ci.yml',
+    'tools/ci/**',
+    'tools/device-qa/**',
+    'tools/templates/**',
+    'tools/append-skill-vision-requirements.txt',
+    'docs/reference-images/**',
+    'app/src/main/assets/**',
+    'app/**/imaging/**',
+    'libautomata/**',
+    'scripts/**/locations/**',
+    'scripts/**/FgoGameAreaManager.kt',
+]
+
 _DOC_REGEXES = [_glob_to_regex(p) for p in DOC_PATTERNS]
 _CODE_REGEXES = [_glob_to_regex(p) for p in CODE_PATTERNS]
 _NATIVE_REGEXES = [_glob_to_regex(p) for p in NATIVE_PATTERNS]
+_IMAGE_REGEXES = [_glob_to_regex(p) for p in IMAGE_PATTERNS]
 
 
 def is_doc_path(path):
@@ -85,11 +78,6 @@ def is_native_path(path):
 
 
 def needs_build(paths):
-    """True unless the list is non-empty and every path is documentation.
-
-    A Rust path is never documentation, even when it matches a documentation pattern such as
-    native/AGENTS.md: the gate fails code=false with native=true, so the two must not disagree.
-    """
     try:
         paths = [p for p in paths if p != '']
         if not paths:
@@ -100,7 +88,6 @@ def needs_build(paths):
 
 
 def needs_native(paths):
-    """True when any path is a Rust path, or when the list is empty or cannot be read."""
     try:
         paths = [p for p in paths if p != '']
         if not paths:
@@ -110,16 +97,15 @@ def needs_native(paths):
         return True
 
 
-def gate_ok(changes, code, native, build, rust, engine):
-    """The rules (a combination that breaks any of them fails):
+def needs_images(paths):
+    try:
+        paths = [p for p in paths if p != '']
+        return not paths or any(r.match(p) for p in paths for r in _IMAGE_REGEXES)
+    except Exception:
+        return True
 
-      changes must be success; code and native exactly true or false; native=true needs code=true
-      (a Rust path is never documentation).
-      build (test-and-build) and engine (engine-apk): success when code=true; success or skipped
-      when code=false (a job that ran although it was not needed is fine).
-      rust (native): success when native=true; success or skipped when native=false.
-      Any other result (failure, cancelled, skipped where success is needed, empty) fails.
-    """
+
+def gate_ok(changes, code, native, build, rust, engine):
     if changes != 'success':
         return False
     if code not in ('true', 'false') or native not in ('true', 'false'):
@@ -134,11 +120,16 @@ def gate_ok(changes, code, native, build, rust, engine):
 
 
 def main(argv):
-    if len(argv) == 2 and argv[1] in ('classify', 'classify-native'):
-        check = needs_build if argv[1] == 'classify' else needs_native
+    checks = {'classify': needs_build, 'classify-native': needs_native, 'classify-images': needs_images}
+    if len(argv) == 2 and argv[1] in checks:
+        check = checks[argv[1]]
         try:
-            data = sys.stdin.buffer.read().decode('utf-8', errors='surrogateescape')
-            result = check(data.split('\0'))
+            data = sys.stdin.buffer.read()
+            if argv[1] == 'classify-images':
+                paths = data.decode('utf-8').split('\0')
+                result = paths.pop() != '' or '' in paths or check(paths)
+            else:
+                result = check(data.decode('utf-8', errors='surrogateescape').split('\0'))
         except Exception:
             result = True
         print('true' if result else 'false')
@@ -150,7 +141,7 @@ def main(argv):
         ok = gate_ok(changes, code, native, build, rust, engine)
         print('Main CI gate: ' + ('pass' if ok else 'FAIL'))
         return 0 if ok else 1
-    print('usage: ci_gate.py classify | classify-native | gate CHANGES CODE NATIVE BUILD RUST ENGINE',
+    print('usage: ci_gate.py classify | classify-native | classify-images | gate CHANGES CODE NATIVE BUILD RUST ENGINE',
           file=sys.stderr)
     return 2
 

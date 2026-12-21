@@ -685,6 +685,29 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertEqual(job_block(text, 'a'), '  a:\n    needs: b')
 
 
+class OfflineQaTest(unittest.TestCase):
+    def test_runner_tests_are_required_without_a_device_or_site_packages(self):
+        step = step_named(job_steps(read(MAIN_CI), 'changes'), 'Test the offline QA runner')
+        self.assertEqual([line.strip() for line in step[1:] if line.strip()],
+                         ['run: python3 -S -m unittest tools/device-qa/test_run.py'])
+
+    def test_image_tests_and_setup_skip_only_on_an_explicit_false(self):
+        steps = job_steps(read(MAIN_CI), 'changes')
+        setup = step_named(steps, 'Set up Python for image tests')
+        test = step_named(steps, 'Test template crops')
+        self.assertLess(steps.index(setup), steps.index(test))
+        self.assertGreater(steps.index(setup), steps.index(step_named(steps, 'Refuse comments outside the allow-list')))
+        for step in (setup, test):
+            self.assertIn("        if: steps.classify.outputs.images != 'false'", step)
+            self.assertNotIn('continue-on-error', '\n'.join(step))
+        self.assertIn("          python-version: '3.13'", setup)
+        self.assertTrue(any(re.fullmatch(r'        uses: actions/setup-python@[0-9a-f]{40}', s) for s in setup))
+        self.assertEqual(step_script(test).splitlines(), [
+            'python -m pip install --only-binary=:all: -r tools/device-qa/requirements.txt',
+            'python -m unittest tools/device-qa/test_crop_template.py',
+        ])
+
+
 class ClassifyStepTest(unittest.TestCase):
 
     @classmethod
@@ -765,7 +788,13 @@ class ClassifyStepTest(unittest.TestCase):
         return v
 
     def test_docs_only(self):
-        self.check_pr(lambda: self.write('docs/x.md', 'changed\n'), 'false', 'false')
+        result = self.check_pr(lambda: self.write('docs/x.md', 'changed\n'), 'false', 'false')
+        self.assertEqual(result.get('images'), 'false')
+
+    def test_image_changes_and_empty_diffs_need_image_tests(self):
+        result = self.check_pr(lambda: self.write('tools/templates/crop.py', 'x\n'), 'true', 'false')
+        self.assertEqual(result.get('images'), 'true')
+        self.assertEqual(self.run_step(base=self.base, head=self.base).get('images'), 'true')
 
     def test_kotlin_only(self):
         self.check_pr(lambda: self.write('app/src/main/A.kt', 'changed\n'), 'true', 'false')
@@ -791,10 +820,12 @@ class ClassifyStepTest(unittest.TestCase):
                        {'event': 'push', 'before': '', 'after': self.base},
                        {'event': 'pull_request'}):
             v = self.run_step(**kwargs)
+            self.assertEqual(v.get('images'), 'true', kwargs)
             self.assertEqual((v.get('code'), v.get('native'), v.get('range')), ('true', 'true', ''), kwargs)
 
     def test_failing_git_diff(self):
         v = self.run_step(base='1' * 40, head='2' * 40)
+        self.assertEqual(v.get('images'), 'true')
         self.assertEqual((v.get('code'), v.get('native')), ('true', 'true'))
         self.assertEqual(v.get('range'), '%s...%s' % ('1' * 40, '2' * 40))
 
@@ -866,6 +897,7 @@ class ClassifyStepTest(unittest.TestCase):
         head = self.commit_change(lambda: self.write('docs/x.md', 'changed\n'))
         self.broken_script(body)
         v = self.run_step(base=self.base, head=head)
+        self.assertEqual(v.get('images'), 'true', v)
         self.assertEqual((v.get('code'), v.get('native')), ('true', 'true'), v)
 
     def test_script_missing(self):
