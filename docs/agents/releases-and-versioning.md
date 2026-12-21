@@ -1,8 +1,7 @@
 # Releases, Versioning, and Beta-First QA
 
 All version numbers live exclusively in [`version.properties`](../../version.properties) at the
-repository root (`app/build.gradle.kts` validates the format and versionCode formulas at build
-time).
+repository root. Gradle validates the version fields when configuring the app.
 
 ## Semantic Versioning (`X.Y.Z`)
 
@@ -18,12 +17,17 @@ Choose the next target version (`X.Y.Z`) according to the scope of the change:
 - **Major bump (`(X+1).0.0`)**:
   - Reserved for incompatible architectural rewrites or explicit owner direction.
 
-## Version Code Formulas
+## Version codes
 
-- `stable.versionCode`: Increments by **+1** on each published stable release (e.g. `3091` → `3092`).
-- `beta.versionCode`: Computed from `beta.versionName` (`X.Y.Z-beta.N`, where `1 <= N <= 99`) as:
-  `major * 1_000_000 + minor * 1000 + patch * 100 + beta`
-  (for example, `1.6.5-beta.1` → `1006501`, `1.7.0-beta.1` → `1007001`).
+- Increment `stable.versionCode` by **1** when publishing a stable release.
+- Increment `beta.versionCode` by **1** from the latest `main` each time the beta name advances.
+  Keep it unchanged for rebuilds of the same beta and for stable promotion. The two channels
+  have separate package IDs and independent counters.
+- For example, after `1.8.7-beta.3` (`1008703`), the next beta gets `1008704` whether it is
+  `1.8.8-beta.1` or `1.9.0-beta.1`. Never derive the code from the version name.
+- Gradle checks the name format and positive beta code. Main CI compares the proposed result
+  with the base of a PR to `main`. To run that comparison locally from the repository root,
+  use `git show origin/main:version.properties | python tools/ci/beta_version.py`.
 
 ## Beta-First Development & Device Testing Workflow
 
@@ -33,7 +37,7 @@ published (unless the owner explicitly requests an immediate stable release):
 1. **Bump `beta.*` only during development**:
    - Determine the target version `X.Y.Z` using the Semantic Versioning rules above.
    - In `version.properties`, set `beta.versionName=X.Y.Z-beta.1` (or increment `-beta.N` if a
-     beta for `X.Y.Z` already exists) and update `beta.versionCode` to match.
+     beta for `X.Y.Z` already exists) and increment `beta.versionCode` once.
    - Leave `stable.versionName` and `stable.versionCode` untouched at the last published stable
      release until beta verification is complete.
 2. **Merge to `main` via PR and verify `Main CI`**:

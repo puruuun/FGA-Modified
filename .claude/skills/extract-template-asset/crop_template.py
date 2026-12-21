@@ -1,70 +1,108 @@
 #!/usr/bin/env python3
-"""Cut a 720p template image for app/src/main/assets out of a game screenshot.
-
-Mirrors FgoGameAreaManager + RealScale so a Region taken from scripts/.../locations
-resolves to the same pixels the script would search at runtime. Requires Pillow.
-
-Stage 1 - see what the search region covers:
-
-    crop_template.py shot.png --region -590,180,190,120 --anchor right --out-dir /tmp/cs
-
-Stage 2 - cut the template, using coordinates read off the gridded view from stage 1:
-
-    crop_template.py shot.png --region -590,180,190,120 --anchor right \
-        --template 46,31,22,13 --click-y 150 --out app/src/main/assets/Tw/command_spell.png
-"""
-
 import argparse
+import math
 import os
 import sys
+from typing import NamedTuple
 
 try:
     from PIL import Image, ImageDraw, ImageFont
 except ImportError:
     sys.exit("Pillow is required: pip install pillow")
 
-SCRIPT_W, SCRIPT_H = 2560, 1440          # FgoGameAreaManager.scriptSize
-IMAGE_W, IMAGE_H = 1280, 720             # FgoGameAreaManager.imageSize
-ULTRA_WIDE_SCRIPT_W = 3360               # blue side borders appear beyond 21:9
+SCRIPT_W, SCRIPT_H = 2560, 1440
+IMAGE_W, IMAGE_H = 1280, 720
+ULTRA_WIDE_SCRIPT_W = 3360
+WIDE_EDGE_INSET = 171
+
+
+class CaptureGeometry(NamedTuple):
+    size: tuple[int, int]
+    crop: tuple[int, int, int, int]
+    area_size: tuple[int, int]
+    by_width: bool
+
+
+def round_pixel(value: float) -> int:
+    lower = math.floor(value)
+    return lower + int(value - lower >= 0.5)
+
+
+def scaled(values, factor: float):
+    return tuple(round_pixel(v * factor) for v in values)
+
+
+def require_inside(box, size):
+    if len(box) != 4:
+        raise ValueError("expected X,Y,W,H")
+    x, y, w, h = box
+    if x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > size[0] or y + h > size[1]:
+        raise ValueError(f"box {box} is outside {size} or has non-positive size")
 
 
 def game_area(width: int, height: int) -> tuple[int, int, int, int]:
-    """The game area inside a screenshot, as (x, y, w, h), matching FgoGameAreaManager."""
     aspect = width / height
+    if 18 / 9 < aspect <= 21 / 9:
+        return 0, 0, width, height
     rate = min(width / SCRIPT_W, height / SCRIPT_H)
-
-    def without_borders(script_w: int) -> tuple[int, int, int, int]:
-        scaled_w, scaled_h = round(script_w * rate), round(SCRIPT_H * rate)
-        return (abs(width - scaled_w) // 2, abs(height - scaled_h) // 2, scaled_w, scaled_h)
-
-    if aspect > 21 / 9:
-        return without_borders(ULTRA_WIDE_SCRIPT_W)
-    if aspect > 18 / 9:
-        return (0, 0, width, height)     # wide screens are full-bleed
-    return without_borders(SCRIPT_W)
+    target_w = ULTRA_WIDE_SCRIPT_W if aspect > 21 / 9 else SCRIPT_W
+    w, h = scaled((target_w, SCRIPT_H), rate)
+    return round_pixel(abs(width - w) / 2), round_pixel(abs(height - h) / 2), w, h
 
 
-def resolve(args, area_w: int, area_h: int) -> tuple[int, int, int, int]:
-    """Region spec -> box in the 720p game-area image."""
-    rx, ry, rw, rh = args.region
-    # scriptToScreen from RealScale; height-based unless the screen is narrower than 16:9
-    by_width = (area_w / SCRIPT_W) < (area_h / SCRIPT_H)
+def capture_geometry(size, window=None) -> CaptureGeometry:
+    if window is None:
+        window = (0, 0, *size)
+    require_inside(window, size)
+    x, y, w, h = window
+    ax, ay, aw, ah = game_area(w, h)
+    by_width = w / SCRIPT_W <= h / SCRIPT_H
+    scale = IMAGE_W / aw if by_width else IMAGE_H / ah
+    return CaptureGeometry(scaled(size, scale), scaled((x + ax, y + ay, aw, ah), scale), (aw, ah), by_width)
+
+
+def match_geometry(size, window_size):
+    if len(window_size) != 2 or min(window_size) <= 0:
+        raise ValueError("expected positive W,H for the original game window")
+    original = capture_geometry(window_size)
+    if size != original.crop[2:]:
+        raise ValueError(f"match frame size {size} does not match the expected game area {original.crop[2:]}")
+    return CaptureGeometry(size, (0, 0, *size), original.area_size, original.by_width)
+
+
+def script_region(args, area_w, area_h, by_width=None):
+    if by_width is None:
+        by_width = area_w / SCRIPT_W <= area_h / SCRIPT_H
     script_to_screen = area_w / SCRIPT_W if by_width else area_h / SCRIPT_H
-    script_area_w = round(area_w / script_to_screen)
-
-    if args.anchor == "right":
-        rx += script_area_w
-    elif args.anchor == "center":
-        rx += script_area_w // 2
+    screen_to_image = IMAGE_W / area_w if by_width else IMAGE_H / area_h
+    sw, sh = scaled((area_w, area_h), 1 / script_to_screen)
+    inset = WIDE_EDGE_INSET if sw > 2 * sh else 0
+    x, y, w, h = args.region
+    x += {"left": 0, "center": sw // 2, "right": sw, "left-edge": inset, "right-edge": sw - inset}[args.anchor]
     if args.anchor_y == "bottom":
-        ry += SCRIPT_H
+        y += sh
+    return (x, y, w, h), script_to_screen * screen_to_image
 
-    s = IMAGE_H / SCRIPT_H               # script -> 720p, always 0.5
-    return (round(rx * s), round(ry * s), round(rw * s), round(rh * s))
+
+def resolve(args, area_w: int, area_h: int, by_width=None) -> tuple[int, int, int, int]:
+    region, scale = script_region(args, area_w, area_h, by_width)
+    return scaled(region, scale)
+
+
+def game_image(src, geometry: CaptureGeometry):
+    if geometry.size != src.size:
+        try:
+            import cv2
+            import numpy as np
+        except ImportError:
+            sys.exit("Resizing a full capture requires OpenCV and NumPy. Use --match-frame W,H with an existing game-area crop if unavailable.")
+        mode = cv2.INTER_CUBIC if geometry.size[0] > src.width else cv2.INTER_AREA
+        src = Image.fromarray(cv2.resize(np.asarray(src), geometry.size, interpolation=mode))
+    x, y, w, h = geometry.crop
+    return src.crop((x, y, min(x + w, src.width), min(y + h, src.height)))
 
 
 def gridded(crop: Image.Image, zoom: int = 9) -> Image.Image:
-    """Upscale with a labelled 5px grid, for reading template coordinates off by eye."""
     try:
         font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 16)
     except OSError:
@@ -91,15 +129,10 @@ def gridded(crop: Image.Image, zoom: int = 9) -> Image.Image:
 
 
 def merge_negative_values(argv: list[str]) -> list[str]:
-    """Let `--region -590,180,190,120` work.
-
-    Regions are routinely anchored from the right and so start with a minus sign, which
-    argparse would otherwise read as the next option.
-    """
     out, i = [], 0
     while i < len(argv):
         arg = argv[i]
-        if arg in ("--region", "--template") and i + 1 < len(argv):
+        if arg in ("--region", "--template", "--window", "--match-frame") and i + 1 < len(argv):
             value = argv[i + 1]
             if value.startswith("-") and all(v.lstrip("-").isdigit() for v in value.split(",")):
                 out.append(f"{arg}={value}")
@@ -111,13 +144,17 @@ def merge_negative_values(argv: list[str]) -> list[str]:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description="Cut a template from a game capture at FGA matching scale.")
     p.add_argument("screenshot")
     p.add_argument("--region", required=True, type=lambda s: [int(v) for v in s.split(",")],
                    metavar="X,Y,W,H", help="Region(...) from locations/*.kt, in 1440p script coords")
-    p.add_argument("--anchor", choices=["left", "center", "right"], default="left",
-                   help="xFromCenter() / xFromRight() on the Region (default: left)")
+    source = p.add_mutually_exclusive_group()
+    source.add_argument("--match-frame", type=lambda s: [int(v) for v in s.split(",")], metavar="W,H",
+                        help="input is a match-scale game crop, W,H are the original window size before borders were removed")
+    source.add_argument("--window", type=lambda s: [int(v) for v in s.split(",")], metavar="X,Y,W,H",
+                   help="calibrated game window in full screenshot pixels before removing the game borders")
+    p.add_argument("--anchor", choices=["left", "center", "right", "left-edge", "right-edge"], default="left",
+                   help="horizontal script anchor. Edge anchors apply the wide header inset.")
     p.add_argument("--anchor-y", choices=["top", "bottom"], default="top",
                    help="yFromBottom() on the Region (default: top)")
     p.add_argument("--template", type=lambda s: [int(v) for v in s.split(",")], metavar="X,Y,W,H",
@@ -132,25 +169,22 @@ def main() -> None:
         sys.exit("--region needs X,Y,W,H")
     if args.out and not args.template:
         sys.exit("--out needs --template")
+    with Image.open(args.screenshot) as frame:
+        src = frame.convert("RGB")
+    try:
+        if args.match_frame is not None:
+            geometry = match_geometry(src.size, args.match_frame)
+        else:
+            geometry = capture_geometry(src.size, args.window)
+        img = game_image(src, geometry)
+        rx, ry, rw, rh = resolve(args, *geometry.area_size, geometry.by_width)
+        require_inside((rx, ry, rw, rh), img.size)
+        if args.template is not None:
+            require_inside(args.template, (rw, rh))
+    except ValueError as error:
+        p.error(str(error))
     os.makedirs(args.out_dir, exist_ok=True)
-
-    src = Image.open(args.screenshot).convert("RGB")
-    w, h = src.size
-    ax, ay, aw, ah = game_area(w, h)
-    if (ax, ay) != (0, 0) or (aw, ah) != (w, h):
-        print(f"game area {aw}x{ah} at ({ax},{ay}) - borders cropped")
-        src = src.crop((ax, ay, ax + aw, ay + ah))
-
-    # Reference images are stored with the game area already 720px tall; anything else
-    # (a raw device screenshot, say) is downscaled here first.
-    if ah == IMAGE_H:
-        img = src
-    else:
-        img = src.resize((round(aw * IMAGE_H / ah), IMAGE_H), Image.LANCZOS)
-        print(f"downscaled game area {aw}x{ah} -> {img.size[0]}x{img.size[1]}")
-
-    rx, ry, rw, rh = resolve(args, aw, ah)
-    print(f"source {w}x{h} (aspect {w / h:.4f}) -> 720p {img.size[0]}x{img.size[1]}")
+    print(f"source {src.size} -> capture {geometry.size} -> game area {geometry.crop}")
     print(f"search region at 720p: ({rx},{ry}) {rw}x{rh}")
 
     stem = os.path.splitext(os.path.basename(args.screenshot))[0]
@@ -170,16 +204,18 @@ def main() -> None:
     tpl.save(out)
     print(f"template {tw}x{th} at 720p ({x},{y}) -> {out}")
 
-    # Verification: search region, template, and where a match-anchored click would land.
+
     v = img.copy()
     d = ImageDraw.Draw(v)
-    d.rectangle((rx, ry, rx + rw, ry + rh), outline=(255, 215, 0), width=2)
-    d.rectangle((x, y, x + tw, y + th), outline=(0, 220, 90), width=2)
+    d.rectangle((rx, ry, rx + rw - 1, ry + rh - 1), outline=(255, 215, 0), width=2)
+    d.rectangle((x, y, x + tw - 1, y + th - 1), outline=(0, 220, 90), width=2)
     if args.click_y is not None:
-        cx, cy = x, round(args.click_y * IMAGE_H / SCRIPT_H)
+        source_region, scale = script_region(args, *geometry.area_size, geometry.by_width)
+        script_x = source_region[0] + round_pixel(tx * (1 / scale))
+        cx, cy = scaled((script_x, args.click_y), scale)
         d.line((cx - 9, cy, cx + 9, cy), fill=(255, 40, 40), width=2)
         d.line((cx, cy - 9, cx, cy + 9), fill=(255, 40, 40), width=2)
-        print(f"match x in script coords: {x * 2}; click marked at script ({x * 2},{args.click_y})")
+        print(f"match x in script coords: {script_x}; click marked at script ({script_x},{args.click_y})")
     box = (max(rx - 150, 0), max(ry - 90, 0), min(rx + rw + 150, v.width), min(ry + rh + 90, v.height))
     v.crop(box).resize(((box[2] - box[0]) * 2, (box[3] - box[1]) * 2), Image.LANCZOS) \
         .save(os.path.join(args.out_dir, f"{stem}-verify.png"))
