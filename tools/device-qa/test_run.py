@@ -7,6 +7,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import run
@@ -341,6 +342,63 @@ class AdbRetryTest(unittest.TestCase):
             run.adb("adb", "s", "version", retry=True)
         for cmd in self.calls:
             self.assertFalse({"start-server", "kill-server", "reconnect", "connect"} & set(cmd))
+
+
+class SuiteSelectionTest(unittest.TestCase):
+    def parse(self, *args):
+        return run.parse_options(["--serial", "test-device", *args]).suite
+
+    def test_default_keeps_the_original_ten_in_order(self):
+        self.assertEqual(self.parse(), [
+            "support", "bond", "questItems", "noblePhantasm", "fpSell", "skillLevel",
+            "weeklyRoute", "rankUp", "commandCode", "supportLayout",
+        ])
+
+    def test_all_selects_every_registered_suite_once(self):
+        suites = self.parse("--suite", "all")
+        self.assertCountEqual(suites, set(run.KNOWN_SUITES))
+        self.assertTrue({"skillLevelPanel", "cardSwap", "nativeProbe", "ocrProbe"} <= set(suites))
+        self.assertEqual(suites[:len(self.parse())], self.parse())
+
+    def test_named_suites_keep_the_requested_order(self):
+        self.assertEqual(self.parse("--suite", "skillLevelPanel, skillLevel"), ["skillLevelPanel", "skillLevel"])
+
+    def test_one_alternate_case_file_is_allowed(self):
+        self.assertEqual(self.parse("--suite", "nativeProbe", "--cases", "docs/reference-images/cases/captureProbe.json"), ["nativeProbe"])
+
+    def test_bad_options_stop_before_build_or_device_access(self):
+        for reason, args in [
+            ("required", []),
+            ("cannot be blank", ["--serial", " "]),
+            ("unknown suite", ["--serial", "test-device", "--suite", " "]),
+            ("unknown suite", ["--serial", "test-device", "--suite", "support,,bond"]),
+            ("unknown suite", ["--serial", "test-device", "--suite", "support,typo"]),
+            ("unknown suite", ["--serial", "test-device", "--suite", "all,bond"]),
+            ("duplicate suite", ["--serial", "test-device", "--suite", "bond,bond"]),
+            ("exactly one", ["--serial", "test-device", "--suite", "all", "--cases", "docs/reference-images/cases/bond.json"]),
+            ("no case file", ["--serial", "test-device", "--suite", "support", "--cases", "missing.json"]),
+            ("cases for suite", ["--serial", "test-device", "--suite", "support", "--cases", "docs/reference-images/cases/bond.json"]),
+        ]:
+            with self.subTest(args=args), mock.patch.object(sys, "argv", ["run.py", "--build", *args]), \
+                    mock.patch.object(run, "gradle_build", side_effect=AssertionError("unexpected build")), \
+                    mock.patch.object(run, "find_adb", side_effect=AssertionError("unexpected device access")), \
+                    mock.patch.object(sys, "stderr", io.StringIO()) as errors:
+                with self.assertRaises(SystemExit) as stop:
+                    run.main()
+                self.assertEqual(stop.exception.code, 2)
+                self.assertIn(reason, errors.getvalue())
+
+    def test_combined_summary_names_missing_and_unselected_suites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "summary-bond.md").write_text("bond results", encoding="utf-8")
+            run.write_combined_summary(out, ["support", "bond"], ["support"])
+            summary = (out / "summary.md").read_text(encoding="utf-8")
+            self.assertIn("요청 (2) — support, bond", summary)
+            self.assertIn("결과 있음 (1) — bond", summary)
+            self.assertIn("미실행 (1) — support", summary)
+            self.assertIn("미선택 (18)", summary)
+            self.assertIn("bond results", summary)
 
 
 class RunSuitesTest(unittest.TestCase):

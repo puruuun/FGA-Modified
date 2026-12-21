@@ -67,6 +67,10 @@ Several agents share one adb server. Never run `adb kill-server`, `start-server`
   skill, not even in a test.
 - Device QA (`tools/device-qa/run.py`) replays recorded frames through the product code and does not
   touch the game. Its scope per beta is set in [`agent-team.md`](agent-team.md).
+- Pass `--serial <serial>` and the assigned `--suite` names. For a full run use
+  `--suite all` explicitly. Omitting `--suite` runs the original ten. Use `--native`
+  for engine coverage. Check requested suites against reports, then account for
+  skipped cases, optional flags and missing summaries separately.
 
 ## Screen shapes
 
