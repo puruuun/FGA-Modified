@@ -32,6 +32,11 @@ jobs:
           persist-credentials: false
       - name: Test the CI scripts
         run: python3 -m unittest discover -s tools/ci -p 'test_*.py'
+      - name: Check the beta version against the PR base
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: git show "$PR_BASE:version.properties" | python3 tools/ci/beta_version.py
       - name: Decide whether the change needs the build
         id: classify
         env:
