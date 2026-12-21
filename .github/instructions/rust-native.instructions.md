@@ -1,9 +1,6 @@
 ---
-applyTo: "native/**"
-description: Rules for the Rust core - unsafe, panics, dependencies, test data and what a Rust PR must show.
+applyTo: "native/**,app/src/main/java/**/sensing/**,app/src/main/java/**/capture/Rust*.kt,app/src/main/java/**/di/script/**,app/build.gradle.kts,.github/workflows/native-ci.yml,.github/workflows/engine-apk.yml,tools/ci/native_*.py"
+description: Rust workspace, JNI and Kotlin boundaries, native builds and engine checks.
 ---
-
-The owner does not read Rust, so the rules are enforced by tools: no `unsafe` outside `fga-ffi`, no
-`unwrap` outside tests, and every Kotlin-callable function catches panics.
 
 Read [`docs/agents/rust-native.md`](../../docs/agents/rust-native.md).

@@ -8,6 +8,8 @@ The fork does not use POEditor, upstream's crowd-translation service (owner, 202
 translated `values-*/localized.xml` files are edited in the repo like any other file. The
 `MissingTranslation` lint errors for languages the fork does not maintain are expected.
 
+For feature descriptions update the [manual](docs-site.md). During a [sync](upstream-sync.md), separate upstream changes from owner translations. Check string IDs, placeholders, escaping, plural forms and the rendered text on the affected screens. Preserve official names when fixing length issues.
+
 ## Who owns which translation
 
 - **Korean (`values-ko`) and Japanese (`values-ja`)** belong to the owner. The owner reviews

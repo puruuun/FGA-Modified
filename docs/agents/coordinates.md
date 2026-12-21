@@ -18,12 +18,14 @@
   decoding of sRGB screenshots can change scores. Load the template as the app does,
   including any `useColor` or alpha mask. See [assets](servers-and-assets.md).
 
+Use the [shared crop tool](../../tools/templates/extract-template-asset/README.md). A raw display, a calibrated window and an already cropped game image can have the same dimensions. Preserve the original window size for `--match-frame W,H` and check the printed bounds. Use original captures for fractional-shift tests.
+
 ## Choosing a template threshold
 
 1. **Measure before implementing or changing the detector.** Start from the upstream
    detector and the user's `minSimilarity` (default 0.80). An explicit argument overrides
    that setting. A match requires `score >= threshold`. These scores are not probabilities.
-2. In the intended search region, score the correct locations and the strongest wrong
+2. In the actual search region, score the correct locations and the strongest wrong
    candidates with `TM_CCOEFF_NORMED`. Include lookalikes, adjacent rows and screens
    without the target. Check affected KR and official JP layouts separately. For small
    scrolling icons also test fractional shifts from 0.0 to 0.9 match pixels on original
@@ -48,9 +50,13 @@ When a feature adds or changes screen coordinates:
    the anchor it moves with — the left edge, the centre (`xFromCenter`) or the right edge
    (`xFromRight`) — and a wide value (`isWide`) where wide screens lay it out differently. The
    fork's `xFromLeftEdge` / `xFromRightEdge` add the measured wide edge inset
-   (`WIDE_EDGE_INSET`, see `docs/design/0012-widescreen-audit.md`).
+   (`WIDE_EDGE_INSET`, see [wide-screen measurements](../design/0012-widescreen-audit.md)).
 3. Then verify it holds in between, not only at the two ends: matching both ends does not prove
    the anchor is right.
 
 The game can change its layout in an update, so measured values are not fixed rules; when a
 screen no longer matches, measure it again in the same way.
+
+## Regression evidence
+
+Record the game server, frame size, calibrated window, input pipeline, anchor, region, strong wrong matches and weak correct matches, false positives, misses and resulting tap or row. Test KR and official JP on separate validation frames. Distinguish replay evidence from the owner’s live beta results.

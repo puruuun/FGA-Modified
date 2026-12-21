@@ -17,10 +17,9 @@ for sub-pixel tests and future crops.
 Start with the [screenshot cropper](../../tools/templates/extract-template-asset/README.md).
 If the owner cannot provide a capture, use the [APK fallback](../../tools/templates/apk-template-asset/README.md) only within the documented limits for that element type. Require measured margins on real screens before accepting a draft.
 
-## NA: not a target
+## Server coverage
 
-The owner decided on 2026-11-20 that the fork's features are for KR and official JP only. NA cannot be
-checked on a device, so no NA branches, templates or tests are added for the fork's features. Upstream NA
+Target KR and official JP (`GameServer.Jp.Original`) for fork features. Leave other server extensions to upstream. Upstream NA
 behaviour and the `En/` templates stay as they are, and upstream syncs keep merging them.
 
 Server choice and app language are independent: a user can run the JP server with the app's
