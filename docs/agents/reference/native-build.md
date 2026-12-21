@@ -44,7 +44,7 @@ cargo ndk -t armeabi-v7a -t arm64-v8a --platform 24 clippy --workspace --all-tar
 On a device they run in a device-test build with `-Pfga.native=true -Pfga.native.crypto=true` (`run.py --native-crypto`, which implies `--native` and fails the run when a crypto probe was skipped); `-Pfga.native.crypto` alone stops the build. Because one `cargoNdkBuild` serves every variant, the switch is refused for every build type except `deviceTest` (the only one `run.py` builds): the `pre<Variant>Build` of any other variant depends on `refuseCryptoProbes`, which fails with a message, so a beta, stable or rust APK cannot be built with the probes. `apk_check.py beta` and `stable` also read the dynamic symbol table of each ABI's `libfga_ffi.so` and fail when it defines `NativeProbe_ringProbe` or `NativeProbe_rustlsProbe`: those libraries would ship `ring` without its notices. Without the feature the two `JNI` symbols do not exist, `NativeProbeTest` catches the `UnsatisfiedLinkError`, and the `nativeProbe` cases `ringProbe` and `rustlsProbe` (`"requires": "crypto-probes"` in the case file) are left out of a run that does not set `--native-crypto`: `run.py` removes a case whose `requires` names a flag the run did not set before it stages the case file, so the case is neither pushed nor run, and the suite summary and the console say `flag-gated cases left out: 2 (crypto-probes 2)` with the names. They are not counted as skips, passes or failures. With the flag a skipped probe still fails the run, and a case file without `requires` whose result reports one fails the run too; a `requires` value `run.py` does not know stops it before anything is pushed:
 
 ```bash
-py -3 tools/device-qa/run.py --serial "$serial" --build --native-crypto --suite nativeProbe
+python tools/device-qa/run.py --serial "$serial" --build --native-crypto --suite nativeProbe
 ```
 
 **The release profile (design 0026 PR D).** `[profile.release]` in `native/Cargo.toml` sets `lto = "fat"` and `codegen-units = 1` beside `panic = "unwind"`; `opt-level` stays at its default 3. It applies to every `--release` build: the cargo-ndk and Gradle builds of the library, the PC evaluation tools (`ocr_eval`, `support_score_eval`, `width_decode_eval`) and `cargo test --release` (the model tests above), whose first build therefore takes as long as a clean LTO build. Plain `cargo test` and `cargo clippy` use the dev profile and are not affected. The cost is build time, measured on the owner's PC (both ABIs, `cargo ndk ... build --release -p fga-ffi`): from a clean target 4 min 28 s without and 12 min 53 s with it; after a change to `fga-ffi` only 18.6 s and 49.8 s, to `fga-sensing` 20.3 s and 24.9 s; the PC evaluation tools from a clean target about 18 min. `panic` must stay `"unwind"` ([failure handling](../rust-native.md#boundaries-and-failure-handling)) and `opt-level` is not lowered for size; a change to either needs the accuracy and time measurement of [QA 4.18](../../qa/0025-stage-0-baseline.md) again.
@@ -70,7 +70,7 @@ In the app, Gradle builds the library for the build types that carry the engine 
 
 ```bash
 ./gradlew -Pfga.native=true -PfgaDeviceTests=true :app:assembleDeviceTest :app:assembleDeviceTestAndroidTest
-py -3 tools/device-qa/run.py --serial "$serial" --build --native --suite nativeProbe
+python tools/device-qa/run.py --serial "$serial" --build --native --suite nativeProbe
 ```
 
 `cargoNdkBuild` runs the `cargo ndk` build above into `app/build/generated/rustJniLibs`, and only the variants that carry the engine get that folder as native libraries, with both pinned OCR models and the third-party notices as assets. For offline use, supply `-Pfga.ocr.model=<path>` and `-Pfga.ocr.model.kr=<kr-path>`, or `--ocr-model <path> --ocr-model-kr <kr-path>` with `run.py --build --native`. Otherwise Gradle uses a verified cache or downloads the missing models. A variant that does not carry the engine has no Rust task in its task graph and no Rust library in its APK, so `debug`, `ci` and `deviceTest` without the property build without the Rust tools. The `nativeProbe` device suite runs the probe tests in `app/src/androidTest`; on an APK built without the library they report themselves skipped and their results are logged under the logcat tag `FgaNativeProbe`. The skipped reason carries the loader's message and says "not packaged" only when the class loader could not find `libfga_ffi.so` itself; a library that is packaged but does not load (for example a missing or broken `libonnxruntime.so`) is reported as such.
@@ -86,7 +86,7 @@ The `ocrProbe` device suite (issue #530) runs the PP-OCRv6 recogniser through `l
 mkdir -p build/ocr-device-fixtures/ocr
 cp build/orchestration/rust/ocr/models/PP-OCRv6_rec_small.onnx build/ocr-device-fixtures/ocr/
 cp -r build/orchestration/rust/ocr/samples build/ocr-device-fixtures/ocr/
-py -3 tools/device-qa/run.py --serial "$serial" --build --native --suite ocrProbe --local-fixtures build/ocr-device-fixtures
+python tools/device-qa/run.py --serial "$serial" --build --native --suite ocrProbe --local-fixtures build/ocr-device-fixtures
 ```
 
 Without the library the suite reports itself skipped; with it, a missing model or sample fails the case and names the path. The model copy the suite makes in the app's cache folder is removed when the run ends; the pushed files under `/sdcard/Download/fga-device-qa/` stay.
@@ -99,7 +99,7 @@ The `ocrProbe` suite also measures the recogniser with ONNX Runtime (`ort-memory
 
 ```bash
 ./gradlew -Pfga.native=true -Pfga.native.ort=true -PfgaDeviceTests=true :app:assembleDeviceTest :app:assembleDeviceTestAndroidTest
-py -3 tools/device-qa/run.py --serial "$serial" --build --native-ort --suite ocrProbe --local-fixtures build/ocr-device-fixtures
+python tools/device-qa/run.py --serial "$serial" --build --native-ort --suite ocrProbe --local-fixtures build/ocr-device-fixtures
 ```
 
 - `-Pfga.native.ort=true` is meaningful only with `-Pfga.native=true` (alone it stops the build). It turns on `fga-ffi`'s `ort-probe` feature, which adds `ocrLoadOrt`, `ocrReadOrt` and `ocrUnloadOrt` next to the tract functions. Without the property nothing changes: the same tasks, no extra dependency resolved, and the same `libfga_ffi.so`. With both properties, every variant that Gradle builds packages `libonnxruntime.so` and the ONNX Runtime build of `libfga_ffi.so` (`assembleCi` and `assembleBeta` too, as `-Pfga.native=true` alone does for `libfga_ffi.so`), so the properties are for device-test builds: the release builds set `-Pfga.native=true` (the stable APK) or nothing (the beta), and never `-Pfga.native.ort`. Without the feature those three functions do not exist; the suite catches `UnsatisfiedLinkError` and reports an ONNX Runtime case skipped (`"requires": "ort"`); the four ONNX Runtime cases of `ocrProbe` carry `"requires": "ort"` in the case file, so a run without `--native-ort` leaves them out and the tract cases still run.

@@ -3,7 +3,7 @@
 - 상태: 구현 완료 (검증: `docs/releases/beta/FGA-beta-1.4.0-beta.1-validation.md`)
 - 버전: 베타 **1.4.0-beta.1** (`1004001`). §9 항목도 beta.1에 포함
 - 대상 서버: **KR, JP** (KR 화면은 소유자 제공. JP 화면은 소유자에게 요청 — 6절)
-- 기본 팀: 구현 Codex gpt-6.1-sol medium. 실제 게임 QA는 소유자가 지시할 때만, **시험 모드 먼저**.
+- 후속 변경은 [공통 검증 기준](../agents/verification.md)을 따릅니다. 실제 게임 확인은 소유자가 **시험 모드부터** 진행합니다.
 
 ## 1. 배경
 

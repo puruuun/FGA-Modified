@@ -1,5 +1,10 @@
 # Beta, stable, signing and symbol procedures
 
+Use Bash from the repository root with `python` pointing to the installed Python 3 interpreter.
+The checks derive the expected name from the checked-out `version.properties`. Stage the signed
+artifact for that same commit at the exact path shown. Keep `apk` set to that file for subsequent
+checks. If you open a new shell, repeat the path assignment first.
+
 ## Beta-First Development & Device Testing Workflow
 
 Every feature or code change follows a **beta-first** workflow before a stable GitHub Release is
@@ -38,7 +43,10 @@ published (unless the owner explicitly requests an immediate stable release):
      Staging is manual: no script in the repository copies or names the release APKs.
    - **Mandatory: check the staged file** before it is installed, handed to the owner or uploaded:
      ```bash
-     py -3 -I tools/ci/apk_check.py beta build/release-assets/FGA-beta-<beta.versionName>-arm.apk
+     version=$(sed -n 's/^beta\.versionName=//p' version.properties | tr -d '\r')
+     test -n "$version" || exit 1
+     apk="build/release-assets/FGA-beta-$version-arm.apk"
+     python -I tools/ci/apk_check.py beta "$apk" || exit 1
      ```
      Mode `beta` needs the engine and the support score scan, which the beta offers in its
      launcher (design 0026 PR C; [score scan](native-android.md)).
@@ -48,10 +56,10 @@ published (unless the owner explicitly requests an immediate stable release):
    - **Keep the engine libraries** before the build folder is removed (see "Kept engine libraries" below).
    - **Emergency build without the engine** (the risk table of design 0026; only on the planner's
      decision) requires a separate command, `./gradlew :app:assembleBeta '-Pfga.native=false'`.
-     Omit both `-Pfga.ocr.model` and `-Pfga.ocr.model.kr` overrides. Run
-     `python tools/ci/apk_check.py absent "$apk"` on the staged file. State in the release
+     Omit both `-Pfga.ocr.model` and `-Pfga.ocr.model.kr` overrides. Set `apk` as above and replace the beta check with
+     `python -I tools/ci/apk_check.py absent "$apk" || exit 1`. State in the release
      note or handover that this build omits the Rust reader and support score scan.
-   - Install onto an app player that `adb devices -l` lists (`adb -s <serial> install -r ...`; see
+   - Install onto an app player that `adb devices -l` lists (set `serial` to the assigned serial and run `adb -s "$serial" install -r "$apk"`, see
      [device safety](../devices-and-safety.md)) and/or provide the APK path to the owner for tablet testing.
    - Do **not** publish beta APKs to GitHub Releases unless the owner explicitly asks.
 4. **Wait for owner verification before promoting to Stable**:
@@ -94,7 +102,10 @@ After explicit owner approval and full recorded-frame QA, when promoting to stab
    (by hand: no script in the repository stages or names it; no `.sha256` file, GitHub shows each
    asset's SHA-256), then, **mandatory, before anything else is done with it**:
    ```bash
-   py -3 -I tools/ci/apk_check.py stable build/release-assets/FGA-mod-<version>-arm.apk
+   version=$(sed -n 's/^stable\.versionName=//p' version.properties | tr -d '\r')
+   test -n "$version" || exit 1
+   apk="build/release-assets/FGA-mod-$version-arm.apk"
+   python -I tools/ci/apk_check.py stable "$apk" || exit 1
    ```
    Mode `stable` needs the engine and fails when the APK contains the support score scan (its
    string resources or its code; design 0026 PR C): the scan is in the beta only, never in a
@@ -102,12 +113,12 @@ After explicit owner approval and full recorded-frame QA, when promoting to stab
    publish it, rebuild (with `-Pfga.native=true` for a missing engine; from the `ci` build type
    for a scan) and report. The check runs on the signed file, the exact one that is
    uploaded. CI's `engine-apk` job builds this form too (debug-signed) and runs the same
-   `apk_check.py stable` for every code change ([`rust-native.md`](../rust-native.md), "CI"), so a
+   `apk_check.py stable` for every code change ([native CI](native-android.md#native-ci)), so a
    build change that puts the scan into it shows before the release; a missing
    `-Pfga.native=true` on the release PC and the re-signed file are still caught only here.
    - **Emergency stable without the engine** (only on the planner's decision): build
-     `./gradlew :app:assembleCi` without the property, check the staged file with
-     `apk_check.py absent`, and say in the release note (`wiki/releases/<version>-KR.md` and the
+     `./gradlew :app:assembleCi` without native or model overrides. Set `apk` as above and replace the stable check with
+     `python -I tools/ci/apk_check.py absent "$apk" || exit 1`. State in the release note (`wiki/releases/<version>-KR.md` and the
      GitHub Release text) that this release has no Rust reader.
 6. Keep the engine libraries (see "Kept engine libraries" below). Verify with `apksigner` / `aapt2`, install onto BlueStacks, record
    `docs/releases/<version>-validation.md` (with the `apk_check.py` output), and publish the
@@ -145,11 +156,11 @@ Actions never sees the key.
 - **Debug-only signing:** `CI=true` (GitHub Actions) or `-PfgaDebugSigning=true` leaves the APK
   signed with `fgadebug` only and logs a note. `debug` and `deviceTest` (device QA) always use
   `fgadebug`. Unit tests and other tasks need no key.
-- **Verify:**
+- **Verify the staged file** using the same `apk` value as the beta or stable check.
   ```bash
-  apksigner verify -v --print-certs --print-certs-pem app/build/outputs/apk/beta/app-beta.apk
-  apksigner verify -v --max-sdk-version 27 --print-certs app/build/outputs/apk/beta/app-beta.apk
-  apksigner lineage --in app/build/outputs/apk/beta/app-beta.apk --print-certs
+  apksigner verify -v --print-certs --print-certs-pem "$apk"
+  apksigner verify -v --max-sdk-version 27 --print-certs "$apk"
+  apksigner lineage --in "$apk" --print-certs
   ```
   Expected: v2 and v3 verified, v1 not (minSdk 24); the v3 signer is the new key; the v2 signer
   (shown with `--max-sdk-version 27`) is `fgadebug`; the lineage lists two certificates. Also run

@@ -21,6 +21,8 @@ Keep upstream comments. Remove other fork comments from touched files. Preserve 
 
 ## Build and test
 
+In the examples, `python` means a configured Python 3 interpreter. Keep interpreter flags when substituting a local launcher.
+
 Use JDK 21 and the installed Android SDK via `ANDROID_HOME` or `local.properties`. Production bytecode targets Java 11. Tests in `scripts` target 17. On Windows use `.\gradlew.bat`. Run the following complete unit command before every code push, including native-only changes.
 
 ```sh

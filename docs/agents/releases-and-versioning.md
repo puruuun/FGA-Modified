@@ -43,7 +43,7 @@ Choose the next target version (`X.Y.Z`) according to the scope of the change:
 
 ## Final checks before installation, handoff or publication
 
-- Run `tools/ci/apk_check.py <mode> <apk>` on the exact signed file to be handed out. `beta` requires engine and score scan. `stable` requires engine and forbids the scan.
+- Follow the [staged APK checks](reference/release-procedure.md) on the exact signed file to be handed out. `beta` requires engine and score scan. `stable` requires engine and forbids the scan.
 - For an emergency build without the engine require the planner's explicit decision, verify `absent` and disclose missing features. Remove failed files from distribution and record why.
 - Verify signing and lineage with `apksigner`, package and version with `aapt2`, alignment with `zipalign`. Never distribute debug-signed CI copies. See the [signing procedure](reference/release-procedure.md#release-signing).
 - Before cleanup keep unstripped `libfga_ffi.so` locally by version code for both ARM ABIs if shipping the engine. Compare a stripped copy's SHA-256 with the packaged file and check original symbols with `llvm-nm`. See [symbol retention](reference/release-procedure.md#kept-engine-libraries).
