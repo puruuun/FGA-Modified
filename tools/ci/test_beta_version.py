@@ -1,6 +1,6 @@
 import unittest
 
-from beta_version import check_beta_version
+from beta_version import check_beta_version, is_beta_only
 
 
 def version(name='1.8.7-beta.3', code=1008703, stable='1.8.7', stable_code=3108):
@@ -45,3 +45,17 @@ class BetaVersionTest(unittest.TestCase):
     def test_rejects_nonpositive_codes(self):
         with self.assertRaisesRegex(ValueError, 'positive'):
             check_beta_version(version(), version('1.8.8-beta.1', 0))
+
+    def test_only_exact_beta_fields_qualify_for_version_checks_alone(self):
+        old = version()
+        updated = version('1.8.8-beta.1', 1008704)
+        self.assertTrue(is_beta_only(old, updated))
+        for other in (old, version('1.8.8-beta.1', 1008704, '1.8.8'),
+                      version('1.8.8-beta.1', 1008704, stable_code=3110),
+                      updated + 'extra.setting=1\n', updated.replace('1008704', '01008704'),
+                      updated.replace('beta.versionName=', 'beta.versionName =')):
+            self.assertFalse(is_beta_only(old, other), other)
+
+    def test_bad_increment_is_rejected_even_for_beta_only(self):
+        with self.assertRaisesRegex(ValueError, 'must be 1008704'):
+            is_beta_only(version(), version('1.8.8-beta.1', 1008705))

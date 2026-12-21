@@ -182,11 +182,31 @@ version and compileSdk directly, much faster than bisecting versions.
 ## CI checks and Android Lint
 
 - **Workflows by path:**
-  - `PR Build` (`.github/workflows/pr-build.yml`) and `Main CI` (`.github/workflows/main-ci.yml`) run unit tests and `:app:assembleCi` on code changes (ignoring docs, `wiki/`, `docs/`, and markdown files).
+  - [Main CI](../../../.github/workflows/main-ci.yml) uses the [plans below](#main-ci-plans). The legacy PR Build workflow is disabled.
   - `Android Lint` (`.github/workflows/android-lint.yml`) runs `./gradlew :app:lintCi :prefs:lintCi` on pull requests touching `app/**`, `prefs/**`, `gradle/**`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, or `.github/workflows/android-lint.yml`.
   - `Main CI` Gradle cache (`.github/workflows/main-ci-gradle-cache.yml`) runs on a push to `main` that touches the dependency paths of the lint workflow, and on demand, and saves the Gradle cache entry that `test-and-build` restores on pull requests (pull requests never save). setup-gradle's key is the job id plus an md5 of the workflow name and matrix, so the workflow keeps the name `Main CI` and the job id `test-and-build`; `test_ci_workflows.py` guards both.
   - `Manual Build` (`.github/workflows/docs-check.yml`) runs `mkdocs build --strict` on pull requests and `main` pushes touching `wiki/**`, `mkdocs.yml`, `tools/docs-site/**`, or `.github/workflows/docs-check.yml`.
+
 - **Lint baseline:** `app/lint-baseline.xml` and `prefs/lint-baseline.xml` record pre-existing findings, and `abortOnError = true` (with `StringFormatCount` promoted to error) makes CI fail only on findings not in the baseline.
 - **Disabled dependency-version lint checks:** `NewerVersionAvailable`, `GradleDependency`, `AndroidGradlePluginVersion`, and `SimilarGradleDependency` are disabled because `./gradlew dependencyUpdates` handles dependency versions, and baselines must not contain machine-specific paths (check for `$HOME` after regenerating).
 - **Regenerating a baseline:** delete the module's `lint-baseline.xml` and run `./gradlew :app:lintCi :prefs:lintCi` twice (the first run writes the new baseline and exits with a failure; the second verifies it passes). Regenerate a baseline only intentionally (for example after an AGP/lint upgrade or intentional cleanup) — never to hide a new error.
 - **kotlinx-serialization bump:** a bump of `kotlinx-serialization-json` must keep the capture corpus check (`CaptureCorpusTest`, `native/fga-capture/tests/corpus/`) green. If it fails, stop and report to the planner: the Rust parser then follows the new output, or the bump waits (design 0027, C-5).
+
+## Main CI plans
+
+[Main CI](../../../.github/workflows/main-ci.yml) checks CI tools, offline QA, repository contents and comments on every run. It checks the beta counter against the PR base on `main`. Image tests, Android Lint and Manual Build keep their own path rules. Local unit tests, independent verification, replay QA and staged APK checks still apply.
+
+| Plan | Selection | Additional required checks |
+| --- | --- | --- |
+| `docs` | Documentation only. Reference images, `LICENSE` and native paths count as code. | None |
+| `version` | Only `version.properties` with a newer beta name, the next beta code and unchanged stable fields in the expected format. | No PR build. Check the actual signed beta before delivery. |
+| `beta` | Recognized gameplay, UI, resource, template or test changes, optionally with a verified beta bump. | Spotless, scripts, prefs and libautomata tests, affected app tests and an [engine beta APK](native-android.md) with both OCR models, packaging, R8 and 16 KB alignment checks |
+| `full` | Core changes, stable promotion, unknown paths, empty or unreadable diffs, manual Main CI runs and code on `rust` | Spotless, all four unit tasks, [native checks](native-build.md#build-and-test), engine-disabled CI APK, engine beta and engine stable APKs with all corresponding checks |
+
+The [classifier](../../../tools/ci/ci_gate.py) considers both sides of moves. A core path anywhere in a mixed change requires `full`. The beta plan runs ordinary app tests in the packages of changed Kotlin tests and corresponding source directories with tests. It uses the whole app suite for deleted tests, helpers, test resources, uncertain packages or a screenshot-only package. Gradle excludes screenshot tests from both unit plans. Run affected screenshot checks separately as required by [verification](../verification.md#evidence). Keep the filters and their workflow tests in sync when adding code or fixture paths.
+
+Review effects as well as paths. Require `full` for Rust or bindings, engine or core capture and network changes, stored formats and migrations, installation, signing, build logic, dependencies, CI and risky upstream integration. Use `codex/full-ci-<topic>` from the start to force it. Stable `release/` or `codex/release-` branches, `sync/upstream-*`, `codex/upstream-sync-*` and `rust` source branches also force it. Beta release names ending in `-beta.N` still follow the changed files. A `rust` target uses the net difference from the merge base with `origin/main`.
+
+Check the plan in the `changes` log and the scopes in `Main CI gate`. If the plan is too light, run **Main CI** manually on the PR branch, verify the exact head SHA and full results, and link that run alongside the required PR run. For stable releases check the exact release commit again if it changed. A manual Engine APK run checks both engine packages but cannot satisfy the full plan.
+
+On a matching push to `main`, Engine APK checks the merged beta package. It also checks the stable form unless the pushed diff qualifies for `beta` or `version`. It defaults to both packages when the previous tip is outside the checkout history. These post-merge checks do not block the PR.
