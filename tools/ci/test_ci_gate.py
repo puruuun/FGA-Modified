@@ -105,7 +105,11 @@ class ImageClassifyTest(unittest.TestCase):
                      '.github/workflows/main-ci.yml', 'docs/reference-images/Kr/frame.png',
                      'app/src/main/assets/Jp/button.png', 'app/src/main/java/x/imaging/Capture.kt',
                      'libautomata/src/main/java/x/Transformer.kt', 'scripts/src/main/x/locations/A.kt',
-                     'scripts/src/main/x/FgoGameAreaManager.kt'):
+                     'scripts/src/main/x/FgoGameAreaManager.kt', 'scripts/src/main/x/FgoCaptureGeometry.kt',
+                     'scripts/src/test/x/FgoCaptureGeometryTest.kt', 'scripts/src/main/x/GameAreaCalibrator.kt',
+                     'app/src/main/x/runner/ScreenshotServiceHolder.kt', 'app/src/main/x/shizuku/ShizukuScreenshotService.kt',
+                     'tools/verify_imported_ce_images.py', 'tools/verify_support_append_images.py',
+                     'tools/verify_quest_item_images.py', 'tools/chaldea/make_support_portrait.py'):
             with self.subTest(path=path):
                 self.assertTrue(g.needs_images(['docs/x.md', path]))
 

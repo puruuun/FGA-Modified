@@ -52,13 +52,19 @@ IMAGE_PATTERNS = [
     'tools/ci/**',
     'tools/device-qa/**',
     'tools/templates/**',
+    'tools/verify_*_images.py',
+    'tools/chaldea/make_support_portrait.py',
     'tools/append-skill-vision-requirements.txt',
     'docs/reference-images/**',
     'app/src/main/assets/**',
     'app/**/imaging/**',
+    'app/**/ScreenshotServiceHolder*.kt',
+    'app/**/ShizukuScreenshotService*.kt',
     'libautomata/**',
     'scripts/**/locations/**',
-    'scripts/**/FgoGameAreaManager.kt',
+    'scripts/**/FgoGameAreaManager*.kt',
+    'scripts/**/FgoCaptureGeometry*.kt',
+    'scripts/**/GameArea*.kt',
 ]
 
 _DOC_REGEXES = [_glob_to_regex(p) for p in DOC_PATTERNS]
