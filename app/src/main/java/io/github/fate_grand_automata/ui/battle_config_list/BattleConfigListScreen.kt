@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,9 +35,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -46,6 +49,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
@@ -53,17 +57,23 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -88,6 +98,7 @@ import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.simpleStringRes
 import io.github.fate_grand_automata.util.stringRes
+import io.github.fate_grand_automata.util.toggle
 import java.text.DateFormat
 import java.util.Date
 
@@ -109,6 +120,9 @@ internal fun BattleConfigListScreen(
 ) {
     val selectionMode by vm.selectionMode.collectAsState()
     val selectedConfigs by vm.selectedConfigs.collectAsState()
+    val search = rememberSaveable { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = search.value != null && !selectionMode) { search.value = null }
 
     BackHandler(
         enabled = selectionMode,
@@ -156,9 +170,16 @@ internal fun BattleConfigListScreen(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val twoPane = isTwoPane(maxWidth)
+        val createConfig = {
+            search.value = null
+            val id = vm.newConfig().id
+            vm.select(id)
+            if (twoPane) vm.setServerChip(null) else navigate(id)
+        }
 
         BattleConfigListContent(
             configs = configs,
+            search = search,
             selectionMode = selectionMode,
             selectedConfigs = selectedConfigs,
             expandedFolders = expandedFolders,
@@ -174,15 +195,7 @@ internal fun BattleConfigListScreen(
 
                     is BattleConfigListAction.ToggleFolder -> vm.toggleFolder(it.key)
 
-                    BattleConfigListAction.AddNew -> {
-                        val id = vm.newConfig().id
-                        vm.select(id)
-                        if (twoPane) {
-                            vm.setServerChip(null)
-                        } else {
-                            navigate(id)
-                        }
-                    }
+                    BattleConfigListAction.AddNew -> createConfig()
 
                     BattleConfigListAction.Delete -> deleteConfirmDialog.show()
 
@@ -200,18 +213,23 @@ internal fun BattleConfigListScreen(
                     is BattleConfigListAction.ToggleSelected -> vm.toggleSelected(it.id)
 
                     is BattleConfigListAction.StartSelection -> vm.startSelection(it.id)
+
+                    is BattleConfigListAction.RetainSelection -> vm.retainSelection(it.ids)
                 }
             },
             editor = { id, order ->
                 if (id == null) {
-                    EmptyEditor(onNew = { vm.select(vm.newConfig().id) })
+                    EmptyEditor(showMessage = search.value.isNullOrBlank(), onNew = createConfig)
                 } else {
                     key(id) {
                         pane(
                             id,
                             usageText(usage[id]),
                             PaneCallbacks(
-                                onCopied = { copyId -> vm.select(copyId) },
+                                onCopied = { copyId ->
+                                    search.value = null
+                                    vm.select(copyId)
+                                },
                                 onDeleted = { vm.select(selectionAfterDelete(order, id)) },
                                 onNameEdited = { vm.touch() },
                                 onServerChanged = { vm.touch() },
@@ -231,6 +249,7 @@ internal sealed class BattleConfigListAction {
     class ToggleFolder(val key: String) : BattleConfigListAction()
     class ToggleSelected(val id: String) : BattleConfigListAction()
     class StartSelection(val id: String) : BattleConfigListAction()
+    class RetainSelection(val ids: Set<String>) : BattleConfigListAction()
     class Edit(val id: String) : BattleConfigListAction()
     class Select(val id: String) : BattleConfigListAction()
     class SetServerChip(val key: String?) : BattleConfigListAction()
@@ -268,6 +287,7 @@ internal fun BattleConfigListContent(
     sort: ConfigSort = ConfigSort.Name,
     serverChip: String? = null,
     selectedId: String? = null,
+    search: MutableState<String?> = rememberSaveable { mutableStateOf(null) },
     editor: @Composable (selectedId: String?, order: List<String>) -> Unit = { _, _ -> },
 ) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -279,8 +299,20 @@ internal fun BattleConfigListContent(
             serverChips(configs.map { it.server.get().asGameServer() })
         }
         val chip = effectiveServerChip(serverChip, chips)
-        val filtered = remember(configs, chip, folderRevision) {
+        val serverConfigs = remember(configs, chip, folderRevision) {
             configs.filter { matchesServerChip(chip, it.server.get().asGameServer()) }
+        }
+        val query = search.value.orEmpty().trim()
+        val filtered = if (query.isEmpty()) {
+            serverConfigs
+        } else {
+            serverConfigs.filter { config ->
+                key(config) {
+                    val name by config.name.remember()
+                    val notes by config.notes.remember()
+                    name.contains(query, ignoreCase = true) || notes.contains(query, ignoreCase = true)
+                }
+            }
         }
         val grouped = remember(filtered, sort, usage, folderRevision) {
             ConfigFolders.group(
@@ -289,6 +321,12 @@ internal fun BattleConfigListContent(
             )
         }
         val order = remember(grouped) { displayOrder(grouped) }
+        if (selectionMode && search.value != null && configs.isNotEmpty()) {
+            val visible = remember(order) { order.toSet() }
+            if (!visible.containsAll(selectedConfigs)) {
+                SideEffect { action(BattleConfigListAction.RetainSelection(visible)) }
+            }
+        }
         val effective = if (wide) effectiveSelection(selectedId, order) else null
 
         CappedWidth {
@@ -297,6 +335,7 @@ internal fun BattleConfigListContent(
                     Row(modifier = Modifier.weight(1f)) {
                         ListPane(
                             configs = filtered,
+                            search = search,
                             grouped = grouped,
                             chips = chips,
                             totalCount = configs.size,
@@ -325,6 +364,7 @@ internal fun BattleConfigListContent(
                 } else {
                     ListPane(
                         configs = filtered,
+                        search = search,
                         grouped = grouped,
                         chips = chips,
                         totalCount = configs.size,
@@ -451,13 +491,13 @@ internal fun usageText(usage: ConfigUsage?): String {
 }
 
 @Composable
-private fun EmptyEditor(onNew: () -> Unit) {
+private fun EmptyEditor(showMessage: Boolean, onNew: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(stringResource(R.string.battle_config_list_no_items))
+        if (showMessage) Text(stringResource(R.string.battle_config_list_no_items))
         Button(onClick = onNew, modifier = Modifier.padding(top = 16.dp)) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
             Text(stringResource(R.string.battle_config_list_new))
@@ -469,6 +509,7 @@ private fun EmptyEditor(onNew: () -> Unit) {
 private fun ListPane(
     configs: List<BattleConfigCore>,
     grouped: List<ConfigEntry>,
+    search: MutableState<String?>,
     chips: List<ServerChipCount>,
     totalCount: Int,
     chip: String?,
@@ -482,6 +523,14 @@ private fun ListPane(
     modifier: Modifier = Modifier,
 ) {
     val byId = remember(configs) { configs.associateBy { it.id } }
+    val query = search.value.orEmpty().trim()
+    val searching = query.isNotEmpty()
+    var collapsed by remember(query, chip) { mutableStateOf(emptySet<String>()) }
+    val listState = rememberLazyListState()
+    val resultsState = rememberLazyListState()
+    LaunchedEffect(query, chip) {
+        if (searching) resultsState.scrollToItem(0)
+    }
 
     Column(modifier = modifier.testTag(LIST_PANE_TAG)) {
         Row(
@@ -501,6 +550,7 @@ private fun ListPane(
                         label = stringResource(R.string.battle_config_list_chip_all, totalCount),
                         selected = chip == null,
                         tag = "$CHIP_TAG_PREFIX$CHIP_ALL_KEY",
+                        enabled = !selectionMode || search.value == null,
                         onClick = { action(BattleConfigListAction.SetServerChip(null)) },
                     )
                     chips.forEach { entry ->
@@ -509,6 +559,7 @@ private fun ListPane(
                             label = stringResource(entry.server.stringRes) + " " + entry.count,
                             selected = chip == key,
                             tag = "$CHIP_TAG_PREFIX$key",
+                            enabled = !selectionMode || search.value == null,
                             onClick = { action(BattleConfigListAction.SetServerChip(key)) },
                         )
                     }
@@ -517,9 +568,28 @@ private fun ListPane(
             ActionRow(selectionMode, action)
         }
 
-        SortButton(sort, action)
+        val text = search.value
+        if (text == null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SortButton(sort, action)
+                if (!selectionMode) {
+                    ActionIcon(Icons.Default.Search, stringResource(R.string.portrait_import_search), "config_search") {
+                        search.value = ""
+                    }
+                }
+            }
+        } else {
+            val buttonAtTop = !wide && LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+            ConfigSearchField(
+                text,
+                enabled = !selectionMode,
+                onChange = { search.value = it },
+                modifier = Modifier.padding(end = if (buttonAtTop) 64.dp else 0.dp),
+            )
+        }
 
         LazyColumn(
+            state = if (searching) resultsState else listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -529,8 +599,13 @@ private fun ListPane(
         ) {
             if (configs.isEmpty()) {
                 item {
+                    val message = if (searching) {
+                        R.string.portrait_import_no_results
+                    } else {
+                        R.string.battle_config_list_no_items
+                    }
                     Text(
-                        stringResource(R.string.battle_config_list_no_items),
+                        stringResource(message),
                         modifier = Modifier.padding(vertical = 16.dp),
                     )
                 }
@@ -539,7 +614,7 @@ private fun ListPane(
             grouped.forEach { entry ->
                 when (entry) {
                     is ConfigEntry.Folder -> item(key = "folder:${entry.key}") {
-                        val expanded = entry.key in expandedFolders
+                        val expanded = if (searching) entry.key !in collapsed else entry.key in expandedFolders
                         val selectedCount = if (selectionMode && !expanded) {
                             entry.items.count { it.id in selectedConfigs }
                         } else {
@@ -560,7 +635,13 @@ private fun ListPane(
                                 count = entry.items.size,
                                 expanded = expanded,
                                 selectedCount = selectedCount,
-                                onClick = { action(BattleConfigListAction.ToggleFolder(entry.key)) },
+                                onClick = {
+                                    if (searching) {
+                                        collapsed = collapsed.toggle(entry.key)
+                                    } else {
+                                        action(BattleConfigListAction.ToggleFolder(entry.key))
+                                    }
+                                },
                             )
                             if (expanded) {
                                 entry.items.mapNotNull { byId[it.id] }.forEach { core ->
@@ -602,6 +683,8 @@ private fun ListPane(
     }
 }
 
+internal const val CONFIG_NOTES_TAG_PREFIX = "config-notes:"
+
 @Composable
 private fun ConfigRow(
     core: BattleConfigCore,
@@ -613,6 +696,7 @@ private fun ConfigRow(
     inFolder: Boolean = false,
 ) {
     val name by core.name.remember()
+    val notes by core.notes.remember()
     val server = core.server.get().asGameServer()
     val checked = selectionMode && core.id in selectedConfigs
     val highlighted = checked || (!selectionMode && wide && core.id == selectedId)
@@ -669,18 +753,33 @@ private fun ConfigRow(
             )
         }
 
-        Text(
-            name,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            color = if (highlighted) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-        )
+        Column(modifier = Modifier.weight(1f).padding(vertical = if (notes.isBlank()) 0.dp else 6.dp)) {
+            Text(
+                name,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                color = if (highlighted) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+            if (notes.isNotBlank()) {
+                Text(
+                    notes.lineSequence().first { it.isNotBlank() }.trim(),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (highlighted) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.testTag("$CONFIG_NOTES_TAG_PREFIX${core.id}"),
+                )
+            }
+        }
 
         if (server != null) {
             ServerBadge(server)
@@ -702,7 +801,7 @@ internal fun ServerBadge(server: GameServer) {
 }
 
 @Composable
-internal fun ServerChip(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+internal fun ServerChip(label: String, selected: Boolean, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Box(
         contentAlignment = Alignment.Center,
@@ -716,7 +815,7 @@ internal fun ServerChip(label: String, selected: Boolean, tag: String, onClick: 
                     Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
                 },
             )
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .selectable(selected = selected, enabled = enabled, onClick = onClick, role = Role.RadioButton)
             .padding(horizontal = 10.dp)
             .testTag(tag),
     ) {
@@ -726,6 +825,27 @@ internal fun ServerChip(label: String, selected: Boolean, tag: String, onClick: 
             color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
         )
+    }
+}
+
+@Composable
+private fun ConfigSearchField(text: String, enabled: Boolean, onChange: (String?) -> Unit, modifier: Modifier) {
+    val focus = remember { FocusRequester() }
+    OutlinedTextField(
+        value = text,
+        onValueChange = onChange,
+        enabled = enabled,
+        singleLine = true,
+        placeholder = { Text(stringResource(R.string.battle_config_list_search_hint)) },
+        trailingIcon = {
+            IconButton(enabled = enabled, onClick = { onChange(null) }) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.portrait_import_close))
+            }
+        },
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).focusRequester(focus),
+    )
+    LaunchedEffect(focus) {
+        if (enabled) focus.requestFocus()
     }
 }
 

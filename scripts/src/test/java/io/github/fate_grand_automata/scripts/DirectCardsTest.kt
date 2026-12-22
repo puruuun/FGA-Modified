@@ -71,8 +71,7 @@ class DirectCardsTest {
             val config = mockk<IBattleConfig>(relaxed = true)
             every { config.skillCommand } returns command
             every { config.commandStartMode } returns CommandStartMode.CardCount
-            every { config.secondaryStartEnabled } returns true
-            every { config.secondaryExecution } returns secondary
+            config.stubStartConditions(listOf(legacyCondition(1), legacyCondition(2)), secondary)
             every { config.useServantPriority } returns useServantPriority
             every { config.useServantPriorities } returns emptyList()
             every { config.cardPriorityStyles } returns emptyList()

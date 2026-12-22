@@ -12,6 +12,7 @@ import io.github.fate_grand_automata.capture.EnsureThrottle
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.ui.more.GameAreaPreviewManager
+import io.github.fate_grand_automata.update.ForegroundGame
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -83,12 +84,17 @@ class TapperService : AccessibilityService() {
                 val foregroundAppName = event.packageName?.toString()
                     ?: return
 
+                ForegroundGame.onWindowStateChanged(
+                    foregroundAppName,
+                    packageName,
+                    GameServers.fromPackageName(foregroundAppName) != null,
+                )
+
                 GameServers.fromPackageName(foregroundAppName)?.let { server ->
                     Timber.d("Detected FGO: $server")
 
                     detectedFgoServer = server
 
-                    // No-op unless the AdGuard start conditions hold; only sends an intent.
                     if (ensureThrottle.tryAcquire()) {
                         runCatching { CaptureController.ensureProxy(applicationContext) }
                     }

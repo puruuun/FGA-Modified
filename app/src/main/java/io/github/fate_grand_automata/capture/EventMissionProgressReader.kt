@@ -7,6 +7,7 @@ import io.github.fate_grand_automata.scripts.event.MissionRecord
 import io.github.fate_grand_automata.scripts.event.PastEventRecords
 import io.github.fate_grand_automata.scripts.event.PointRecord
 import io.github.fate_grand_automata.scripts.event.QuestRecord
+import io.github.fate_grand_automata.scripts.event.UserBoxGachaEntry
 import io.github.fate_grand_automata.scripts.event.UserEventEntry
 import io.github.fate_grand_automata.scripts.event.UserMissionEntry
 import io.github.fate_grand_automata.scripts.event.UserPointEntry
@@ -94,6 +95,14 @@ internal data class UserEventMissionStampRow(
 @Serializable
 internal data class UserItemRow(val itemId: Long = 0, val num: Long = 0)
 
+@Serializable
+internal data class UserBoxGachaRow(
+    val boxGachaId: Long = 0,
+    val resetNum: Long = 0,
+    val drawNum: Long = 0,
+    val boxIndex: Long = 0,
+)
+
 internal class EventInfoRawTables(
     val events: String?,
     val points: String?,
@@ -102,6 +111,7 @@ internal class EventInfoRawTables(
     val quests: String?,
     val items: String?,
     val snapshotTime: Long,
+    val boxGacha: String? = null,
 )
 
 internal fun eventInfoRawTables(state: AccountState): EventInfoRawTables? {
@@ -114,7 +124,35 @@ internal fun eventInfoRawTables(state: AccountState): EventInfoRawTables? {
         state.rawTables["userQuest"],
         state.rawTables["userItem"],
         state.snapshotTime,
+        state.rawTables["userBoxGacha"],
     )
+}
+
+private fun Long.clampedInt() = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+
+internal fun readUserItems(raw: EventInfoRawTables, itemIds: Set<Long>): Map<Long, Long> {
+    val items = HashMap<Long, Long>()
+    if (itemIds.isNotEmpty()) {
+        raw.items?.byteInputStream()?.use { s ->
+            readTable(s, UserItemRow.serializer()) { it.itemId in itemIds }.rows.forEach { items[it.itemId] = it.num }
+        }
+    }
+    return items
+}
+
+internal fun readUserBoxGacha(raw: EventInfoRawTables, wanted: (Int) -> Boolean): Map<Int, UserBoxGachaEntry> {
+    val boxGacha = HashMap<Int, UserBoxGachaEntry>()
+    raw.boxGacha?.byteInputStream()?.use { s ->
+        readTable(s, UserBoxGachaRow.serializer()) { wanted(it.boxGachaId.clampedInt()) }.rows.forEach {
+            boxGacha[it.boxGachaId.clampedInt()] = UserBoxGachaEntry(
+                it.boxGachaId.clampedInt(),
+                it.resetNum.clampedInt(),
+                it.drawNum.clampedInt(),
+                it.boxIndex.clampedInt(),
+            )
+        }
+    }
+    return boxGacha
 }
 
 internal fun eventAccountData(
@@ -122,6 +160,7 @@ internal fun eventAccountData(
     eventId: Int?,
     questIds: Set<Int> = emptySet(),
     itemIds: Set<Long> = emptySet(),
+    lotteryIds: Set<Int> = emptySet(),
 ): EventAccountData {
     fun Long.int() = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
     val events = raw.events?.byteInputStream()?.use { s ->
@@ -152,13 +191,9 @@ internal fun eventAccountData(
             clears[id] = maxOf(clears[id] ?: 0, it.clearNum.int())
         }
     }
-    val items = HashMap<Long, Long>()
-    if (itemIds.isNotEmpty()) {
-        raw.items?.byteInputStream()?.use { s ->
-            readTable(s, UserItemRow.serializer()) { it.itemId in itemIds }.rows.forEach { items[it.itemId] = it.num }
-        }
-    }
-    return EventAccountData(events, points, raids, missions, clears, items)
+    val items = readUserItems(raw, itemIds)
+    val boxGacha = readUserBoxGacha(raw) { it in lotteryIds }
+    return EventAccountData(events, points, raids, missions, clears, items, boxGacha)
 }
 
 @Serializable
@@ -193,5 +228,10 @@ internal fun pastEventRecords(raw: EventInfoRawTables): PastEventRecords {
     return PastEventRecords(events, points, missions, quests)
 }
 
-internal fun runningEventAccountData(raw: EventInfoRawTables, detail: EventDetail): EventAccountData =
-    eventAccountData(raw, detail.id, emptySet(), detail.lotteries.map { it.costItemId }.toSet())
+internal fun runningEventAccountData(raw: EventInfoRawTables, detail: EventDetail): EventAccountData = eventAccountData(
+    raw,
+    detail.id,
+    emptySet(),
+    detail.lotteries.map { it.costItemId }.toSet(),
+    detail.lotteries.map { it.id }.toSet(),
+)

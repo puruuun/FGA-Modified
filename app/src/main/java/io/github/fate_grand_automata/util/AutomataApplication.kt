@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.util
 
 import android.app.Application
+import android.content.Context
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import dagger.hilt.android.HiltAndroidApp
@@ -9,6 +10,9 @@ import io.github.fate_grand_automata.capture.CaptureController
 import io.github.fate_grand_automata.capture.deleteLegacyEventCache
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.ScriptRunnerService
+import io.github.fate_grand_automata.ui.prefs.AppLanguageStore
+import io.github.fate_grand_automata.update.UpdateActivityCallbacks
+import io.github.fate_grand_automata.update.UpdateCoordinator
 import io.github.fate_grand_automata.widget.WidgetRefresh
 import io.github.fate_grand_automata.widget.WidgetSettingsObserver
 import kotlinx.coroutines.CoroutineScope
@@ -22,7 +26,14 @@ import javax.inject.Inject
 @HiltAndroidApp
 class AutomataApplication : Application() {
     @Inject lateinit var prefsCore: PrefsCore
+
+    @Inject lateinit var updateCoordinator: UpdateCoordinator
     internal val appThemeObserver = AppThemeObserver()
+
+    override fun attachBaseContext(base: Context) {
+        AppLanguageStore.attach(base)
+        super.attachBaseContext(AppLanguageStore.wrap(base))
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -40,6 +51,8 @@ class AutomataApplication : Application() {
         WidgetSettingsObserver.start(prefsCore) { WidgetRefresh.requestUpdate(this@AutomataApplication) }
         CaptureController.ensureProxy(this)
         io.github.fate_grand_automata.capture.SupportListFilterController.init(this, prefsCore)
+        registerActivityLifecycleCallbacks(UpdateActivityCallbacks(updateCoordinator))
+        updateCoordinator.start()
 
         CoroutineScope(Dispatchers.IO).launch {
             deleteLegacyEventCache(File(filesDir, "capture/names"))

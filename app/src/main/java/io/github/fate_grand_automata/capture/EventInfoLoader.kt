@@ -38,9 +38,15 @@ internal data class PastEventDetailResult(
     val questsIncomplete: Boolean,
 )
 
+internal data class ServantBondResult(val table: ServantBondTable?, val degraded: Boolean)
+
 private class PastSource(val detail: EventDetail, val wars: List<EventWar>)
 
 internal class EventInfoLoader(private val store: EventMissionStore) {
+    companion object {
+        const val HOME_LIST_MAX_AGE_MS = 10L * 60 * 1000
+    }
+
     private val mutex = Mutex()
     private var started = false
     private val opened = ConcurrentHashMap<String, PastSource>()
@@ -56,10 +62,10 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
     private fun validWar(text: String) = runCatching { EventQuestParser.parseWar(text) }.isSuccess
     private fun validList(text: String) = EventListing.parse(text) != null
 
-    private fun obtainList(server: String): EventMissionObtained {
+    private fun obtainList(server: String, maxAgeMs: Long = EventMissionLoader.LIST_MAX_AGE_MS): EventMissionObtained {
         val nowMs = store.nowMs()
         return store.obtain(listPath(server), EventMissionStore.EVENT_LIST_LIMIT, ::validList) { _, modified ->
-            modified > nowMs || nowMs - modified > EventMissionLoader.LIST_MAX_AGE_MS
+            modified > nowMs || nowMs - modified > maxAgeMs
         }
     }
 
@@ -74,6 +80,24 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
             EventMissionStore.WAR_EXPORT_LIMIT,
             ::validIndex,
             { input -> WarQuestIndex.parse(input, wanted)?.encode() },
+        ) { _, modified ->
+            modified > nowMs || nowMs - modified > EventMissionLoader.LIST_MAX_AGE_MS
+        }
+    }
+
+    private fun bondExportPath(server: String) = "export/$server/nice_servant.json"
+    private fun bondStoredPath(server: String) = "index/$server/servant_bond"
+
+    private fun validBond(text: String) = ServantBondTable.decode(text) != null
+
+    private fun obtainBond(server: String): EventMissionObtained {
+        val nowMs = store.nowMs()
+        return store.obtainDerived(
+            bondExportPath(server),
+            bondStoredPath(server),
+            EventMissionStore.SERVANT_EXPORT_LIMIT,
+            ::validBond,
+            { input -> ServantBondTable.parse(input)?.takeIf { it.growth.isNotEmpty() }?.encode() },
         ) { _, modified ->
             modified > nowMs || nowMs - modified > EventMissionLoader.LIST_MAX_AGE_MS
         }
@@ -95,7 +119,7 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
         if (server != "KR" && server != "JP") return RunningEventsResult(server, null, false)
         return try {
             guarded {
-                val list = obtainList(server)
+                val list = obtainList(server, HOME_LIST_MAX_AGE_MS)
                 val events = list.text?.let { EventListing.parse(it) }
                 RunningEventsResult(
                     server,
@@ -107,6 +131,20 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
             throw e
         } catch (e: Exception) {
             RunningEventsResult(server, null, false)
+        }
+    }
+
+    suspend fun bondTable(server: String): ServantBondResult {
+        if (server != "KR" && server != "JP") return ServantBondResult(null, false)
+        return try {
+            guarded {
+                val obtained = obtainBond(server)
+                ServantBondResult(obtained.text?.let { ServantBondTable.decode(it) }, degraded(obtained))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ServantBondResult(null, false)
         }
     }
 

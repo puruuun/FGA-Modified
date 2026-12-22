@@ -23,6 +23,7 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_DENY_VERSION: 0.21.0
   CARGO_NDK_VERSION: 4.1.2
+  ORT_AAR_SHA256: "72683787a80d0608a3121b967d8e1239aef48286826661c953211626690540a7"
 
 jobs:
   rust:
@@ -33,6 +34,29 @@ jobs:
         working-directory: native
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Restore the ONNX Runtime AAR
+        id: ort-aar
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/onnxruntime-android.aar
+          key: ort-android-${{ env.ORT_AAR_SHA256 }}
+      - name: Verify the ONNX Runtime AAR
+        env:
+          CACHE_HIT: ${{ steps.ort-aar.outputs.cache-hit }}
+          ORT_AAR_URL: https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.31.0/onnxruntime-android-1.31.0.aar
+        run: |
+          set -eu
+          aar="$RUNNER_TEMP/onnxruntime-android.aar"
+          if [ "$CACHE_HIT" != true ]; then
+            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --output "$aar" "$ORT_AAR_URL"
+          fi
+          echo "$ORT_AAR_SHA256  $aar" | sha256sum --check
+      - name: Save the verified ONNX Runtime AAR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.ort-aar.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/onnxruntime-android.aar
+          key: ort-android-${{ env.ORT_AAR_SHA256 }}
       - name: Install the pinned toolchain
         run: rustup toolchain install
       - name: Format
@@ -94,13 +118,9 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           ORT_SKIP_DOWNLOAD=1 cargo ndk -t armeabi-v7a -t arm64-v8a --platform 24 clippy --workspace --all-targets --features fga-ffi/ort-probe -- -D warnings
       - name: Android build, ort-probe
-        env:
-          ORT_AAR_URL: https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.31.0/onnxruntime-android-1.31.0.aar
-          ORT_AAR_SHA256: "72683787a80d0608a3121b967d8e1239aef48286826661c953211626690540a7"
         run: |
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           aar="$RUNNER_TEMP/onnxruntime-android.aar"
-          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --output "$aar" "$ORT_AAR_URL"
           echo "$ORT_AAR_SHA256  $aar" | sha256sum --check
           readelf="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           for abi in armeabi-v7a arm64-v8a; do

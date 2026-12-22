@@ -27,6 +27,7 @@
     <string name="battle_config_list_export_failed">"%d 個の設定がエクスポートできませんでした"</string>
     <string name="battle_config_list_import_failed">"%d 個の設定がインポートできませんでした"</string>
     <string name="battle_config_list_new">"新しい設定"</string>
+    <string name="battle_config_list_search_hint">"名前とメモを検索"</string>
     <string name="battle_config_list_no_items">"未設定"</string>
     <string name="battle_config_materials_none">"カウントしない"</string>
     <string name="battle_config_notes_hint">"メモを追加"</string>
@@ -229,12 +230,11 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_battle_config_card_priority">"カードの優先順位"</string>
     <string name="p_battle_config_cmd">"コマンド"</string>
     <string name="command_start_waiting_many">"カード待機: %1$s"</string>
-    <string name="command_start_waiting_many_item">"サーヴァント%1$d番、現在%2$d枚 (最小%3$s枚)、%4$s"</string>
-    <string name="command_start_third_servant">"3番目の条件: 対象サーヴァント"</string>
-    <string name="command_start_duplicate_targets_all">"各条件に異なるサーヴァントを選択してください。"</string>
+    <string name="command_start_waiting_many_item">"条件%1$d (%2$d番): 現在%3$d枚 (%4$s)、必要 %5$s"</string>
     <string name="command_start_stun_title">"スキップ時にスタン使用"</string>
     <string name="command_start_stun_skip">"発動するスキップ回数"</string>
     <string name="command_start_stun_skip_value">"%1$d回目"</string>
+    <string name="command_start_mode_card_count">"コマンドカード判定後の条件別コマンド分岐"</string>
     <string name="command_start_stun_summary">"魔術礼装スキル2(ガンド)を使用"</string>
     <string name="command_start_stun_target">"スタン対象"</string>
     <string name="command_start_stun_target_none">"なし"</string>
@@ -687,7 +687,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="wait_ap_regen_toast_message">"AP回復を待っています。 %d 分後に再確認します。"</string>
     <string name="withdraw_disabled">"すべてのサーヴァントが撃破され、動作停止しました。"</string>
 
-    <!-- NP strings are maintained locally for this modified build. -->
     <string name="p_np_level_check">宝具レベル判読</string>
     <string name="p_np_min_level">宝具レベルの下限</string>
     <string name="p_np_min_level_entry">Lv.%1$d以上</string>
@@ -702,10 +701,12 @@ Shizukuアプリでサービスを開始してください。
     <string name="bond_slot_reads">取得 %1$d 回・未取得 %2$d 回</string>
     <string name="bond_max_observed">MAX確認済み</string>
     <string name="battle_log_card_runs">%1$d回 · 平均 %2$.1fターン</string>
+    <string name="home_run_count">%d回</string>
+    <string name="home_run_apples">リンゴ %d個</string>
     <string name="bond_levelup_missed">絆レベルアップ画面による未集計 %1$d回</string>
     <string name="bond_no_results">まだリザルトを取得していません。</string>
     <string name="p_check_for_updates">アップデートを確認</string>
-    <string name="p_check_for_updates_summary">アプリ起動時にFGA-ModifiedのGitHub正式リリースを確認し、新しいバージョンがあれば案内します。</string>
+    <string name="p_check_for_updates_summary">アプリを開いたときと1日1回、FGA-ModifiedのGitHubリリースを確認し、新しいバージョンがあれば案内します。</string>
     <string name="p_fine_tune_click_delay_hint">"バトル終了時、フレンドポイント召喚、箱イベなど、連続してタップ/クリックする際の間隔です。"</string>
     <string name="p_fine_tune_click_duration_hint">"タップ/クリックは、素早く押して離す動作です。押してから離すまでの時間を設定します。"</string>
     <string name="p_fine_tune_default_value">"デフォルト: %1$s"</string>
@@ -727,6 +728,33 @@ Shizukuアプリでサービスを開始してください。
     <string name="github_update_message">インストール済み: %1$s\n新しいバージョン: %2$s\nGitHubから更新APKをダウンロードできます。</string>
     <string name="github_update_open">リリースを開く</string>
     <string name="github_update_later">後で</string>
+    <string name="p_update_settings_summary">アップデートの確認、自動アップデート、モバイルデータ</string>
+    <string name="p_update_settings">アップデート設定</string>
+    <string name="github_update_wifi_only">Wi-Fiでのみダウンロードします。モバイルデータで受け取るには、オプション → その他 → アップデート設定でオンにしてください。</string>
+    <string name="update_script_start_refused_message">FGAはアップデートをインストール中のため、まもなく終了します。新しいバージョンが開いてからスクリプトを開始してください。</string>
+    <string name="update_script_start_refused_title">アップデート中</string>
+    <string name="github_update_open_settings">設定を開く</string>
+    <string name="github_update_unknown_sources_message">アプリ内でアップデートをインストールするには、「不明なアプリのインストール」でFGA(mod)を許可してください。許可するまで自動アップデートはインストールできず、リリースを開くのみ使えます。</string>
+    <string name="github_update_unknown_sources_title">FGAにアップデートのインストールを許可</string>
+    <string name="github_update_cancel">キャンセル</string>
+    <string name="github_update_downloading">ダウンロード中 %1$s / %2$s</string>
+    <string name="github_update_download_failed">ダウンロードできませんでした。もう一度試すか、GitHubのリリースを開いてください。</string>
+    <string name="github_update_failed">ダウンロードしたアップデートを確認またはインストールできませんでした。GitHubのリリースからアップデートしてください。</string>
+    <string name="github_update_installing">アップデートをインストールしています。インストール中はFGAが終了します。完了したらFGAをもう一度開いてください。</string>
+    <string name="github_update_ready">インストール済み: %1$s\n新しいバージョン: %2$s\nアップデートをダウンロードして確認しました。今すぐアップデートでインストールします。インストール中はFGAが終了します。</string>
+    <string name="github_update_message_install">インストール済み: %1$s\n新しいバージョン: %2$s（%3$s）\n今すぐアップデートでAPKをダウンロードし、確認してからインストールします。インストール中はFGAが終了します。</string>
+    <string name="github_update_skip">このバージョンをスキップ</string>
+    <string name="github_update_now">今すぐアップデート</string>
+    <string name="p_update_on_mobile_data_summary">今すぐアップデートと自動アップデートが、モバイルデータなどの従量制ネットワークでもダウンロードします。オフのときはWi-Fiのみです。アップデートは約130MBです。</string>
+    <string name="p_update_on_mobile_data">モバイルデータでアップデートをダウンロード</string>
+    <string name="p_update_automatically_summary">新しいバージョンを従量制でないネットワーク（Wi-Fiなど）でダウンロードし、FGAを開いておらず、スクリプトが動いておらず、ログ収集がオフで、ゲームをしていないときにインストールします。Android 12以降は確認なしでインストールし、Android 9〜11は次にアップデートの案内が出たときにインストールの確認を求めます。</string>
+    <string name="p_update_automatically">自動アップデート</string>
+    <string name="p_update_check_now">今すぐアップデートを確認</string>
+    <string name="p_update_check_now_summary">インストール済みのバージョン: %1$s</string>
+    <string name="p_update_check_now_checking">確認中…</string>
+    <string name="p_update_check_now_latest">最新バージョンです（%1$s）</string>
+    <string name="p_update_check_now_network">確認できませんでした。ネットワーク接続を確認してください。</string>
+    <string name="p_update_check_now_rate_limit">GitHubの確認回数の上限に達しました。しばらくしてからもう一度お試しください。</string>
     <string name="p_enable_quest_item_control">ティーポット・ストームポッドの自動設定を使用</string>
     <string name="chaldea_import_button">リンクから入力</string>
     <string name="chaldea_import_title">Chaldeaのコマンドを取り込む</string>
@@ -817,7 +845,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="portrait_class_unbeast">アンビースト</string>
     <string name="grand_score_not_supported">このサーバーにはグランドスコアがないため、+16の条件を無視します。</string>
 
-    <!-- FP auto-sell beta: owner-requested en/ko/ja strings. -->
     <string name="fp_sell_title">自動売却</string>
     <string name="fp_auto_sell">自動売却を有効にする</string>
     <string name="fp_sell_nothing">直前の売却数が0で、所持枠が再び一杯になりました。</string>
@@ -953,7 +980,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_gains_bond">絆</string>
     <string name="capture_gains_bond_max">MAX</string>
     <string name="capture_gains_unknown">不明</string>
-    <string name="capture_gains_holdings">終了時の所持数：%1$s</string>
+    <string name="capture_gains_holdings">所持数：%1$s</string>
     <string name="capture_gains_breakdown">バトルごとの内訳を表示</string>
     <string name="capture_gains_collapse">バトルごとの内訳を閉じる</string>
     <string name="capture_gains_battle">バトル%1$s · クエスト%2$s</string>
@@ -1012,7 +1039,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_source_other">その他</string>
     <string name="capture_source_external_payment">外部決済</string>
     <string name="capture_log_confirm_clear">すべての記録を削除しますか？</string>
-    <string name="tools_chaldea_export">Chaldeaファイルをエクスポート</string>
+    <string name="tools_chaldea_export">Chaldeaへアカウント情報をエクスポート</string>
     <string name="tools_choose_account">アカウントを選択</string>
     <string name="accessibility_status_enabled">ユーザー補助サービス: 有効</string>
     <string name="accessibility_status_disabled">ユーザー補助サービス: 無効</string>
@@ -1037,7 +1064,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_log_reset_filters">リセット</string>
     <string name="capture_log_resources_more">%1$s ほか%2$d件</string>
 
-    <!-- Account dashboard -->
     <string name="dashboard_title">アカウントダッシュボード</string>
     <string name="dashboard_no_data">このアカウントの保存データはありません。</string>
     <string name="dashboard_profile">プロフィール</string>
@@ -1100,6 +1126,10 @@ Shizukuアプリでサービスを開始してください。
     <string name="dashboard_stat_owned">所持</string>
     <string name="dashboard_stat_star5_np">★5 宝具Lv合計</string>
     <string name="dashboard_stat_all_np">全体 宝具Lv合計</string>
+    <string name="dashboard_stat_bond_sum">絆Lv合計</string>
+    <string name="dashboard_stat_bond_sum_extra_1">絆Lv合計(エクストラI)</string>
+    <string name="dashboard_stat_bond_sum_extra_2">絆Lv合計(エクストラII)</string>
+    <string name="dashboard_servant_bond_points">絆 %1$d · %2$s</string>
     <string name="dashboard_items_no_match">一致するアイテムがありません</string>
     <string name="dashboard_items_show_more">もっと見る (%1$d種)</string>
     <string name="dashboard_items_none">なし</string>
@@ -1143,7 +1173,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="friends_ce_none">礼装なし</string>
     <string name="friends_ce_max">最大</string>
     <string name="friends_no_match">条件に合うサポートがありません</string>
-    <!-- Friend manager round 2 (#230): Japanese draft for owner review. -->
+    <!-- #230 -->
     <string name="friends2_account">アカウントを選択</string>
     <string name="friends2_account_detail">Lv %1$d · フレンド%2$d人 · %3$s前に更新</string>
     <string name="friends2_filters">フィルター</string>
@@ -1168,7 +1198,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="friends2_np_compact">宝具%1$d</string>
     <string name="friends2_dashboard_skills">スキル %1$s · アペンド %2$s</string>
     <string name="friends2_collapse">折りたたむ</string>
-    <!-- Round 3 (#233): Japanese draft for owner review. -->
+    <!-- #233 -->
     <string name="friends2_login_column">ログイン</string>
     <string name="friends2_login_min">%1$d分</string>
     <string name="friends2_login_hour">%1$d時間</string>
@@ -1191,7 +1221,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_jp_start_failed">JP証明書をインストールできなかったため、今回はJPデータを収集しません</string>
     <string name="capture_jp_restart">JPのゲームを再起動してください</string>
 
-    <!-- ホーム画面ウィジェット -->
     <string name="widget_service_name">FGAサービス</string>
     <string name="widget_service_start">開始</string>
     <string name="widget_service_stop">停止</string>
@@ -1226,11 +1255,10 @@ Shizukuアプリでサービスを開始してください。
     <string name="support_picker_delete_confirm_message">"本当に %d 枚の画像を削除しますか?"</string>
     <string name="support_picker_delete_failed">"一部の画像を削除できませんでした。"</string>
     <string name="support_picker_builtin_locked">"内蔵画像はアプリの更新で復元されるため、削除できません。"</string>
-    <!-- Log screen profile filter -->
     <string name="capture_log_profile">プロフィール</string>
     <string name="capture_log_all_profiles">すべて</string>
     <string name="capture_log_no_profile">プロフィールなし</string>
-    <!-- Outside-log friend points (#290). -->
+    <!-- #290 -->
     <string name="capture_friend_points">フレンドポイント</string>
     <string name="friends_deck_grand">グランド編成</string>
     <string name="friends_filter_all">すべて</string>
@@ -1315,14 +1343,14 @@ Shizukuアプリでサービスを開始してください。
     <string name="error_shizuku_unavailable">"Shizukuを使用できません。Shizukuアプリが起動していてFGAに権限があるか確認するか、その他の\"ユーザー補助と画面キャプチャの代わりにShizukuを使う\"をオフにしてください。"</string>
     <string name="error_support_folder_is_empty">"[%1$s] フォルダ: '%2$s' が空です!"</string>
     <string name="screen_capture_permission_denied">"画面キャプチャの許可がないため開始しませんでした。"</string>
-    <!-- アカウントダッシュボード追加カード (#379) -->
+    <!-- #379 -->
     <string name="dashboard_present_box_header">プレゼントボックス（%1$d）</string>
     <string name="dashboard_present_box_empty">プレゼントなし</string>
     <string name="dashboard_command_code_collection">コマンドコード図鑑</string>
     <string name="dashboard_command_codes_progress">所持 %1$d / 全体 %2$d</string>
     <string name="dashboard_command_codes_owned_only">所持 %1$d</string>
     <string name="dashboard_command_codes_owned_group">所持</string>
-    <!-- アカウントダッシュボード追加カード (#380) -->
+    <!-- #380 -->
     <string name="dashboard_class_score">クラススコア</string>
     <string name="dashboard_class_score_squares_locks">マス %1$d / %2$d · ロック %3$d / %4$d</string>
     <string name="dashboard_class_score_counts_only">マス %1$d · ロック %2$d</string>
@@ -1413,7 +1441,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_mission_popup_clear_summary">"連続出撃の確認画面で[連続出撃]を押す前に、画面上部中央（ミッション通知の位置）を設定時間だけ連打して通知を消します。通知が溜まって戦闘のウェーブ・ターン表示を隠すクエストで使ってください。"</string>
     <string name="p_mission_popup_clear_seconds">"連打時間"</string>
     <string name="p_mission_popup_clear_seconds_value">"%1$d秒"</string>
-    <!-- 外部アプリのプロキシ収集モード (#416, #421) -->
+    <!-- #416, #421 -->
     <string name="capture_connection_mode_label">"接続モード"</string>
     <string name="capture_connection_mode_vpn">"FGA VPN"</string>
     <string name="capture_connection_mode_adguard">"外部アプリのプロキシ"</string>
@@ -1455,7 +1483,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_adguard_battery_excluded">"バッテリー最適化: 除外済み"</string>
     <string name="capture_adguard_battery_not_excluded">"バッテリー最適化: 除外されていません — FGA がバックグラウンドで終了すると FGO の接続が切れることがあります"</string>
     <string name="capture_adguard_battery_button">"バッテリー最適化から除外"</string>
-    <!-- ルート収集モード (#419) -->
+    <!-- #419 -->
     <string name="capture_connection_mode_root">"ルート"</string>
     <string name="capture_root_notification_collecting">"ルートモード · 収集中 · ポート %d"</string>
     <string name="capture_root_notification_cleanup">"ルートモード · ルール整理中"</string>
@@ -1499,7 +1527,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_log_filter_on">ログの絞り込み（絞り込み中）</string>
     <string name="capture_log_selected_count">%1$d件選択</string>
     <string name="capture_log_select_to_delete">削除する記録を選択</string>
-    <!-- ダッシュボード: 進行中ブロック、ログイン日数、パーティ、サーヴァントのコマンドコード (#615) -->
+    <!-- #615 -->
     <string name="dashboard_overview_progress">進行中</string>
     <string name="dashboard_progress_weekly">週間ミッション · %1$s ~ %2$s · %3$d / %4$d 達成</string>
     <string name="dashboard_progress_event_open">%1$s · ポイント %2$s</string>
@@ -1527,7 +1555,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="capture_support_filter_last">"フィルター結果: %2$d人中%1$d人を表示"</string>
     <string name="capture_support_filter_last_unchanged">"フィルター結果: 変更なし"</string>
     <string name="support_list_filter">"サポート一覧フィルター"</string>
-    <string name="support_list_filter_applied">"フィルター適用"</string>
     <string name="support_list_filter_screen_only">"画面判定のみ"</string>
     <string name="support_list_filter_capture_off">"ログ収集がオフのため、フィルターは動作しません。ツールでログ収集をオンにしてください。"</string>
     <string name="support_list_filter_unmapped">"次の項目をゲームのIDと対応付けられないため、フィルターは動作しません: %1$s"</string>
@@ -1561,7 +1588,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="support_list_filter_part_grand_bond">"グランド絆合計%1$d以上"</string>
     <string name="support_list_filter_part_bond_ce">"絆礼装: %1$s"</string>
     <string name="support_list_filter_part_both_ces">"通常・報酬礼装の両方に一致"</string>
-    <string name="support_list_filter_summary_profile">"再生ボタンのメニューでこのプロファイルを読み込むか「有効なフィルターにする」を押すと、サポート一覧フィルターにコピーされます。「フィルター適用」の付いた条件だけが適用されます。後でプロファイルを変えても有効なフィルターは変わらないので、もう一度読み込んでください。"</string>
+    <string name="support_list_filter_summary_profile">"再生ボタンのメニューでこのプロファイルを読み込むか「有効なフィルターにする」を押すと、サポート一覧フィルターにコピーされます。「画面判定のみ」の付いた条件は一覧に適用されません。後でプロファイルを変えても有効なフィルターは変わらないので、もう一度読み込んでください。"</string>
     <string name="support_filter_profiles">"プロファイル"</string>
     <string name="support_filter_profiles_none">"プロファイルはまだありません。"</string>
     <string name="support_filter_profile_add">"プロファイルを追加"</string>
@@ -1680,6 +1707,14 @@ Shizukuアプリでサービスを開始してください。
     <string name="event_progress_spins">回せる回数: %1$d回</string>
     <string name="event_progress_roulette_no_account">アカウントデータがないため、所持コインは表示しません。</string>
     <string name="event_progress_box_pending">ボックス進行: 確認後に表示</string>
+    <string name="event_progress_rounds">回せるボックス数: %1$sボックス + %2$s回</string>
+    <string name="event_progress_rounds_even">回せるボックス数: %1$sボックス</string>
+    <string name="event_progress_box_size">1ボックス %1$s回</string>
+    <string name="event_progress_rounds_note">今のボックスで回した分は引かず、新しいボックスから数えます。</string>
+    <string name="event_progress_box_current">現在の箱: %1$d回目</string>
+    <string name="event_progress_box_drawn">%1$s / %2$s回</string>
+    <string name="event_progress_box_left">この箱の残り: %1$s個</string>
+    <string name="event_progress_box_total">合計の進み: %1$d回目 %2$s / %3$s回</string>
     <string name="past_events_empty">過去のイベントはありません。</string>
     <string name="past_events_recorded">記録 %1$s</string>
     <string name="past_events_running">開催中のイベント %1$d件 · ウォークスルーを開く</string>
@@ -1732,12 +1767,54 @@ Shizukuアプリでサービスを開始してください。
     <plurals name="home_recent_change_days">
         <item quantity="other">%1$d日</item>
     </plurals>
-    <plurals name="home_recent_change_period_summary">
-        <item quantity="other">最近の変化の期間 %1$d日</item>
+    <string name="home_recent_change_items">最近の変化の項目</string>
+    <plurals name="home_recent_change_items_count">
+        <item quantity="one">%1$d件</item>
+        <item quantity="other">%1$d件</item>
     </plurals>
+    <string name="home_items_group_resources">資源・リンゴ</string>
+    <string name="home_items_reset">初期設定に戻す</string>
+    <string name="home_items_close">閉じる</string>
+    <string name="home_events_server">開催中イベントのサーバー</string>
+    <string name="home_events_server_kr">KR</string>
+    <string name="home_events_server_jp">JP</string>
+    <string name="home_events_server_both">KR・JP 両方</string>
+    <string name="home_event_points">ポイント %1$s / %2$s</string>
+    <string name="home_event_points_only">ポイント %1$s</string>
+    <string name="home_event_percent">%1$d%%</string>
+    <string name="home_stat_bond_sum">絆レベル合計</string>
+    <string name="home_stat_item_total">"アイテム数"</string>
     <string name="home_changes_title">最近の変化</string>
     <string name="home_change_up">%1$s 増加</string>
     <string name="home_change_down">%1$s 減少</string>
     <string name="home_change_none">変化なし</string>
     <string name="home_change_unknown">変化量不明</string>
+    <string name="command_start_pre_command">"条件判定前のコマンド"</string>
+    <string name="command_start_pre_command_none">"未設定"</string>
+    <string name="command_start_pre_command_edit">"編集"</string>
+    <string name="command_start_pre_command_note">"条件の判定はこのコマンドが終わった後のカード画面で行います。末尾に次のターン・次のウェーブを入れると、そのターンの宝具と攻撃まで使い、次のターン(ウェーブ)で判定します。入れないと最後のターンはスキルだけを使い、そのターンの攻撃は判定結果で決まります。"</string>
+    <string name="command_start_section_otherwise">"どの条件にも合わないとき"</string>
+    <string name="command_start_position_label">"%1$d番"</string>
+    <string name="command_start_direction_at_least">"以上"</string>
+    <string name="command_start_direction_at_most">"以下"</string>
+    <string name="command_start_line_at_least">"%1$s %2$d枚以上"</string>
+    <string name="command_start_line_at_most">"%1$s %2$d枚以下"</string>
+    <string name="command_start_add_line">"カード条件を追加"</string>
+    <string name="command_start_move_up">"上へ"</string>
+    <string name="command_start_move_down">"下へ"</string>
+    <string name="command_start_copy">"コピー"</string>
+    <string name="command_start_delete">"削除"</string>
+    <string name="command_start_condition_badge">"条件 %1$d"</string>
+    <string name="command_start_command_title">"条件 %1$d コマンド"</string>
+    <string name="command_start_priority_title">"条件 %1$d カード優先"</string>
+    <string name="command_start_label_target">"対象サーヴァント"</string>
+    <string name="command_start_label_cards">"カード"</string>
+    <string name="command_start_cond_any">"全体"</string>
+    <string name="command_start_add_condition">"条件を追加"</string>
+    <string name="command_start_remove_condition">"条件を削除"</string>
+    <string name="command_start_combine_and">"AND"</string>
+    <string name="command_start_combine_or">"OR"</string>
+    <string name="command_start_join_and">" かつ "</string>
+    <string name="command_start_join_or">" または "</string>
+    <string name="command_start_targets_unavailable">"条件の対象位置にサーヴァントがいません。コマンド開始の待機を中止しました。"</string>
 </resources>

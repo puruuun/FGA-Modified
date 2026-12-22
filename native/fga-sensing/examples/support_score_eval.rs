@@ -41,7 +41,8 @@ fn main() -> ExitCode {
 fn parse_args() -> Result<Args, String> {
     let usage = "usage: support_score_eval <tract|ort> <model.onnx> <samples dir> <output.tsv> \
                  [--analysis] [--sweep] [--restricted] [--format strict|compound-class-plus|class-plus|plus-optional] \
-                 [--range independent|joint] [--floor <0..1>] [--char-floor <0..1>] [--no-clipping] [--no-slash-correction] [--trim <top>:<bottom>]";
+                 [--range independent|joint] [--floor <0..1>] [--char-floor <0..1>] [--no-clipping] [--no-slash-correction] [--trim <top>:<bottom>] \
+                 [--target-loose <0..1>|off]";
     let mut args = std::env::args().skip(1);
     let mut next = || args.next().ok_or_else(|| usage.to_string());
     let backend = next()?;
@@ -64,6 +65,12 @@ fn parse_args() -> Result<Args, String> {
             "--restricted" => parsed.config.restrict_characters = true,
             "--no-clipping" => parsed.config.check_clipping = false,
             "--no-slash-correction" => parsed.config.slash_correction = false,
+            "--target-loose" => {
+                parsed.config.target_loose_floor = match next()?.as_str() {
+                    "off" => None,
+                    value => Some(value.parse().map_err(|_| usage.to_string())?),
+                }
+            }
             "--trim" => {
                 let value = next()?;
                 let (top, bottom) = value.split_once(':').ok_or_else(|| usage.to_string())?;
@@ -154,6 +161,7 @@ fn evaluate<B: Backend>(
 ) -> Result<(), String> {
     let index = samples::load_index(&args.samples)?;
     if args.sweep {
+        println!("config: {}", describe(&args.config));
         let rows = sweep::run(args, &index, &load, &args.config)?;
         sweep::report(&index, &rows, &args.config, &args.output)?;
         return Ok(());
@@ -381,7 +389,7 @@ fn write_tsv(
 
 fn describe(config: &ScoreConfig) -> String {
     format!(
-        "format={:?} range={:?} floor={} char_floor={} restricted={} clipping={} slash={} trim={}:{}",
+        "format={:?} range={:?} floor={} char_floor={} restricted={} clipping={} slash={} trim={}:{} target_loose={}",
         config.format,
         config.range_policy,
         config.min_confidence,
@@ -390,7 +398,10 @@ fn describe(config: &ScoreConfig) -> String {
         config.check_clipping,
         config.slash_correction,
         config.row_trim.top,
-        config.row_trim.bottom
+        config.row_trim.bottom,
+        config
+            .target_loose_floor
+            .map_or("off".to_string(), |floor| floor.to_string())
     )
 }
 
@@ -765,7 +776,10 @@ const ALL_FORMATS: [Format; 4] = [
 ];
 
 fn analysis(index: &[Sample], restricted: &Observed, unrestricted: &Observed, samples_dir: &Path) {
-    let base = ScoreConfig::default();
+    let base = ScoreConfig {
+        target_loose_floor: None,
+        ..ScoreConfig::default()
+    };
     let open = ScoreConfig {
         min_confidence: 0.0,
         min_char_confidence: 0.0,

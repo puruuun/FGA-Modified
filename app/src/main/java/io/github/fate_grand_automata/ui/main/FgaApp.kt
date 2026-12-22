@@ -108,7 +108,7 @@ fun FgaApp(vm: MainScreenViewModel, supportVm: SupportViewModel) {
     }
 
     FgaScreen {
-        AppUpdateDialog(vm)
+        AppUpdateDialog(vm.updates)
         CompositionLocalProvider(LocalNavigateBack provides navigateBack) {
             MainTabLayout(currentTab, wideNavigation(), onSelectTab) { modifier ->
                 FgaNavDisplay(
@@ -293,6 +293,7 @@ private fun FgaNavDisplay(
                     navigateToHomeSettings = { backStack.add(Route.HomeSettings) },
                     navigateToWeeklySettings = { backStack.add(Route.WeeklyRouteSettings) },
                     navigateToWidgetSettings = { backStack.add(Route.WidgetSettings) },
+                    navigateToUpdateSettings = { backStack.add(Route.UpdateSettings) },
                 )
             }
             entry<Route.EventProgress> { key ->
@@ -318,6 +319,9 @@ private fun FgaNavDisplay(
             }
             entry<Route.WidgetSettings> {
                 io.github.fate_grand_automata.ui.more.WidgetSettingsScreen(vm.prefsCore)
+            }
+            entry<Route.UpdateSettings> {
+                io.github.fate_grand_automata.ui.more.UpdateSettingsScreen(vm.prefsCore, vm.updates)
             }
             entry<Route.GainsTracker> {
                 io.github.fate_grand_automata.ui.more.GainsTrackerScreen(vm = hiltViewModel())

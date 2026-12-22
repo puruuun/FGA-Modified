@@ -288,7 +288,7 @@ class ChaldeaRootManagerTest {
         assertEquals(ChaldeaAccessMode.Root, ChaldeaSyncManager.access.value.mode)
 
         val opened = ChaldeaSyncManager.env().openSession()
-        assertSame(rootSession, opened)
+        assertSame(rootSession, ChaldeaJobTracker.inner(opened))
         assertEquals(1, rootCalls)
         assertEquals(0, shizukuCalls)
     }
@@ -315,7 +315,7 @@ class ChaldeaRootManagerTest {
         assertEquals(ChaldeaAccessMode.Shizuku, ChaldeaSyncManager.access.value.mode)
 
         val opened = ChaldeaSyncManager.env().openSession()
-        assertSame(shizukuSession, opened)
+        assertSame(shizukuSession, ChaldeaJobTracker.inner(opened))
         assertEquals(0, rootCalls)
         assertEquals(1, shizukuCalls)
     }
@@ -370,7 +370,7 @@ class ChaldeaRootManagerTest {
         )
 
         failBind = false
-        assertSame(rootSession, ChaldeaSyncManager.env().openSession())
+        assertSame(rootSession, ChaldeaJobTracker.inner(ChaldeaSyncManager.env().openSession()))
 
         failBind = true
         assertNull(ChaldeaSyncManager.env().openSession())

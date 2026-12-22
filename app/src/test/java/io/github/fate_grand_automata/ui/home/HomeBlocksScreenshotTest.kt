@@ -47,6 +47,19 @@ class HomeBlocksScreenshotTest {
     private val krNext = EventColumn("KR", emptyList(), event(4, "다음에 열릴 이벤트", now + 4 * 86400, now + 20 * 86400))
     private val krNone = EventColumn("KR", emptyList(), null)
 
+    private val progress = listOf(
+        AccountEventProgress(
+            "KR",
+            "a",
+            "마스터 1",
+            1,
+            listOf(
+                io.github.fate_grand_automata.capture.EventProgress(1, "이벤트 하나", 18_400, 40_000, now - 5 * 86400, now),
+            ),
+        ),
+        AccountEventProgress("KR", "b", "마스터 2", 2, emptyList()),
+    )
+
     private val runEntries = listOf(
         battleLogFixture(
             "one",
@@ -77,7 +90,7 @@ class HomeBlocksScreenshotTest {
     private val sampleChanges = DailyChanges(
         days = 7,
         baseDate = "2026-12-07",
-        resources = listOf(
+        items = listOf(
             DailyChange("2", 1234, 30),
             DailyChange("16", 540, -12),
             DailyChange("4001", 8, 0),
@@ -87,14 +100,16 @@ class HomeBlocksScreenshotTest {
             DailyChange("18", 2400, -200),
             DailyChange("103", 15, 1),
             DailyChange("1", 123_456_789, 4_000_000),
-        ),
-        fruits = listOf(
             DailyChange("100", 12, 2),
             DailyChange("101", 5, 0),
             DailyChange("104", 7, -1),
             DailyChange("102", 33, 3),
         ),
-        servants = listOf(DailyChange("owned", 312, 2), DailyChange("star5Np", 214, 6), DailyChange("allNp", 905, 0)),
+        servants = listOf(
+            DailyChange("allNp", 905, 0),
+            DailyChange("bondSum", 2840, 12),
+            DailyChange("itemTotal", 3200, -7),
+        ),
     )
 
     private fun fullHome(profiles: Int, collecting: Boolean = false) = @androidx.compose.runtime.Composable {
@@ -105,7 +120,9 @@ class HomeBlocksScreenshotTest {
             accessibilityServiceStarted = true,
             toggleAccessibilityService = {},
             capture = CaptureMainState(showButton = true, profiles = mainProfiles(profiles)),
-            events = { RunningEventsBlockContent(HomeEventsState(listOf(krRunning, jpRunning), now), { _, _ -> }) },
+            events = {
+                RunningEventsBlockContent(HomeEventsState(listOf(krRunning, jpRunning), now, progress), { _, _ -> })
+            },
             recentRuns = { RecentRunsBlockContent(recentRunsState(runEntries)) },
             topScripts = { TopScriptsBlockContent(recentRunsState(runEntries)) },
             recentChanges = {
@@ -116,7 +133,7 @@ class HomeBlocksScreenshotTest {
                         onSelect = {},
                         period = 7,
                         changes = if (collecting) {
-                            DailyChanges(7, null, emptyList(), emptyList(), emptyList())
+                            DailyChanges(7, null, emptyList(), emptyList())
                         } else {
                             sampleChanges
                         },
@@ -137,6 +154,9 @@ class HomeBlocksScreenshotTest {
     @Test
     fun homeLandscapeDark() =
         composeRule.shoot("home-blocks", "home-landscape", 1020, 900, dark = true, locale = "ko", content = fullHome(2))
+
+    @Test
+    fun homeTablet() = composeRule.shoot("home-blocks", "home-tablet", 1280, 900, locale = "ko", content = fullHome(2))
 
     @Test
     fun homeLandscape() =
@@ -194,7 +214,9 @@ class HomeBlocksScreenshotTest {
 
     @Test
     fun twoColumns() = composeRule.shoot("home-blocks", "events-two", 360, 360, locale = "ko") {
-        HomePadded { RunningEventsBlockContent(HomeEventsState(listOf(krRunning, jpRunning), now), { _, _ -> }) }
+        HomePadded {
+            RunningEventsBlockContent(HomeEventsState(listOf(krRunning, jpRunning), now, progress), { _, _ -> })
+        }
     }
 
     @Test

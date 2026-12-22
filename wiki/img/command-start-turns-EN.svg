@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 396" width="720" role="img" font-family="Roboto,'Segoe UI','Helvetica Neue',Arial,sans-serif">
+<title>Command before the conditions a, then one waiting turn, then condition 2 is met</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#7A7A7A" stroke-width="1.6"/></marker></defs>
+<rect x="0.5" y="0.5" width="719" height="395" rx="12" fill="#FFFFFF" stroke="#D9D9D9"/>
+<text x="88.0" y="32" font-size="13" font-weight="600" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">Actual turn</text>
+<text x="322.0" y="32" font-size="13" font-weight="600" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">What happens</text>
+<text x="594.0" y="32" font-size="13" font-weight="600" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">Card priority entry</text>
+<g>
+<rect x="28" y="59" width="120" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="88.0" y="81.0" font-size="15" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">Turn 1</text>
+</g>
+<g>
+<rect x="162" y="52" width="320" height="58" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.0"/>
+<text x="322.0" y="70.0" font-size="15" font-weight="600" fill="#3C3489" text-anchor="middle" dominant-baseline="central">Command before the conditions: a,</text>
+<text x="322.0" y="93.0" font-size="13" fill="#534AB7" text-anchor="middle" dominant-baseline="central">uses a, then a normal attack</text>
+</g>
+<g>
+<rect x="496" y="59" width="196" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="594.0" y="81.0" font-size="14" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">Condition 1 · turn 1</text>
+</g>
+<path d="M322.0 110 L322.0 126" fill="none" stroke="#7A7A7A" stroke-width="1.4" marker-end="url(#a)"/>
+<g>
+<rect x="28" y="135" width="120" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="88.0" y="157.0" font-size="15" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">Turn 2</text>
+</g>
+<g>
+<rect x="162" y="128" width="320" height="58" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1.0"/>
+<text x="322.0" y="146.0" font-size="15" font-weight="600" fill="#712B13" text-anchor="middle" dominant-baseline="central">First judgement: not met</text>
+<text x="322.0" y="169.0" font-size="13" fill="#993C1D" text-anchor="middle" dominant-baseline="central">normal attack (waiting turn 1)</text>
+</g>
+<g>
+<rect x="496" y="135" width="196" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="594.0" y="157.0" font-size="14" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">Condition 1 · turn 2</text>
+</g>
+<path d="M322.0 186 L322.0 202" fill="none" stroke="#7A7A7A" stroke-width="1.4" marker-end="url(#a)"/>
+<g>
+<rect x="28" y="211" width="120" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="88.0" y="233.0" font-size="15" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">Turn 3</text>
+</g>
+<g>
+<rect x="162" y="204" width="320" height="58" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.0"/>
+<text x="322.0" y="222.0" font-size="15" font-weight="600" fill="#085041" text-anchor="middle" dominant-baseline="central">Judgement: condition 2 met</text>
+<text x="322.0" y="245.0" font-size="13" fill="#0F6E56" text-anchor="middle" dominant-baseline="central">condition 2's command from its turn 1</text>
+</g>
+<g>
+<rect x="496" y="211" width="196" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="594.0" y="233.0" font-size="14" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">Condition 2 · turn 2</text>
+</g>
+<path d="M322.0 262 L322.0 278" fill="none" stroke="#7A7A7A" stroke-width="1.4" marker-end="url(#a)"/>
+<g>
+<rect x="28" y="287" width="120" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="88.0" y="309.0" font-size="15" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">Turn 4</text>
+</g>
+<g>
+<rect x="162" y="280" width="320" height="58" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.0"/>
+<text x="322.0" y="298.0" font-size="15" font-weight="600" fill="#085041" text-anchor="middle" dominant-baseline="central">Condition 2 continues</text>
+<text x="322.0" y="321.0" font-size="13" fill="#0F6E56" text-anchor="middle" dominant-baseline="central">its command's turn 2</text>
+</g>
+<g>
+<rect x="496" y="287" width="196" height="44" rx="8" fill="#F3F3F3" stroke="#8A8A8A" stroke-width="1.0"/>
+<text x="594.0" y="309.0" font-size="14" font-weight="600" fill="#2C2C2C" text-anchor="middle" dominant-baseline="central">Condition 2 · turn 3</text>
+</g>
+<text x="360" y="370" font-size="13" fill="#5E5E5E" text-anchor="middle" dominant-baseline="central">A waiting turn does not move the card priority entry.</text>
+</svg>

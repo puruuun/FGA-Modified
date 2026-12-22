@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.ui.battle_config_item
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -11,16 +13,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MoreVert
@@ -33,7 +39,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -205,9 +213,7 @@ private fun BattleConfigContentBody(
     paneSubtitle: String? = null,
 ) {
     val startMode by config.commandStartMode.remember()
-    val secondEnabled by config.secondaryStartEnabled.remember()
     val cardCountMode = startMode == CommandStartMode.CardCount
-    val showSecond = cardCountMode && secondEnabled
 
     AdaptiveColumns { adaptiveTwoColumns ->
         val twoColumns = adaptiveTwoColumns && !paneMode
@@ -312,9 +318,9 @@ private fun BattleConfigContentBody(
                         item {
                             Column {
                                 NameCard(config, onNameEdited)
-                                CommandsCard(config, cardCountMode, showSecond, navigate)
+                                CommandsCard(config, cardCountMode, navigate)
                                 SettingsCard(config, navigate)
-                                SummaryCard(config, cardCountMode, showSecond, navigate)
+                                SummaryCard(config, cardCountMode, navigate)
                             }
                         }
 
@@ -325,7 +331,7 @@ private fun BattleConfigContentBody(
                                     goToPreferred = { navigate(BattleConfigDestination.PreferredSupport) },
                                     maxSkillText = maxSkillText,
                                 )
-                                CommandStartGroup(config)
+                                CommandStartGroup(config, navigate)
                                 ShuffleCardsGroup(config)
                             }
                         }
@@ -340,11 +346,11 @@ private fun BattleConfigContentBody(
                             item { NameCard(config, onNameEdited) }
                         }
 
-                        item { CommandsCard(config, cardCountMode, showSecond, navigate) }
+                        item { CommandsCard(config, cardCountMode, navigate) }
 
                         item { SettingsCard(config, navigate) }
 
-                        item { SummaryCard(config, cardCountMode, showSecond, navigate) }
+                        item { SummaryCard(config, cardCountMode, navigate) }
 
                         item {
                             SupportGroup(
@@ -354,7 +360,7 @@ private fun BattleConfigContentBody(
                             )
                         }
 
-                        item { CommandStartGroup(config) }
+                        item { CommandStartGroup(config, navigate) }
 
                         item { ShuffleCardsGroup(config) }
                     }
@@ -404,6 +410,108 @@ private fun PaneHeader(
                     .padding(horizontal = 16.dp)
                     .testTag(PANE_SUBTITLE_TAG),
             )
+        }
+
+        ConfigNotesEditor(config, Modifier.padding(horizontal = 16.dp).padding(top = 8.dp))
+    }
+}
+
+internal const val NOTES_TAG = "battle-config-notes"
+internal const val NOTES_FIELD_TAG = "battle-config-notes-field"
+internal const val NOTES_SAVE_TAG = "battle-config-notes-save"
+
+@Composable
+private fun ConfigNotesEditor(config: BattleConfigCore, modifier: Modifier = Modifier) {
+    val notes by config.notes.remember()
+    var editing by rememberSaveable { mutableStateOf(false) }
+
+    if (editing) {
+        var draft by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+            mutableStateOf(TextFieldValue(notes, TextRange(notes.length)))
+        }
+        val focus = remember { FocusRequester() }
+        Column(modifier = modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                minLines = 2,
+                maxLines = 8,
+                label = { Text(stringResource(R.string.p_battle_config_notes)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+                    .testTag(NOTES_FIELD_TAG),
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { editing = false }) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(
+                    onClick = {
+                        config.notes.set(draft.text.trim())
+                        editing = false
+                    },
+                    modifier = Modifier.testTag(NOTES_SAVE_TAG),
+                ) { Text(stringResource(R.string.save)) }
+            }
+        }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+    } else if (notes.isBlank()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = modifier
+                .clickable { editing = true }
+                .padding(vertical = 4.dp)
+                .testTag(NOTES_TAG),
+        ) {
+            Icon(
+                Icons.Default.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                stringResource(R.string.battle_config_notes_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+    } else {
+        var expanded by rememberSaveable { mutableStateOf(false) }
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = RoundedCornerShape(8.dp),
+            modifier = modifier.fillMaxWidth().testTag(NOTES_TAG),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+            ) {
+                Icon(
+                    Icons.Default.Description,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    notes,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = if (expanded) Int.MAX_VALUE else 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp)
+                        .clickable { expanded = !expanded },
+                )
+                IconButton(onClick = { editing = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.p_battle_config_notes),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -517,6 +625,8 @@ private fun NameCard(config: BattleConfigCore, onNameEdited: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            ConfigNotesEditor(config, Modifier.padding(end = 12.dp, bottom = 8.dp))
         }
     }
 }
@@ -525,11 +635,10 @@ private fun NameCard(config: BattleConfigCore, onNameEdited: () -> Unit) {
 private fun CommandsCard(
     config: BattleConfigCore,
     cardCountMode: Boolean,
-    showSecond: Boolean,
     navigate: (BattleConfigDestination) -> Unit,
 ) {
-    val thirdEnabled by config.tertiaryStartEnabled.remember()
-    val showThird = showSecond && thirdEnabled
+    val slots = config.commandStartSlots
+    val count by slots.countFlow().collectAsState(initial = slots.count)
     Card(
         modifier = Modifier
             .padding(horizontal = 16.dp)
@@ -541,32 +650,22 @@ private fun CommandsCard(
         ),
     ) {
         Column(modifier = Modifier.editorCardTag()) {
-            SkillCommandGroup(
-                config = config.execution,
-                supportPrefs = config.support,
-                title = if (cardCountMode) {
-                    stringResource(R.string.command_start_edit_command, 1)
-                } else {
-                    stringResource(R.string.p_battle_config_cmd)
-                },
-                openSkillMaker = { navigate(BattleConfigDestination.SkillMaker()) },
-            )
-            if (showSecond) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (cardCountMode) {
+                for (index in 0 until count) {
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SkillCommandGroup(
+                        config = config.executionProfile(index),
+                        supportPrefs = config.support,
+                        title = stringResource(R.string.command_start_command_title, index + 1),
+                        openSkillMaker = { navigate(BattleConfigDestination.SkillMaker(index)) },
+                    )
+                }
+            } else {
                 SkillCommandGroup(
-                    config = config.secondaryExecution,
+                    config = config.execution,
                     supportPrefs = config.support,
-                    title = stringResource(R.string.command_start_edit_command, 2),
-                    openSkillMaker = { navigate(BattleConfigDestination.SkillMaker(1)) },
-                )
-            }
-            if (showThird) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SkillCommandGroup(
-                    config = config.tertiaryExecution,
-                    supportPrefs = config.support,
-                    title = stringResource(R.string.command_start_edit_command, 3),
-                    openSkillMaker = { navigate(BattleConfigDestination.SkillMaker(2)) },
+                    title = stringResource(R.string.p_battle_config_cmd),
+                    openSkillMaker = { navigate(BattleConfigDestination.SkillMaker()) },
                 )
             }
         }
@@ -580,11 +679,10 @@ internal const val SUMMARY_CARD_TAG = "summary-card"
 private fun SummaryCard(
     config: BattleConfigCore,
     cardCountMode: Boolean,
-    showSecond: Boolean,
     navigate: (BattleConfigDestination) -> Unit,
 ) {
-    val thirdEnabled by config.tertiaryStartEnabled.remember()
-    val showThird = showSecond && thirdEnabled
+    val slots = config.commandStartSlots
+    val count by slots.countFlow().collectAsState(initial = slots.count)
     Card(
         modifier = Modifier
             .padding(horizontal = 16.dp)
@@ -597,21 +695,21 @@ private fun SummaryCard(
     ) {
         Column(modifier = Modifier.editorCardTag()) {
             if (cardCountMode) {
-                ProfilePriorityPreference(config.execution, 0, navigate)
+                for (index in 0 until count) {
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    ProfilePriorityPreference(
+                        profile = config.executionProfile(index),
+                        title = stringResource(R.string.command_start_priority_title, index + 1),
+                        index = index,
+                        navigate = navigate,
+                    )
+                }
             } else {
                 Preference(
                     title = { EditorSectionTitle(stringResource(R.string.p_battle_config_card_priority)) },
                     summary = { CardPrioritySummary(config.execution) },
                     onClick = { navigate(BattleConfigDestination.CardPriority()) },
                 )
-            }
-            if (showSecond) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                ProfilePriorityPreference(config.secondaryExecution, 1, navigate)
-            }
-            if (showThird) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                ProfilePriorityPreference(config.tertiaryExecution, 2, navigate)
             }
         }
     }
@@ -620,11 +718,12 @@ private fun SummaryCard(
 @Composable
 private fun ProfilePriorityPreference(
     profile: ExecutionProfileCore,
+    title: String,
     index: Int,
     navigate: (BattleConfigDestination) -> Unit,
 ) {
     Preference(
-        title = { EditorSectionTitle(stringResource(R.string.command_start_edit_priority, index + 1)) },
+        title = { EditorSectionTitle(title) },
         summary = { CardPrioritySummary(profile) },
         onClick = { navigate(BattleConfigDestination.CardPriority(index)) },
     )
@@ -657,16 +756,14 @@ private fun profileInput(profile: ExecutionProfileCore): FaceCardCheckPolicy.Pro
 @Composable
 internal fun faceCardCheckText(config: BattleConfigCore): String {
     val startMode by config.commandStartMode.remember()
-    val secondEnabled by config.secondaryStartEnabled.remember()
     val shuffle by config.shuffleCards.remember()
-    val primary = profileInput(config.execution)
-    val secondary = profileInput(config.secondaryExecution)
-    val thirdEnabled by config.tertiaryStartEnabled.remember()
-    val tertiary = profileInput(config.tertiaryExecution)
+    val slots = config.commandStartSlots
+    val count by slots.countFlow().collectAsState(initial = slots.count)
+    val profiles = List(if (startMode == CommandStartMode.CardCount) count else 1) {
+        profileInput(config.executionProfile(it))
+    }
 
-    val decision = FaceCardCheckPolicy.decide(
-        FaceCardCheckPolicy.Input(startMode, secondEnabled, shuffle, primary, secondary, thirdEnabled, tertiary),
-    )
+    val decision = FaceCardCheckPolicy.decide(FaceCardCheckPolicy.Input(startMode, shuffle, profiles))
     val text = decision.reason?.takeIf { decision.enabled }?.let {
         stringResource(R.string.face_card_check_auto_on, faceCardReasonText(it))
     } ?: stringResource(R.string.face_card_check_auto_off)

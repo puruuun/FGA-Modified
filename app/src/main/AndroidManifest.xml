@@ -11,20 +11,19 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <queries>
-        <!-- Shizuku manager app: lets the Chaldea sync tell "not installed" from "not running". -->
         <package android:name="moe.shizuku.privileged.api" />
         <package android:name="cc.narumi.chaldea" />
         <package android:name="cc.narumi.chaldea.fdroid" />
-        <!-- Visibility for installed KR/JP VPN routing and the JP root CA switch. -->
         <package android:name="com.netmarble.fgok" />
         <package android:name="com.aniplex.fategrandorder" />
-        <!-- Visibility for AdGuard auto-switch detection in External proxy app mode. -->
         <package android:name="com.adguard.android" />
     </queries>
 
-    <!-- largeHeap: the JP friend/top capture needs headroom on top of the account state trees (#254). -->
+    <!-- #254 -->
     <application
         android:name=".util.AutomataApplication"
         android:largeHeap="true"
@@ -159,6 +158,10 @@
 
         <receiver
             android:name=".widget.StopServiceReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
             android:exported="false" />
 
         <receiver

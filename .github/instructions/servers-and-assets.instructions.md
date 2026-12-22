@@ -1,8 +1,6 @@
 ---
-applyTo: "app/src/main/assets/**"
-description: Per-server template image folders and the En fallback.
+applyTo: "app/src/main/assets/**,tools/templates/**,docs/reference-images/**"
+description: KR and official JP assets, fallbacks, provenance and anonymization.
 ---
-
-Template images are per-server with an `En` fallback and must be 720p.
 
 Read [`docs/agents/servers-and-assets.md`](../../docs/agents/servers-and-assets.md).

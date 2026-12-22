@@ -10,7 +10,7 @@
 
 ## 다운로드·업데이트
 
-**정규판 1.8.5** — 앱을 다섯 탭과 새 홈으로 바꾸고, 이벤트 워크스루와 서포트 목록 필터 조건(의상, 그랜드 클래스 인연 합계, 필수 예장)을 더했으며, 서포트 필터의 재림 모습을 고쳤습니다. [변경 사항](wiki/releases/1.8.5-KR.md).
+**정규판 1.8.7** — 커맨드 카드를 읽은 뒤 조건별로 커맨드를 나누는 기능(조건 전 커맨드, 조건 여러 개, 이상·이하)을 넣고, 홈과 워크스루를 개편했습니다. 홈은 FGA 화면이 보일 때만 계정 기록을 읽습니다. 앱 안에서 업데이트를 받아 확인한 뒤 설치하고, FGA를 쓰지 않을 때 자동으로 설치합니다. [변경 사항](wiki/releases/1.8.7-KR.md).
 
 | 배포판 | APK | Obtainium |
 |---|---|---|
@@ -28,9 +28,9 @@ Android 7 이상 ARM 기기(arm64-v8a / armeabi-v7a)를 지원합니다. 기존 
 
 | 기능 | 설명 |
 |---|---|
-| [로그 수집](wiki/scripts/Gains-Tracker-KR.md) | 게임 서버 응답으로 스크립트별 획득량과 스크립트 밖 변화를 기록합니다(Android 10+, KR·JP). FGA VPN·외부 앱 프록시·루트 중에서 연결 방식을 고릅니다. |
-| [계정 대시보드](wiki/scripts/Gains-Tracker-KR.md) | 홈의 계정 카드에서 AP, 재화, 서번트, 아이템, 편성, 퀘스트 기록, 상점, 지난 이벤트를 섹션별로 확인합니다. |
-| [워크스루](wiki/scripts/Event-Progress-KR.md) | 진행 중인 이벤트의 미션 순서와 횟수, 포인트·룰렛 진행을 보여 줍니다. 게임은 조작하지 않습니다. |
+| [로그 수집](wiki/scripts/Gains-Tracker-KR.md) | 게임 서버 응답으로 스크립트별 획득량과 스크립트 밖 변화를 기록합니다(Android 10+, KR·JP). FGA VPN·외부 앱 프록시·루트 중에서 연결 방식을 고릅니다. 계정 상태 계산은 엔진이 하며, 엔진이 없거나 멈추면 이유를 보여 줍니다. |
+| [계정 대시보드](wiki/scripts/Gains-Tracker-KR.md) | 홈의 계정 카드에서 AP, 재화, 서번트, 아이템, 편성, 퀘스트 기록, 상점, 지난 이벤트를 섹션별로 확인합니다. 서번트 모음은 인연 레벨과 레벨 안 포인트(상한이면 MAX), 클래스별 인연 합계를 보여 줍니다. 홈에는 진행 중인 이벤트와 최근 변화가 함께 보입니다. |
+| [워크스루](wiki/scripts/Event-Progress-KR.md) | 진행 중인 이벤트의 미션 순서와 횟수, 포인트 진행을 보여 줍니다. 룰렛은 지금 상자 회차와 남은 상품, 가진 코인으로 갈 수 있는 총 진행 상황을 보여 줍니다. 게임은 조작하지 않습니다. |
 | [프렌드 관리](wiki/scripts/Friend-Manager-KR.md) | 친구 목록의 편성 서번트·예장을 모아 보고 조건으로 거릅니다. |
 | [Chaldea 자동 반영](wiki/scripts/Chaldea-Sync-KR.md) | 수집한 계정 데이터를 Shizuku·루트로 Chaldea에 자동으로 써 넣습니다. |
 | [홈 화면 위젯](wiki/scripts/Widgets-KR.md) | 서비스 시작·중지 위젯과 계정별 AP 위젯을 둡니다. 기본은 시스템 테마를 따릅니다. |
@@ -53,10 +53,10 @@ Android 7 이상 ARM 기기(arm64-v8a / armeabi-v7a)를 지원합니다. 기존 
 | [원본 FGA 데이터 가져오기](wiki/scripts/Original-FGA-Import-KR.md) | 원본 FGA의 스크립트·서포트 이미지를 가져옵니다. |
 | [FGA 스크립트 관리](wiki/scripts/Script-Management-KR.md) | 오토 스킬 스크립트와 서포트 이미지를 한 화면에서 가져오고 골라서 내보냅니다. |
 | [Chaldea 링크로 커맨드 입력](wiki/scripts/Chaldea-Import-KR.md) | 공유 링크의 전투 행동을 커맨드로 변환하고, 퀘스트의 웨이브 수로 웨이브와 턴을 나눕니다. |
-| [카드 조건으로 커맨드 시작](wiki/scripts/Card-Count-Start-KR.md) | 색별 조건 줄(AND/OR)을 만족할 때만 커맨드를 시작하고, 서번트 조건은 최대 세 대상까지 둡니다. 건너뛴 N번째 턴에 간드로 스턴할 수 있습니다. |
+| [커맨드 카드 판독 후 조건별 커맨드 분기](wiki/scripts/Card-Count-Start-KR.md) | 조건 전 커맨드를 실행한 뒤, 판단 시점 전열 자리(1·2·3번)의 카드 수 조건(이상·이하, AND/OR)을 위에서부터 확인해 먼저 맞는 조건의 커맨드를 실행합니다. 조건 수에 제한이 없고, 조건마다 카드 우선순위를 둡니다. 건너뛴 N번째 턴에 간드로 스턴할 수 있습니다. |
 | [첫 턴 셔플](wiki/scripts/Modified-Features-KR.md#first-turn-shuffle) | 시작 조건이 부족하면 셔플 후 다시 검사합니다. |
 | [서포트 어펜드 스킬](wiki/scripts/Support-Append-Skills-KR.md) | 어펜드 스킬이 레벨 10인 서포트를 고릅니다. |
-| [서포트 스코어](wiki/scripts/Support-Score-62-KR.md) | 클래스 +62·그랜드 +16 서포트를 고릅니다. 선호 서번트 없이도 쓸 수 있습니다. |
+| [서포트 스코어](wiki/scripts/Support-Score-62-KR.md) | 클래스 +62·그랜드 +16 서포트를 고릅니다. 선호 서번트 없이도 쓸 수 있고, 약하게 읽힌 +62·+16도 놓치지 않습니다. |
 | [서포트 보구 레벨](wiki/scripts/Support-NP-Level-KR.md) | 설정한 최소 보구 레벨 이상의 서포트를 선택합니다. |
 | [서포트 목록 필터](wiki/scripts/Support-List-Filter-KR.md) | 로그 수집 중 게임이 받는 서포트 목록에서 조건(서번트와 재림·의상, 예장, +62, 관위, 그랜드 +16, 그랜드 클래스 인연 합계 등)에 맞지 않는 서포트를 빼고 보여 줍니다. |
 | [재림 구분](wiki/scripts/Ascension-Select-KR.md) | 재림이 다른 서번트를 이름+보구 그림으로 구분해 고릅니다. |
@@ -64,6 +64,7 @@ Android 7 이상 ARM 기기(arm64-v8a / armeabi-v7a)를 지원합니다. 기존 
 | [티포트·스톰포드](wiki/scripts/Quest-Items-KR.md) | 퀘스트 시작 전에 ON/OFF를 맞춥니다. |
 | [인연포인트·MAX 정지](wiki/scripts/Bond-Tracking-KR.md) | 획득 인연포인트를 합산하고 MAX가 되면 멈춥니다. |
 | [전투 기록 로그](wiki/scripts/Battle-Log-KR.md) | 끝난 전투와 스크립트 밖 변화를 종류별 최대 200개까지 저장하고, 날짜·출처·자원으로 걸러 보며, 게임 날짜별로 묶어 볼 수 있습니다. |
+| [앱 안에서 업데이트](wiki/scripts/Modified-Features-KR.md) | 새 정규 릴리스를 앱 안에서 받아 SHA-256·패키지·버전·서명을 확인한 뒤 설치합니다(Android 9+). 자동 업데이트는 FGA·스크립트·로그 수집·게임을 쓰지 않을 때만 설치합니다. 설정은 옵션 → 고급 → 업데이트 설정에 있습니다. |
 
 설정 방법과 동작은 [사용 설명서](wiki/scripts/Modified-Features-KR.md)에서 확인하세요.
 

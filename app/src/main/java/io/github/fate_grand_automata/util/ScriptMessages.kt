@@ -13,32 +13,26 @@ import io.github.fate_grand_automata.scripts.IScriptMessages
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.ScriptNotify
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.ui.battle_config_item.linesText
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.time.DurationUnit
 
-/** Fixed logcat tag of the FP auto-sell run: `adb logcat -s FpSell`. */
 const val FP_SELL_TAG = "FpSell"
 
-/** Fixed logcat tag of the weekly mission route: `adb logcat -s WeeklyRoute`. */
 const val WEEKLY_ROUTE_TAG = "WeeklyRoute"
 
-/** Fixed logcat tag of the skill / append level run: `adb logcat -s SkillLevel`. */
 const val SKILL_LEVEL_TAG = "SkillLevel"
 
 const val BOND_TAG = "Bond"
 
-/** Fixed logcat tag of the gift box run: `adb logcat -s GiftBox`. */
 const val GIFT_BOX_TAG = "GiftBox"
 
-/** Logcat tag of the command card to servant grouping, INFO in beta only and WARN in every build: `adb logcat -s FaceCards`. */
 const val FACE_CARDS_TAG = "FaceCards"
 const val SUPPORT_CE_TAG = "FGA.SupportCe"
 
-/** The support score and NP level condition lines, INFO in every build ([isFgaLoggable]); unknown rows carry their reason (issue #811). */
 const val SUPPORT_SCORE_TAG = "FGA.SupportScore"
 
-/** The NP level condition line; shares [SUPPORT_SCORE_TAG] so its reason reaches beta and release logs. */
 internal fun logSupportNpLevel(item: ScriptLog.SupportNpLevel) = Timber.tag(SUPPORT_SCORE_TAG).i(
     "Support NP: %s, minimum: %d, matched: %s%s",
     item.detected ?: "unreadable",
@@ -184,6 +178,11 @@ class ScriptMessages @Inject constructor(
             Timber.d("Clicking cards: ${item.cards}")
         }
 
+        is ScriptLog.CommandStartCardsLeftOut -> Timber.tag(FACE_CARDS_TAG).i(
+            "Command start check left out unrecognised cards: %s",
+            item.cards,
+        )
+
         is ScriptLog.NPsGroupedByFaceCards -> {
             Timber.d("NPs grouped with Face-cards: ${item.groups}")
         }
@@ -200,20 +199,6 @@ class ScriptMessages @Inject constructor(
             Timber.d("Servant: ${item.servant} in Slot: ${item.slot}")
         }
 
-        is ScriptLog.SupportFaceDecision -> {
-            val score = item.bestOwnedScore?.let { "%.2f".format(it) } ?: "n/a"
-            val all = item.ownedScores.joinToString { (servant, s) -> "$servant=%.2f".format(s) }
-            if (item.usable) {
-                Timber.tag(FACE_CARDS_TAG).i(
-                    "Support face of ${item.support} differs from every owned servant (best $score; $all): used for cards without the SUPPORT tag",
-                )
-            } else {
-                Timber.tag(FACE_CARDS_TAG).i(
-                    "Support face of ${item.support} matches owned ${item.sameFaceServant} ($score; $all): SUPPORT tag only",
-                )
-            }
-        }
-
         is ScriptLog.CardDecision -> {
             val read = item.cards.joinToString(" ") { c ->
                 val affinity = if (c.affinity.name == "Normal") "" else "/${c.affinity}"
@@ -222,7 +207,6 @@ class ScriptMessages @Inject constructor(
             }
             val mode = item.style + if (item.servantPriority) "+servantPriority" else ""
             val direct = item.direct?.let { " direct=$it" } ?: ""
-            // Only entries with Chain Priority on get this field; the line stays as before otherwise (#654).
             val chain = item.chain?.let { c ->
                 val nps = c.npTypes.entries.joinToString(",") { (slot, type) -> "${slot.position}:$type" }
                 " chain=${c.formed ?: "none"} order=${c.order.joinToString(">")} npTypes=[$nps]"
@@ -242,7 +226,6 @@ class ScriptMessages @Inject constructor(
             } else {
                 ""
             }
-            // Warning level when nothing matched, so it also shows up in release builds, as upstream.
             val needs = "%.2f".format(item.minSimilarity)
             val line =
                 "NP type ${item.servant} (${item.reason}): ${item.type ?: "none"} | $scores | needs $needs$turns"
@@ -318,36 +301,17 @@ class ScriptMessages @Inject constructor(
             )
         }
 
-        is ScriptNotify.CommandStartWaiting -> notification.status(
-            context.getString(
-                R.string.command_start_waiting_colours,
-                action.servant,
-                action.count,
-                requiredText(action.required),
-                action.colours.toString(),
-            )
-                .also { Timber.i(it) },
-        )
-
-        is ScriptNotify.CommandStartWaitingBoth -> notification.status(
-            context.getString(
-                R.string.command_start_waiting_both_colours,
-                action.firstServant, action.firstCount, requiredText(action.firstRequired),
-                action.secondServant, action.secondCount, requiredText(action.secondRequired),
-                action.firstColours.toString(), action.secondColours.toString(),
-            ).also { Timber.i(it) },
-        )
-
         is ScriptNotify.CommandStartWaitingMany -> notification.status(
             context.getString(
                 R.string.command_start_waiting_many,
                 action.targets.joinToString(" · ") {
                     context.getString(
                         R.string.command_start_waiting_many_item,
-                        it.servant,
+                        it.condition,
+                        it.position,
                         it.count,
-                        requiredText(it.required),
                         it.colours.toString(),
+                        linesText(context, it.lines, it.combine),
                     )
                 },
             ).also { Timber.i(it) },
@@ -395,6 +359,4 @@ class ScriptMessages @Inject constructor(
             }
         }
     }.trimEnd()
-
-    private fun requiredText(required: Int) = if (required > 0) required.toString() else "-"
 }

@@ -7,6 +7,10 @@ internal val TWO_COLUMN_MIN_WIDTH = 840.dp
 
 internal fun useTwoColumns(contentWidth: Dp): Boolean = contentWidth >= TWO_COLUMN_MIN_WIDTH
 
+internal val THREE_COLUMN_MIN_WIDTH = 960.dp
+
+internal fun useThreeColumns(contentWidth: Dp): Boolean = contentWidth >= THREE_COLUMN_MIN_WIDTH
+
 internal data class PairWidths(val left: Int, val right: Int)
 
 internal fun pairWidths(total: Int, gap: Int, leftPresent: Boolean, rightPresent: Boolean): PairWidths = when {

@@ -5,25 +5,21 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.runtime.mutableStateOf
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
-import io.github.fate_grand_automata.util.GitHubUpdate
-import io.github.fate_grand_automata.util.GitHubUpdateChecker
+import io.github.fate_grand_automata.update.UpdateCoordinator
 import io.github.fate_grand_automata.util.StorageProvider
 import io.github.fate_grand_automata.util.SupportImageExtractor
 import io.github.fate_grand_automata.widget.WidgetLaunchRequests
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,18 +32,11 @@ class MainScreenViewModel @Inject constructor(
     val prefsCore: PrefsCore,
     val prefs: IPreferences,
     val storageProvider: StorageProvider,
-    private val updateChecker: GitHubUpdateChecker,
+    val updates: UpdateCoordinator,
     @param:ApplicationContext context: Context,
 ) : ViewModel() {
 
-    val availableUpdate = mutableStateOf<GitHubUpdate?>(null)
-
-    /** Taps from the home-screen widgets; survive rotation and are handed out once. */
     val widgetRequests = WidgetLaunchRequests()
-
-    fun dismissUpdate() {
-        availableUpdate.value = null
-    }
 
     init {
         // init the perServerConfigs
@@ -58,30 +47,18 @@ class MainScreenViewModel @Inject constructor(
                 prefs.addPerServerConfigPref(server)
             }
         }
-        viewModelScope.launch {
-            if (!prefsCore.checkForUpdates.get()) return@launch
-            try {
-                val update = updateChecker.findUpdate(BuildConfig.VERSION_NAME, beta = BuildConfig.BUILD_TYPE == "beta")
-                if (prefsCore.checkForUpdates.get()) availableUpdate.value = update
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Offline, rate limited or malformed response: continue using the installed app.
-                Timber.w(e, "GitHub update check failed")
-            }
-        }
-
         // Updates can ship new default support images
         viewModelScope.launch(Dispatchers.IO) {
+            val extractor = SupportImageExtractor(context, storageProvider)
             if (storageProvider.areSupportImagesOutdated) {
-                extractSupportImages(context)
+                extractSupportImages(context, extractor)
             }
         }
     }
 
-    private suspend fun extractSupportImages(context: Context) {
+    private suspend fun extractSupportImages(context: Context, extractor: SupportImageExtractor) {
         try {
-            SupportImageExtractor(context, storageProvider).extract()
+            extractor.extract()
             Timber.i("Extracted support images after app update")
         } catch (e: Exception) {
             val msg = context.getString(R.string.support_imgs_extract_failed)

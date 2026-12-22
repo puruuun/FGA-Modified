@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.scripts.locations
 
-import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.SupportClass
 import io.github.lib_automata.Location
 import io.github.lib_automata.Region
@@ -46,10 +45,9 @@ class SupportScreenLocations @Inject constructor(scriptAreaTransforms: IScriptAr
     val grandCeListRegion = Region(335, 332, 342, 1091) + supportOffset
     val bondCeRegion = Region(348, 192, 53, 55) + supportOffset
     val grandCeLabelRegion = Region(335, 0, 60, 60) + supportOffset
-    private val grandCeSlotShift = if (gameServer is GameServer.Kr) KR_GRAND_CE_SLOT_SHIFT else 0
-    val grandCeRegion1 = Region(346, 100 + grandCeSlotShift, 320, 94) + supportOffset
+    val grandCeRegion1 = Region(346, 100, 320, 94) + supportOffset
     val grandCeRegion2 = Region(346, 192, 320, 94) + supportOffset
-    val grandCeRegion3 = Region(346, 284 + grandCeSlotShift, 320, 94) + supportOffset
+    val grandCeRegion3 = Region(346, 284, 320, 94) + supportOffset
     val grandCeClipRegion = Region(354, -34, 284, 270) + supportOffset
     val grandLimitBreakRegion = Region(611, 0, 40, 90) + supportOffset
     val friendRegion = Region(
@@ -101,6 +99,5 @@ class SupportScreenLocations @Inject constructor(scriptAreaTransforms: IScriptAr
     companion object {
         // #657
         const val BOTTOM_BAND_TOP_Y = 1418
-        const val KR_GRAND_CE_SLOT_SHIFT = -10 // owner 2026-12-15
     }
 }

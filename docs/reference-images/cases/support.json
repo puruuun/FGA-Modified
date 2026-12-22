@@ -3726,7 +3726,7 @@
       "view": "Normal",
       "rows": [
         {
-          "y": 183,
+          "y": 178,
           "np": 3,
           "class": 62,
           "grand": null,
@@ -3737,7 +3737,7 @@
           ]
         },
         {
-          "y": 383,
+          "y": 378,
           "np": 3,
           "class": 0,
           "grand": null,
@@ -3756,7 +3756,7 @@
       "view": "Append",
       "rows": [
         {
-          "y": 183,
+          "y": 178,
           "np": 3,
           "class": 62,
           "grand": null,
@@ -3769,7 +3769,7 @@
           ]
         },
         {
-          "y": 383,
+          "y": 378,
           "np": 3,
           "class": 0,
           "grand": null,
@@ -3790,7 +3790,7 @@
       "view": "Normal",
       "rows": [
         {
-          "y": 225,
+          "y": 221,
           "np": 4,
           "class": 0,
           "grand": null,
@@ -3801,7 +3801,7 @@
           ]
         },
         {
-          "y": 425,
+          "y": 421,
           "np": 2,
           "class": 0,
           "grand": null,
@@ -3820,7 +3820,7 @@
       "view": "Append",
       "rows": [
         {
-          "y": 225,
+          "y": 221,
           "np": 4,
           "class": 0,
           "grand": null,
@@ -3833,7 +3833,7 @@
           ]
         },
         {
-          "y": 425,
+          "y": 421,
           "np": 2,
           "class": 0,
           "grand": null,
@@ -3854,7 +3854,7 @@
       "view": "Normal",
       "rows": [
         {
-          "y": 245,
+          "y": 241,
           "np": 4,
           "class": 0,
           "grand": null,
@@ -3865,7 +3865,7 @@
           ]
         },
         {
-          "y": 445,
+          "y": 441,
           "np": 1,
           "class": 0,
           "grand": null,
@@ -3884,7 +3884,7 @@
       "view": "Append",
       "rows": [
         {
-          "y": 245,
+          "y": 241,
           "np": 4,
           "class": 0,
           "grand": null,
@@ -3897,7 +3897,7 @@
           ]
         },
         {
-          "y": 445,
+          "y": 441,
           "np": 1,
           "class": 0,
           "grand": null,
@@ -3918,7 +3918,7 @@
       "view": "Normal",
       "rows": [
         {
-          "y": 328,
+          "y": 323,
           "np": 3,
           "class": 0,
           "grand": null,
@@ -3929,7 +3929,7 @@
           ]
         },
         {
-          "y": 528,
+          "y": 523,
           "np": 1,
           "class": 0,
           "grand": null,
@@ -3948,7 +3948,7 @@
       "view": "Append",
       "rows": [
         {
-          "y": 328,
+          "y": 323,
           "np": 3,
           "class": 0,
           "grand": null,
@@ -3961,7 +3961,7 @@
           ]
         },
         {
-          "y": 528,
+          "y": 523,
           "np": 1,
           "class": 0,
           "grand": null,
@@ -3982,7 +3982,7 @@
       "view": "Normal",
       "rows": [
         {
-          "y": 358,
+          "y": 353,
           "np": 1,
           "class": 0,
           "grand": null,
@@ -4001,7 +4001,7 @@
       "view": "Append",
       "rows": [
         {
-          "y": 358,
+          "y": 353,
           "np": 1,
           "class": 0,
           "grand": null,
@@ -4022,7 +4022,7 @@
       "view": "Normal",
       "rows": [
         {
-          "y": 198,
+          "y": 193,
           "np": 5,
           "class": 0,
           "grand": null,
@@ -4033,7 +4033,7 @@
           ]
         },
         {
-          "y": 398,
+          "y": 393,
           "np": 1,
           "class": 0,
           "grand": null,
@@ -4052,7 +4052,7 @@
       "view": "Append",
       "rows": [
         {
-          "y": 198,
+          "y": 193,
           "np": 5,
           "class": 0,
           "grand": null,
@@ -4065,7 +4065,7 @@
           ]
         },
         {
-          "y": 398,
+          "y": 393,
           "np": 1,
           "class": 0,
           "grand": null,
@@ -4086,7 +4086,7 @@
       "view": "Normal",
       "rows": [
         {
-          "y": 183,
+          "y": 178,
           "np": 1,
           "class": 0,
           "grand": null,
@@ -4119,7 +4119,7 @@
           ]
         },
         {
-          "y": 383,
+          "y": 378,
           "np": 5,
           "class": 61,
           "grand": null,
@@ -4160,7 +4160,7 @@
       "view": "Append",
       "rows": [
         {
-          "y": 183,
+          "y": 178,
           "np": 1,
           "class": 0,
           "grand": null,
@@ -4173,7 +4173,7 @@
           ]
         },
         {
-          "y": 383,
+          "y": 378,
           "np": 5,
           "class": 61,
           "grand": null,
@@ -4194,7 +4194,7 @@
       "view": "Normal",
       "rows": [
         {
-          "y": 139,
+          "y": 134,
           "np": 5,
           "class": 61,
           "grand": null,
@@ -4205,7 +4205,7 @@
           ]
         },
         {
-          "y": 339,
+          "y": 334,
           "np": 2,
           "class": 59,
           "grand": null,
@@ -4224,7 +4224,7 @@
       "view": "Append",
       "rows": [
         {
-          "y": 139,
+          "y": 134,
           "np": 5,
           "class": 61,
           "grand": null,
@@ -4237,7 +4237,7 @@
           ]
         },
         {
-          "y": 339,
+          "y": 334,
           "np": 2,
           "class": 59,
           "grand": null,
@@ -4258,7 +4258,7 @@
       "view": "Normal",
       "rows": [
         {
-          "y": 317,
+          "y": 312,
           "np": 2,
           "class": 48,
           "grand": null,
@@ -4269,7 +4269,7 @@
           ]
         },
         {
-          "y": 517,
+          "y": 512,
           "np": 3,
           "class": 48,
           "grand": null,
@@ -4288,7 +4288,7 @@
       "view": "Append",
       "rows": [
         {
-          "y": 317,
+          "y": 312,
           "np": 2,
           "class": 48,
           "grand": null,
@@ -4301,7 +4301,7 @@
           ]
         },
         {
-          "y": 517,
+          "y": 512,
           "np": 3,
           "class": 48,
           "grand": null,
@@ -4322,7 +4322,7 @@
       "view": "Normal",
       "rows": [
         {
-          "y": 212,
+          "y": 207,
           "np": 5,
           "class": 0,
           "grand": null,
@@ -4333,7 +4333,7 @@
           ]
         },
         {
-          "y": 412,
+          "y": 407,
           "np": 3,
           "class": 0,
           "grand": null,
@@ -4352,7 +4352,7 @@
       "view": "Append",
       "rows": [
         {
-          "y": 212,
+          "y": 207,
           "np": 5,
           "class": 0,
           "grand": null,
@@ -4365,7 +4365,7 @@
           ]
         },
         {
-          "y": 412,
+          "y": 407,
           "np": 3,
           "class": 0,
           "grand": null,
@@ -4506,7 +4506,7 @@
       "view": "Normal",
       "rows": [
         {
-          "y": 183,
+          "y": 178,
           "np": 3,
           "skills": [
             true,
@@ -4515,7 +4515,7 @@
           ]
         },
         {
-          "y": 383,
+          "y": 378,
           "np": 3,
           "skills": [
             true,
@@ -4532,7 +4532,7 @@
       "view": "Append",
       "rows": [
         {
-          "y": 286,
+          "y": 282,
           "np": 2,
           "skills": [
             false,
@@ -4543,7 +4543,7 @@
           ]
         },
         {
-          "y": 486,
+          "y": 481,
           "np": 5,
           "skills": [
             false,
@@ -5834,7 +5834,7 @@
       ],
       "rows": [
         {
-          "y": 183,
+          "y": 178,
           "bondIcon": "Default",
           "effects": {
             "Ignore": true,
@@ -5843,7 +5843,7 @@
           }
         },
         {
-          "y": 383,
+          "y": 378,
           "bondIcon": "Default",
           "effects": {
             "Ignore": false,
@@ -5885,7 +5885,7 @@
       ],
       "rows": [
         {
-          "y": 183,
+          "y": 178,
           "bondIcon": "Default",
           "effects": {
             "Ignore": true,
@@ -5894,7 +5894,7 @@
           }
         },
         {
-          "y": 383,
+          "y": 378,
           "bondIcon": "Default",
           "effects": {
             "Ignore": true,
@@ -5931,7 +5931,7 @@
       ],
       "rows": [
         {
-          "y": 183,
+          "y": 178,
           "np": 3,
           "class": 62,
           "grand": 1,
@@ -5943,7 +5943,7 @@
           ]
         },
         {
-          "y": 383,
+          "y": 378,
           "np": 5,
           "class": 55,
           "grand": 6,
@@ -9181,6 +9181,57 @@
             "classOnly": false,
             "grandOnly": false,
             "bothScores": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kr-grand-16x9-upstream-both-slots",
+      "server": "Kr",
+      "view": "CESelection",
+      "file": "docs/reference-images/Kr/support/support-grand-16x9.png",
+      "builtInCes": [
+        "Black Grail",
+        "Chaldea Teatime"
+      ],
+      "mlb": true,
+      "bothSlots": true,
+      "masked720": [
+        [
+          383,
+          195,
+          347,
+          85
+        ],
+        [
+          383,
+          395,
+          347,
+          85
+        ],
+        [
+          383,
+          595,
+          347,
+          85
+        ]
+      ],
+      "rows": [
+        {
+          "y": 178,
+          "bondIcon": "Default",
+          "effects": {
+            "Ignore": true,
+            "Default": true,
+            "NP": false
+          }
+        },
+        {
+          "y": 378,
+          "bondIcon": "Default",
+          "effects": {
+            "Ignore": false,
+            "Default": false
           }
         }
       ]

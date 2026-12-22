@@ -53,7 +53,8 @@ class LanguagePref : Pref<String> {
         TODO("Not yet implemented")
     }
 
-    override fun get(): String = AppCompatDelegate.getApplicationLocales().get(0)?.let(::resolveApplicationLanguage)
+    override fun get(): String = AppLanguageStore.stored()
+        ?: AppCompatDelegate.getApplicationLocales().get(0)?.let(::resolveApplicationLanguage)
         ?: systemApplicationLanguage()
 
     override fun isNotSet(): Boolean = false
@@ -66,6 +67,7 @@ class LanguagePref : Pref<String> {
     }
 
     override fun set(value: String) {
+        AppLanguageStore.save(value)
         AppCompatDelegate.setApplicationLocales(
             LocaleListCompat.forLanguageTags(value),
         )

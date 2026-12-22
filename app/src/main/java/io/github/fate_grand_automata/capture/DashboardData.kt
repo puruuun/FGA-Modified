@@ -107,7 +107,14 @@ data class DashboardServant(
     val appends: List<Long?> = List(5) { null },
     val commandCodes: DashboardServantCodes? = null,
     val cardBoost: DashboardCardBoost? = null,
+    val bondExceed: Long? = null,
 ) {
+    val bondMax: Boolean
+        get() {
+            val level = bond ?: return false
+            val exceed = bondExceed ?: return false
+            return level >= (if (id == MASH_SVT_ID) 5L else 10L) + exceed
+        }
     val name get() = atlas?.name ?: "#$id"
     val cost: Int? get() = if (id == 800100L) {
         0
@@ -239,6 +246,8 @@ data class DashboardData(
     val hasShopRecords: Boolean = false,
     val hasEventRecords: Boolean = false,
     val hasEventMissions: Boolean = false,
+    val bondTable: ServantBondTable? = null,
+    val userItems: Map<Long, Long> = emptyMap(),
 ) {
     val servantClasses = servants.orEmpty().mapNotNull { it.atlas?.className }.distinct().sorted()
 }
@@ -299,12 +308,7 @@ internal fun dashboardData(
     )
         .takeIf { svts != null || it.commandCodes != null || it.secondStorage != null }
     val servants = dashboardServants(tables, names)
-    val aliases = mapOf(5L to 1L, 6L to 2L, 7L to 2L, 11L to 16L)
-    val userItems = items?.filter { (id, count) ->
-        count > 0 && id !in resources && aliases[id] !in resources && id !in teapotIds
-    }?.map { (id, count) ->
-        DashboardItem(id, count, inventoryGroup(id, names.itemData[id]?.type, names.itemData[id]?.name))
-    }
+    val userItems = dashboardUserItems(items, resources, teapotIds, names)
     val coins = rows("userSvtCoin")?.mapNotNull { row ->
         val svtId = row.number("svtId") ?: return@mapNotNull null
         row.number("num")?.let { svtId to it }
@@ -351,7 +355,22 @@ internal fun dashboardData(
         hasShopRecords = "userShop" in state.rawTables,
         hasEventRecords = "userEvent" in state.rawTables,
         hasEventMissions = "userEventMission" in state.rawTables,
+        userItems = items.orEmpty(),
     )
+}
+
+internal fun dashboardUserItems(
+    items: Map<Long, Long>?,
+    resources: Map<Long, Long>,
+    teapotIds: Set<Long>,
+    names: GameNameMap,
+): List<DashboardItem>? {
+    val aliases = mapOf(5L to 1L, 6L to 2L, 7L to 2L, 11L to 16L)
+    return items?.filter { (id, count) ->
+        count > 0 && id !in resources && aliases[id] !in resources && id !in teapotIds
+    }?.map { (id, count) ->
+        DashboardItem(id, count, inventoryGroup(id, names.itemData[id]?.type, names.itemData[id]?.name))
+    }
 }
 
 internal fun dashboardItems(tables: DashboardStateTables): Map<Long, Long>? =
@@ -433,6 +452,7 @@ internal fun dashboardServants(
             id, names.servantData[id], row.number("friendshipRank"), row.number("friendship"),
             stats.number("treasureDeviceLv1"), (1..3).map { stats.number("skillLv$it") }, row.number("maxLv"),
             copy?.number("lv"), appends, codeSlots[id], cardBoosts[id],
+            row.number("friendshipExceedCount"),
         )
     }
 }
@@ -728,23 +748,53 @@ private fun <T : Comparable<T>> byValue(descending: Boolean, select: (DashboardS
         }
     }
 
-private fun ServantSort.valueOrder(descending: Boolean): Comparator<DashboardServant> = when (this) {
-    ServantSort.Name -> byValue(descending) { it.name.lowercase() }
-    ServantSort.Cost -> byValue(descending) { it.cost }
-    ServantSort.Level -> byValue(descending) { it.maxLevel }
-    ServantSort.Bond -> byValue<Long>(descending) { it.bond }.then(byValue(descending) { it.friendship })
-    ServantSort.Np -> byValue(descending) { it.np }
-    ServantSort.Skills -> byValue(descending) { it.skillSum }
-    ServantSort.Appends -> byValue(descending) { it.appendSum }
+private fun bondOrder(descending: Boolean, table: ServantBondTable?) = Comparator<DashboardServant> { a, b ->
+    val x = a.bond
+    val y = b.bond
+    when {
+        x == null && y == null -> 0
+
+        x == null -> 1
+
+        y == null -> -1
+
+        x != y -> if (descending) y.compareTo(x) else x.compareTo(y)
+
+        else -> {
+            val pa = a.bondInLevel(table)
+            val pb = b.bondInLevel(table)
+            val within = when {
+                pa != null && pb != null -> pb.compareTo(pa)
+                pa != null -> -1
+                pb != null -> 1
+                else -> (b.friendship ?: 0L).compareTo(a.friendship ?: 0L)
+            }
+            if (descending) within else -within
+        }
+    }
 }
+
+private fun ServantSort.valueOrder(descending: Boolean, table: ServantBondTable?): Comparator<DashboardServant> =
+    when (this) {
+        ServantSort.Name -> byValue(descending) { it.name.lowercase() }
+        ServantSort.Cost -> byValue(descending) { it.cost }
+        ServantSort.Level -> byValue(descending) { it.maxLevel }
+        ServantSort.Bond -> bondOrder(descending, table)
+        ServantSort.Np -> byValue(descending) { it.np }
+        ServantSort.Skills -> byValue(descending) { it.skillSum }
+        ServantSort.Appends -> byValue(descending) { it.appendSum }
+    }
 
 internal fun List<DashboardServant>.selectServants(
     sort: ServantSort,
     descending: Boolean,
     classes: Set<String>?,
+    bondTable: ServantBondTable? = null,
 ): List<DashboardServant> {
     val ties = listOf(ServantSort.Bond, ServantSort.Cost, ServantSort.Level).filter { it != sort }
-    val order = ties.fold(sort.valueOrder(descending)) { acc, tie -> acc.then(tie.valueOrder(true)) }.thenBy { it.id }
+    val order = ties.fold(sort.valueOrder(descending, bondTable)) { acc, tie ->
+        acc.then(tie.valueOrder(true, bondTable))
+    }.thenBy { it.id }
     return filter { classes == null || it.atlas?.className in classes }.sortedWith(order)
 }
 

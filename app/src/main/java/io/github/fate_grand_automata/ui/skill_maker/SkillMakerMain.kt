@@ -60,7 +60,13 @@ fun SkillMakerMain(
             .padding(vertical = 16.dp)
             .fillMaxSize(),
     ) {
-        Text(stringResource(R.string.command_start_profile_caption, vm.profileIndex + 1))
+        Text(
+            if (vm.profileIndex < 0) {
+                stringResource(R.string.command_start_pre_command)
+            } else {
+                stringResource(R.string.command_start_profile_caption, vm.profileIndex + 1)
+            },
+        )
         val commandSpellRemaining by vm.commandSpellRemaining
         val wave by vm.wave
         val turn by vm.turn
@@ -205,13 +211,10 @@ val SkillMakerEntry?.colorRes: Int
             is SkillMakerEntry.Next -> R.color.colorStageChange
 
             is SkillMakerEntry.Action -> when (this.action) {
-                // Master Skill
                 is AutoSkillAction.MasterSkill -> R.color.colorMasterSkill
 
-                // Enemy Target
                 is AutoSkillAction.TargetEnemy -> R.color.colorEnemyTarget
 
-                // Servants
                 is AutoSkillAction.ShuffleUntil -> when (this.action.skill.autoSkillCode) {
                     'a' -> R.color.colorServant1
                     'd' -> R.color.colorServant2
@@ -234,7 +237,6 @@ val SkillMakerEntry?.colorRes: Int
         }
     }
 
-// TODO: Scroll to latest item in History when new added?
 @Composable
 fun SkillHistory(vm: SkillMakerViewModel) {
     val currentIndex by vm.currentIndex
@@ -288,7 +290,6 @@ fun SkillHistory(vm: SkillMakerViewModel) {
     }
 }
 
-/** Enemy target, Command Spell and Master Skill buttons next to the wave/turn counter. */
 @Composable
 internal fun SkillMakerTopRow(
     commandSpellRemaining: Int,
@@ -316,7 +317,6 @@ internal fun SkillMakerTopRow(
             )
         }
 
-        // FGO groups the Command Spell and Master Skill buttons by the battle/turn counter.
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,

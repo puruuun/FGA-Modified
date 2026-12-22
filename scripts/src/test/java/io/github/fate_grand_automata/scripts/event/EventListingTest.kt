@@ -85,26 +85,21 @@ class EventListingTest {
     }
 
     @Test
-    fun koreanShowsKrFirstAndJapaneseShowsJp() {
-        assertEquals(listOf("KR"), EventListing.serversToShow("ko", emptyList()))
-        assertEquals(listOf("JP"), EventListing.serversToShow("ja", emptyList()))
-    }
-
-    @Test
-    fun otherLanguagesShowJp() {
-        assertEquals(listOf("JP"), EventListing.serversToShow("en", emptyList()))
-        assertEquals(listOf("JP"), EventListing.serversToShow("de", emptyList()))
+    fun theChosenServersComeFirstInTheirOrder() {
+        assertEquals(listOf("KR"), EventListing.serversToShow(listOf("KR"), emptyList()))
+        assertEquals(listOf("JP"), EventListing.serversToShow(listOf("JP"), emptyList()))
+        assertEquals(listOf("KR", "JP"), EventListing.serversToShow(listOf("KR", "JP"), emptyList()))
     }
 
     @Test
     fun accountServersAreAddedWithoutDuplicates() {
-        assertEquals(listOf("KR", "JP"), EventListing.serversToShow("ko", listOf("KR", "JP", "KR")))
-        assertEquals(listOf("JP", "KR"), EventListing.serversToShow("en", listOf("KR", "JP")))
+        assertEquals(listOf("KR", "JP"), EventListing.serversToShow(listOf("KR"), listOf("KR", "JP", "KR")))
+        assertEquals(listOf("JP", "KR"), EventListing.serversToShow(listOf("JP"), listOf("KR", "JP")))
     }
 
     @Test
-    fun unsupportedAccountServersAreLeftOut() {
-        assertEquals(listOf("KR"), EventListing.serversToShow("ko", listOf("CN", "TW")))
+    fun unsupportedServersAreLeftOut() {
+        assertEquals(listOf("KR"), EventListing.serversToShow(listOf("KR", "CN"), listOf("CN", "TW")))
     }
 
     @Test

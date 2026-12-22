@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -63,8 +64,10 @@ class BattleConfigListScreenTest {
         name: String,
         folder: String = "",
         server: GameServer? = null,
+        notes: String = "",
     ): BattleConfigCore = BattleConfigCore(id, context).apply {
         this.name.set(name)
+        this.notes.set(notes)
         this.folder.set(folder)
         this.server.set(server?.let { BattleConfigCore.Server.Set(it) } ?: BattleConfigCore.Server.NotSet)
     }
@@ -470,5 +473,25 @@ class BattleConfigListScreenTest {
 
         composeRule.onNode(hasTestTag("$CONFIG_ROW_TAG_PREFIX" + "k1")).assertIsDisplayed()
         composeRule.onNodeWithText("KR", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a memo shows its first non blank line under the name`() {
+        render(listOf(makeConfig("a", "Alpha", notes = "\n  first line  \nsecond line")))
+
+        composeRule.onNodeWithTag("$CONFIG_NOTES_TAG_PREFIX" + "a", useUnmergedTree = true).assertIsDisplayed()
+            .assertTextEquals("first line")
+        composeRule.onNodeWithText("second line", useUnmergedTree = true).assertDoesNotExist()
+        val name = composeRule.onNodeWithText("Alpha", useUnmergedTree = true).getBoundsInRoot()
+        val note = composeRule.onNodeWithTag("$CONFIG_NOTES_TAG_PREFIX" + "a", useUnmergedTree = true).getBoundsInRoot()
+        assertThat(note.top >= name.bottom).isEqualTo(true)
+    }
+
+    @Test
+    fun `a blank memo shows nothing under the name`() {
+        render(listOf(makeConfig("a", "Alpha", notes = "   \n  "), makeConfig("b", "Beta")))
+
+        composeRule.onNodeWithTag("$CONFIG_NOTES_TAG_PREFIX" + "a", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("$CONFIG_NOTES_TAG_PREFIX" + "b", useUnmergedTree = true).assertDoesNotExist()
     }
 }

@@ -20,10 +20,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.GZIPInputStream
 
-/** The current weekly mission set: [start]..[end] are epoch seconds, [done] of [total] missions are achieved. */
 data class WeeklyProgress(val start: Long, val end: Long, val done: Int, val total: Int)
 
-/** [max] is the highest group-0 point reward, null when the event has no point rewards. */
 data class EventProgress(
     val eventId: Long,
     val name: String,
@@ -36,14 +34,11 @@ data class EventProgress(
     val fraction get() = if (max != null && max > 0) (points.toFloat() / max).coerceIn(0f, 1f) else 0f
 }
 
-/** What the Overview's "in progress" block shows; empty until the master data has been read or fetched. */
 data class DashboardProgress(val weekly: WeeklyProgress? = null, val events: List<EventProgress> = emptyList()) {
-    /** Only events that are running at [now] (epoch seconds). */
     fun running(now: Long) = events.filter { it.startedAt <= now && now < it.endedAt }
     fun isEmpty(now: Long) = weekly == null && running(now).isEmpty()
 }
 
-/** The parts of an Atlas `nice` event the dashboard uses; this is also what the cache file holds. */
 @Serializable
 internal data class EventInfo(
     val name: String,
@@ -57,7 +52,7 @@ private const val FORMAT = 1
 
 internal fun weeklyProgress(week: AtlasWeekly.Week?, achieved: Set<Long>?): WeeklyProgress? {
     if (week == null || achieved == null || week.missions.isEmpty()) return null
-    // A mission without a row counts as not done (owner), so only the rows that exist can add to the count.
+    // #615
     return WeeklyProgress(week.start, week.end, week.missions.count { it.id.toLong() in achieved }, week.missions.size)
 }
 
@@ -84,7 +79,6 @@ private fun EventDto.toInfo(): EventInfo? {
     )
 }
 
-/** The full event response holds shops, missions and more, so it is decoded as a stream and only these fields are kept. */
 @OptIn(ExperimentalSerializationApi::class)
 internal fun parseEventInfo(stream: InputStream): EventInfo? =
     runCatching { lenient.decodeFromStream<EventDto>(stream).toInfo() }.getOrNull()
@@ -93,10 +87,6 @@ internal fun parseEventInfo(json: String): EventInfo? = runCatching {
     lenient.decodeFromString<EventDto>(json).toInfo()
 }.getOrNull()
 
-/**
- * One small file per server and event id. A cached event is not fetched again. A corrupt, partial or outdated file is
- * ignored and fetched again; a failed fetch leaves the event out until the next time the dashboard opens.
- */
 internal class EventInfoStore(
     private val dir: File,
     private val fetch: (server: String, eventId: Long) -> EventInfo? = ::downloadEvent,
@@ -109,7 +99,6 @@ internal class EventInfoStore(
         }
     }.getOrNull()
 
-    /** Blocking: call on Dispatchers.IO. */
     fun get(server: String, eventId: Long): EventInfo? {
         cached(server, eventId)?.let { return it }
         val info = runCatching { fetch(server, eventId) }.getOrNull() ?: return null
@@ -160,17 +149,11 @@ private class LimitedStream(private val inner: InputStream, private val limit: L
     }
 }
 
-/** At most this many events are looked up per dashboard opening. */
 private const val MAX_EVENT_LOOKUPS = 8
 
-/**
- * Joins the stored state with master data that is not in it. The first emission reads only what is cached, so the
- * Overview renders without waiting for the network; the second may download and is emitted only if it differs.
- */
 internal class DashboardProgressLoader(
     private val weeklyRepository: AtlasRouteRepository,
     private val events: EventInfoStore,
-    /** False while a script is running: like the other dashboard lists, nothing is downloaded then. */
     private val allowDownload: () -> Boolean = { true },
 ) {
     fun load(input: DashboardProgressInput?, server: String): Flow<DashboardProgress> = flow {
@@ -194,17 +177,21 @@ internal class DashboardProgressLoader(
                 null
             }
             val weekly = weeklyProgress(week, input.achievedMissions)
-            val lines = input.eventPoints.take(MAX_EVENT_LOOKUPS).mapNotNull { row ->
-                // A script may start between two requests, so the check is made before each one.
-                val info = if (network &&
-                    allowDownload()
-                ) {
-                    events.get(server, row.eventId)
-                } else {
-                    events.cached(server, row.eventId)
-                }
-                info?.let { EventProgress(row.eventId, it.name, row.value, it.maxPoint, it.startedAt, it.endedAt) }
-            }.sortedWith(compareBy<EventProgress>({ it.endedAt }, { it.eventId }))
-            DashboardProgress(weekly, lines)
+            DashboardProgress(weekly, eventLines(input, server, network))
         }
+
+    internal suspend fun eventLines(
+        input: DashboardProgressInput,
+        server: String,
+        network: Boolean,
+    ): List<EventProgress> = withContext(Dispatchers.IO) {
+        input.eventPoints.take(MAX_EVENT_LOOKUPS).mapNotNull { row ->
+            val info = if (network && allowDownload()) {
+                events.get(server, row.eventId)
+            } else {
+                events.cached(server, row.eventId)
+            }
+            info?.let { EventProgress(row.eventId, it.name, row.value, it.maxPoint, it.startedAt, it.endedAt) }
+        }.sortedWith(compareBy<EventProgress>({ it.endedAt }, { it.eventId }))
+    }
 }

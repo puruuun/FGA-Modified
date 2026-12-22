@@ -41,6 +41,7 @@ fun MoreOptionsScreen(
     navigateToHomeSettings: () -> Unit = {},
     navigateToWeeklySettings: () -> Unit = {},
     navigateToWidgetSettings: () -> Unit = {},
+    navigateToUpdateSettings: () -> Unit = {},
 ) {
     GameAreaPreviewEffect(vm.prefsCore, vm.gameAreaPreview)
     val pickDirectory = rememberLauncherForActivityResult(OpenDocTreePersistable()) {
@@ -67,6 +68,7 @@ fun MoreOptionsScreen(
         goToHomeSettings = navigateToHomeSettings,
         goToWeeklySettings = navigateToWeeklySettings,
         goToWidgetSettings = navigateToWidgetSettings,
+        goToUpdateSettings = navigateToUpdateSettings,
         pickDirectory = { pickDirectory.launch(Uri.EMPTY) },
     )
 }
@@ -87,6 +89,7 @@ internal fun MoreOptionsContent(
     downloadIcons: () -> Unit = {},
     goToWidgetSettings: () -> Unit = {},
     goToHomeSettings: () -> Unit = {},
+    goToUpdateSettings: () -> Unit = {},
 ) {
     val captureEnabled by prefs.captureTrackerEnabled.asFlow()
         .collectAsState(initial = prefs.captureTrackerEnabled.get())
@@ -139,6 +142,7 @@ internal fun MoreOptionsContent(
                                         goToHomeSettings = goToHomeSettings,
                                         goToLicense = goToLicense,
                                         goToWidgetSettings = goToWidgetSettings,
+                                        goToUpdateSettings = goToUpdateSettings,
                                     )
                                 }
                             }

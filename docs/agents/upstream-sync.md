@@ -1,39 +1,28 @@
 # Upstream sync
 
-This repository is a fork of [Fate-Grand-Automata/FGA](https://github.com/Fate-Grand-Automata/FGA)
-(default branch `master`). The fork keeps taking upstream updates while developing its own
-features, so every sync follows the same rules instead of being decided again each time
-(owner decision, 2026-10-24).
+Track [Fate-Grand-Automata/FGA](https://github.com/Fate-Grand-Automata/FGA) when it publishes a release and before starting a fork release. The default boundary is the latest published, non-prerelease version. Keep upstream history and authorship.
 
-## Remote and cadence
+## Select the release
 
-- Remote: `git remote add upstream https://github.com/Fate-Grand-Automata/FGA.git` (once), then
-  `git fetch upstream`.
-- Upstream tags every published build as `v<versionCode>` (for example `v3065`). Check
-  `git log --no-merges main..upstream/master` when upstream publishes a new tag, and before
-  starting a fork release.
+1. Confirm the `upstream` remote points to the original repository. If absent, add it with `git remote add upstream https://github.com/Fate-Grand-Automata/FGA.git`. Fetch the remote and identify the official release tag (`v<versionCode>`), not merely the highest tag name.
+2. Fetch the named tag from that remote. Resolve annotated or lightweight tags to the actual commit and compare with the published release. Save the full SHA in the PR before another fetch. The commands below use a shell variable `tag` set to that verified name.
+3. Compare the last sync, selected release and later development. If history diverged or the commit is already included, investigate before merging. Defer later commits to the next release. Assess urgent fixes separately with an explicit scope, SHA and reason.
 
-## How to sync
+```sh
+git fetch upstream || exit 1
+git fetch upstream "refs/tags/$tag" || exit 1
+release_sha=$(git rev-parse --verify 'FETCH_HEAD^{commit}') || exit 1
+git log --no-merges "origin/main..$release_sha"
+git log --no-merges "$release_sha..upstream/master"
+```
 
-1. Branch `sync/upstream-v<code>` from the latest `origin/main`.
-2. `git merge --no-ff upstream/master`. Always merge — never rebase or cherry-pick upstream
-   commits — so upstream history and authorship stay intact and the next merge base is exact.
-3. Resolve conflicts with the ownership table below. Title the merge commit
-   `Merge upstream FGA master (<short sha>) into the fork`; the body lists what was taken and
-   what was not, and why.
-4. **Built-in Craft Essence curation check**: Never blindly adopt upstream CE additions, renames,
-   or restorations of deleted CEs. Inspect
-   `git diff main..upstream/master -- app/src/main/assets/Support/ce/ app/src/main/java/io/github/fate_grand_automata/util/SupportNameResources.kt`,
-   look up any newly added or modified CEs on Atlas Academy (`collectionNo`, `id`, Korean
-   translation, and whether MLB grants a 20% Bond Point bonus), present the candidate list to the
-   owner, and only include/exclude/format them (plus regenerate `builtin-ids.json`) per the
-   owner's decision.
-5. Fork follow-ups (the owner's Korean/Japanese text for new or conflicting upstream strings,
-   adaptations of fork code) go in separate commits after the merge commit.
-6. Deliver it like any code change: full unit suite, PR, `Main CI`, `--ff-only` merge
-   (see `AGENTS.md`). Device QA on BlueStacks covers the upstream behaviour changes that touch
-   KR/JP play.
-7. Add a row to the sync log below (in the sync PR, or in a documentation-only PR).
+## Inspect and integrate
+
+1. Trace existing fork fixes, settings, row anchors, shared readers and asset fallbacks. Check KR and official JP separately. Different files can alter the same screen position. For a possible duplicate correction compare current, upstream-only and combined results on the same frames.
+2. From current `origin/main` on a short branch, run `git merge --no-ff --no-commit "$release_sha"`. Never rebase or cherry-pick upstream history. Resolve ownership below. Use `Merge upstream FGA <tag> (<short SHA>) into the fork` and explain adoptions, adaptations and exclusions.
+3. Inspect CE additions, renames and restorations from the sync baseline using `git diff "origin/main...$release_sha" -- app/src/main/assets/Support/ce/ app/src/main/java/io/github/fate_grand_automata/util/SupportNameResources.kt`. Present collection number, ID, Korean name and whether MLB grants 20% bond from Atlas Academy. Apply the owner's selection to images, names and `builtin-ids.json` together.
+4. Separate follow-up commits for fork adaptations and owner-selected [translations](translations.md). Record equivalents for migrated features or explain omissions. Preserve the ownership table and append date, tag, actual merged SHA, PR and exceptions to the log below.
+5. Use [verification](verification.md) for overlap or new risk. Run focused tests and check [Main CI](reference/android-build.md#main-ci-plans) before a fast-forward merge. Require all app checks for manual logic resolutions or overlap, and Rust checks for native impact. Follow the usual [private beta replay policy](devices-and-safety.md#recorded-frame-replay-scope). Record owner observations for KR and official JP separately. Update the upstream baseline in the three READMEs only at stable promotion.
 
 ## Ownership
 
@@ -52,8 +41,8 @@ features, so every sync follows the same rules instead of being decided again ea
 | Removed upstream leftovers: `fastlane/`, `Gemfile`, `Gemfile.lock`, `FUNDING.yml`, `.github/ISSUE_TEMPLATE/`, `.github/workflows/publish-wiki.yml` | **Fork (deleted)** | Keep them deleted (owner, 2026-10-30). The fork does not publish to the Play Store or the GitHub wiki, does not take donations for upstream, and files issues through the planner |
 | Removed upstream wiki pages: `wiki/Home.md`, `_Sidebar.md`, `_Footer.md`, `Donations.md`, `Privacy-Policy.md`, `Troubleshooting.md`, `Running-on-Emulators.md`, `Game-Area-detection.md`, `Fine-tune.md`, `Friend-Point-Summon.md`, `Gift-Box.md`, `wiki/scripts/_Sidebar.md`, `Battle.md`, `Lottery.md`, `Support-Image-Maker.md`, `wiki/img/` | **Fork (deleted)** | Keep them deleted (owner, 2026-10-30). `wiki/` holds only the fork's manual; readers who need the original guides use the upstream wiki linked from the README |
 
-Upstream's `.claude/skills/render-template-asset/` (v3073) is not taken (owner, 2026-11-19): the fork
-drafts templates from a server's APK with `.claude/skills/apk-template-asset/` instead. Keep it
+Upstream's `render-template-asset` (v3073) is not taken (owner, 2026-11-19): the fork
+drafts templates from a server's APK with `tools/templates/apk-template-asset/` instead. Keep it
 deleted if a sync brings it in.
 
 When upstream changes something the fork has deleted (modify/delete conflict), keep it deleted
@@ -80,3 +69,4 @@ unless the table says otherwise.
 | 2026-12-11 | `525e5aee` (v3088 + 7, part 1 of v3092) | [#992](https://github.com/puruuun/FGA-Modified/pull/992) | Spotless 8.12.0 + ktlint 1.8.0 (`.editorconfig`, root `build.gradle.kts`, versions), the fork's Kotlin formatted and every lint fixed by hand; English names of the built-in CEs the fork ships; `.git-blame-ignore-revs` with the fork's formatting commits | `golden_sumo` and `gudaguda_poster_girl` CE names (removed CEs); changes to files the fork deleted; `pr-build.yml` spotlessCheck step; `.claude` hook and settings; upstream `AGENTS.md` lines; `Gemfile.lock`; Shizuku (`1baf9e41b`, part 2) |
 | 2026-12-14 | `cbc3fdef` (v3093, part 2 of v3092-v3094) | [#999](https://github.com/puruuun/FGA-Modified/pull/999) | Shizuku support (FGA #2347, `1baf9e41b`): the `use_shizuku` switch (default off), Shizuku gestures, screenshots, recording and server detection; the `ScreenMirror` / `ImageReaderScreenshotService` / `ScreencapScreenshotService` structure with the fork's MediaProjection resize and full-display capture behind `ResizableScreenMirror`; run resources and the start coroutine in `ScriptManager` around the fork's start body; per-run image closing in `scripts`; fixed-bitrate recording; `ShizukuGestures.scroll` for the fork's gesture API (`pinch` returns false); the direct battery optimization request and the shortened description (`cbc3fdef9`); draft ko/ja for the five new Shizuku strings; fork manual page `Shizuku` (KR/EN/JA) from upstream's guide at `0fb6f094b`, its seven images linked from upstream at that commit (`wiki/img/` stays deleted) | Tesseract (`OcrService`, `ocrService()`); `DroidCvPattern` hole helpers; `skillUpgradeState()`; the main screen accessibility block; duplicate Shizuku catalog and Gradle lines; upstream wiki pages and `wiki/img/`; v3094 (`40ea4378a`, `972ff4c34`: Boost Item removal, Shizuku stopped/lost errors) for part 3 |
 | 2026-12-14 | `972ff4c3` (v3094, includes the wiki-only `40ea4378`; part 3 PR 1 of v3092-v3094) | sync/upstream-v3094 (PR #1011) | Boost Item removal (FGA #2351: `BoostItem`, the `selected_boost_item` pref, the quest-start step and boost-shifted Continue tap, the locations and the settings row); the Shizuku stopped/lost error split (`shizukuUnavailableReason`, `ShizukuNotRunning` / `ShizukuConnectionLost`); `FgaDialog` remaining-height lists; Fine-tune cards in columns inside the fork's `CappedWidth`; `ListPreference` hint and `preferenceSummaryStyle`; `Tabbed` transparent tab row; `SupportGroup` / `ShuffleCardsGroup` modifier parameter (default keeps the fork padding); unused tab files `MainNavigation`, `ScriptGuide`, `SetupChecklist`, `SettingsGrid` and `Route.Settings` / `Route.Help`; the `ui/more` → `ui/settings` moves of `AdvancedGroup`, `BattleGroup`, `StorageGroup` and `SettingsViewModel` with the fork's content; English, zh-CN, zh-TW and vi strings; upstream ko/ja for new keys. The tab layout is wired in PR 2 (design 0031 D-8) | Upstream `FgaApp` tabs and `MainScreen` home (the fork's first screen stays); `SettingsScreen` (needs `SettingsEntries` groups) and `HelpScreen` (needs the upstream Discord, donation and troubleshooting links the fork removed in `b64a69e5`); settings summaries, hints, sub-option and icons in the moved groups; `BattleConfigListScreen` rewrite and name-only sort; `BattleConfigScreen` two-column layout (the fork has its own); `Tabbed` without the first-page reset (the fork's server tabs need it); the "Settings" label in the server-not-detected error; `link_wiki`, `link_donate`; ko/ja `p_use_shizuku`, `p_use_shizuku_summary`, `p_screenshot_bond_summary` (fork text kept for the owner to choose); ko/ja `shizuku_not_running` (both sides changed it; upstream's wording taken over the fork's #999 draft, listed for the owner to choose); upstream wiki pages, `wiki/img/`, `bug_report.yml` |
+| 2026-12-22 | `dab8df3b7` (v3101) | [#1120](https://github.com/puruuun/FGA-Modified/pull/1120) | [KR support row template and common Grand CE slots](../qa/upstream-v3101.md), EN lottery warning, name and notes search within the fork's folders and server filters, scrolling for a clipped navigation rail, asynchronous root check, language preference reuse, synchronized battle config access, support folder filtering and a bounded retry on a directory change, approved search hints, Vietnamese battle label, Gradle 9.9.4, AGP 9.5.3 and Kotlin metadata alignment for Hilt | Upstream home and configuration screen rewrites, automatic cleanup of new configs, Adaptive Navigation 3, strings for absent settings, upstream CI, distribution and wiki changes. The fork retains its tabs, editor, creation flow, translations and release process |

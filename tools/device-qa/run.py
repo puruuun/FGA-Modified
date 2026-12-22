@@ -15,9 +15,14 @@ DEVICE_ROOT = "/sdcard/Download/fga-device-qa"
 RUNNER_CLASS = "io.github.fate_grand_automata.qa.SupportDeviceTestRunner"
 SAFE_DEVICE_PATH = re.compile(r"^[A-Za-z0-9._/-]+$")
 MAX_REPORT_BYTES = 256 * 1024
-DEFAULT_SERIAL = "127.0.0.1:5555"
-LEGACY_DEVICE_CASES = {"support": f"{DEVICE_ROOT}/cases-final.json"}
-KNOWN_SUITES = {"support", "bond", "questItems", "noblePhantasm", "fpSell", "skillLevel", "weeklyRoute", "rankUp", "commandCode", "supportLayout", "skillLevelPanel", "ceEnhance", "hakunoShuffle", "cardSwap", "npType", "npSqueeze", "giftBox", "nativeProbe", "ocrProbe"}
+DEFAULT_SUITES = (
+    "support", "bond", "questItems", "noblePhantasm", "fpSell", "skillLevel",
+    "weeklyRoute", "rankUp", "commandCode", "supportLayout",
+)
+KNOWN_SUITES = DEFAULT_SUITES + (
+    "skillLevelPanel", "ceEnhance", "hakunoShuffle", "cardSwap", "supportTag",
+    "npType", "npSqueeze", "giftBox", "nativeProbe", "ocrProbe",
+)
 FLAG_GATED = {"ort": "--native-ort", "tract-threads": "--native-threads", "crypto-probes": "--native-crypto"}
 APK_GLOBS = {
     "app": "app/build/outputs/apk/deviceTest/*.apk",
@@ -139,6 +144,10 @@ def test_package(apk: Path) -> str:
 
 def load_cases(path: Path) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        sys.exit(f"{path.name}: expected a suite object")
+    if "inputText" in data:
+        sys.exit(f"{path.name}: inputText is not a QA suite")
     if data.get("schema", 1) != 1 and "schema" in data:
         sys.exit(f"unsupported case schema {data['schema']}")
     return data
@@ -192,8 +201,7 @@ def left_out_line(left_out: list[tuple[str, str]]) -> str:
     return f"flag-gated cases left out: {len(left_out)} ({counts})"
 
 
-def stage_repo_cases(adb_path: str, serial: str, case_file: Path, local_fixtures: Path | None = None, enabled: frozenset[str] = frozenset()) -> tuple[str, list[str], list[tuple[str, str]], dict[str, str]]:
-    data = load_cases(case_file)
+def stage_repo_cases(adb_path: str, serial: str, case_file: Path, data: dict, local_fixtures: Path | None = None, enabled: frozenset[str] = frozenset()) -> tuple[str, list[str], list[tuple[str, str]], dict[str, str]]:
     check_requires(data, case_file)
     skipped = [c["name"] for c in data.get("cases", []) if "skip" in c and ("requires" not in c or c["requires"] in enabled)]
     declared = {c["name"]: c["requires"] for c in data.get("cases", []) if "requires" in c}
@@ -264,7 +272,9 @@ def undeclared_requires(results: list[dict], declared: dict[str, str] | None) ->
 
 def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_version: str, skipped: list[str], require_native: bool = False, require_ort: bool = False, require_threads: bool = False, require_crypto: bool = False,
                   left_out: list[tuple[str, str]] | None = None, declared: dict[str, str] | None = None) -> bool:
-    results = report.get("results", [])
+    if not isinstance(report.get("results"), list):
+        report = {"passed": False, "error": report.get("error") or "missing suite results", "results": []}
+    results = report["results"]
     left_out = left_out or []
     undeclared = undeclared_requires(results, declared)
     failed = [r for r in results if not r.get("passed")]
@@ -326,9 +336,16 @@ def write_summary(report: dict, out_dir: Path, suite: str, serial: str, adb_vers
     return not report.get("error") and not failed and not native_missing and not undeclared and bool(report.get("passed"))
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--serial", default=DEFAULT_SERIAL)
+class SingleValue(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        if getattr(namespace, self.dest) is not None:
+            parser.error(f"{option_string} can be given only once")
+        setattr(namespace, self.dest, values)
+
+
+def parse_options(argv=None):
+    parser = argparse.ArgumentParser(description="Run recorded device QA suites", formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--serial", action=SingleValue, required=True, type=str.strip, help="current device serial from adb devices -l")
     parser.add_argument("--build", action="store_true", help="build the deviceTest APKs first")
     parser.add_argument("--native", action="store_true", help="build and package the Rust library with --build (needs cargo-ndk); a skipped native probe then fails the run")
     parser.add_argument("--native-ort", action="store_true", help="as --native, with the ONNX Runtime probes (-Pfga.native.ort=true); a skipped ONNX Runtime case then fails the run too")
@@ -336,17 +353,56 @@ def main() -> int:
     parser.add_argument("--native-crypto", action="store_true", help="as --native, with the crypto and TLS probes (-Pfga.native.crypto=true); a skipped crypto probe then fails the run too")
     parser.add_argument("--ocr-model", type=Path, help="with --build and --native: a local copy of the pinned OCR model, so Gradle does not download it (-Pfga.ocr.model)")
     parser.add_argument("--ocr-model-kr", type=Path, help="with --build and --native: a local copy of the pinned Korean OCR model (-Pfga.ocr.model.kr)")
-    parser.add_argument("--suite", default="support,bond,questItems,noblePhantasm,fpSell,skillLevel,weeklyRoute,rankUp,commandCode,supportLayout", help="comma-separated suites (default: all)")
-    parser.add_argument("--cases", help="repo-relative case JSON to use instead of the suite default")
+    parser.add_argument("--suite", action=SingleValue, metavar="NAMES",
+                        help=f"comma-separated suites (default: {','.join(DEFAULT_SUITES)}) or 'all' for all {len(KNOWN_SUITES)} registered suites")
+    parser.add_argument("--cases", action=SingleValue, help="repo-relative case JSON to use instead of the suite default")
     parser.add_argument("--local-fixtures", type=Path, help="local folder with device-only fixture images; files for paths under the device QA root are pushed before each suite")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if not args.serial:
+        parser.error("--serial cannot be blank")
+    names = list(DEFAULT_SUITES) if args.suite is None else [s.strip() for s in args.suite.split(",")]
+    if names == ["all"]:
+        names = list(KNOWN_SUITES)
+    for name in names:
+        if name not in KNOWN_SUITES:
+            parser.error(f"unknown suite {name!r}. Choose from {', '.join(KNOWN_SUITES)} or 'all' alone.")
+    if len(set(names)) != len(names):
+        parser.error("duplicate suite names would overwrite reports")
+    if args.cases is not None and len(names) != 1:
+        parser.error("--cases requires exactly one named --suite")
+    args.inputs = {}
+    for name in names:
+        path = REPO / (args.cases if args.cases is not None else f"docs/reference-images/cases/{name}.json")
+        if not path.is_file():
+            parser.error(f"no case file for {name}: {path}")
+        data = load_cases(path)
+        cases = data.get("cases")
+        if (data.get("suite", name) != name or not isinstance(cases, list) or not cases
+                or any(not isinstance(case, dict) or case.get("suite", "support") != name for case in cases)):
+            parser.error(f"{path} must contain cases for suite {name}")
+        check_requires(data, path)
+        args.inputs[name] = (path, data)
+    args.suite = names
     if args.native_ort or args.native_threads or args.native_crypto:
         args.native = True
+    return args
+
+
+def write_combined_summary(out_dir: Path, suites: list[str], not_run: list[str]) -> None:
+    ran = [s for s in suites if s not in not_run]
+    unselected = [s for s in KNOWN_SUITES if s not in suites]
+    lines = ["# 기기 QA 범위", ""]
+    for label, names in (("요청", suites), ("결과 있음", ran), ("미실행", not_run), ("미선택", unselected)):
+        lines.append(f"- {label} ({len(names)}) — {', '.join(names) or '없음'}")
+    sections = [(out_dir / f"summary-{s}.md").read_text(encoding="utf-8") for s in ran]
+    (out_dir / "summary.md").write_text("\n".join(lines) + "\n\n" + "\n".join(sections), encoding="utf-8")
+
+
+def main() -> int:
+    args = parse_options()
+    suites = args.suite
+    print(f"Selected {len(suites)}/{len(KNOWN_SUITES)} suites: {', '.join(suites)}")
     enabled = frozenset(kind for kind, on in (("ort", args.native_ort), ("tract-threads", args.native_threads), ("crypto-probes", args.native_crypto)) if on)
-    for name in (s.strip() for s in args.suite.split(",") if s.strip()):
-        case_path = REPO / (args.cases or f"docs/reference-images/cases/{name}.json")
-        if case_path.exists():
-            check_requires(load_cases(case_path), case_path)
 
     if args.build:
         gradle_build(args.native, args.native_ort, args.native_threads, args.ocr_model, args.native_crypto, args.ocr_model_kr)
@@ -361,20 +417,9 @@ def main() -> int:
     for apk in (app_apk, test_apk):
         adb(adb_path, args.serial, "install", "--no-streaming", "-r", "-t", str(apk), retry=True)
 
-    suites = [s.strip() for s in args.suite.split(",") if s.strip()]
-    for suite in suites:
-        if suite not in KNOWN_SUITES:
-            sys.exit(f"unknown suite: {suite}")
-
     def run_suite(suite: str) -> bool:
-        case_file = REPO / (args.cases or f"docs/reference-images/cases/{suite}.json")
-        if case_file.exists():
-            device_case, skipped, left_out, declared = stage_repo_cases(adb_path, args.serial, case_file, args.local_fixtures, enabled)
-        elif suite in LEGACY_DEVICE_CASES:
-            print(f"warning: {case_file.relative_to(REPO)} not found; using legacy device file (0002 stage 1 only)")
-            device_case, skipped, left_out, declared = LEGACY_DEVICE_CASES[suite], [], [], None
-        else:
-            sys.exit(f"no case file for suite {suite}: {case_file.relative_to(REPO)}")
+        case_file, data = args.inputs[suite]
+        device_case, skipped, left_out, declared = stage_repo_cases(adb_path, args.serial, case_file, data, args.local_fixtures, enabled)
         report = instrument(adb_path, args.serial, package, device_case)
         (out_dir / f"report-{suite}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         ok = write_summary(report, out_dir, suite, args.serial, adb_version, skipped, require_native=args.native, require_ort=args.native_ort, require_threads=args.native_threads, require_crypto=args.native_crypto, left_out=left_out, declared=declared)
@@ -386,8 +431,7 @@ def main() -> int:
         return ok
 
     overall, not_run = run_suites(suites, run_suite, out_dir)
-    ran = [s for s in suites if s not in not_run]
-    (out_dir / "summary.md").write_text("".join((out_dir / f"summary-{s}.md").read_text(encoding="utf-8") for s in ran), encoding="utf-8")
+    write_combined_summary(out_dir, suites, not_run)
     if not_run:
         print(f"NOT RUN (no summary): {', '.join(not_run)}", file=sys.stderr)
     return exit_code(overall, not_run)

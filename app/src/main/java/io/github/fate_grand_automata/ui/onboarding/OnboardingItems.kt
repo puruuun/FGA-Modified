@@ -42,8 +42,11 @@ import io.github.fate_grand_automata.ui.openLinkIntent
 import io.github.fate_grand_automata.ui.prefs.LanguagePref
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.util.SupportImageExtractor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 abstract class OnboardingItem(val vm: OnboardingViewModel, val canSkip: Boolean = false) {
     abstract fun shouldSkip(): Boolean
@@ -137,18 +140,31 @@ class PickDirectory(vm: OnboardingViewModel) : OnboardingItem(vm) {
         val context = LocalContext.current
         val resources = LocalResources.current
         val scope = rememberCoroutineScope()
+        var preparing by remember { mutableStateOf(false) }
 
         val dirPicker = rememberLauncherForActivityResult(OpenDocTreePersistable()) {
-            if (it != null) {
-                vm.storageProvider.setRoot(it)
-                scope.launch(Dispatchers.IO) {
-                    if (vm.storageProvider.shouldExtractSupportImages) {
-                        scope.launch(Dispatchers.Main) {
+            if (it != null && !preparing) {
+                preparing = true
+                scope.launch {
+                    try {
+                        val needsImages = withContext(Dispatchers.IO) {
+                            vm.storageProvider.setRoot(it)
+                            vm.storageProvider.shouldExtractSupportImages
+                        }
+                        if (needsImages) {
                             // Toast needs to happen in the UI thread
                             val msg = resources.getString(R.string.support_imgs_extracting)
                             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            SupportImageExtractor(context, vm.storageProvider, onlyIfMissing = true).extract()
                         }
-                        SupportImageExtractor(context, vm.storageProvider).extract()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.e(e, "Support image extraction failed")
+                        Toast.makeText(context, R.string.support_imgs_extract_failed, Toast.LENGTH_LONG).show()
+                        return@launch
+                    } finally {
+                        preparing = false
                     }
                     onFinished()
                 }
@@ -156,6 +172,7 @@ class PickDirectory(vm: OnboardingViewModel) : OnboardingItem(vm) {
         }
         OutlinedButton(
             onClick = { dirPicker.launch(Uri.EMPTY) },
+            enabled = !preparing,
             modifier = Modifier.padding(vertical = 15.dp),
         ) {
             Text(

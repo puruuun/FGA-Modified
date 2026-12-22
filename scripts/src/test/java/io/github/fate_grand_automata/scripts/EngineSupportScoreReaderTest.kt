@@ -145,6 +145,64 @@ class EngineSupportScoreReaderTest {
         assertThat(record).contains("\"grand\":16")
     }
 
+    private fun looseSixteen() = EngineScore(
+        EngineField.Unknown(EngineUnknownReason.LowConfidence),
+        EngineField.Value(16),
+        EngineDisplay.Compound,
+        "+45/+16",
+        0.85142f,
+        0.39336f,
+        33.milliseconds,
+        27_000.microseconds,
+    )
+
+    private fun looseSixtyTwo() = EngineScore(
+        EngineField.Value(62),
+        EngineField.Unknown(EngineUnknownReason.LowConfidence),
+        EngineDisplay.Compound,
+        "+62/+10",
+        0.92406f,
+        0.477f,
+        33.milliseconds,
+        27_000.microseconds,
+    )
+
+    @Test
+    fun `a weak read that keeps only its Grand 16 passes only the Grand condition`() {
+        val grandOnly = reader(FakeSupportScoreEngine { looseSixteen() }).read(bounds, false, true, 1, 0)
+        assertThat(grandOnly).isEqualTo(SupportScores(null, 16, SupportScoreDisplay.Compound))
+        assertThat(SupportScoreSelection.matches(grandOnly, checkClass = false, checkGrand = true)).isEqualTo(true)
+        for ((checkClass, checkGrand) in listOf(true to false, true to true)) {
+            val scores = reader(FakeSupportScoreEngine { looseSixteen() }).read(bounds, checkClass, checkGrand, 1, 0)
+            assertThat(scores.classScore).isEqualTo(null)
+            assertThat(scores.unknownReason != null).isEqualTo(true)
+            assertThat(SupportScoreSelection.matches(scores, checkClass, checkGrand)).isEqualTo(false)
+        }
+    }
+
+    @Test
+    fun `a weak read that keeps only its class 62 passes only the class condition`() {
+        val classOnly = reader(FakeSupportScoreEngine { looseSixtyTwo() }).read(bounds, true, false, 1, 0)
+        assertThat(classOnly).isEqualTo(SupportScores(62, null, SupportScoreDisplay.Compound))
+        assertThat(SupportScoreSelection.matches(classOnly, checkClass = true, checkGrand = false)).isEqualTo(true)
+        for ((checkClass, checkGrand) in listOf(false to true, true to true)) {
+            val scores = reader(FakeSupportScoreEngine { looseSixtyTwo() }).read(bounds, checkClass, checkGrand, 1, 0)
+            assertThat(scores.grandScore).isEqualTo(null)
+            assertThat(scores.unknownReason != null).isEqualTo(true)
+            assertThat(SupportScoreSelection.matches(scores, checkClass, checkGrand)).isEqualTo(false)
+        }
+    }
+
+    @Test
+    fun `a weak read that keeps only its Grand 16 is recorded with its confidence and the class reason`() {
+        val diagnostics = Recording(true)
+        reader(FakeSupportScoreEngine { looseSixteen() }, diagnostics).read(bounds, false, true, 1, 0)
+        val record = diagnostics.records.single().json
+        assertThat(record).contains("\"text\":\"+45/+16\"")
+        assertThat(record).contains("\"class\":\"LowConfidence\"")
+        assertThat(record).contains("\"grand\":16")
+    }
+
     @Test
     fun `every refusal of the reader leaves the row without values and with the engine's reason`() {
         for (refusal in EngineAnswers.REFUSALS) {

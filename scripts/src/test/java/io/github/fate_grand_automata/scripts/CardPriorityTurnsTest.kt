@@ -14,6 +14,7 @@ import io.github.fate_grand_automata.scripts.models.ServantSpamConfig
 import io.github.fate_grand_automata.scripts.models.TeamSlot
 import io.github.fate_grand_automata.scripts.models.battle.BattleState
 import io.github.fate_grand_automata.scripts.models.battle.CommandPosition
+import io.github.fate_grand_automata.scripts.models.battle.PriorityPosition
 import io.github.fate_grand_automata.scripts.modules.ApplyBraveChains
 import io.github.fate_grand_automata.scripts.modules.BattleExecution
 import io.github.fate_grand_automata.scripts.modules.Card
@@ -140,6 +141,17 @@ class CardPriorityTurnsTest {
     }
 
     @Test
+    fun `the priority position chooses the entry over the command position in both splits`() {
+        val turns = Fixture(three, CardPrioritySplit.Turn)
+        turns.state.priorityPosition = PriorityPosition(stage = 0, totalTurn = 2)
+        assertThat(turns.click(stage = 0, turn = 0, totalTurn = 0)).containsExactly(*face2.toTypedArray())
+
+        val waves = Fixture(three, CardPrioritySplit.Wave)
+        waves.state.priorityPosition = PriorityPosition(stage = 1, totalTurn = 0)
+        assertThat(waves.click(stage = 0, turn = 0, totalTurn = 0)).containsExactly(*face1.toTypedArray())
+    }
+
+    @Test
     fun `rearrange stays on the wave entry in wave mode`() {
         val f = Fixture(three, CardPrioritySplit.Wave, rearrange = listOf(false, false, true))
 
@@ -149,20 +161,12 @@ class CardPriorityTurnsTest {
     private fun gate(mode: CommandStartMode): CommandStartGate {
         val config = mockk<IBattleConfig>()
         every { config.commandStartMode } returns mode
-        every { config.commandStartServant } returns 1
-        every { config.commandStartCardCount } returns 2
-        every { config.commandStartBuster } returns 0
-        every { config.commandStartArts } returns 0
-        every { config.commandStartQuick } returns 0
-        every { config.commandStartCombineMode } returns
-            io.github.fate_grand_automata.scripts.enums.CommandStartCombineMode.And
+        every { config.commandStartConditions } returns listOf(legacyCondition(1))
+        every { config.commandStartPreCommand } returns ""
         every { config.commandStartMaxTurns } returns 0
         every { config.commandStartStunEnabled } returns false
         every { config.commandStartStunSkip } returns 1
         every { config.commandStartStunTarget } returns ""
-        every { config.secondaryStartEnabled } returns false
-        every { config.secondaryStartServant } returns 2
-        every { config.secondaryStartCardCount } returns 2
         return CommandStartGate(config)
     }
 

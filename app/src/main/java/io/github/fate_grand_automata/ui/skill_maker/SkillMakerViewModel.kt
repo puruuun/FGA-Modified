@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.ui.skill_maker
 
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
@@ -9,11 +10,13 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.fate_grand_automata.scripts.enums.CommandStartMode
 import io.github.fate_grand_automata.scripts.models.AutoSkillAction
 import io.github.fate_grand_automata.scripts.models.EnemyTarget
 import io.github.fate_grand_automata.scripts.models.OrderChangeMember
 import io.github.fate_grand_automata.scripts.models.ServantTarget
 import io.github.fate_grand_automata.scripts.models.Skill
+import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 
 @HiltViewModel(assistedFactory = SkillMakerViewModel.Factory::class)
@@ -23,7 +26,17 @@ class SkillMakerViewModel @AssistedInject constructor(
     @Assisted id: String,
     @Assisted val profileIndex: Int,
 ) : ViewModel() {
-    val battleConfig = prefs.forBattleConfig(id).executionProfile(profileIndex)
+    private val config = prefs.forBattleConfig(id)
+    val battleConfig = config.executionProfile(profileIndex)
+
+    private val editsPreCommand = profileIndex == IBattleConfig.PRE_COMMAND_PROFILE
+
+    private val passesBefore =
+        if (!editsPreCommand && config.commandStartMode == CommandStartMode.CardCount) {
+            preCommandPasses(config.commandStartPreCommand)
+        } else {
+            PreCommandPasses.None
+        }
 
     @AssistedFactory
     interface Factory {
@@ -36,16 +49,16 @@ class SkillMakerViewModel @AssistedInject constructor(
         ?: SkillMakerSavedState()
 
     private val model: SkillMakerModel = if (state.skillString != null) {
-        SkillMakerModel(state.skillString)
+        SkillMakerModel(state.skillString, editsPreCommand)
     } else {
         val skillString = battleConfig.skillCommand
         val m = try {
-            SkillMakerModel(skillString)
+            SkillMakerModel(skillString, editsPreCommand)
         } catch (e: Exception) {
-            SkillMakerModel("")
+            SkillMakerModel("", editsPreCommand)
         }
 
-        if (skillString.isNotEmpty()) {
+        if (skillString.isNotEmpty() && !editsPreCommand) {
             m.skillCommand.last().let { l ->
                 if (l is SkillMakerEntry.Action && l.action is AutoSkillAction.Atk) {
                     // openjdk problem with android 15
@@ -114,8 +127,8 @@ class SkillMakerViewModel @AssistedInject constructor(
         val saveState = SkillMakerSavedState(
             skillString = model.toString(),
             enemyTarget = enemyTarget.value,
-            wave = wave.value,
-            turn = turn.value,
+            wave = _wave.intValue,
+            turn = _turn.intValue,
             currentSkill = currentSkill,
             currentIndex = currentIndex.value,
         )
@@ -161,11 +174,9 @@ class SkillMakerViewModel @AssistedInject constructor(
 
     private val _enemyTarget = mutableStateOf(state.enemyTarget)
 
-    /** The code of the current enemy target (`1`..`9`, `R`, `10`..`12`), or null for none. */
     val enemyTarget: State<String?> = _enemyTarget
 
     fun setEnemyTarget(target: String?) {
-        // Picking the current target again adds nothing
         if (target != null && target == _enemyTarget.value) {
             return
         }
@@ -196,10 +207,10 @@ class SkillMakerViewModel @AssistedInject constructor(
 
     fun unSelectTargets() = setEnemyTarget(null)
 
-    val wave: State<Int> = _wave
+    val wave: State<Int> = derivedStateOf { _wave.intValue + passesBefore.waves }
     private fun prevStage() = --_wave.intValue
 
-    val turn: State<Int> = _turn
+    val turn: State<Int> = derivedStateOf { _turn.intValue + passesBefore.turns }
 
     private fun prevTurn() = --_turn.intValue
 
@@ -254,7 +265,9 @@ class SkillMakerViewModel @AssistedInject constructor(
     fun finish(): String {
         _currentIndex.intValue = model.skillCommand.lastIndex
 
-        while (last.let { l -> l is SkillMakerEntry.Next && l.action == AutoSkillAction.Atk.noOp() }) {
+        while (!editsPreCommand &&
+            last.let { l -> l is SkillMakerEntry.Next && l.action == AutoSkillAction.Atk.noOp() }
+        ) {
             deleteSelected()
         }
 

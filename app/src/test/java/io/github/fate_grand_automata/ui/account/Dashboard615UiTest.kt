@@ -362,7 +362,7 @@ class Dashboard615UiTest {
     }
 
     @Test fun aTableTooNarrowForTheColumnsPutsThemOnTheClassLine() {
-        show(1000, section = 3)
+        show(1100, section = 3)
         waitForServants()
         compose.onNode(hasText("코드") and hasAnyAncestor(hasTestTag("dashboard-servant-header"))).assertDoesNotExist()
         val lines = allTexts("dashboard-servant-subline")

@@ -99,6 +99,19 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     val supportReaderDiagnostics = maker.bool("support_reader_diagnostics")
     val autoStartService = maker.bool("auto_start_service")
     val checkForUpdates = maker.bool("check_for_updates", true)
+    val updateAutomatically = maker.bool("update_automatically", true)
+    val updateOnMobileData = maker.bool("update_on_mobile_data", false)
+    val updateLastCheckAt = maker.string("update_last_check_at")
+    val updateLastResult = maker.string("update_last_result")
+    val updateLaterVersion = maker.string("update_later_version")
+    val updateLaterUntil = maker.string("update_later_until")
+    val updateSkippedVersion = maker.string("update_skipped_version")
+    val updateDeclinedVersion = maker.string("update_declined_version")
+    val updateDeclinedUntil = maker.string("update_declined_until")
+    val updateFailedVersion = maker.string("update_failed_version")
+    val updatePendingVersion = maker.string("update_pending_version")
+    val updatePendingPath = maker.string("update_pending_path")
+    val updateUnknownSourcesExplained = maker.bool("update_unknown_sources_explained", false)
     val appTheme = maker.enum("app_theme", AppTheme.System)
 
     val hideSQInAPResources = maker.bool("hide_sq_in_ap_resources", true)
@@ -171,7 +184,7 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     val receiveEmbersWhenGiftBoxFull = maker.bool("receive_embers_when_gift_box_full")
 
     val supportSwipesPerUpdate = maker.int("support_swipes_per_update_x", 10)
-    val supportMaxUpdates = maker.int("support_max_updates_x", 20)
+    val supportMaxUpdates = maker.int("support_max_updates_x", 35)
 
     val minSimilarity = maker.int("min_similarity", 80)
     val mlbSimilarity = maker.int("mlb_similarity", 70)
@@ -245,6 +258,7 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
 
     private val battleConfigMap = mutableMapOf<String, BattleConfigCore>()
 
+    @Synchronized
     fun forBattleConfig(id: String): BattleConfigCore = battleConfigMap.getOrPut(id) {
         BattleConfigCore(
             id,
@@ -252,6 +266,7 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
         )
     }
 
+    @Synchronized
     fun removeBattleConfig(id: String) = battleConfigMap.remove(id)
 
     private val perServerConfigPrefsMap = mutableMapOf<String, PerServerConfigPrefsCore>()

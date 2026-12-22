@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
 import android.widget.Toast
+import androidx.annotation.VisibleForTesting
 import dagger.hilt.EntryPoints
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.scopes.ServiceScoped
@@ -45,6 +46,7 @@ import io.github.fate_grand_automata.ui.more.GameAreaPreviewManager
 import io.github.fate_grand_automata.ui.runner.ScriptRunnerUIState
 import io.github.fate_grand_automata.ui.runner.ScriptRunnerUIStateHolder
 import io.github.fate_grand_automata.ui.support_img_namer.showSupportImageNamer
+import io.github.fate_grand_automata.update.InstallGuard
 import io.github.fate_grand_automata.util.FakedComposeView
 import io.github.fate_grand_automata.util.ImageLoader
 import io.github.fate_grand_automata.util.KnownException
@@ -97,7 +99,25 @@ class ScriptManager @Inject constructor(
     private val shizukuConnection: ShizukuConnection,
 ) {
     var scriptState: ScriptState = ScriptState.Stopped
-        private set
+        private set(value) {
+            field = value
+            if (value is ScriptState.Stopped) dropStateHold()
+        }
+
+    private val runLock = Any()
+    private var serviceEnded = false
+    private var stateHold: InstallGuard.ScriptHold? = null
+
+    private fun dropStateHold() = synchronized(runLock) {
+        stateHold?.release()
+        stateHold = null
+    }
+
+    fun onServiceDestroyed() = synchronized(runLock) {
+        serviceEnded = true
+        stopScript()
+        dropStateHold()
+    }
 
     private val runEngines = RunEngines()
 
@@ -250,6 +270,9 @@ class ScriptManager @Inject constructor(
      * script thread starts, and the play button is enabled again before that.
      */
     private val isStarting = AtomicBoolean(false)
+
+    @get:VisibleForTesting
+    internal val starting get() = isStarting.get()
 
     @Synchronized
     fun releaseRunResources() {
@@ -736,16 +759,48 @@ class ScriptManager @Inject constructor(
         return foregroundPackage?.let { GameServers.fromPackageName(it) }
     }
 
-    fun startScript(context: Context, screenshotService: ScreenshotService, componentBuilder: ScriptComponentBuilder) {
-        if (scriptState !is ScriptState.Stopped || !isStarting.compareAndSet(false, true)) {
+    fun startScript(context: Context, screenshotService: ScreenshotService, componentBuilder: ScriptComponentBuilder) =
+        beginStart(context) { prepareAndRun(context, screenshotService, componentBuilder) }
+
+    @VisibleForTesting
+    internal fun startForTest(context: Context, prepare: suspend () -> Unit) = beginStart(context) {
+        prepare()
+        null
+    }
+
+    private fun beginStart(context: Context, prepare: suspend () -> StartFailure?) {
+        if (synchronized(runLock) { serviceEnded } ||
+            scriptState !is ScriptState.Stopped ||
+            !isStarting.compareAndSet(false, true)
+        ) {
             return
+        }
+
+        val hold = InstallGuard.beginScriptStart()
+        if (hold == null) {
+            isStarting.set(false)
+            scope.launch {
+                messageBox.show(
+                    context.getString(R.string.update_script_start_refused_title),
+                    context.getString(R.string.update_script_start_refused_message),
+                )
+            }
+            return
+        }
+
+        val startEnded = AtomicBoolean(false)
+        val endStart = {
+            if (startEnded.compareAndSet(false, true)) {
+                isStarting.set(false)
+                hold.release()
+            }
         }
 
         uiStateHolder.isPlayButtonEnabled = false
 
         scope.launch {
             val failure = try {
-                prepareAndRun(context, screenshotService, componentBuilder)
+                prepare()
             } finally {
                 /*
                  * On success, scriptState is already Started by now and the script frees the
@@ -755,12 +810,12 @@ class ScriptManager @Inject constructor(
                 if (scriptState is ScriptState.Stopped) {
                     releaseRunResources()
                 }
-                isStarting.set(false)
+                endStart()
             }
 
             // Shown after releasing the reservation, so Play works again while it's open
             failure?.let { messageBox.show(it.title, it.message) }
-        }
+        }.invokeOnCompletion { endStart() }
     }
 
     private class StartFailure(val title: String, val message: String)
@@ -891,7 +946,11 @@ class ScriptManager @Inject constructor(
         }
     }
 
-    private suspend fun runEntryPoint(screenshotService: ScreenshotService, entryPointProvider: () -> EntryPoint) {
+    private suspend fun runEntryPoint(
+        screenshotService: ScreenshotService,
+        entryPointProvider: () -> EntryPoint,
+        launch: (EntryPoint) -> Unit = EntryPoint::run,
+    ) {
         if (scriptState !is ScriptState.Stopped) {
             return
         }
@@ -914,24 +973,67 @@ class ScriptManager @Inject constructor(
             null
         }
 
-        val entryPoint = entryPointProvider().apply {
-            scriptExitListener = {
-                // Runs on the script's thread once it stopped using the resources, and also when
-                // the service's scope was already canceled
-                releaseRunResources()
-                onScriptExit(it)
+        val entryPoint = entryPointProvider()
+
+        val scriptThread = synchronized(runLock) {
+            if (serviceEnded) {
+                null
+            } else {
+                InstallGuard.holdScript().also {
+                    stateHold = InstallGuard.holdScript()
+                    scriptState = ScriptState.Started(entryPoint, recording)
+                }
             }
         }
 
-        scriptState = ScriptState.Started(entryPoint, recording)
+        if (scriptThread == null) {
+            Timber.w("The service ended before the script started, not starting it")
+            closeRecording(recording)
+            return
+        }
+
+        entryPoint.scriptExitListener = {
+            try {
+                releaseRunResources()
+            } finally {
+                scriptThread.release()
+            }
+            onScriptExit(it)
+        }
+
         uiStateHolder.uiState = ScriptRunnerUIState.Running
 
         if (recording != null) {
             uiStateHolder.isRecording = true
         }
 
-        entryPoint.run()
+        try {
+            launch(entryPoint)
+        } catch (e: Throwable) {
+            entryPoint.scriptExitListener = { }
+            scriptThread.release()
+            scriptState = ScriptState.Stopped
+            uiStateHolder.uiState = ScriptRunnerUIState.Idle
+            uiStateHolder.isRecording = false
+            closeRecording(recording)
+            throw e
+        }
     }
+
+    private suspend fun closeRecording(recording: AutoCloseable?) {
+        if (recording == null) return
+        withContext(NonCancellable + Dispatchers.Main) {
+            runCatching { recording.close() }
+                .onFailure { e -> Timber.w(e, "Failed to stop the recording") }
+        }
+    }
+
+    @VisibleForTesting
+    internal suspend fun runForTest(
+        screenshotService: ScreenshotService,
+        entryPoint: () -> EntryPoint,
+        launch: (EntryPoint) -> Unit = EntryPoint::run,
+    ) = runEntryPoint(screenshotService, entryPoint, launch)
 
     private suspend fun scriptPicker(context: Context, detectedMode: ScriptModeEnum) = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine<ScriptLauncherResponse> { continuation ->

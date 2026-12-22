@@ -1,36 +1,15 @@
 # Devices and game safety
 
-Read this before any `adb` command, any run of `tools/device-qa/run.py`, any APK install, or any work
-that looks at a live game screen. These rules come from the owner; breaking one has cost real
-in-game resources or a working emulator before.
+Read before device queries, `adb`, installs, device QA or viewing a live game. Work only within the planner's assignment.
 
-## Devices
+## Targets and permitted actions
 
-Serials are not fixed: the same app player can show up under another serial after the adb server
-restarts (MuMu has been both `127.0.0.1:16416` and `emulator-5556`). Pick devices by what `adb
-devices -l` lists now, not by a serial written in a prompt or in this file.
-
-- **BlueStacks** on the work PC runs FGO (KR and JP), logged in, with FGA installed. Its usual serial
-  is `127.0.0.1:5555`, model `PIXEL_2_XL`. If no adb device is BlueStacks, the only allowed fix is
-  `adb connect 127.0.0.1:5555`.
-- **MuMu Player 15** on the work PC: Android 15, model `SM_A528B`, rooted with KernelSU, FGO KR and
-  JP installed. Seen as `127.0.0.1:16416` or `emulator-5556`.
-- **`emulator-5554`** is not ours to use: never install to it, read from it or send it commands.
-- **The owner's tablet** (Lenovo Legion Y700, 3040×1904, 16:10, serial `HA29GCWH`) is used only
-  when the owner has connected it and asks for it. Then installs, logs and read-only screencaps are
-  allowed.
-
-### Choosing the device (owner decisions, 2026-11-16 and 2026-12-03)
-
-For device QA and beta installs, pick by yourself any app player that `adb devices -l` already lists
-(BlueStacks, MuMu, …), except `emulator-5554` and the tablet, as long as it meets what the check
-needs: capture features need Android 10+ (API 29), the root capture mode needs root. Check `getprop
-ro.build.version.release` first. Ask the owner only when the check needs a device that is not
-connected, for example Android 15 or root while MuMu is off.
-
-Pass the serial you picked to every command (`adb -s`, `run.py --serial`), even when a prompt names
-another one. Say in the report, and in the message to any session that shares the device, which
-device ran the check: the serial as listed and the model.
+- Choose a listed app player meeting the Android version and feature requirements from `adb devices -l`. Specify `adb -s <serial>` and runner `--serial` for the target. Verify the model and Android version first. Capture features need API 29 or higher and root mode requires root. If no listed target meets the need, ask the owner. Report the selected serial and model.
+- Never target `emulator-5554`. Use the owner's connected tablet only on explicit request for installs, logs and read-only screenshots.
+- Describe the screen and expected result for owner-run live checks. Never tap, swipe or start scripts in the game.
+- Preserve shared connections. Use only a documented and approved connection procedure if a device is missing.
+- Record the prior device state and verify restoration at the end of an assignment.
+- Never spend apples, Saint Quartz or servant coins. Never unlock a locked append skill. The owner handles all actions in a live game. A read-only screen check or log is allowed only for the assigned scope.
 
 ## adb
 
@@ -57,16 +36,15 @@ Several agents share one adb server. Never run `adb kill-server`, `start-server`
   `settings get global http_proxy` answers `:0` or `null` and the host and port keys `null`. An
   injected CA is gone after a reboot: tell the owner the device needs one.
 
-## The game
+## Recorded-frame replay scope
 
-- Agents never operate the game. Taps, swipes and script runs on a live game are the owner's.
-  Read-only screencaps and logcat are fine. The owner may have the game open while you work.
-- The one exception, and only when a task explicitly asks for a live run: the test quest
-  Main Record → Fuyuki → 미확인 좌표 X-A (AP 3), on naturally recovered AP.
-- Never use apples or Saint Quartz, never spend servant coins, and never unlock a locked append
-  skill, not even in a test.
-- Device QA (`tools/device-qa/run.py`) replays recorded frames through the product code and does not
-  touch the game. Its scope per beta is set in [`agent-team.md`](agent-team.md).
+- Skip app-player replay by default during development and for private betas, including upstream syncs. Assign focused suites when Android-only behaviour, engine operation or an unresolved device risk needs evidence. Include direct dependents such as `skillLevel,skillLevelPanel` for skill readers.
+- Require full recorded-frame replay before stable promotion and before promoting a migration unit into `main`.
+- Use `--native` for engine checks. Confirm required optional flags, fixtures and models. Record `--build` use and verify the tested APK's revision and engine inclusion.
+- Report target and model, requested and run suites, passed, failed, skipped and unrun cases with reasons. Missing required checks leave coverage incomplete.
+- List aspect ratios and servers still unverified. Record replay, APK launch checks and the owner's live beta results separately.
+
+The [runner](../../tools/device-qa/run.py) keeps ten legacy default suites. Always specify the assigned set explicitly. For full coverage use `--suite all` and reconcile the union of actual results with `KNOWN_SUITES`. Supply one current `--serial` and one comma-separated `--suite`. A custom `--cases` file is for one suite only. Use files with matching case labels. Missing files or text input are invalid. Do not count missing results or optional probes omitted by flags as passes.
 
 ## Screen shapes
 
