@@ -774,7 +774,7 @@ internal class CaptureAccounts(
             disk.post {
                 runCatching {
                     val state = try {
-                        readStateFile(saved).first
+                        saved.inputStream().buffered().use(AccountState::readSummaryTables)
                     } finally {
                         release()
                     }
