@@ -18,6 +18,7 @@ import io.github.fate_grand_automata.util.portraits.SupportFolderRename
 import io.github.lib_automata.Pattern
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.text.SimpleDateFormat
@@ -39,7 +40,8 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
             ?: throw KnownException(KnownException.Reason.CouldNotCreateFile(name))
 
     val resolver: ContentResolver = context.contentResolver
-    private var dirRoot: DocumentFile? = null
+
+    @Volatile private var dirRoot: DocumentFile? = null
 
     val mimeAny = "*/*"
     val mimePng = "image/png"
@@ -61,7 +63,12 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
     private val persistablePermission =
         Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
+    @Synchronized
     fun setRoot(rootUri: Uri) {
+        val next = DocumentFile.fromTreeUri(context, rootUri)
+            ?: throw KnownException(KnownException.Reason.CouldNotCreateDirectory(supportFolderName))
+        resolver.takePersistableUriPermission(rootUri, persistablePermission)
+
         prefsCore.dirRoot.get().let { prevDir ->
             // Don't release permission if user picked the same directory again
             if (prevDir.isNotBlank() && prevDir != rootUri.toString()) {
@@ -79,9 +86,7 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
         }
 
         prefsCore.dirRoot.set(rootUri.toString())
-        resolver.takePersistableUriPermission(rootUri, persistablePermission)
-
-        dirRoot = DocumentFile.fromTreeUri(context, rootUri)
+        dirRoot = next
     }
 
     init {
@@ -111,7 +116,26 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
         get() = prefsCore.supportImagesExtractedVersion.get() != BuildConfig.VERSION_CODE &&
             !shouldExtractSupportImages
 
-    fun markSupportImagesExtracted() = prefsCore.supportImagesExtractedVersion.set(BuildConfig.VERSION_CODE)
+    internal val rootUri get() = dirRoot?.uri
+
+    internal fun extractionFolders(root: Uri, retry: Boolean): Pair<Uri, Uri> {
+        val target = dirRoot?.takeIf { it.uri == root } ?: throw IOException("Support folder changed")
+        val support = if (retry) {
+            if (target.findFile(supportFolderName) != null) throw IOException("Support folder already exists")
+            target.createDirectory(supportFolderName)?.takeIf { it.name == supportFolderName }
+                ?: throw KnownException(KnownException.Reason.CouldNotCreateDirectory(supportFolderName))
+        } else {
+            target.getOrCreateDir(supportFolderName)
+        }
+        support.getOrCreateFile(".nomedia")
+        return support.getOrCreateDir("servant").uri to support.getOrCreateDir("ce").uri
+    }
+
+    @Synchronized
+    internal fun markSupportImagesExtracted(root: Uri) {
+        if (rootUri != root) throw IOException("Support folder changed")
+        prefsCore.supportImagesExtractedVersion.set(BuildConfig.VERSION_CODE)
+    }
 
     private val supportImageFolder
         get() = dirRoot.getOrCreateDir(supportFolderName)
@@ -178,9 +202,8 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
 
         val files: List<DocumentFile> = if (file.isDirectory) {
             file.listFiles()
-                .takeUnless { it.isEmpty() }
-                ?.filter { it.name != null && !it.name!!.lowercase().contains("nomedia") }
-                ?: throw KnownException(KnownException.Reason.SupportFolderIsEmpty(kind, name))
+                .filter { !it.isDirectory && it.name?.lowercase()?.contains("nomedia") == false }
+                .ifEmpty { throw KnownException(KnownException.Reason.SupportFolderIsEmpty(kind, name)) }
         } else {
             listOf(file)
         }
