@@ -15,7 +15,7 @@ hilt_version = "2.60.1"
 kotlin_version = "2.4.21"
 ksp_version = "2.3.14"
 
-agp_version = "9.5.2"
+agp_version = "9.5.3"
 
 
 ben-manes_versions = "0.67.0"
@@ -67,6 +67,7 @@ opencv-jvm = { module = "org.openpnp:opencv", version.ref = "opencv_jvm_version"
 kotlin-stdlib = { group = "org.jetbrains.kotlin", name = "kotlin-stdlib-jdk8", version.ref = "kotlin_version" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx_coroutines_core_version" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx_coroutines_core_version" }
+kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin_version" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test" }
 # :app has no Kotlin plugin to pick the test framework variant, so it names one explicitly
 kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin_version" }
