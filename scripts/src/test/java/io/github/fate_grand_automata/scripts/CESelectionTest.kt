@@ -474,12 +474,12 @@ class CESelectionTest {
 
     private fun jpFixture() = Fixture(GameServer.Jp.Original)
 
-    private val krBuiltInNormal = 92
-    private val krBuiltInReward = 280
+    private val krBuiltInNormal = 102
+    private val krBuiltInReward = 290
     private val jpNormal = 102
     private val jpReward = 288
 
-    @Test fun `on KR built-in CEs found at the KR position fill both slots`() {
+    @Test fun `on KR both built-in CEs fit the common slots from the recropped row marker`() {
         val f = krFixture()
         f.arrange(f.grail to f.ceAt(krBuiltInNormal), f.third to f.ceAt(krBuiltInReward, 294))
         assertTrue(f.checkThree())
@@ -490,20 +490,22 @@ class CESelectionTest {
         assertTrue(f.checkThree())
     }
 
-    @Test fun `on JP the slots do not move and KR positions do not match`() {
+    @Test fun `on JP the slots match and hits above them are rejected`() {
         val f = jpFixture()
         f.arrange(f.grail to f.ceAt(jpNormal), f.third to f.ceAt(jpReward, 294))
         assertTrue(f.checkThree())
-        f.arrange(f.grail to f.ceAt(krBuiltInNormal), f.third to f.ceAt(krBuiltInReward, 294))
+        f.arrange(f.grail to f.ceAt(92), f.third to f.ceAt(280, 294))
         assertFalse(f.checkThree())
     }
 
-    @Test fun `the KR shift moves only the normal and reward slots`() {
+    @Test fun `KR and official JP use the same Grand CE regions`() {
         val kr = krFixture().loc
         val jp = jpFixture().loc
-        assertEquals(jp.grandCeRegion1.y - 10, kr.grandCeRegion1.y)
-        assertEquals(jp.grandCeRegion3.y - 10, kr.grandCeRegion3.y)
-        assertEquals(jp.grandCeRegion2.y, kr.grandCeRegion2.y)
+        assertEquals(100, jp.grandCeRegion1.y)
+        assertEquals(284, jp.grandCeRegion3.y)
+        assertEquals(jp.grandCeRegion1, kr.grandCeRegion1)
+        assertEquals(jp.grandCeRegion3, kr.grandCeRegion3)
+        assertEquals(jp.grandCeRegion2, kr.grandCeRegion2)
         assertEquals(jp.bondCeRegion, kr.bondCeRegion)
         assertEquals(jp.grandCeListRegion, kr.grandCeListRegion)
     }
@@ -517,7 +519,7 @@ class CESelectionTest {
         assertFalse(f.checkThree())
     }
 
-    @Test fun `on KR the required CE path takes the shifted slots`() {
+    @Test fun `on KR the required CE works in either common slot`() {
         val f = krFixture()
         f.required = "Black Grail"
         f.arrange(f.grail to f.ceAt(krBuiltInNormal), f.third to f.ceAt(krBuiltInReward, 294))
@@ -528,10 +530,10 @@ class CESelectionTest {
         assertFalse(f.checkThree())
     }
 
-    @Test fun `on JP the required CE path does not take KR positions`() {
+    @Test fun `on JP the required CE path rejects hits above the slots`() {
         val f = jpFixture()
         f.required = "Black Grail"
-        f.arrange(f.grail to f.ceAt(krBuiltInNormal), f.third to f.ceAt(krBuiltInReward, 294))
+        f.arrange(f.grail to f.ceAt(92), f.third to f.ceAt(280, 294))
         assertFalse(f.checkThree())
     }
 }

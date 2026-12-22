@@ -31,14 +31,14 @@ Choose the next target version (`X.Y.Z`) according to the scope of the change:
 
 ## Beta checks
 
-- Update only `beta.*` during development. Include a planned beta in the feature PR when the version is known. For a later version-only PR verify the `version` [CI plan](reference/android-build.md#main-ci-plans). Keep stable promotion separate. Check the final artifact metadata including overrides.
-- After PR and CI, build `:app:assembleBeta` from checked `main`. Follow the [full procedure](reference/release-procedure.md) for engine prerequisites, signs of incorrect packaging, signing, notes and delivery. Never use the private `rust` test APK as a release.
-- Verify the exact signed beta before an assigned install. Follow [device safety and coverage](devices-and-safety.md). Record replay, the owner's live results and gaps separately. Publish a beta only on explicit request.
+- Collect verified changes on `main`. On an owner request, review the changes since the last beta and update only `beta.*`. Reuse passing tests and independent reviews for unchanged behaviour. Resolve gaps, including data loss and engine crash risks, before delivery.
+- A verified beta bump alone uses the [version plan](reference/android-build.md#main-ci-plans). After PR and CI, build `:app:assembleBeta` from checked `main` and verify the exact signed APK below. Follow the [procedure](reference/release-procedure.md). Never ship a private `rust` test APK.
+- Provide the owner with the APK, changed scenarios and expected results for live testing. [Device replay](devices-and-safety.md#recorded-frame-replay-scope) is optional by default. Installation needs an assignment and publication needs a separate explicit request.
 
 ## Stable promotion
 
-- Confirm explicit owner approval and full device QA before stable promotion. Set `stable.versionName` and increment `stable.versionCode` by one from the last stable.
-- Require a passing `full` [Main CI run](reference/android-build.md#main-ci-plans) for the exact release commit. Record its link. A newer commit requires fresh verification.
+- Confirm explicit owner approval, owner test results, required independent verdicts and full recorded-frame QA before promotion. Set `stable.versionName` and increment `stable.versionCode` by one from the last stable.
+- Require a passing `full` [Main CI run](reference/android-build.md#main-ci-plans) including Native CI for the exact release commit. Record its link. A newer commit requires fresh verification.
 - Follow the [manual guide](docs-site.md) for release notes and the three READMEs. Build `:app:assembleCi -Pfga.native=true` from `main` after promotion PR and CI.
 - Record the artifact and install result in `docs/releases/<version>-validation.md`. Match the tag to the tested commit and verify `v<version>` publication and Pages.
 

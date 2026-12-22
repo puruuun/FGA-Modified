@@ -132,22 +132,45 @@ class NativeClassifyTest(unittest.TestCase):
         self.assertTrue(g.needs_native(['docs/a.md', 'native/x']))
         self.assertTrue(g.needs_native(['app/src/A.kt', 'native/Cargo.lock']))
 
+    def test_native_inputs_beyond_the_rust_workspace(self):
+        for p in ('.github/workflows/engine-apk.yml', 'app/engine-apk-entries.txt',
+                  'app/build.gradle.kts', 'app/proguard-rust.pro', 'app/proguard-rules.pro',
+                  g.APP + 'sensing/RustSensing.kt', g.APP + 'sensing/ScoreWire.kt',
+                  g.APP + 'di/script/ScriptsModule.kt', g.APP + 'di/script/ScriptEntryPoint.kt',
+                  g.APP + 'capture/CaptureAccounts.kt', g.APP + 'capture/CaptureTracker.kt',
+                  g.APP + 'runner/RunEngines.kt', g.APP + 'runner/ScriptManager.kt',
+                  g.APP + 'capture/CaptureEngineBytes.kt', g.SCRIPTS + 'modules/BondEngine.kt',
+                  g.SCRIPTS + 'modules/WeeklyEngine.kt', g.SCRIPTS + 'supportSelection/SupportScoreEngine.kt',
+                  g.SCRIPTS + 'supportSelection/EngineSupportScoreReader.kt',
+                  g.SCRIPTS + 'supportSelection/SupportScoreScanner.kt',
+                  g.SCRIPTS + 'modules/JniReader.kt', g.SCRIPTS + 'modules/FfiBridge.kt',
+                  'app/src/rust/res/values/strings.xml', 'app/src/scoreScan/Reader.kt',
+                  'app/src/main/jniLibs/arm64-v8a/libfga_ffi.so', 'app/src/main/cpp/reader.cpp',
+                  'app/src/main/cpp/CMakeLists.txt', g.APP + 'ui/native_reader.kt',
+                  'app/src/test/java/io/github/fate_grand_automata/sensing/SupportScoreEngineBindingTest.kt',
+                  'tools/ci/apk_check.py', 'tools/ci/ci_gate.py'):
+            with self.subTest(path=p):
+                self.assertTrue(g.needs_native([p]))
+                self.assertEqual(g.plan([p]), 'full')
+
+    def test_kotlin_contracts_shared_with_rust(self):
+        for name in ('ParsedResponseJson', 'ICaptureParser', 'AccountState', 'AccountSummary',
+                     'RunGains', 'BattleGains', 'OutsidePeriod', 'AccountDelta', 'LoginGrant',
+                     'CapturedBattle', 'FriendRoster', 'ChangeSource', 'AccountRouting', 'CaptureNames'):
+            with self.subTest(name=name):
+                self.assertEqual(g.plan([g.SCRIPTS + f'capture/{name}.kt']), 'full')
+        self.assertEqual(g.plan([g.SCRIPTS + 'modules/QuestPanelReader.kt']), 'full')
+        for name in ('HttpReader', 'DnsPackets', 'Socks5', 'SingleUseCa'):
+            self.assertEqual(g.plan([g.SCRIPTS + f'capture/{name}.kt']), 'app', name)
+
     def test_non_native_paths(self):
         for p in ('app/src/A.kt', 'docs/a.md', 'native', 'nativex/a.rs', 'sub/native/a.rs',
                   '.github/workflows/native-advisories.yml', '.github/workflows/pr-build.yml',
-                  '.github/workflows/engine-apk.yml', 'app/engine-apk-entries.txt',
-                  'app/build.gradle.kts', 'app/proguard-rust.pro',
-                  'app/src/main/java/io/github/fate_grand_automata/sensing/RustSensing.kt',
-                  'app/src/main/java/io/github/fate_grand_automata/di/script/ScriptsModule.kt',
-                  'build.gradle.kts', 'settings.gradle.kts', 'gradle.properties', 'gradle/libs.versions.toml',
-                  'tools/ci/apk_check.py',
-                  '.github/workflows/native-ci.yml.bak',
-                  'app/src/main/java/io/github/fate_grand_automata/ui/more/LicenseScreen.kt',
-                  'app/src/main/java/io/github/fate_grand_automata/sensingx/A.kt',
-                  'app/src/main/java/io/github/fate_grand_automata/di/script/OtherModule.kt',
-                  'app/src/test/java/io/github/fate_grand_automata/sensing/SupportScoreEngineBindingTest.kt',
+                  '.github/workflows/native-ci.yml.bak', 'app/src/main/assets/Kr/quest_item_modal_native.png',
+                  g.APP + 'ui/more/LicenseScreen.kt', g.APP + 'sensingx/A.kt',
+                  g.APP + 'di/script/OtherModule.kt', g.SCRIPTS + 'modules/QuestEfficiency.kt',
                   'app/proguard.txt', 'scripts/build.gradle.kts', 'prefs/build.gradle.kts',
-                  'tools/ci/ci_gate.py', 'tools/ci/test_apk_check.py', 'gradlew', 'version.properties'):
+                  'tools/ci/test_apk_check.py', 'gradlew', 'version.properties'):
             self.assertFalse(g.needs_native([p]), p)
 
     def test_empty_or_unreadable_means_native(self):
@@ -169,6 +192,8 @@ class NativeClassifyTest(unittest.TestCase):
             return r.stdout.decode().strip()
         self.assertEqual(run(b'docs/a.md\0app/a.kt\0'), 'false')
         self.assertEqual(run(b'app/a.kt\0native/fga-ffi/src/lib.rs\0'), 'true')
+        for data in (b'docs/x.md', b'docs/x.md\0\xff\0', b'docs/x.md\0\0'):
+            self.assertEqual(run(data), 'true')
         self.assertEqual(run(b''), 'true')
 
     def test_classify_commands_reject_extra_arguments(self):
@@ -195,24 +220,30 @@ class PlanTest(unittest.TestCase):
                 self.assertEqual(g.plan([path, 'docs/help.md']), 'beta')
                 self.assertEqual(g.plan([path, 'version.properties'], beta_only=True), 'beta')
 
-    def test_core_change_wins_even_in_a_mixed_beta(self):
-        for path in ('native/fga-ffi/src/lib.rs', self.app + 'sensing/Reader.kt',
-                     self.app + 'capture/Network.kt', self.app + 'update/Install.kt',
+    def test_app_checks_do_not_require_the_rust_suite(self):
+        for path in (self.app + 'capture/Network.kt', self.app + 'update/Install.kt',
                      self.app + 'ui/home/BackupMigration.kt', self.app + 'ui/Store.kt',
                      self.scripts + 'capture/Parser.kt', self.scripts + 'prefs/Wire.kt',
-                     self.scripts + 'modules/NativeBridge.kt', self.scripts + 'modules/JniReader.kt',
-                     self.scripts + 'modules/FfiBridge.kt', self.app + 'imaging/MediaProjectionMirror.kt',
-                     self.app + 'runner/ScreenshotServiceHolder.kt', self.scripts + 'models/SpamConfig.kt',
-                     self.app + 'runner/ScriptRunnerService.kt', self.app + 'runner/ScriptManager.kt',
+                     self.app + 'imaging/MediaProjectionMirror.kt', self.app + 'runner/ScreenshotServiceHolder.kt',
+                     self.scripts + 'models/SpamConfig.kt', self.app + 'runner/ScriptRunnerService.kt',
                      self.app + 'runner/ScriptRunnerServiceController.kt', self.app + 'runner/ProjectionRestart.kt',
                      self.app + 'ui/ProjectionConsentActivity.kt', self.app + 'ui/main/MainScreenViewModel.kt',
                      'libautomata/src/main/java/io/github/lib_automata/ScreenshotManager.kt',
                      'app/src/main/AndroidManifest.xml', 'app/src/main/res/xml/file_paths.xml',
-                     'app/build.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.jar',
-                     'app/proguard-rust.pro', 'prefs/src/main/java/Persist.kt', 'tools/ci/ci_gate.py',
-                     '.github/workflows/engine-apk.yml', 'unknown.kt', 'native/AGENTS.md'):
+                     'prefs/src/main/java/Persist.kt'):
             with self.subTest(path=path):
-                self.assertEqual(g.plan([self.ui, 'version.properties', path], beta_only=True), 'full')
+                self.assertEqual(g.plan([self.ui, 'version.properties', path], beta_only=True), 'app')
+
+    def test_rust_or_unknown_inputs_win_in_a_mixed_beta_in_either_order(self):
+        for path in ('native/fga-ffi/src/lib.rs', self.app + 'sensing/Reader.kt',
+                     self.scripts + 'modules/NativeBridge.kt', self.scripts + 'modules/JniReader.kt',
+                     self.scripts + 'modules/FfiBridge.kt', self.app + 'runner/ScriptManager.kt',
+                     'app/build.gradle.kts', 'app/proguard-rust.pro', 'tools/ci/ci_gate.py',
+                     '.github/workflows/engine-apk.yml', 'unknown.kt', 'native/AGENTS.md'):
+            paths = [self.ui, 'version.properties', 'app/src/main/AndroidManifest.xml', path]
+            with self.subTest(path=path):
+                self.assertEqual(g.plan(paths, beta_only=True), 'full')
+                self.assertEqual(g.plan(paths[::-1], beta_only=True), 'full')
 
     def test_only_a_verified_beta_bump_can_skip_all_builds(self):
         version = 'version.properties'
@@ -222,6 +253,11 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(g.plan([version, self.script]), 'full')
         self.assertEqual(g.plan(['docs/x.md']), 'docs')
         self.assertEqual(g.plan([]), 'full')
+
+    def test_a_missing_shared_build_diff_requires_full_ci(self):
+        for path in ('build.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.jar'):
+            self.assertEqual(g.plan([path]), 'full', path)
+        self.assertEqual(g.plan([self.ui], revisions=['invalid']), 'full')
 
     def test_cli_untrusted_lists_cannot_skip_builds(self):
         for data in (b'', b'docs/file.md', b'app/src/test/x\xff.kt\0', b'docs/\xff.md\0', b'docs/a.md\0\0'):
@@ -277,13 +313,14 @@ class PlanTest(unittest.TestCase):
 class GateTest(unittest.TestCase):
     def test_all_conclusions_and_attestations(self):
         results = ('success', 'failure', 'cancelled', 'skipped', '')
-        levels = ('beta', 'full', '', 'invalid')
-        passing = {t for t in itertools.product(results, ('docs', 'version', 'beta', 'full', '', 'invalid'),
+        levels = ('beta', 'app', 'full', '', 'invalid')
+        passing = {t for t in itertools.product(results, ('docs', 'version', 'beta', 'app', 'full', '', 'invalid'),
                                                 results, results, results, levels, levels) if g.gate_ok(*t)}
         self.assertEqual(passing, {
             ('success', 'docs', 'skipped', 'skipped', 'skipped', '', ''),
             ('success', 'version', 'skipped', 'skipped', 'skipped', '', ''),
             ('success', 'beta', 'success', 'skipped', 'success', 'beta', 'beta'),
+            ('success', 'app', 'success', 'skipped', 'success', 'full', 'full'),
             ('success', 'full', 'success', 'success', 'success', 'full', 'full'),
         })
 
@@ -293,6 +330,9 @@ class GateTest(unittest.TestCase):
         self.assertEqual(rc('success', 'docs', 'skipped', 'skipped', 'skipped', '', ''), 0)
         self.assertEqual(rc('success', 'version', 'skipped', 'skipped', 'skipped', '', ''), 0)
         self.assertEqual(rc('success', 'beta', 'success', 'skipped', 'success', 'beta', 'beta'), 0)
+        self.assertEqual(rc('success', 'app', 'success', 'skipped', 'success', 'full', 'full'), 0)
+        self.assertEqual(rc('success', 'app', 'success', 'skipped', 'success', 'full', 'beta'), 1)
+        self.assertEqual(rc('success', 'full', 'success', 'skipped', 'success', 'full', 'full'), 1)
         full = ('success', 'full', 'success', 'success', 'success', 'full', 'full')
         self.assertEqual(rc(*full), 0)
         self.assertEqual(rc(*full[:-1], 'beta'), 1)

@@ -7,20 +7,20 @@ checks. If you open a new shell, repeat the path assignment first.
 
 ## Beta-First Development & Device Testing Workflow
 
-Every feature or code change follows a **beta-first** workflow before a stable GitHub Release is
-published (unless the owner explicitly requests an immediate stable release):
+Merge verified development PRs into `main`. Prepare a private beta on request.
+The owner performs live testing and decides when to promote to stable.
 
-1. **Bump `beta.*` only during development**:
+1. **Review changes since the previous beta and bump only `beta.*`**
    - Determine the target version `X.Y.Z` using the [versioning rules](../releases-and-versioning.md).
    - In `version.properties`, set `beta.versionName=X.Y.Z-beta.1` (or increment `-beta.N` if a
      beta for `X.Y.Z` already exists) and increment `beta.versionCode` once.
    - Leave `stable.versionName` and `stable.versionCode` untouched at the last published stable
      release until beta verification is complete.
-2. **Merge to `main` via PR and verify `Main CI`**:
-   - Run `./gradlew :app:testCiUnitTest :prefs:testCiUnitTest :scripts:test :libautomata:test`
-     locally, even for version values alone. Check the [selected plan](android-build.md#main-ci-plans)
-     and applicable PR checks before fast-forwarding `main`. A `version` run produces no APK.
-3. **Build and install the Beta APK for device testing**:
+2. **Verify the PR and merge to `main`**
+   - Check the [selected plan](android-build.md#main-ci-plans) and applicable PR results. Reuse
+     existing evidence for unchanged features. A verified beta bump alone needs no local unit
+     suite and produces no CI APK.
+3. **Build the private beta and verify the staged APK**
    - The beta and stable APKs carry the Rust support-score reader (design 0026: `libfga_ffi.so`
      for both ABIs, both OCR models and third-party notices). Check the Android SDK, JDK 21,
      the Rust toolchain pinned in `native/rust-toolchain.toml` with both Android targets,
@@ -60,12 +60,10 @@ published (unless the owner explicitly requests an immediate stable release):
      Omit both `-Pfga.ocr.model` and `-Pfga.ocr.model.kr` overrides. Set `apk` as above and replace the beta check with
      `python -I tools/ci/apk_check.py absent "$apk" || exit 1`. State in the release
      note or handover that this build omits the Rust reader and support score scan.
-   - Install onto an app player that `adb devices -l` lists (set `serial` to the assigned serial and run `adb -s "$serial" install -r "$apk"`, see
-     [device safety](../devices-and-safety.md)) and/or provide the APK path to the owner for tablet testing.
-   - Do **not** publish beta APKs to GitHub Releases unless the owner explicitly asks.
-4. **Wait for owner verification before promoting to Stable**:
-   - Only after the owner confirms the beta build (or explicitly asks to cut the stable release)
-     should you promote `stable.versionName` and `stable.versionCode`.
+   - Provide the signed APK and test scenarios to the owner. Install only for assigned work under
+     [device safety](../devices-and-safety.md). Skip routine replay, including after upstream syncs.
+   - Publish a beta on GitHub only on a separate explicit request.
+4. **Wait for explicit owner approval before stable promotion**
 
 **The Rust test APK is not a release.** The `rust` build type (package
 `io.github.fate_grand_automata.rust`, app name `FGA Rust`, version name
@@ -115,7 +113,7 @@ After explicit owner approval and full recorded-frame QA, when promoting to stab
    publish it, rebuild (with `-Pfga.native=true` for a missing engine; from the `ci` build type
    for a scan) and report. The check runs on the signed file, the exact one that is
    uploaded. CI's `engine-apk` job builds this form too (debug-signed) and runs the same
-   `apk_check.py stable` for every code change ([native CI](native-android.md#native-ci)), so a
+   `apk_check.py stable` on `app` and `full` runs ([native CI](native-android.md#native-ci)), so a
    build change that puts the scan into it shows before the release; a missing
    `-Pfga.native=true` on the release PC and the re-signed file are still caught only here.
    - **Emergency stable without the engine** (only on the planner's decision): build

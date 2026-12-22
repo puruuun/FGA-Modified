@@ -58,6 +58,7 @@
     <string name="battle_config_list_export_failed">"%d개의 항목 내보내기 실패"</string>
     <string name="battle_config_list_import_failed">"%d개의 항목 불러오기 실패"</string>
     <string name="battle_config_list_new">"새 설정"</string>
+    <string name="battle_config_list_search_hint">"이름과 메모 검색"</string>
     <string name="battle_config_list_no_items">"오토 스킬 아이템 없음"</string>
     <string name="battle_config_materials_none">"세지 않음"</string>
     <string name="battle_config_notes_hint">"메모 추가"</string>

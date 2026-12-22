@@ -27,6 +27,7 @@
     <string name="battle_config_list_export_failed">"%d 個の設定がエクスポートできませんでした"</string>
     <string name="battle_config_list_import_failed">"%d 個の設定がインポートできませんでした"</string>
     <string name="battle_config_list_new">"新しい設定"</string>
+    <string name="battle_config_list_search_hint">"名前とメモを検索"</string>
     <string name="battle_config_list_no_items">"未設定"</string>
     <string name="battle_config_materials_none">"カウントしない"</string>
     <string name="battle_config_notes_hint">"メモを追加"</string>

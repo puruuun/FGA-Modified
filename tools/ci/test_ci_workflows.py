@@ -317,7 +317,7 @@ class EngineApkJobTest(unittest.TestCase):
         for i in builds + checks:
             self.assertNotRegex(steps[i], r'(?m)^\s*(?:-\s+)?continue-on-error\s*:', steps[i])
             condition = re.findall(r'(?m)^        if: (.*)$', steps[i])
-            stable = "inputs.beta_only != true && steps.push.outputs.beta_only != 'true'"
+            stable = "inputs.beta_only != true && needs.push-plan.outputs.plan != 'beta'"
             self.assertEqual(condition, [stable] if i in (builds[1], checks[1]) else [])
         self.assertIn('      beta_only:\n        type: boolean\n        default: false', read(ENGINE_CI))
         for key in ('zipalign', 'llvm-readelf', 'seeds.txt'):
@@ -398,7 +398,7 @@ class NativeCiSettingsTest(unittest.TestCase):
         for path in (NATIVE_CI, ENGINE_CI):
             self.assertEqual(top_level_block(read(path), 'permissions'), main, path)
         jobs = {MAIN_CI: ('native', 'engine-apk', 'gate', 'changes', 'test-and-build'),
-                NATIVE_CI: ('rust',), ENGINE_CI: ('engine-apk',)}
+                NATIVE_CI: ('rust',), ENGINE_CI: ('engine-apk', 'push-plan')}
         for path, names in jobs.items():
             for name in names:
                 self.assertNotIn('permissions:', job_block(read(path), name), (path, name))
@@ -627,7 +627,7 @@ class MainCiGradleCacheTest(unittest.TestCase):
         self.assertRegex(main, r'(?m)^  push:\n    branches: \[rust\]\n')
         lines = [l.strip() for l in self.pr_job.split('\n')]
         self.assertIn('needs: changes', lines)
-        self.assertIn("if: needs.changes.outputs.plan == 'beta' || needs.changes.outputs.plan == 'full'", lines)
+        self.assertIn("if: needs.changes.outputs.plan == 'beta' || needs.changes.outputs.plan == 'app' || needs.changes.outputs.plan == 'full'", lines)
 
 
 class WorkflowWiringTest(unittest.TestCase):
@@ -648,7 +648,7 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertEqual(block, [
             '  engine-apk:',
             '    needs: changes',
-            "    if: needs.changes.outputs.plan == 'beta' || needs.changes.outputs.plan == 'full'",
+            "    if: needs.changes.outputs.plan == 'beta' || needs.changes.outputs.plan == 'app' || needs.changes.outputs.plan == 'full'",
             '    uses: ./.github/workflows/engine-apk.yml',
             '    with:',
             "      beta_only: ${{ needs.changes.outputs.plan == 'beta' }}",
@@ -690,11 +690,14 @@ class WorkflowWiringTest(unittest.TestCase):
     def test_required_build_steps_and_scope(self):
         build = job_block(self.text, 'test-and-build')
         steps = re.split(r'(?m)^      - (?=\S)', build)
-        for command, plan in ((':app:assembleCi', 'full'), ('apk_check.py absent', 'full'),
-                              (':app:testCiUnitTest :prefs:testCiUnitTest :scripts:test :libautomata:test', 'full'),
-                              ('tools/ci/ci_gate.py beta-tests', 'beta')):
+        app = "needs.changes.outputs.plan == 'app' || needs.changes.outputs.plan == 'full'"
+        beta = "needs.changes.outputs.plan == 'beta'"
+        self.assertIn(f"    if: {beta} || {app}", build)
+        for command, condition in ((':app:assembleCi', app), ('apk_check.py absent', app),
+                                   (':app:testCiUnitTest :prefs:testCiUnitTest :scripts:test :libautomata:test', app),
+                                   ('tools/ci/ci_gate.py beta-tests', beta)):
             step, = [s for s in steps if command in s]
-            self.assertIn(f"if: needs.changes.outputs.plan == '{plan}'", step)
+            self.assertIn(f'if: {condition}', step)
             self.assertNotIn('continue-on-error:', step)
         self.assertIn('APP_TESTS: ${{ needs.changes.outputs.app_tests }}', build)
         self.assertIn("scope: ${{ steps.absent.outcome == 'success' && steps.units.outcome == 'success' "
@@ -837,10 +840,67 @@ class ClassifyStepTest(unittest.TestCase):
                                    self.write(test, f'package {package}\nclass ScreenTest\n')), 'beta')
         self.assertEqual(v.get('app_tests'), package)
         head = self.git('rev-parse', 'HEAD').strip()
-        for branch in ('codex/full-ci-review', 'codex/upstream-sync-1.8', 'sync/upstream-v42',
-                       'release/1.8.8', 'codex/release-1.8.8', 'rust'):
+        for branch in ('codex/full-ci-review', 'release/1.8.8', 'codex/release-1.8.8', 'rust',
+                       'release/1.8.8-beta.1-final', 'codex/release-1.8.8-beta.other'):
             self.assertEqual(self.run_step(base=self.base, head=head, head_ref=branch).get('plan'), 'full', branch)
-        self.assertEqual(self.run_step(base=self.base, head=head, base_ref='rust').get('plan'), 'full')
+        for branch in ('codex/upstream-sync-1.8', 'sync/upstream-v42'):
+            self.assertEqual(self.run_step(base=self.base, head=head, head_ref=branch).get('plan'), 'app', branch)
+        self.assertEqual(self.run_step(base=self.base, head=head, base_ref='rust').get('plan'), 'app')
+        self.assertEqual(self.run_step(base=self.base, head=head, head_ref='release/1.8.8-beta.1').get('plan'), 'beta')
+
+    def test_native_impact_in_shared_files_and_upstream_syncs(self):
+        for path, text, plan in (
+                ('gradle/libs.versions.toml', 'agp_version = "9.5.3"\n', 'app'),
+                ('build.gradle.kts', 'configurations.configureEach { resolutionStrategy.force(libs.kotlin.metadata.jvm) }\n', 'app'),
+                ('gradle/wrapper/gradle-wrapper.properties', 'distributionUrl=gradle-9.9.4-bin.zip\n', 'app'),
+                ('gradle/libs.versions.toml', 'onnxruntime_android_version = "1.31.0"\n', 'full'),
+                ('gradle.properties', 'fga.native=true\n', 'full'),
+                ('gradle/libs.versions.toml', 'kotlinx_serialization_version = "1.13.0"\n', 'full'),
+                ('gradle/libs.versions.toml', 'opencv_version = "5.1.0"\n', 'full'),
+                (g.APP + 'runner/OwnerTestScript.kt', 'val enabled = BuildConfig.SCORE_SCAN\n', 'full'),
+                (g.APP + 'ui/Reader.kt', 'val enabled = BuildConfig.NATIVE_READER\n', 'full'),
+                ('build.gradle.kts', 'tasks.register("cargoNdkBuild")\n', 'full'),
+                (g.APP + 'ui/Reader.kt', 'external fun probe(data: ByteArray): Int\n', 'full'),
+                (g.APP + 'ui/Loader.kt', 'fun init() = System.loadLibrary("fga_ffi")\n', 'full'),
+                (g.APP + 'ui/Screen.kt', 'import io.github.fate_grand_automata.sensing.RustSensing\n', 'full'),
+                (g.SCRIPTS + 'modules/NewReader.kt', 'val result = engine.read(crop, kind)\n', 'full'),
+                ('native/old.rs', 'fn new() {}\n', 'full')):
+            with self.subTest(path=path):
+                head = self.commit_change(lambda: self.write(path, text))
+                self.assertEqual(self.run_step(base=self.base, head=head).get('plan'), plan)
+                self.assertEqual(self.run_step(base=self.base, head=head, head_ref='sync/upstream-v3101').get('plan'), plan)
+
+    def test_kotlin_only_engines_and_engine_status_ui_do_not_request_rust(self):
+        chaldea = g.SCRIPTS + 'capture/chaldea/ChaldeaSyncEngine.kt'
+        for path, text, plan in (
+                (chaldea, 'class ChaldeaSyncEngine(val lock: ReentrantLock = ReentrantLock(true))\n', 'app'),
+                (g.APP + 'capture/chaldea/ChaldeaSyncService.kt',
+                 'val files = listOf(ChaldeaSyncEngine.BAK, ChaldeaSyncEngine.JSON)\n', 'app'),
+                (g.APP + 'ui/CaptureEngineReason.kt',
+                 'is CaptureEngineUnavailable.LoadFailed -> show(engine.message)\n', 'app'),
+                (g.APP + 'ui/account/AccountDashboardScreen.kt', 'engine?.let { show(it) }\n', 'beta'),
+                (g.APP + 'ui/TrustStore.kt', 'val trusted = true\n', 'app'),
+                (chaldea, 'external fun load(data: ByteArray): Int\n', 'full'),
+                (g.SCRIPTS + 'modules/BondReader.kt', 'val bond = engine.readBond(crop)\n', 'full'),
+                (g.APP + 'ui/Detail.kt', 'val result = RustSensing.load(path)\n', 'full')):
+            with self.subTest(path=path, text=text):
+                self.check_pr(lambda: self.write(path, text), plan)
+
+    def test_capture_schema_change_without_a_jni_keyword(self):
+        path = g.SCRIPTS + 'capture/ParsedResponseJson.kt'
+        before = self.commit_change(lambda: self.write(path, 'object ParsedResponseJson { const val SCHEMA = 2 }\n'))
+        self.write(path, 'object ParsedResponseJson { const val SCHEMA = 3 }\n')
+        self.git('commit', '-q', '-am', 'change capture schema')
+        head = self.git('rev-parse', 'HEAD').strip()
+        self.assertEqual(self.run_step(base=before, head=head).get('plan'), 'full')
+
+    def test_removing_the_last_jni_call_still_runs_rust(self):
+        path = g.APP + 'ui/Loader.kt'
+        before = self.commit_change(lambda: self.write(path, 'external fun probe(): Int\n'))
+        self.write(path, 'fun probe() = 0\n')
+        self.git('commit', '-q', '-am', 'drop the binding')
+        head = self.git('rev-parse', 'HEAD').strip()
+        self.assertEqual(self.run_step(base=before, head=head).get('plan'), 'full')
 
     def test_only_the_checked_beta_version_can_take_the_shortest_path(self):
         head = self.commit_change(lambda: self.write('version.properties', 'changed\n'))
@@ -849,8 +909,14 @@ class ClassifyStepTest(unittest.TestCase):
             self.assertEqual(v.get('plan'), plan)
 
     def test_main_push_shortens_only_verified_beta_and_ordinary_builds(self):
-        step = step_named(job_steps(read(ENGINE_CI), 'engine-apk'), 'Select the main push package checks')
-        self.assertIn("        if: github.event_name == 'push' && github.ref == 'refs/heads/main'", step)
+        text = read(ENGINE_CI)
+        step = step_named(job_steps(text, 'push-plan'), 'Select the main push package checks')
+        push = job_block(text, 'push-plan')
+        self.assertIn("    if: github.event_name == 'push' && github.ref == 'refs/heads/main'", push)
+        self.assertIn('plan: ${{ steps.push.outputs.plan }}', push)
+        engine = job_block(text, 'engine-apk')
+        self.assertIn('    needs: push-plan', engine)
+        self.assertIn("    if: ${{ !cancelled() && !failure() && needs.push-plan.outputs.plan != 'version' }}", engine)
         self.assertIn('          PUSH_BEFORE: ${{ github.event.before }}', step)
         self.assertIn('          PUSH_AFTER: ${{ github.sha }}', step)
         ui = 'app/src/main/java/io/github/fate_grand_automata/ui/Screen.kt'
@@ -865,15 +931,17 @@ class ClassifyStepTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             return read(out).strip()
 
-        for change, beta in ((lambda: self.write(ui, 'ui\n'), 'true'),
-                             (lambda: self.write('version.properties', bump), 'true'),
-                             (lambda: self.write('version.properties', bump.replace('3108', '3109')), 'false'),
-                             (lambda: self.write('version.properties', bump.replace('1008704', '1008705')), 'false'),
-                             (lambda: (self.write(ui, 'ui\n'), self.write('native/old.rs', 'rust\n')), 'false')):
+        for change, plan in ((lambda: self.write(ui, 'ui\n'), 'beta'),
+                             (lambda: self.write('version.properties', bump), 'version'),
+                             (lambda: (self.write(ui, 'ui\n'), self.write('version.properties', bump)), 'beta'),
+                             (lambda: self.write('version.properties', bump.replace('3108', '3109')), 'full'),
+                             (lambda: self.write('version.properties', bump.replace('1008704', '1008705')), 'full'),
+                             (lambda: (self.write(ui, 'ui\n'), self.write('native/old.rs', 'rust\n')), 'full'),
+                             (lambda: self.write(g.APP + 'ui/Store.kt', 'storage\n'), 'full')):
             head = self.commit_change(change)
-            self.assertEqual(select(self.base, head), 'beta_only=' + beta)
-        self.assertEqual(select('1' * 40, head), 'beta_only=false')
-        self.assertEqual(select(head, head), 'beta_only=false')
+            self.assertEqual(select(self.base, head), 'plan=' + plan)
+        self.assertEqual(select('1' * 40, head), 'plan=full')
+        self.assertEqual(select(head, head), 'plan=full')
 
     def test_main_version_step_to_plan(self):
         step = step_named(job_steps(read(MAIN_CI), 'changes'), 'Check the beta version against the PR base')
@@ -898,6 +966,8 @@ class ClassifyStepTest(unittest.TestCase):
             self.assertEqual(key, 'beta_only')
             actual = self.run_step(base=self.base, head=head, beta_only=value, head_ref='release/1.8.7-beta.4')
             self.assertEqual(actual.get('plan'), plan)
+            legacy = self.run_step(base=self.base, head=head, beta_only=value, head_ref='release/v1.8.6-beta.3')
+            self.assertEqual(legacy.get('plan'), plan)
 
     def test_native_only(self):
         self.check_pr(lambda: self.write('native/fga-ffi/src/lib.rs', 'changed\n'), 'full')
@@ -942,18 +1012,31 @@ class ClassifyStepTest(unittest.TestCase):
             self.git('commit', '-q', '-m', 'rust docs')
         return rust_base, self.git('rev-parse', 'HEAD').strip()
 
-    def test_rust_pr_documentation_on_top_of_rust_code_builds(self):
+    def test_rust_pr_documentation_on_top_of_app_code_builds(self):
         # #831
         rust_base, head = self.rust_head(True, True)
         v = self.run_step(base=rust_base, head=head, base_ref='rust')
-        self.assertEqual(v.get('plan'), 'full', v)
+        self.assertEqual(v.get('plan'), 'app', v)
         self.assertEqual(v.get('range'), '%s...%s' % (self.base, head))
 
-    def test_rust_push_documentation_on_top_of_rust_code_builds(self):
+    def test_rust_push_documentation_on_top_of_app_code_builds(self):
         rust_base, head = self.rust_head(True, True)
         v = self.run_step(event='push', before=rust_base, after=head, ref='refs/heads/rust')
-        self.assertEqual(v.get('plan'), 'full', v)
+        self.assertEqual(v.get('plan'), 'app', v)
         self.assertEqual(v.get('range'), '%s...%s' % (self.base, head))
+
+    def test_rust_checks_include_the_direct_change_and_the_migration_delta(self):
+        rust = self.commit_change(lambda: self.write('native/old.rs', 'fn changed() {}\n'))
+        self.write('docs/x.md', 'new\n')
+        self.git('commit', '-q', '-am', 'docs over rust')
+        docs = self.git('rev-parse', 'HEAD').strip()
+        self.git('restore', '--source', self.base, 'native/old.rs')
+        self.git('commit', '-q', '-am', 'revert rust')
+        revert = self.git('rev-parse', 'HEAD').strip()
+        for base, head in ((rust, docs), (rust, revert)):
+            for kwargs in ({'base': base, 'head': head, 'base_ref': 'rust'},
+                           {'event': 'push', 'before': base, 'after': head, 'ref': 'refs/heads/rust'}):
+                self.assertEqual(self.run_step(**kwargs).get('plan'), 'full', kwargs)
 
     def test_rust_equal_to_main_plus_documentation_keeps_the_fast_path(self):
         rust_base, head = self.rust_head(False, True)

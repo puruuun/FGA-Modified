@@ -11,7 +11,7 @@
 
 For assigned device QA, set `$serial` to the current approved device from [devices and safety](../devices-and-safety.md).
 
-Run these from `native/`. `rust-toolchain.toml` there pins the compiler, so rustup switches to it on its own.
+Native CI runs the broad checks. For local diagnosis or uncovered cases, select the relevant commands below. Run them from `native/` so rustup selects the pinned toolchain.
 
 ```bash
 cargo fmt --check
@@ -136,7 +136,6 @@ On a Windows MSVC host, use the C++ build tools and the pinned Rust host toolcha
 
 Rules:
 
-- A PR that touches `native/` runs all of the above before its first push, plus the [full Kotlin unit test command](../development.md#build-and-test).
 - A Kotlin-only change needs no Rust tools: `debug`, `ci` and `deviceTest` and the unit tests build without them, and `-Pfga.native=false` must always build every remaining build type except `rust` without them. The beta and stable APKs need them (design 0026, D-7).
 - BlueStacks runs the ARM libraries through binary translation, and OpenCV once crashed on BlueStacks Air (macOS) with SIGILL (see the OpenCV entry in [`dependencies.md`](../dependencies.md)). A new crate that uses SIMD or assembly (crypto, inference) is run on BlueStacks and on a real phone before anything is built on top of it.
 - `native/target/` is never committed.

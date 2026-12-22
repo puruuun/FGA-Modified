@@ -194,19 +194,18 @@ version and compileSdk directly, much faster than bisecting versions.
 
 ## Main CI plans
 
-[Main CI](../../../.github/workflows/main-ci.yml) checks CI tools, offline QA, repository contents and comments on every run. It checks the beta counter against the PR base on `main`. Image tests, Android Lint and Manual Build keep their own path rules. Local unit tests, independent verification, replay QA and staged APK checks still apply.
+[Main CI](../../../.github/workflows/main-ci.yml) always checks CI tools, offline QA, repository contents and comments. PRs to `main` also verify the beta counter. Image tests, Android Lint and Manual Build have their own path rules. Run [focused local checks](../development.md#build-and-test) for changed behaviour and missing coverage, including affected screenshot tests which Gradle excludes from both unit scopes.
 
-| Plan | Selection | Additional required checks |
+| Plan | Selection | Required beyond the common checks |
 | --- | --- | --- |
-| `docs` | Documentation only. Reference images, `LICENSE` and native paths count as code. | None |
-| `version` | Only `version.properties` with a newer beta name, the next beta code and unchanged stable fields in the expected format. | No PR build. Check the actual signed beta before delivery. |
-| `beta` | Recognized gameplay, UI, resource, template or test changes, optionally with a verified beta bump. | Spotless, scripts, prefs and libautomata tests, affected app tests and an [engine beta APK](native-android.md) with both OCR models, packaging, R8 and 16 KB alignment checks |
-| `full` | Core changes, stable promotion, unknown paths, empty or unreadable diffs, manual Main CI runs and code on `rust` | Spotless, all four unit tasks, [native checks](native-build.md#build-and-test), engine-disabled CI APK, engine beta and engine stable APKs with all corresponding checks |
+| `docs` | Documentation alone. Reference images and native paths count as code. | None |
+| `version` | Only `version.properties` with a newer beta name, the next code and unchanged stable fields in the expected format | No CI APK. Verify the signed beta before delivery. |
+| `beta` | Recognized gameplay, UI, resources, templates or tests, optionally with a verified beta bump | Spotless, scripts, prefs, libautomata, affected app tests and the engine beta APK |
+| `app` | App core, Android build changes, upstream or migration integration without native impact | Spotless, all four unit tasks, engine-disabled CI APK and engine beta and stable APKs |
+| `full` | Native impact, stable promotion, unknown paths, unusable diffs or manual Main CI | All `app` checks plus [Native CI](native-build.md#build-and-test) |
 
-The [classifier](../../../tools/ci/ci_gate.py) considers both sides of moves. A core path anywhere in a mixed change requires `full`. The beta plan runs ordinary app tests in the packages of changed Kotlin tests and corresponding source directories with tests. It uses the whole app suite for deleted tests, helpers, test resources, uncertain packages or a screenshot-only package. Gradle excludes screenshot tests from both unit plans. Run affected screenshot checks separately as required by [verification](../verification.md#evidence). Keep the filters and their workflow tests in sync when adding code or fixture paths.
-
-Review effects as well as paths. Require `full` for Rust or bindings, engine or core capture and network changes, stored formats and migrations, installation, signing, build logic, dependencies, CI and risky upstream integration. Use `codex/full-ci-<topic>` from the start to force it. Stable `release/` or `codex/release-` branches, `sync/upstream-*`, `codex/upstream-sync-*` and `rust` source branches also force it. Beta release names ending in `-beta.N` still follow the changed files. A `rust` target uses the net difference from the merge base with `origin/main`.
-
-Check the plan in the `changes` log and the scopes in `Main CI gate`. If the plan is too light, run **Main CI** manually on the PR branch, verify the exact head SHA and full results, and link that run alongside the required PR run. For stable releases check the exact release commit again if it changed. A manual Engine APK run checks both engine packages but cannot satisfy the full plan.
-
-On a matching push to `main`, Engine APK checks the merged beta package. It also checks the stable form unless the pushed diff qualifies for `beta` or `version`. It defaults to both packages when the previous tip is outside the checkout history. These post-merge checks do not block the PR.
+- The [classifier](../../../tools/ci/ci_gate.py) checks both sides of moves and takes the broadest scope. On a `rust` target it includes the direct diff and the net migration diff from the merge base with `origin/main`. Upstream sync branches and code on `rust` require at least `app`. Check storage, capture, network, installation and other core changes for the same minimum.
+- Require `full` for Rust, JNI, engine wiring, shared [response formats](native-contracts.md#jni-reply-layouts), native dependencies and engine build or packaging changes. The classifier checks paths and changed lines in shared files. Stable `release/` and `codex/release-` branches, a `rust` source and `codex/full-ci-<topic>` force it. Beta release names ending in `-beta.N` follow the diff.
+- The `beta` plan selects app test packages from changed tests and matching source folders. Deleted tests, helpers, test resources, uncertain packages and screenshot-only packages select all ordinary app tests. [Engine APK](native-android.md#native-ci) checks both OCR models, packaging, R8 and 16 KB alignment even on `beta`.
+- Compare actual effects with the `changes` log and `Main CI gate`. Both `app` and `full` require full build and APK results. Only `full` runs the dedicated Rust suite. For missed impact, run Main CI manually on the PR branch and link the passing full result for the same head alongside the PR checks.
+- A matching push to `main` skips repackaging for a verified beta bump alone. It builds the beta form for ordinary code and both forms for broader changes or uncertain history. These cache and package checks run after merge.

@@ -25,13 +25,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.AppTheme
 import io.github.fate_grand_automata.prefs.core.Pref
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.RecentChangePrefsCore
-import io.github.fate_grand_automata.root.SuperUser
 import io.github.fate_grand_automata.ui.FGASwitchColors
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.LanguagePref
@@ -79,7 +79,7 @@ fun LazyListScope.advancedGroup(
         )
     }
     item {
-        LanguagePref().ListPreference(
+        remember { LanguagePref() }.ListPreference(
             title = stringResource(R.string.p_app_language),
             icon = icon(Icons.Default.Language),
             entries = LanguagePref.availableLanguages(),
@@ -208,39 +208,15 @@ fun LazyListScope.advancedGroup(
     }
 }
 
-private fun hasRootAccess() = try {
-    SuperUser().close()
-    true
-} catch (e: Exception) {
-    false
-}
-
 @Composable
-private fun RootForScreenshots(pref: Pref<Boolean>) {
-    var state by pref.remember()
-    var enabled by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf(false) }
-
-    val action: (Boolean) -> Unit = {
-        error = false
-        enabled = false
-        try {
-            when {
-                !it -> state = false
-                hasRootAccess() -> state = true
-                else -> error = true
-            }
-        } finally {
-            enabled = true
-        }
-    }
-
+private fun RootForScreenshots(pref: Pref<Boolean>, vm: RootScreenshotViewModel = viewModel()) {
+    val state by pref.remember()
     PermissionSwitch(
         title = stringResource(R.string.p_root_screenshot),
-        summary = stringResource(if (error) R.string.root_failed else R.string.p_root_screenshot_summary),
+        summary = stringResource(if (vm.denied) R.string.root_failed else R.string.p_root_screenshot_summary),
         checked = state,
-        onCheckedChange = action,
-        enabled = enabled,
+        onCheckedChange = { vm.setEnabled(pref, it) },
+        enabled = !vm.asking,
     )
 }
 

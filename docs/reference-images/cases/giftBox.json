@@ -401,6 +401,20 @@
       "expected": 10,
       "engineRequired": true,
       "note": "Issue #804: the count crop of AutoGiftBox at the 720p working scale (150x50), cut from an owner capture; crop only, no account data."
+    },
+    {
+      "name": "En-lottery-present-box-full",
+      "suite": "giftBox",
+      "server": "En",
+      "file": "docs/reference-images/En/lottery/lottery-present-box-full.png",
+      "presentBoxFull": true
+    },
+    {
+      "name": "En-gift-box-gold-embers",
+      "suite": "giftBox",
+      "server": "En",
+      "file": "docs/reference-images/En/gift-box/gift-box-gold-embers.png",
+      "presentBoxFull": false
     }
   ]
 }

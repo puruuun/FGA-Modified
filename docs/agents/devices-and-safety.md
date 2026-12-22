@@ -38,14 +38,13 @@ Several agents share one adb server. Never run `adb kill-server`, `start-server`
 
 ## Recorded-frame replay scope
 
-- For ordinary betas specify suites for the changed feature and direct dependents. Skill reader changes include `skillLevel,skillLevelPanel`.
-- Check the full set before stable promotion, on migration-unit promotion into `main`, and for betas with upstream syncs or changes to shared transforms, `libautomata`, battle flow or shared templates.
-- Specify `--suite` in `tools/device-qa/run.py`. For full coverage compare the union of actual results with `KNOWN_SUITES`. Defaults and help text do not establish coverage.
+- Skip app-player replay by default during development and for private betas, including upstream syncs. Assign focused suites when Android-only behaviour, engine operation or an unresolved device risk needs evidence. Include direct dependents such as `skillLevel,skillLevelPanel` for skill readers.
+- Require full recorded-frame replay before stable promotion and before promoting a migration unit into `main`.
 - Use `--native` for engine checks. Confirm required optional flags, fixtures and models. Record `--build` use and verify the tested APK's revision and engine inclusion.
 - Report target and model, requested and run suites, passed, failed, skipped and unrun cases with reasons. Missing required checks leave coverage incomplete.
 - List aspect ratios and servers still unverified. Record replay, APK launch checks and the owner's live beta results separately.
 
-The [runner](../../tools/device-qa/run.py) keeps ten legacy default suites. Always specify the assigned set explicitly. Use `--suite all` for full coverage, then reconcile requested, reported, missing and unselected suites. Supply one current `--serial` and one comma-separated `--suite`. A custom `--cases` file is for one suite only. Use files with matching case labels. Missing files or text input are invalid. Do not count missing results or optional probes omitted by flags as passes.
+The [runner](../../tools/device-qa/run.py) keeps ten legacy default suites. Always specify the assigned set explicitly. For full coverage use `--suite all` and reconcile the union of actual results with `KNOWN_SUITES`. Supply one current `--serial` and one comma-separated `--suite`. A custom `--cases` file is for one suite only. Use files with matching case labels. Missing files or text input are invalid. Do not count missing results or optional probes omitted by flags as passes.
 
 ## Screen shapes
 
