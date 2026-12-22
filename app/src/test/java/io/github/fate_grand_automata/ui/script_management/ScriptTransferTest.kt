@@ -90,6 +90,24 @@ class ScriptTransferTest {
     }
 
     @Test
+    fun `importAsync publishes the config only when its name and notes are available`() = runBlocking {
+        val atPublication = mutableListOf<Pair<String, String>>()
+        val prefs = object : IPreferences by realPrefs {
+            override fun addBattleConfig(id: String): IBattleConfig {
+                val config = realPrefs.addBattleConfig(id)
+                val core = prefsCore.forBattleConfig(id)
+                atPublication.add(core.name.get() to core.notes.get())
+                return config
+            }
+        }
+        val uri = Uri.parse("content://test/named.fga")
+        registerImportJson(uri, BattleConfigFile.encode(mapOf("autoskill_name" to "周回", "autoskill_notes" to "한국")))
+        val result = viewModel(prefs).importAsync(listOf(uri), context)
+        assertThat(result.successCount).isEqualTo(1)
+        assertThat(atPublication).containsExactly("周回" to "한국")
+    }
+
+    @Test
     fun `importAsync imports valid exported config and keeps unknown keys`() = runBlocking {
         val vm = viewModel()
         val uri = Uri.parse("content://test/valid.fga")
@@ -116,16 +134,18 @@ class ScriptTransferTest {
     }
 
     @Test
-    fun `importAsync rolls back newly created config if import throws after newConfig`() = runBlocking {
+    fun `importAsync removes partially written data when import fails before publication`() = runBlocking {
         val removedIds = mutableListOf<String>()
-        var addedId: String? = null
+        var writtenId: String? = null
         val failingPrefs = object : IPreferences by realPrefs {
-            override fun addBattleConfig(id: String): IBattleConfig {
-                addedId = id
-                val realConfig = realPrefs.addBattleConfig(id)
+            override fun forBattleConfig(id: String): IBattleConfig {
+                val realConfig = realPrefs.forBattleConfig(id)
                 return object : IBattleConfig by realConfig {
-                    override fun import(map: Map<String, *>): Unit =
+                    override fun import(map: Map<String, *>) {
+                        writtenId = id
+                        realConfig.import(map)
                         throw IllegalStateException("simulated write failure")
+                    }
                 }
             }
 
@@ -141,7 +161,9 @@ class ScriptTransferTest {
         val result = vm.importAsync(listOf(uri), context)
 
         assertThat(result.failureCount).isEqualTo(1)
-        assertThat(removedIds).containsExactly(addedId!!)
+        val id = checkNotNull(writtenId)
+        assertThat(removedIds).containsExactly(id)
+        assertThat(context.getSharedPreferences(id, Context.MODE_PRIVATE).all).isEmpty()
         assertThat(realPrefs.battleConfigs).isEmpty()
         assertThat(prefsCore.battleConfigList.get()).isEmpty()
     }

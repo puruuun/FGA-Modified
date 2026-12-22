@@ -31,6 +31,7 @@ class PreferencesImpl @Inject constructor(
 
     private var battleConfigList by prefs.battleConfigList
 
+    @get:Synchronized
     override val battleConfigs
         get() = battleConfigList.map { forBattleConfig(it) }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
@@ -145,6 +146,7 @@ class PreferencesImpl @Inject constructor(
 
     override val skillLevel: ISkillLevelPreferences = SkillLevelPrefs()
 
+    @Synchronized
     override fun forBattleConfig(id: String): IBattleConfig = autoSkillMap.getOrPut(id) {
         BattleConfig(
             id,
@@ -152,6 +154,7 @@ class PreferencesImpl @Inject constructor(
         )
     }
 
+    @Synchronized
     override fun addBattleConfig(id: String): IBattleConfig {
         battleConfigList = battleConfigList
             .toMutableSet()
@@ -160,6 +163,7 @@ class PreferencesImpl @Inject constructor(
         return forBattleConfig(id)
     }
 
+    @Synchronized
     override fun removeBattleConfig(id: String) {
         prefs.context.deleteSharedPreferences(id)
         autoSkillMap.remove(id)
@@ -178,6 +182,7 @@ class PreferencesImpl @Inject constructor(
 
     private val serverPrefsMap = mutableMapOf<String, IPerServerConfigPrefs>()
 
+    @Synchronized
     override fun getPerServerConfigPref(server: GameServer): IPerServerConfigPrefs =
         serverPrefsMap.getOrPut(server.simple) {
             PerServerConfigPrefs(

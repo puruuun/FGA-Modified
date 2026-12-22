@@ -18,8 +18,6 @@ data class ImportExportResult(val failureCount: Int, val total: Int = failureCou
 }
 
 open class ScriptTransfer @Inject constructor(private val prefs: IPreferences) {
-    fun newConfig(): IBattleConfig = prefs.addBattleConfig(UUID.randomUUID().toString())
-
     open fun allConfigs(): List<IBattleConfig> = prefs.battleConfigs
 
     open fun configsById(ids: Collection<String>): List<IBattleConfig> {
@@ -80,11 +78,12 @@ open class ScriptTransfer @Inject constructor(private val prefs: IPreferences) {
 
                     if (json != null) {
                         val decoded = BattleConfigFile.decode(json)
-                        val created = newConfig()
+                        val id = UUID.randomUUID().toString()
                         try {
-                            created.import(decoded)
+                            prefs.forBattleConfig(id).import(decoded)
+                            prefs.addBattleConfig(id)
                         } catch (e: Exception) {
-                            prefs.removeBattleConfig(created.id)
+                            prefs.removeBattleConfig(id)
                             throw e
                         }
                     }
