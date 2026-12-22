@@ -118,7 +118,11 @@ _NATIVE_REGEXES = [_glob_to_regex(p) for p in NATIVE_PATTERNS + [
     'app/src/rust/**', 'app/src/scoreScan/**', 'app/src/**/jniLibs/**',
     APP + 'di/script/ScriptsModule.kt', APP + 'di/script/ScriptEntryPoint.kt',
     APP + 'capture/CaptureAccounts.kt', APP + 'capture/CaptureTracker.kt',
+    'app/src/**/capture/CaptureEngine*.kt', 'app/src/**/capture/CaptureC2Engine*.kt',
+    'app/src/**/runner/RunEngines*.kt', 'app/src/androidTest/**/qa/suites/*Engine*.kt',
     APP + 'runner/ScriptManager.kt', SCRIPTS + '**/*ScoreScan*.kt',
+    SCRIPTS + 'modules/*Engine*.kt', SCRIPTS + 'supportSelection/*Engine*.kt',
+    'scripts/src/test/**/scripts/*Engine*.kt',
     SCRIPTS + 'modules/QuestPanelReader.kt',
 ]]
 _CAPTURE_CONTRACTS = {SCRIPTS + f'capture/{name}.kt' for name in (
@@ -126,7 +130,7 @@ _CAPTURE_CONTRACTS = {SCRIPTS + f'capture/{name}.kt' for name in (
     'AccountSummary', 'AccountDelta', 'RunGains', 'BattleGains', 'CapturedBattle',
     'OutsidePeriod', 'ChangeSource', 'LoginGrant', 'FriendRoster',
 )}
-_NATIVE_SOURCE = re.compile(r'/sensing/|[Nn]ative|[Rr]ust|[Jj]ni|JNI|Ffi|FFI|/ffi|[Ee]ngine')
+_NATIVE_SOURCE = re.compile(r'/sensing/|Native|Rust|Jni|JNI|Ffi|FFI|/(?:native|rust|jni|ffi)')
 _APP_SOURCES = ('app/src/', 'prefs/src/', 'scripts/src/', 'libautomata/src/')
 _SHARED_BUILD = {
     'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties',
@@ -136,7 +140,8 @@ _SHARED_BUILD = {
 _NATIVE_DIFF = (
     r'(^|[[:space:]])(external|native)([[:space:]]|$)|loadLibrary|fga_ffi|\.sensing\.|'
     r'BuildConfig[.](NATIVE_READER|SCORE_SCAN)|Rust[A-Z]|[Jj][Nn][Ii]|[Nn][Dd][Kk]|'
-    r'(^|[^[:alnum:]_])engine[?]?[.]|Engine[A-Z]|[[:alnum:]]Engine([^[:alpha:]]|$)|'
+    r'(^|[^[:alnum:]_])engine[?]?[.](read|parse|unavailableReason|endRoute)|'
+    r'(Bond|Capture|GiftCount|NpTurns|SkillLevel|SupportNpLevel|SupportScore|Weekly)Engine([^[:alpha:]]|$)|'
     r'[Cc]argo|onnxruntime|fga[.](native|ocr)|abiFilters|opencv_version|'
     r'kotlinx_serialization_version|kotlinx-serialization-json')
 

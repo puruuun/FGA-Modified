@@ -870,6 +870,22 @@ class ClassifyStepTest(unittest.TestCase):
                 self.assertEqual(self.run_step(base=self.base, head=head).get('plan'), plan)
                 self.assertEqual(self.run_step(base=self.base, head=head, head_ref='sync/upstream-v3101').get('plan'), plan)
 
+    def test_kotlin_only_engines_and_engine_status_ui_do_not_request_rust(self):
+        chaldea = g.SCRIPTS + 'capture/chaldea/ChaldeaSyncEngine.kt'
+        for path, text, plan in (
+                (chaldea, 'class ChaldeaSyncEngine(val lock: ReentrantLock = ReentrantLock(true))\n', 'app'),
+                (g.APP + 'capture/chaldea/ChaldeaSyncService.kt',
+                 'val files = listOf(ChaldeaSyncEngine.BAK, ChaldeaSyncEngine.JSON)\n', 'app'),
+                (g.APP + 'ui/CaptureEngineReason.kt',
+                 'is CaptureEngineUnavailable.LoadFailed -> show(engine.message)\n', 'app'),
+                (g.APP + 'ui/account/AccountDashboardScreen.kt', 'engine?.let { show(it) }\n', 'beta'),
+                (g.APP + 'ui/TrustStore.kt', 'val trusted = true\n', 'app'),
+                (chaldea, 'external fun load(data: ByteArray): Int\n', 'full'),
+                (g.SCRIPTS + 'modules/BondReader.kt', 'val bond = engine.readBond(crop)\n', 'full'),
+                (g.APP + 'ui/Detail.kt', 'val result = RustSensing.load(path)\n', 'full')):
+            with self.subTest(path=path, text=text):
+                self.check_pr(lambda: self.write(path, text), plan)
+
     def test_capture_schema_change_without_a_jni_keyword(self):
         path = g.SCRIPTS + 'capture/ParsedResponseJson.kt'
         before = self.commit_change(lambda: self.write(path, 'object ParsedResponseJson { const val SCHEMA = 2 }\n'))
