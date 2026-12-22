@@ -813,6 +813,12 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="p_update_on_mobile_data">Download updates on mobile data</string>
     <string name="p_update_automatically_summary">Download new releases on unmetered networks and install them when FGA is not open, no script is running, log capture is off and the game is not being played. Android 12 and later install without asking; Android 9 to 11 ask the next time the update dialog opens.</string>
     <string name="p_update_automatically">Update automatically</string>
+    <string name="p_update_check_now">Check for updates now</string>
+    <string name="p_update_check_now_summary">Installed version: %1$s</string>
+    <string name="p_update_check_now_checking">Checking…</string>
+    <string name="p_update_check_now_latest">You have the latest version (%1$s)</string>
+    <string name="p_update_check_now_network">Could not check. Check your network connection.</string>
+    <string name="p_update_check_now_rate_limit">GitHub\'s request limit was reached. Try again in a while.</string>
     <string name="p_enable_quest_item_control">Enable Teapot/Storm Pod control</string>
     <string name="chaldea_import_button">Import from link</string>
     <string name="chaldea_import_title">Import Chaldea command</string>
@@ -1990,7 +1996,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_pre_command">Command before the conditions</string>
     <string name="command_start_pre_command_none">Not set</string>
     <string name="command_start_pre_command_edit">Edit</string>
-    <string name="command_start_pre_command_note">The conditions are judged on the turn where this command ends, including a Next Turn or Next Wave written at its end. The attack of that turn (NP and cards before NP) is not used: the judgement decides it.</string>
+    <string name="command_start_pre_command_note">The conditions are judged on the card screen after this command ends. With a Next Turn or Next Wave at its end, that turn\'s NP and attack are used and the judgement is on the next turn (wave). Without one, the last turn uses only its skills, and the judgement decides its attack.</string>
     <string name="command_start_section_otherwise">When no condition is met</string>
     <string name="command_start_position_label">Position %1$d</string>
     <string name="command_start_direction_at_least">or more</string>

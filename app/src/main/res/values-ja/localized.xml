@@ -749,6 +749,12 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_update_on_mobile_data">モバイルデータでアップデートをダウンロード</string>
     <string name="p_update_automatically_summary">新しいバージョンを従量制でないネットワーク（Wi-Fiなど）でダウンロードし、FGAを開いておらず、スクリプトが動いておらず、ログ収集がオフで、ゲームをしていないときにインストールします。Android 12以降は確認なしでインストールし、Android 9〜11は次にアップデートの案内が出たときにインストールの確認を求めます。</string>
     <string name="p_update_automatically">自動アップデート</string>
+    <string name="p_update_check_now">今すぐアップデートを確認</string>
+    <string name="p_update_check_now_summary">インストール済みのバージョン: %1$s</string>
+    <string name="p_update_check_now_checking">確認中…</string>
+    <string name="p_update_check_now_latest">最新バージョンです（%1$s）</string>
+    <string name="p_update_check_now_network">確認できませんでした。ネットワーク接続を確認してください。</string>
+    <string name="p_update_check_now_rate_limit">GitHubの確認回数の上限に達しました。しばらくしてからもう一度お試しください。</string>
     <string name="p_enable_quest_item_control">ティーポット・ストームポッドの自動設定を使用</string>
     <string name="chaldea_import_button">リンクから入力</string>
     <string name="chaldea_import_title">Chaldeaのコマンドを取り込む</string>
@@ -1786,7 +1792,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="command_start_pre_command">"条件判定前のコマンド"</string>
     <string name="command_start_pre_command_none">"未設定"</string>
     <string name="command_start_pre_command_edit">"編集"</string>
-    <string name="command_start_pre_command_note">"条件の判定はこのコマンドが終わるターンで行います。末尾に入れた次のターン・次のウェーブも含みます。そのターンの攻撃(宝具、宝具前のカード)は使わず、判定結果で決まります。"</string>
+    <string name="command_start_pre_command_note">"条件の判定はこのコマンドが終わった後のカード画面で行います。末尾に次のターン・次のウェーブを入れると、そのターンの宝具と攻撃まで使い、次のターン(ウェーブ)で判定します。入れないと最後のターンはスキルだけを使い、そのターンの攻撃は判定結果で決まります。"</string>
     <string name="command_start_section_otherwise">"どの条件にも合わないとき"</string>
     <string name="command_start_position_label">"%1$d番"</string>
     <string name="command_start_direction_at_least">"以上"</string>

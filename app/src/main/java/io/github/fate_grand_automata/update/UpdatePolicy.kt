@@ -24,7 +24,8 @@ data class UpdateConditions(
 )
 
 object UpdatePolicy {
-    val checkInterval: Duration = 30.minutes
+    val checkInterval: Duration = 1.hours
+    val manualCheckInterval: Duration = 1.minutes
     val laterDuration: Duration = 24.hours
     const val IN_APP_MIN_SDK = 28
     const val SILENT_MIN_SDK = 31
@@ -37,6 +38,9 @@ object UpdatePolicy {
 
     fun shouldCallGitHub(nowMs: Long, lastCheckMs: Long?): Boolean =
         lastCheckMs == null || nowMs < lastCheckMs || nowMs - lastCheckMs >= checkInterval.inWholeMilliseconds
+
+    fun manualMayCallGitHub(nowMs: Long, lastManualMs: Long?): Boolean =
+        lastManualMs == null || nowMs < lastManualMs || nowMs - lastManualMs >= manualCheckInterval.inWholeMilliseconds
 
     fun isHidden(
         version: String,

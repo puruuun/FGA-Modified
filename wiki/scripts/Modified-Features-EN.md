@@ -175,7 +175,13 @@ Import scripts, support images, or both from the original FGA under **Tools**. [
 
 ### Check for Updates
 
-**Options → Advanced → Update settings** holds **Check for updates**, **Update automatically** and **Download updates on mobile data**. **Check for updates** compares the installed version against the latest stable release every time the app screen opens and once a day in the background. GitHub is asked at most once every 30 minutes; in between, the stored result is used. Prereleases are excluded. No phone notifications are sent.
+The installed version appears at the top of **Options → Advanced → Update settings**. Tap **Check for updates now** even if **Check for updates** is off. Stable builds check stable releases and beta builds check beta releases.
+
+- A newer release opens the update dialog, even if you chose **Later** or **Skip this version**. Checking manually preserves those choices for automatic checks.
+- If you have the latest version, the row says so. If the check fails, the row distinguishes a network problem from a GitHub request limit.
+- The row is disabled while checking. Tap again within a minute to see the previous manual result. During a download or installation, tapping only reopens the progress dialog.
+
+With **Check for updates** on, the app checks when you open it and once a day in the background. Automatic checks use the saved result until an hour has passed since the last request to GitHub. No phone notifications are sent.
 
 When a newer version exists, a dialog opens. It does not open while a script is running or starting, or while Chaldea sync is reading or writing Chaldea's data; it opens the next time the app screen opens after that ends. If a script starts while the dialog is open, nothing is installed and the dialog closes quietly. It opens as usual when only the overlay service is on with no script running, and while log capture is on.
 
