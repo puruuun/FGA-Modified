@@ -104,6 +104,8 @@ class UpdateCoordinator internal constructor(
 
     @Volatile private var installAfterDownload = false
 
+    @Volatile private var requestedOffer: ManualOffer? = null
+
     @Volatile private var progress: DownloadProgress? = null
 
     @Volatile private var downloadFailed = false
@@ -440,10 +442,18 @@ class UpdateCoordinator internal constructor(
             return
         }
         if (pendingFile(update) != null) {
-            scope.launch { install(update, manual = true) }
+            requestedOffer = manualOffer
+            scope.launch {
+                try {
+                    install(update, manual = true)
+                } finally {
+                    requestedOffer = null
+                }
+            }
             return
         }
         if (downloading()) {
+            requestedOffer = manualOffer
             installAfterDownload = true
             return
         }
@@ -519,6 +529,7 @@ class UpdateCoordinator internal constructor(
     private fun startDownload(update: GitHubUpdate, manual: Boolean) {
         val job = synchronized(downloadLock) {
             if (downloading()) return
+            requestedOffer = manualOffer.takeIf { manual }
             installAfterDownload = manual
             downloadFailed = false
             progress = DownloadProgress(0, update.apkSize)
@@ -563,6 +574,8 @@ class UpdateCoordinator internal constructor(
             progress = null
             downloadFailed = installAfterDownload
             publish()
+        } finally {
+            requestedOffer = null
         }
     }
 
@@ -607,7 +620,7 @@ class UpdateCoordinator internal constructor(
         publish()
         try {
             Timber.i("Installing update ${update.version} (${if (manual) "manual" else "automatic"})")
-            val offer = manualOffer?.takeIf { manual && it.version == update.version }
+            val offer = requestedOffer?.takeIf { manual && it.version == update.version }
             env.commitInstall(file) { id -> activeSession = InstallSession(id, update.version, offer) }
             true
         } catch (e: Exception) {
@@ -780,7 +793,7 @@ class UpdateCoordinator internal constructor(
         val latest = current ?: storedResult()
         val superseded = latest != null && GitHubUpdateChecker.isNewerFor(latest.version, version, env.betaChannel)
         val requested = (activeSession ?: pendingConfirm?.session)?.takeIf { it.version == version }?.offer
-        val verifying = manualOffer?.takeIf { it.version == version && (downloading() || installMutex.isLocked) }
+        val verifying = requestedOffer?.takeIf { it.version == version }
         val disabled = !store.checkEnabled && requested?.checksOff != true && verifying?.checksOff != true
         if (disabled || !stillNewer || superseded || !File(store.pendingPath).isFile) clearPending()
     }

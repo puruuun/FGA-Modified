@@ -45,6 +45,25 @@ class UpdateConfirmationTest {
         assertTrue(InstallGuard.committed.value)
     }
 
+    @Test fun reopeningDownloadProgressPreservesExplicitInstallConfirmation() = runBlocking<Unit> {
+        store.checkEnabled = false
+        var checks = 0
+        env.inspectorHook = {
+            if (++checks == 1) {
+                coordinator.dismiss()
+                runBlocking { coordinator.checkNow().join() }
+            } else {
+                runBlocking { coordinator.check() }
+            }
+        }
+        installFromManualCheck()
+        assertEquals(1, env.calls)
+        assertTrue(env.commits.single().isFile)
+        val confirm = Intent("manual")
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, env.lastSession))
+        assertEquals(listOf(confirm), launchedAtTheNextScreen())
+    }
+
     @Test fun aForegroundCheckDuringManualVerificationRetainsTheApk() = runBlocking<Unit> {
         store.checkEnabled = false
         var checks = 0
