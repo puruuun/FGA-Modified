@@ -119,7 +119,13 @@ _NATIVE_REGEXES = [_glob_to_regex(p) for p in NATIVE_PATTERNS + [
     APP + 'di/script/ScriptsModule.kt', APP + 'di/script/ScriptEntryPoint.kt',
     APP + 'capture/CaptureAccounts.kt', APP + 'capture/CaptureTracker.kt',
     APP + 'runner/ScriptManager.kt', SCRIPTS + '**/*ScoreScan*.kt',
+    SCRIPTS + 'modules/QuestPanelReader.kt',
 ]]
+_CAPTURE_CONTRACTS = {SCRIPTS + f'capture/{name}.kt' for name in (
+    'ICaptureParser', 'ParsedResponseJson', 'CaptureNames', 'AccountRouting', 'AccountState',
+    'AccountSummary', 'AccountDelta', 'RunGains', 'BattleGains', 'CapturedBattle',
+    'OutsidePeriod', 'ChangeSource', 'LoginGrant', 'FriendRoster',
+)}
 _NATIVE_SOURCE = re.compile(r'/sensing/|[Nn]ative|[Rr]ust|[Jj]ni|JNI|Ffi|FFI|/ffi|[Ee]ngine')
 _APP_SOURCES = ('app/src/', 'prefs/src/', 'scripts/src/', 'libautomata/src/')
 _SHARED_BUILD = {
@@ -130,12 +136,13 @@ _SHARED_BUILD = {
 _NATIVE_DIFF = (
     r'(^|[[:space:]])(external|native)([[:space:]]|$)|loadLibrary|fga_ffi|\.sensing\.|'
     r'BuildConfig[.](NATIVE_READER|SCORE_SCAN)|Rust[A-Z]|[Jj][Nn][Ii]|[Nn][Dd][Kk]|'
+    r'(^|[^[:alnum:]_])engine[?]?[.]|Engine[A-Z]|[[:alnum:]]Engine([^[:alpha:]]|$)|'
     r'[Cc]argo|onnxruntime|fga[.](native|ocr)|abiFilters|opencv_version|'
     r'kotlinx_serialization_version|kotlinx-serialization-json')
 
 
 def is_native_path(path):
-    if any(r.match(path) for r in _NATIVE_REGEXES):
+    if path in _CAPTURE_CONTRACTS or any(r.match(path) for r in _NATIVE_REGEXES):
         return True
     if not path.startswith(_APP_SOURCES):
         return False

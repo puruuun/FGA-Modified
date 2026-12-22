@@ -150,6 +150,16 @@ class NativeClassifyTest(unittest.TestCase):
                 self.assertTrue(g.needs_native([p]))
                 self.assertEqual(g.plan([p]), 'full')
 
+    def test_kotlin_contracts_shared_with_rust(self):
+        for name in ('ParsedResponseJson', 'ICaptureParser', 'AccountState', 'AccountSummary',
+                     'RunGains', 'BattleGains', 'OutsidePeriod', 'AccountDelta', 'LoginGrant',
+                     'CapturedBattle', 'FriendRoster', 'ChangeSource', 'AccountRouting', 'CaptureNames'):
+            with self.subTest(name=name):
+                self.assertEqual(g.plan([g.SCRIPTS + f'capture/{name}.kt']), 'full')
+        self.assertEqual(g.plan([g.SCRIPTS + 'modules/QuestPanelReader.kt']), 'full')
+        for name in ('HttpReader', 'DnsPackets', 'Socks5', 'SingleUseCa'):
+            self.assertEqual(g.plan([g.SCRIPTS + f'capture/{name}.kt']), 'app', name)
+
     def test_non_native_paths(self):
         for p in ('app/src/A.kt', 'docs/a.md', 'native', 'nativex/a.rs', 'sub/native/a.rs',
                   '.github/workflows/native-advisories.yml', '.github/workflows/pr-build.yml',

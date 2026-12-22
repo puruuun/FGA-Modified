@@ -863,11 +863,20 @@ class ClassifyStepTest(unittest.TestCase):
                 (g.APP + 'ui/Reader.kt', 'external fun probe(data: ByteArray): Int\n', 'full'),
                 (g.APP + 'ui/Loader.kt', 'fun init() = System.loadLibrary("fga_ffi")\n', 'full'),
                 (g.APP + 'ui/Screen.kt', 'import io.github.fate_grand_automata.sensing.RustSensing\n', 'full'),
+                (g.SCRIPTS + 'modules/NewReader.kt', 'val result = engine.read(crop, kind)\n', 'full'),
                 ('native/old.rs', 'fn new() {}\n', 'full')):
             with self.subTest(path=path):
                 head = self.commit_change(lambda: self.write(path, text))
                 self.assertEqual(self.run_step(base=self.base, head=head).get('plan'), plan)
                 self.assertEqual(self.run_step(base=self.base, head=head, head_ref='sync/upstream-v3101').get('plan'), plan)
+
+    def test_capture_schema_change_without_a_jni_keyword(self):
+        path = g.SCRIPTS + 'capture/ParsedResponseJson.kt'
+        before = self.commit_change(lambda: self.write(path, 'object ParsedResponseJson { const val SCHEMA = 2 }\n'))
+        self.write(path, 'object ParsedResponseJson { const val SCHEMA = 3 }\n')
+        self.git('commit', '-q', '-am', 'change capture schema')
+        head = self.git('rev-parse', 'HEAD').strip()
+        self.assertEqual(self.run_step(base=before, head=head).get('plan'), 'full')
 
     def test_removing_the_last_jni_call_still_runs_rust(self):
         path = g.APP + 'ui/Loader.kt'
@@ -941,6 +950,8 @@ class ClassifyStepTest(unittest.TestCase):
             self.assertEqual(key, 'beta_only')
             actual = self.run_step(base=self.base, head=head, beta_only=value, head_ref='release/1.8.7-beta.4')
             self.assertEqual(actual.get('plan'), plan)
+            legacy = self.run_step(base=self.base, head=head, beta_only=value, head_ref='release/v1.8.6-beta.3')
+            self.assertEqual(legacy.get('plan'), plan)
 
     def test_native_only(self):
         self.check_pr(lambda: self.write('native/fga-ffi/src/lib.rs', 'changed\n'), 'full')
