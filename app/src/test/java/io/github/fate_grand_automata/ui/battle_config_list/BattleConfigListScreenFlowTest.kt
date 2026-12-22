@@ -217,6 +217,27 @@ class BattleConfigListScreenFlowTest {
     }
 
     @Test
+    fun `editing the notes never leaves a hidden search result selected for deletion`() {
+        val a = addConfig("a", "Alpha").apply { notes.set("주회") }
+        val b = addConfig("b", "Bravo").apply { notes.set("주회") }
+        show()
+        search("주회")
+        row("a").performTouchInput { longClick() }
+        row("b").performClick()
+        editing("a").assertIsDisplayed()
+        assertEquals(setOf("a", "b"), vm.selectedConfigs.value)
+        composeRule.runOnIdle { a.notes.set("완료") }
+        row("a").assertDoesNotExist()
+        editing("b").assertIsDisplayed()
+        assertEquals(setOf("b"), vm.selectedConfigs.value)
+        composeRule.runOnIdle { b.notes.set("완료") }
+        composeRule.onNodeWithTag(ACTION_DELETE_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(ACTION_MOVE_TAG).assertDoesNotExist()
+        assertEquals(emptySet<String>(), vm.selectedConfigs.value)
+        assertEquals(2, prefs.battleConfigs.size)
+    }
+
+    @Test
     fun `copying a search result opens the new copy even when its name does not match`() {
         addConfig("a", "Alpha")
         show()

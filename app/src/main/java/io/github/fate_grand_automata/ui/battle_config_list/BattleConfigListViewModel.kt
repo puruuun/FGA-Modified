@@ -97,12 +97,14 @@ class BattleConfigListViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            prefsCore.battleConfigList.asFlow().collect { ids ->
-                val remaining = selectedConfigs.value.intersect(ids)
-                _selectedConfigs.value = remaining
-                if (remaining.isEmpty()) endSelection()
-            }
+            prefsCore.battleConfigList.asFlow().collect(::retainSelection)
         }
+    }
+
+    fun retainSelection(ids: Set<String>) {
+        val remaining = selectedConfigs.value.intersect(ids)
+        _selectedConfigs.value = remaining
+        if (remaining.isEmpty()) endSelection()
     }
 
     fun startSelection(id: String) {

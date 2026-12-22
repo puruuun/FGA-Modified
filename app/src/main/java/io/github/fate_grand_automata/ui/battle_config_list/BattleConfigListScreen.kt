@@ -59,6 +59,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -212,6 +213,8 @@ internal fun BattleConfigListScreen(
                     is BattleConfigListAction.ToggleSelected -> vm.toggleSelected(it.id)
 
                     is BattleConfigListAction.StartSelection -> vm.startSelection(it.id)
+
+                    is BattleConfigListAction.RetainSelection -> vm.retainSelection(it.ids)
                 }
             },
             editor = { id, order ->
@@ -246,6 +249,7 @@ internal sealed class BattleConfigListAction {
     class ToggleFolder(val key: String) : BattleConfigListAction()
     class ToggleSelected(val id: String) : BattleConfigListAction()
     class StartSelection(val id: String) : BattleConfigListAction()
+    class RetainSelection(val ids: Set<String>) : BattleConfigListAction()
     class Edit(val id: String) : BattleConfigListAction()
     class Select(val id: String) : BattleConfigListAction()
     class SetServerChip(val key: String?) : BattleConfigListAction()
@@ -317,6 +321,12 @@ internal fun BattleConfigListContent(
             )
         }
         val order = remember(grouped) { displayOrder(grouped) }
+        if (selectionMode && search.value != null && configs.isNotEmpty()) {
+            val visible = remember(order) { order.toSet() }
+            if (!visible.containsAll(selectedConfigs)) {
+                SideEffect { action(BattleConfigListAction.RetainSelection(visible)) }
+            }
+        }
         val effective = if (wide) effectiveSelection(selectedId, order) else null
 
         CappedWidth {
