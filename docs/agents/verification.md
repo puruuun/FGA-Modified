@@ -1,6 +1,6 @@
 # Verification
 
-The planner classifies the actual effects before implementation and revisits the decision when scope changes. Each level includes planner review. Apply the highest relevant level to the affected paths. The [Main CI plan](reference/android-build.md#main-ci-plans) never reduces the verifier count, local tests or required device QA. Flag an undersized plan before approving.
+The planner classifies the actual effects before implementation and revisits the decision when scope changes. Each level includes planner review. Apply the highest relevant level to the affected paths. Check the [Main CI plan](reference/android-build.md#main-ci-plans) separately. CI cannot replace independent execution or required device QA.
 
 | Level | Independent verifiers | Examples |
 | --- | --- | --- |
@@ -17,8 +17,8 @@ The planner classifies the actual effects before implementation and revisits the
 
 1. Work at the assigned commit in isolation. Compare each requirement and approved decision with the code. Check the scope of a decided value and its implementation. For image matching, confirm the weakest correct score and strongest false match on separate validation frames. Look for missing exits, wrong inputs, unintended effects and off-by-one boundaries.
 2. Read `python tools/ci/comment_check.py diff <base>...HEAD` and `python tools/ci/comment_check.py show <path>`. Trace the actual calls. Check the [comment allow-list](development.md#comments) separately. Explanations, test names and prior reports cannot establish behaviour.
-3. Rerun the [full unit suite](development.md#build-and-test) for code, relevant tool or native checks and affected screenshot tests. Inspect regenerated test images when applicable. Confirm test doubles can reproduce the real states and failures. Never operate the game.
-4. Implementers and independent verifiers each temporarily disable the protected behaviour for every new guard or regression test. Observe the expected failure, restore it immediately, rerun to a pass and check the worktree. Report each test and what failed. An unrelated error does not prove a guard.
+3. Each verifier runs focused counterexamples against the changed paths. Divide failure modes between verifiers. Review the implementer's results, screenshot output and test doubles. Repeat broader checks only for gaps or suspect results. Never operate the game.
+4. For each new guard or regression test the implementer temporarily disables the protected behaviour, observes the intended failure, restores it immediately, confirms a pass and checks the worktree. Record the test and failure. Verifiers repeat this for critical or doubtful protections. Unrelated failures do not count.
 5. For capture and logs, check retained data, per-screen or per-response allocation, maximum growth, cleanup and peak memory. Report these even when they pass.
 6. Return a Korean verdict with one row per requirement. Separate reproduced defects, remaining risks, skipped work and missing evidence. Restore temporary edits. Do not change the product, push or merge.
 
@@ -29,5 +29,5 @@ The planner checks findings in the code, resolves unconfirmed or untested requir
 
 ## Merges between main and rust
 
-- **`main` into `rust`** requires one verifier even without conflicts. Verify a single merge of the latest base into the migration branch. Compare against `git merge-tree` or a separate clean merge. Account for each manual resolution. Trace shared paths, check that the net difference from `main` is solely migration work and rerun both unit and Rust checks. The planner replays suites for areas changed on both sides.
+- **`main` into `rust`** requires one verifier even without conflicts. Verify a single merge of the latest base into the migration branch. Compare against `git merge-tree` or a separate clean merge. Account for each manual resolution. Check shared paths and confirm the net difference from `main` is solely migration work. Verify CI covers the merge and outstanding native changes. Target unresolved cross-branch risks with focused tests or [assigned replay](devices-and-safety.md#recorded-frame-replay-scope).
 - **`rust` into `main`** requires two verifiers, full device replay QA and owner approval. Account for every file in the unit. Check [design 0025](../design/0025-rust-engine-migration.md) against recorded accuracy, Kotlin comparison, memory and zero native crashes in `docs/qa/`. Compare affected replays with Kotlin selected and native disabled where supported. Preserve the Kotlin path until its documented removal stage.

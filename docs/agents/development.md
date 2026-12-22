@@ -23,15 +23,12 @@ Keep upstream comments. Remove other fork comments from touched files. Preserve 
 
 In the examples, `python` means a configured Python 3 interpreter. Keep interpreter flags when substituting a local launcher.
 
-Use JDK 21 and the installed Android SDK via `ANDROID_HOME` or `local.properties`. Production bytecode targets Java 11. Tests in `scripts` target 17. On Windows use `.\gradlew.bat`. Run the following complete unit command before every code push, including native-only changes.
+Use JDK 21 and the installed Android SDK via `ANDROID_HOME` or `local.properties`. Production bytecode targets Java 11. Tests in `scripts` target 17. On Windows use `.\gradlew.bat`.
 
-```sh
-./gradlew :app:testCiUnitTest :prefs:testCiUnitTest :scripts:test :libautomata:test
-```
-
-- Before committing Kotlin run `./gradlew spotlessApply` and `./gradlew spotlessCheck`. Inspect the result. A focused test such as `./gradlew :scripts:test --tests '*SupportSelectionTest'` helps diagnose failures. Run `./gradlew :app:lintCi :prefs:lintCi` for Android lint and inspect any findings against the baselines.
-- Run additional [native checks](rust-native.md) for Rust and binding work. Exercise the build without native libraries where applicable. Report no-source tasks, cache reuse and skipped cases separately.
-- Assert observable outcomes and exact failure modes. Use only responses and exceptions possible for real implementations. Follow the [guard procedure](verification.md#evidence) for each new guard or regression test. Keep the failure and restoration evidence.
+- Before pushing, run focused tests for changed behaviour, direct dependents and gaps in the [CI plan](reference/android-build.md#main-ci-plans). For example, use `./gradlew :scripts:test --tests '*SupportSelectionTest'`. Run affected screenshot tests separately and inspect the images. For documentation or beta values alone, check only the changed material locally.
+- Run `./gradlew spotlessApply` before committing Kotlin and inspect the diff. Use CI for formatting checks, applicable lint, builds and broad suites. Run them locally for diagnosis or missing coverage. The complete unit command is `./gradlew :app:testCiUnitTest :prefs:testCiUnitTest :scripts:test :libautomata:test`.
+- Follow [native checks](rust-native.md) when the engine, bindings or packaging are affected. Report cached, skipped and no-source tasks separately.
+- Assert observable outcomes and exact failure modes with realistic inputs and exceptions. Record the [guard evidence](verification.md#evidence) once per change.
 - Use the installed Python 3 interpreter for these commands. Run `python tools/ci/comment_check.py diff <base>...HEAD`, `check` and `touched` for the same range. Confirm no disallowed fork comments remain. A PR into `rust` uses `--held origin/main` with `check` for comments already on `main`.
 
 ## Delivery
@@ -39,5 +36,5 @@ Use JDK 21 and the installed Android SDK via `ANDROID_HOME` or `local.properties
 - Fetch the target, create a dedicated worktree and short branch. Rebase onto the latest base before the first push. After publication merge the base into that branch instead. Preserve published authorship. Report unsafe conflicts or rejected pushes.
 - Never stash, reset, switch over or stage other work. Stage your own paths only. Inspect `git diff --check`, the full PR diff and `git show --stat HEAD` before pushing.
 - Never commit account data, raw captures, `build/` or `target/`. The [repository guard](../../tools/ci/run_repo_guard.sh) checks each commit and the overall diff. Keep models and dumps local. For an approved exception or a file over 5 MiB, check the [guard rules](../../tools/ci/repo_guard.py) and the exact allowed path. Stop if the required approval or entry is missing.
-- Run the full local suite even for a beta version bump. Only documentation alone can omit it. Check the [Main CI plan](reference/android-build.md#main-ci-plans) before pushing and on each run. Use `codex/full-ci-<topic>` when the change needs full CI beyond what the paths show.
+- Compare the intended checks with the selected plan. Use `codex/full-ci-<topic>` when the paths cannot show that full CI is required.
 - Open a PR, check Main CI on each update, fix failures on the same branch and hand back a Korean report with changes, checks, uncovered paths and risks. Implementers stop before merging. Remove only temporary files you created.

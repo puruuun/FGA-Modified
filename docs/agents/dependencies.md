@@ -15,8 +15,8 @@ Read for version catalog, Gradle, SDK, runtime dependency, build CI or notice ch
 - Reconcile runtime dependencies, transitive and bundled components, and original notices with the shipped artifacts. Align `tools/ci/android_notices_manifest.json` and `app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt`. Run `tools/ci/android_notices.py check`.
 - Android and JVM test OpenCV differ in version and environment. On upgrades check bundled libraries and notices, both ARM ABIs, ARM64 16 KB alignment, device compatibility and recognition results.
 - For `kotlinx-serialization-json` check `CaptureCorpusTest` and the corresponding Rust corpus. Follow `rust-native.md` for native build and notice changes.
-- Check the full unit suite, affected builds, `:app:lintCi :prefs:lintCi` and Kotlin formatting. Both Android modules enable `abortOnError`.
-- Use `tools/ci/ci_gate.py` and the relevant workflows for scope. `docs/reference-images/` and `LICENSE` count as code. For `rust` targets classification starts at the merge base with `origin/main`.
+- Verify CI covers the full unit suite, affected builds, Android lint and formatting. Run missing checks locally. Both Android modules enable `abortOnError`.
+- Use `tools/ci/ci_gate.py` and the relevant workflows for scope. `docs/reference-images/` and `LICENSE` count as code. For `rust` targets include both the direct change and the net migration diff from `origin/main`.
 
 ## Before a version change
 

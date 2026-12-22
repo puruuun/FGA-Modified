@@ -42,19 +42,19 @@ env:
   CARGO_NDK_VERSION: 4.1.2
 
 jobs:
-  engine-apk:
+  push-plan:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 5
     outputs:
-      scope: ${{ steps.beta.outcome == 'success' && (steps.stable.outcome == 'success' && 'full' || 'beta') || '' }}
+      plan: ${{ steps.push.outputs.plan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 32 || 1 }}
+          fetch-depth: 32
           persist-credentials: false
       - name: Select the main push package checks
         id: push
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.sha }}
@@ -66,14 +66,25 @@ jobs:
             if git show "$PUSH_BEFORE:version.properties" > "$RUNNER_TEMP/previous-version"; then
               BETA_ONLY=$(python3 tools/ci/beta_version.py < "$RUNNER_TEMP/previous-version") || BETA_ONLY=false
             fi
-            plan=$(python3 tools/ci/ci_gate.py plan < "$list") || plan=full
+            plan=$(python3 tools/ci/ci_gate.py plan "$PUSH_BEFORE..$PUSH_AFTER" < "$list") || plan=full
           fi
           case "$plan" in
-            beta|version) beta_only=true ;;
-            *) beta_only=false ;;
+            beta|version) ;;
+            *) plan=full ;;
           esac
-          echo "plan=$plan beta_only=$beta_only"
-          echo "beta_only=$beta_only" >> "$GITHUB_OUTPUT"
+          echo "plan=$plan" >> "$GITHUB_OUTPUT"
+
+  engine-apk:
+    needs: push-plan
+    if: ${{ !cancelled() && !failure() && needs.push-plan.outputs.plan != 'version' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      scope: ${{ steps.beta.outcome == 'success' && (steps.stable.outcome == 'success' && 'full' || 'beta') || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           java-version: 21
@@ -199,14 +210,14 @@ jobs:
       - name: The keep rules held
         run: grep -F 'io.github.fate_grand_automata.sensing.RustSensing' app/build/outputs/mapping/beta/seeds.txt
       - name: Build the stable APK with the engine
-        if: inputs.beta_only != true && steps.push.outputs.beta_only != 'true'
+        if: inputs.beta_only != true && needs.push-plan.outputs.plan != 'beta'
         env:
           MODEL_FILE: ${{ steps.model.outputs.file }}
           KR_MODEL_FILE: ${{ steps.model.outputs.kr_file }}
         run: ./gradlew :app:assembleCi -Pfga.native=true -PfgaDebugSigning=true "-Pfga.ocr.model=$HOME/fga-ocr-model/$MODEL_FILE" "-Pfga.ocr.model.kr=$HOME/fga-ocr-model/$KR_MODEL_FILE"
       - name: The stable APK carries the engine and not the support score scan
         id: stable
-        if: inputs.beta_only != true && steps.push.outputs.beta_only != 'true'
+        if: inputs.beta_only != true && needs.push-plan.outputs.plan != 'beta'
         run: |
           set -eu
           dir=app/build/outputs/apk/ci

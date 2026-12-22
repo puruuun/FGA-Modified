@@ -15,8 +15,8 @@ Keep JNI and Android dependencies at the boundary. Send engine logs through the 
 
 ## Build and test
 
-- From `native/` run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and `cargo deny check`.
-- For native changes include the backend and feature checks in `native-ci.yml` and the build procedure, API 24 NDK builds and Clippy for `armeabi-v7a` and `arm64-v8a`, notices and the full Kotlin unit suite.
+- Run focused Cargo or Kotlin tests for affected readers, bindings and failure paths. Check native-disabled behaviour where relevant. Use the [full CI plan](reference/android-build.md#main-ci-plans) for native impact.
+- Verify Native CI covers formatting, Clippy, workspace and backend tests, dependency policy, notices and both API 24 ARM builds. Repeat locally only for diagnosis or gaps. Check APK contents independently of the Rust test suite.
 - Record a reason and planner approval for new crates. Respect permissive-license and C/C++ build restrictions. Align `Cargo.lock` and `native/THIRD_PARTY_NOTICES.txt`. Use a separate PR for toolchain changes.
 - Keep models, traffic and measurement originals local by default. Any named exception needs an explicit decision and compliance with repository checks. Record model source, hash, train/evaluation separation and before/after results on the same set.
 - Compare accuracy, false positives and unknowns for readers, peak and retained memory for capture, end-to-end timing including conversion and copies for optimization, and size per ABI for engine changes.
