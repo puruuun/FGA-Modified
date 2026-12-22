@@ -118,9 +118,9 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
 
     internal val rootUri get() = dirRoot?.uri
 
-    internal fun extractionFolders(root: Uri, retry: Boolean): Pair<Uri, Uri> {
+    internal fun extractionFolders(root: Uri, requireNew: Boolean): Pair<Uri, Uri> {
         val target = dirRoot?.takeIf { it.uri == root } ?: throw IOException("Support folder changed")
-        val support = if (retry) {
+        val support = if (requireNew) {
             if (target.findFile(supportFolderName) != null) throw IOException("Support folder already exists")
             target.createDirectory(supportFolderName)?.takeIf { it.name == supportFolderName }
                 ?: throw KnownException(KnownException.Reason.CouldNotCreateDirectory(supportFolderName))

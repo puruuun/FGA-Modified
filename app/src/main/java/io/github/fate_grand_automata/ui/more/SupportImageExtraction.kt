@@ -25,9 +25,8 @@ class SupportImageExtraction @Inject constructor(
     @ApplicationContext context: Context,
     storageProvider: StorageProvider,
 ) {
-    // This scope belongs to the application singleton, never to a screen or service.
     private val tasks = SupportImageTasks(
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
         extract = {
             try {
                 SupportImageExtractor(context, storageProvider).extract()
@@ -66,7 +65,6 @@ internal fun extractionSummary(context: Context, state: ExtractionResult): Strin
     ExtractionResult.Failure -> context.getString(R.string.support_imgs_extract_failed)
 }
 
-/** Empty when idle. */
 internal fun iconDownloadSummary(context: Context, progress: IconPrefetchProgress?): String = when (progress) {
     null -> ""
 

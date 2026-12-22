@@ -68,7 +68,7 @@ class SupportViewModel @Inject constructor(val storageProvider: StorageProvider)
     }
 
     suspend fun extract(context: Context) {
-        SupportImageExtractor(context, storageProvider).extract()
+        SupportImageExtractor(context, storageProvider, onlyIfMissing = true).extract()
 
         refresh(context)
     }

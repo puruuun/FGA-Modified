@@ -133,6 +133,44 @@ class SupportStorageTest {
         assertEquals(BuildConfig.VERSION_CODE, prefs.supportImagesExtractedVersion.get())
     }
 
+    @Test fun changingTheFolderBetweenTheUpdateCheckAndTheFirstCopyPreservesExistingImages() {
+        choose(root)
+        File(root, "support").mkdirs()
+        val pending = SupportImageExtractor(context, storage)
+        assertTrue(storage.areSupportImagesOutdated)
+        val next = folder("next")
+        val existing = File(next, "support/ce/card.png")
+        existing.parentFile!!.mkdirs()
+        existing.writeText("user")
+        choose(next)
+        assertThrows(IOException::class.java) {
+            runBlocking {
+                pending.extractToFolders { _, directory -> writeImage(directory) }
+            }
+        }
+        assertEquals("user", existing.readText())
+        assertFalse(File(next, "support/servant").exists())
+        assertTrue(storage.areSupportImagesOutdated)
+    }
+
+    @Test fun automaticSetupDoesNotOverwriteAnImageThatAppearedAfterTheFolderCheck() {
+        choose(root)
+        assertTrue(storage.shouldExtractSupportImages)
+        val existing = File(root, "support/ce/card.png")
+        existing.parentFile!!.mkdirs()
+        existing.writeText("user")
+        assertThrows(IOException::class.java) {
+            runBlocking {
+                SupportImageExtractor(context, storage, onlyIfMissing = true).extractToFolders { _, directory ->
+                    writeImage(directory)
+                }
+            }
+        }
+        assertEquals("user", existing.readText())
+        assertFalse(File(root, "support/servant").exists())
+        assertTrue(storage.areSupportImagesOutdated)
+    }
+
     @Test fun switchingToAPopulatedFolderNeverOverwritesItsImages() {
         val next = folder("existing")
         val existing = File(next, "support/ce/card.png")

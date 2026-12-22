@@ -16,7 +16,12 @@ import java.security.DigestInputStream
 import java.security.DigestOutputStream
 import java.security.MessageDigest
 
-class SupportImageExtractor(val context: Context, val storageProvider: StorageProvider) {
+class SupportImageExtractor(
+    val context: Context,
+    val storageProvider: StorageProvider,
+    private val onlyIfMissing: Boolean = false,
+) {
+    private val requested = storageProvider.rootUri
     private val SupportImageKind.assetFolder get() = assetFolder(this)
 
     private fun extract(kind: SupportImageKind, folder: Uri) {
@@ -76,7 +81,6 @@ class SupportImageExtractor(val context: Context, val storageProvider: StoragePr
     suspend fun extract() = extractToFolders(::extract)
 
     internal suspend fun extractToFolders(copy: (SupportImageKind, Uri) -> Unit) {
-        val requested = storageProvider.rootUri
         // Concurrent extractions would both create missing files, leading to "name (1).png" duplicates
         extractionLock.withLock {
             withContext(Dispatchers.IO) {
@@ -84,7 +88,7 @@ class SupportImageExtractor(val context: Context, val storageProvider: StoragePr
                     val root = storageProvider.rootUri ?: throw IOException("No support folder")
                     val retry = attempt > 0 || root != requested
                     try {
-                        val (servants, ces) = storageProvider.extractionFolders(root, retry)
+                        val (servants, ces) = storageProvider.extractionFolders(root, onlyIfMissing || retry)
                         copy(SupportImageKind.Servant, servants)
                         ensureActive()
                         if (storageProvider.rootUri != root) throw IOException("Support folder changed")

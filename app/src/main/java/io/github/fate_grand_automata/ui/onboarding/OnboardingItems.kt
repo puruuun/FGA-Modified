@@ -140,9 +140,11 @@ class PickDirectory(vm: OnboardingViewModel) : OnboardingItem(vm) {
         val context = LocalContext.current
         val resources = LocalResources.current
         val scope = rememberCoroutineScope()
+        var preparing by remember { mutableStateOf(false) }
 
         val dirPicker = rememberLauncherForActivityResult(OpenDocTreePersistable()) {
-            if (it != null) {
+            if (it != null && !preparing) {
+                preparing = true
                 scope.launch {
                     try {
                         val needsImages = withContext(Dispatchers.IO) {
@@ -153,7 +155,7 @@ class PickDirectory(vm: OnboardingViewModel) : OnboardingItem(vm) {
                             // Toast needs to happen in the UI thread
                             val msg = resources.getString(R.string.support_imgs_extracting)
                             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                            SupportImageExtractor(context, vm.storageProvider).extract()
+                            SupportImageExtractor(context, vm.storageProvider, onlyIfMissing = true).extract()
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -161,6 +163,8 @@ class PickDirectory(vm: OnboardingViewModel) : OnboardingItem(vm) {
                         Timber.e(e, "Support image extraction failed")
                         Toast.makeText(context, R.string.support_imgs_extract_failed, Toast.LENGTH_LONG).show()
                         return@launch
+                    } finally {
+                        preparing = false
                     }
                     onFinished()
                 }
@@ -168,6 +172,7 @@ class PickDirectory(vm: OnboardingViewModel) : OnboardingItem(vm) {
         }
         OutlinedButton(
             onClick = { dirPicker.launch(Uri.EMPTY) },
+            enabled = !preparing,
             modifier = Modifier.padding(vertical = 15.dp),
         ) {
             Text(

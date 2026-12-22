@@ -49,15 +49,16 @@ class MainScreenViewModel @Inject constructor(
         }
         // Updates can ship new default support images
         viewModelScope.launch(Dispatchers.IO) {
+            val extractor = SupportImageExtractor(context, storageProvider)
             if (storageProvider.areSupportImagesOutdated) {
-                extractSupportImages(context)
+                extractSupportImages(context, extractor)
             }
         }
     }
 
-    private suspend fun extractSupportImages(context: Context) {
+    private suspend fun extractSupportImages(context: Context, extractor: SupportImageExtractor) {
         try {
-            SupportImageExtractor(context, storageProvider).extract()
+            extractor.extract()
             Timber.i("Extracted support images after app update")
         } catch (e: Exception) {
             val msg = context.getString(R.string.support_imgs_extract_failed)
