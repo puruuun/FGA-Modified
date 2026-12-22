@@ -36,6 +36,55 @@ class UpdateConfirmationTest {
         env.dir.deleteRecursively()
     }
 
+    private suspend fun installFromManualCheck() {
+        store.automatic = false
+        coordinator.checkNow().join()
+        assertEquals("1.8.7", coordinator.state.value.update?.version)
+        coordinator.updateNow()
+        withTimeout(5.seconds) { while (env.commits.isEmpty()) delay(10) }
+        assertTrue(InstallGuard.committed.value)
+    }
+
+    @Test fun aManualInstallWithChecksOffCanConfirmAfterReturningToTheApp() = runBlocking<Unit> {
+        store.checkEnabled = false
+        installFromManualCheck()
+        val confirm = Intent("manual")
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, env.lastSession))
+        coordinator.check()
+        assertEquals(listOf(confirm), launchedAtTheNextScreen())
+        assertFalse(store.checkEnabled)
+        assertTrue(env.abandonedSessions.isEmpty())
+    }
+
+    @Test fun aManualInstallOfAPreviouslySkippedReleaseCanConfirmWithoutClearingTheSkip() = runBlocking<Unit> {
+        store.skippedVersion = "1.8.7"
+        installFromManualCheck()
+        val confirm = Intent("manual")
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, env.lastSession))
+        assertEquals(listOf(confirm), launchedAtTheNextScreen())
+        assertEquals("1.8.7", store.skippedVersion)
+        assertTrue(env.abandonedSessions.isEmpty())
+    }
+
+    @Test fun aPreviouslyPostponedManualInstallCanConfirmOnReturn() = runBlocking<Unit> {
+        store.laterVersion = "1.8.7"
+        val until = env.now + 60.seconds.inWholeMilliseconds
+        store.laterUntil = until
+        installFromManualCheck()
+        val confirm = Intent("manual")
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(confirm, env.lastSession))
+        assertEquals(listOf(confirm), launchedAtTheNextScreen())
+        assertEquals(until, store.laterUntil)
+    }
+
+    @Test fun disablingChecksAfterManualInstallStartedStillDropsItsConfirmation() = runBlocking<Unit> {
+        installFromManualCheck()
+        store.checkEnabled = false
+        coordinator.onInstallStatus(InstallStatus.PendingUserAction(Intent("unwanted"), env.lastSession))
+        assertTrue(launchedAtTheNextScreen().isEmpty())
+        assertEquals(listOf(SESSION_ID), env.abandonedSessions)
+    }
+
     @Test fun confirmationArrivingInTheBackgroundIsLaunchedAtTheNextForeground() = runBlocking<Unit> {
         coordinator.backgroundRun()
         coordinator.updateNow()
@@ -102,7 +151,7 @@ class UpdateConfirmationTest {
     @Test fun aHeldConfirmationIsDroppedWhenANewerReleaseSupersedesIt() = runBlocking<Unit> {
         val confirm = heldConfirmation()
         env.json = TestRelease.json(version = "1.8.8")
-        env.now += 31 * 60_000L
+        env.now += 61 * 60_000L
         coordinator.check()
         assertEquals(listOf(SESSION_ID), env.abandonedSessions)
         assertFalse(confirm in launchedAtTheNextScreen())
@@ -351,7 +400,7 @@ class UpdateConfirmationTest {
         assertEquals(1, launched.size)
         assertTrue(InstallGuard.committed.value)
         env.json = TestRelease.json(version = "1.8.8")
-        env.now += 31 * 60_000L
+        env.now += 61 * 60_000L
         coordinator.backgroundRun()
         assertEquals("1.8.8", store.pendingVersion)
         return old
@@ -449,7 +498,7 @@ class UpdateConfirmationTest {
         coordinator.updateNow()
         val old = env.lastSession
         env.json = TestRelease.json(version = "1.8.8")
-        env.now += 31 * 60_000L
+        env.now += 61 * 60_000L
         coordinator.backgroundRun()
         assertEquals("1.8.8", store.pendingVersion)
         coordinator.onInstallStatus(InstallStatus.PendingUserAction(Intent("old"), old))
@@ -493,7 +542,7 @@ class UpdateConfirmationTest {
             arrival.join(5_000)
         }
         env.json = TestRelease.json(version = "1.8.8")
-        env.now += 31 * 60_000L
+        env.now += 61 * 60_000L
         coordinator.check()
         arrival.join(5_000)
         assertEquals(listOf(SESSION_ID), env.abandonedSessions)

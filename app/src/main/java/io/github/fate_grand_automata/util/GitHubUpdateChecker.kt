@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.util
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
@@ -25,6 +26,10 @@ data class GitHubUpdate(
     val sha256: String? = null,
 )
 
+class GitHubHttpException(val code: Int) : IOException("GitHub release check returned HTTP $code") {
+    val rateLimited: Boolean get() = code == 403 || code == 429
+}
+
 interface UpdateReleaseSource {
     suspend fun releasesJson(beta: Boolean): String
 }
@@ -41,7 +46,7 @@ class GitHubReleaseSource : UpdateReleaseSource {
             connection.setRequestProperty("Accept", "application/vnd.github+json")
             connection.setRequestProperty("User-Agent", "FGA-mod-update-check")
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("GitHub release check returned HTTP ${connection.responseCode}")
+                throw GitHubHttpException(connection.responseCode)
             }
             connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readTextLimited() }
         } finally {
@@ -66,9 +71,34 @@ class GitHubUpdateChecker @Inject constructor() {
         installedVersion: String,
         beta: Boolean = false,
         source: UpdateReleaseSource = GitHubReleaseSource(),
+        manual: Boolean = false,
     ): GitHubUpdate? {
         val json = source.releasesJson(beta)
-        return if (beta) newerBetaRelease(json, installedVersion) else newerRelease(json, installedVersion)
+        if (!manual) return if (beta) newerBetaRelease(json, installedVersion) else newerRelease(json, installedVersion)
+        val response = Json.parseToJsonElement(json)
+        if (beta) {
+            val releases = response.jsonArray
+            return latestBeta(releases, installedVersion) ?: run {
+                for (item in releases) {
+                    val release = item.jsonObject
+                    if (release["prerelease"]?.jsonPrimitive?.booleanOrNull == false) continue
+                    val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull
+                    if (tag == null || betaParts(tag) == null || isNewerBeta(tag, installedVersion)) {
+                        throw IOException("No usable beta release information")
+                    }
+                }
+                null
+            }
+        }
+        val release = response.jsonObject
+        val update = releaseUpdate(release, installedVersion, beta = false)
+        if (update == null) {
+            val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull
+            if (tag == null || versionParts(tag) == null || isNewer(tag, installedVersion)) {
+                throw IOException("No usable release information")
+            }
+        }
+        return update
     }
 
     companion object {
@@ -129,10 +159,13 @@ class GitHubUpdateChecker @Inject constructor() {
         }
 
         internal fun newerBetaRelease(json: String, installedVersion: String): GitHubUpdate? = runCatching {
-            Json.parseToJsonElement(json).jsonArray.mapNotNull { item ->
+            latestBeta(Json.parseToJsonElement(json).jsonArray, installedVersion)
+        }.getOrNull()
+
+        private fun latestBeta(releases: JsonArray, installedVersion: String): GitHubUpdate? =
+            releases.mapNotNull { item ->
                 runCatching { releaseUpdate(item.jsonObject, installedVersion, beta = true) }.getOrNull()
             }.reduceOrNull { latest, next -> if (isNewerBeta(next.version, latest.version)) next else latest }
-        }.getOrNull()
 
         private fun versionParts(version: String): List<Int>? {
             val match = stableVersion.matchEntire(version) ?: return null

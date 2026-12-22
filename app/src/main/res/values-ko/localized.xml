@@ -807,6 +807,12 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="p_update_on_mobile_data">모바일 데이터로 업데이트 받기</string>
     <string name="p_update_automatically_summary">새 버전을 데이터 요금이 없는 네트워크(Wi-Fi 등)에서 받고, FGA 화면이 열려 있지 않고 스크립트가 돌지 않고 로그 수집이 꺼져 있고 게임을 하지 않을 때 설치합니다. Android 12 이상은 묻지 않고 설치하고, Android 9~11은 다음에 업데이트 안내가 뜰 때 설치 확인을 받습니다.</string>
     <string name="p_update_automatically">자동 업데이트</string>
+    <string name="p_update_check_now">지금 업데이트 확인</string>
+    <string name="p_update_check_now_summary">설치된 버전: %1$s</string>
+    <string name="p_update_check_now_checking">확인 중…</string>
+    <string name="p_update_check_now_latest">최신 버전입니다 (%1$s)</string>
+    <string name="p_update_check_now_network">확인하지 못했습니다. 네트워크 연결을 확인하세요.</string>
+    <string name="p_update_check_now_rate_limit">GitHub 확인 한도에 걸렸습니다. 잠시 뒤 다시 시도하세요.</string>
     <string name="p_enable_quest_item_control">티포트·스톰포드 자동 설정 사용</string>
     <string name="chaldea_import_button">링크로 입력</string>
     <string name="chaldea_import_title">Chaldea 커맨드 가져오기</string>

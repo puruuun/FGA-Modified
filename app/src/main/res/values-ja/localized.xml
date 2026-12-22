@@ -749,6 +749,12 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_update_on_mobile_data">モバイルデータでアップデートをダウンロード</string>
     <string name="p_update_automatically_summary">新しいバージョンを従量制でないネットワーク（Wi-Fiなど）でダウンロードし、FGAを開いておらず、スクリプトが動いておらず、ログ収集がオフで、ゲームをしていないときにインストールします。Android 12以降は確認なしでインストールし、Android 9〜11は次にアップデートの案内が出たときにインストールの確認を求めます。</string>
     <string name="p_update_automatically">自動アップデート</string>
+    <string name="p_update_check_now">今すぐアップデートを確認</string>
+    <string name="p_update_check_now_summary">インストール済みのバージョン: %1$s</string>
+    <string name="p_update_check_now_checking">確認中…</string>
+    <string name="p_update_check_now_latest">最新バージョンです（%1$s）</string>
+    <string name="p_update_check_now_network">確認できませんでした。ネットワーク接続を確認してください。</string>
+    <string name="p_update_check_now_rate_limit">GitHubの確認回数の上限に達しました。しばらくしてからもう一度お試しください。</string>
     <string name="p_enable_quest_item_control">ティーポット・ストームポッドの自動設定を使用</string>
     <string name="chaldea_import_button">リンクから入力</string>
     <string name="chaldea_import_title">Chaldeaのコマンドを取り込む</string>

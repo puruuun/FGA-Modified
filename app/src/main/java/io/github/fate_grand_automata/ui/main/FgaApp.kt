@@ -321,7 +321,7 @@ private fun FgaNavDisplay(
                 io.github.fate_grand_automata.ui.more.WidgetSettingsScreen(vm.prefsCore)
             }
             entry<Route.UpdateSettings> {
-                io.github.fate_grand_automata.ui.more.UpdateSettingsScreen(vm.prefsCore)
+                io.github.fate_grand_automata.ui.more.UpdateSettingsScreen(vm.prefsCore, vm.updates)
             }
             entry<Route.GainsTracker> {
                 io.github.fate_grand_automata.ui.more.GainsTrackerScreen(vm = hiltViewModel())

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.util.GitHubHttpException
 import io.github.fate_grand_automata.util.GitHubUpdate
 import io.github.fate_grand_automata.util.GitHubUpdateChecker
 import kotlinx.coroutines.CancellationException
@@ -42,6 +43,20 @@ data class UpdateUiState(
     val installing: Boolean = false,
 )
 
+sealed interface ManualCheckState {
+    data object Idle : ManualCheckState
+
+    data object Checking : ManualCheckState
+
+    data class Found(val version: String) : ManualCheckState
+
+    data class UpToDate(val version: String) : ManualCheckState
+
+    data object NetworkFailure : ManualCheckState
+
+    data object RateLimited : ManualCheckState
+}
+
 @Singleton
 class UpdateCoordinator internal constructor(
     private val store: UpdateStore,
@@ -63,6 +78,21 @@ class UpdateCoordinator internal constructor(
     private val installMutex = Mutex()
     private val _state = MutableStateFlow(UpdateUiState())
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
+    private val _manualCheck = MutableStateFlow<ManualCheckState>(ManualCheckState.Idle)
+    val manualCheck: StateFlow<ManualCheckState> = _manualCheck.asStateFlow()
+
+    private class ManualOffer(
+        val version: String,
+        val checksOff: Boolean,
+        val skipped: Boolean,
+        val postponedUntil: Long?,
+    )
+
+    @Volatile private var manualOffer: ManualOffer? = null
+
+    private var lastManualAt: Long? = null
+
+    private var lastManualResult: ManualCheckState? = null
 
     @Volatile private var current: GitHubUpdate? = null
 
@@ -82,9 +112,12 @@ class UpdateCoordinator internal constructor(
 
     @Volatile private var installing = false
 
-    private class HeldConfirm(val version: String, val intent: Intent, val sessionId: Int)
+    private class HeldConfirm(val session: InstallSession, val intent: Intent) {
+        val version get() = session.version
+        val sessionId get() = session.id
+    }
 
-    private class InstallSession(val id: Int, val version: String)
+    private class InstallSession(val id: Int, val version: String, val offer: ManualOffer?)
 
     @Volatile private var activeSession: InstallSession? = null
 
@@ -213,9 +246,9 @@ class UpdateCoordinator internal constructor(
         launcher = launch
         dismissed = busy()
         pendingConfirm?.let { held ->
-            if (!confirmWanted(held.version)) {
+            if (!confirmWanted(held.session)) {
                 dropConfirm(held)
-            } else if (!laterNow(held.version) &&
+            } else if ((!laterNow(held.version) || held.session.offer?.postponedUntil == store.laterUntil) &&
                 InstallGuard.beginInstall { UpdatePolicy.manualBlock(conditions()) == null }
             ) {
                 launchConfirm(launch, held)
@@ -242,7 +275,7 @@ class UpdateCoordinator internal constructor(
     suspend fun check(): GitHubUpdate? = checkMutex.withLock {
         cleanupPending()
         if (!store.checkEnabled) {
-            current = null
+            if (manualOffer == null && !downloading() && !installing) current = null
             publish()
             return null
         }
@@ -266,6 +299,82 @@ class UpdateCoordinator internal constructor(
         cleanupPending()
         publish()
         update
+    }
+
+    fun checkNow(): Job {
+        synchronized(this) {
+            if (_manualCheck.value == ManualCheckState.Checking) return Job().apply { complete() }
+            _manualCheck.value = ManualCheckState.Checking
+        }
+        return scope.launch {
+            try {
+                performManualCheck()
+            } catch (e: CancellationException) {
+                _manualCheck.value = ManualCheckState.Idle
+                throw e
+            }
+        }
+    }
+
+    fun manualResultSeen() {
+        synchronized(this) {
+            if (_manualCheck.value != ManualCheckState.Checking) _manualCheck.value = ManualCheckState.Idle
+        }
+    }
+
+    private suspend fun performManualCheck(): Unit = checkMutex.withLock {
+        if (downloading() || installing || progress != null) {
+            _manualCheck.value = ManualCheckState.Idle
+            dismissed = false
+            publish()
+            return
+        }
+        val now = env.nowMs()
+        val previous = lastManualResult
+        val result = if (previous != null && !UpdatePolicy.manualMayCallGitHub(now, lastManualAt)) {
+            previous
+        } else {
+            lastManualAt = now
+            store.lastCheckAt = now
+            fetchManualResult().also { lastManualResult = it }
+        }
+        if (result is ManualCheckState.Found) {
+            val update = storedResult()?.takeIf { it.version == result.version }
+            if (update != null) {
+                current = update
+                dismissed = busy()
+                manualOffer = if (dismissed) {
+                    null
+                } else {
+                    ManualOffer(
+                        update.version,
+                        !store.checkEnabled,
+                        store.skippedVersion == update.version,
+                        store.laterUntil.takeIf { laterNow(update.version) },
+                    )
+                }
+                publish()
+            }
+        }
+        _manualCheck.value = result
+    }
+
+    private suspend fun fetchManualResult(): ManualCheckState = try {
+        val update = checker.findUpdate(
+            env.installedVersion,
+            env.betaChannel,
+            env.seam().releaseSource() ?: env.releaseSource(),
+            manual = true,
+        )
+        store.lastResult = update
+        current = update
+        cleanupPending()
+        if (update != null) ManualCheckState.Found(update.version) else ManualCheckState.UpToDate(env.installedVersion)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.w(e, "Manual GitHub update check failed")
+        if (e is GitHubHttpException && e.rateLimited) ManualCheckState.RateLimited else ManualCheckState.NetworkFailure
     }
 
     private fun storedResult(): GitHubUpdate? = store.lastResult?.takeIf {
@@ -364,6 +473,7 @@ class UpdateCoordinator internal constructor(
 
     private fun closeQuietly() {
         dismissed = true
+        manualOffer = null
         installAfterDownload = false
         manualExplain = false
         publish()
@@ -375,6 +485,7 @@ class UpdateCoordinator internal constructor(
 
     fun later() {
         val update = current ?: return
+        manualOffer = null
         store.laterVersion = update.version
         store.laterUntil = env.nowMs() + UpdatePolicy.laterDuration.inWholeMilliseconds
         publish()
@@ -382,6 +493,7 @@ class UpdateCoordinator internal constructor(
 
     fun skip() {
         val update = current ?: return
+        manualOffer = null
         store.skippedVersion = update.version
         cancelDownload()
         if (store.pendingVersion == update.version) clearPending() else updateRetry()
@@ -389,6 +501,7 @@ class UpdateCoordinator internal constructor(
     }
 
     fun dismiss() {
+        manualOffer = null
         dismissed = true
         publish()
     }
@@ -492,7 +605,8 @@ class UpdateCoordinator internal constructor(
         publish()
         try {
             Timber.i("Installing update ${update.version} (${if (manual) "manual" else "automatic"})")
-            env.commitInstall(file) { id -> activeSession = InstallSession(id, update.version) }
+            val offer = manualOffer?.takeIf { manual && it.version == update.version }
+            env.commitInstall(file) { id -> activeSession = InstallSession(id, update.version, offer) }
             true
         } catch (e: Exception) {
             Timber.e(e, "Update install could not be committed")
@@ -512,8 +626,8 @@ class UpdateCoordinator internal constructor(
             val held = if (active == null) pendingConfirm?.takeIf { it.sessionId == id } else null
             Triple(active, held, active == null && activeSession != null)
         }
-        val version = active?.version ?: held?.version
-        if (id == UpdateInstaller.NO_SESSION || version == null) {
+        val session = active ?: held?.session
+        if (id == UpdateInstaller.NO_SESSION || session == null) {
             Timber.w("Ignoring $status: session $id is not the current update install")
             if (status is InstallStatus.PendingUserAction) abandonLater(id)
             return
@@ -523,16 +637,18 @@ class UpdateCoordinator internal constructor(
             dropConfirm(held)
             return
         }
+        val version = session.version
         when (status) {
             is InstallStatus.Success -> {
+                manualOffer = null
                 clearPending()
                 publish()
             }
 
             is InstallStatus.PendingUserAction -> {
-                val confirm = HeldConfirm(version, status.confirm, id)
+                val confirm = HeldConfirm(session, status.confirm)
                 if (active != null) installing = false
-                if (!confirmWanted(version)) {
+                if (!confirmWanted(session)) {
                     Timber.i("Install confirmation for $version is no longer wanted")
                     abandonLater(id)
                     if (active != null) InstallGuard.installEnded()
@@ -556,6 +672,7 @@ class UpdateCoordinator internal constructor(
             }
 
             is InstallStatus.Failure -> {
+                manualOffer = null
                 if (active != null) installing = false
                 pendingConfirm?.takeIf { it.sessionId == id || it.version == version }?.let(::dropConfirm)
                 if (status.status == PackageInstaller.STATUS_FAILURE_ABORTED) {
@@ -582,7 +699,7 @@ class UpdateCoordinator internal constructor(
             (pendingConfirm === held).also {
                 if (it) {
                     pendingConfirm = null
-                    activeSession = InstallSession(held.sessionId, held.version)
+                    activeSession = held.session
                 }
             }
         }
@@ -596,7 +713,7 @@ class UpdateCoordinator internal constructor(
             Timber.w("Could not open the update install confirmation")
             val kept = synchronized(confirmLock) {
                 if (activeSession?.id == held.sessionId) activeSession = null
-                (pendingConfirm == null && confirmWanted(held.version)).also { if (it) pendingConfirm = held }
+                (pendingConfirm == null && confirmWanted(held.session)).also { if (it) pendingConfirm = held }
             }
             if (!kept) abandonLater(held.sessionId)
             installing = false
@@ -608,11 +725,11 @@ class UpdateCoordinator internal constructor(
     private fun laterNow(version: String) =
         UpdatePolicy.laterHold(version, store.laterVersion, store.laterUntil, env.nowMs())
 
-    private fun confirmWanted(version: String) = version.isNotEmpty() &&
-        version == store.pendingVersion &&
-        store.checkEnabled &&
-        version != store.skippedVersion &&
-        version != store.failedVersion
+    private fun confirmWanted(session: InstallSession) = session.version.isNotEmpty() &&
+        session.version == store.pendingVersion &&
+        (store.checkEnabled || session.offer?.checksOff == true) &&
+        (session.version != store.skippedVersion || session.offer?.skipped == true) &&
+        session.version != store.failedVersion
 
     private fun dropConfirm(held: HeldConfirm) {
         val dropped = synchronized(confirmLock) {
@@ -651,7 +768,7 @@ class UpdateCoordinator internal constructor(
     }
 
     private fun cleanupPending() {
-        pendingConfirm?.takeIf { !confirmWanted(it.version) }?.let(::dropConfirm)
+        pendingConfirm?.takeIf { !confirmWanted(it.session) }?.let(::dropConfirm)
         val version = store.pendingVersion
         if (version.isEmpty()) {
             if (!downloading()) ApkDownloader.clear(env.downloadDir())
@@ -660,7 +777,9 @@ class UpdateCoordinator internal constructor(
         val stillNewer = GitHubUpdateChecker.isNewerFor(version, env.installedVersion, env.betaChannel)
         val latest = current ?: storedResult()
         val superseded = latest != null && GitHubUpdateChecker.isNewerFor(latest.version, version, env.betaChannel)
-        if (!store.checkEnabled || !stillNewer || superseded || !File(store.pendingPath).isFile) clearPending()
+        val requested = (activeSession ?: pendingConfirm?.session)?.takeIf { it.version == version }?.offer
+        val disabled = !store.checkEnabled && requested?.checksOff != true
+        if (disabled || !stillNewer || superseded || !File(store.pendingPath).isFile) clearPending()
     }
 
     private fun updateRetry() {
@@ -679,13 +798,14 @@ class UpdateCoordinator internal constructor(
     private fun publish() {
         val update = current
         val visible = update != null && !dismissed && (
-            !UpdatePolicy.isHidden(
-                update.version,
-                store.skippedVersion,
-                store.laterVersion,
-                store.laterUntil,
-                env.nowMs(),
-            ) ||
+            manualOffer?.version == update.version ||
+                !UpdatePolicy.isHidden(
+                    update.version,
+                    store.skippedVersion,
+                    store.laterVersion,
+                    store.laterUntil,
+                    env.nowMs(),
+                ) ||
                 progress != null || installing
             )
         _state.value = if (!visible) {

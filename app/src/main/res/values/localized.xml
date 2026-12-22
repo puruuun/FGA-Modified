@@ -813,6 +813,12 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="p_update_on_mobile_data">Download updates on mobile data</string>
     <string name="p_update_automatically_summary">Download new releases on unmetered networks and install them when FGA is not open, no script is running, log capture is off and the game is not being played. Android 12 and later install without asking; Android 9 to 11 ask the next time the update dialog opens.</string>
     <string name="p_update_automatically">Update automatically</string>
+    <string name="p_update_check_now">Check for updates now</string>
+    <string name="p_update_check_now_summary">Installed version: %1$s</string>
+    <string name="p_update_check_now_checking">Checking…</string>
+    <string name="p_update_check_now_latest">You have the latest version (%1$s)</string>
+    <string name="p_update_check_now_network">Could not check. Check your network connection.</string>
+    <string name="p_update_check_now_rate_limit">GitHub\'s request limit was reached. Try again in a while.</string>
     <string name="p_enable_quest_item_control">Enable Teapot/Storm Pod control</string>
     <string name="chaldea_import_button">Import from link</string>
     <string name="chaldea_import_title">Import Chaldea command</string>

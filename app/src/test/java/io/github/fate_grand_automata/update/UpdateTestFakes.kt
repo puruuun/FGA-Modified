@@ -21,7 +21,7 @@ import java.nio.file.Files
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-class FakeConnection(
+open class FakeConnection(
     url: URL,
     private val code: Int,
     private val location: String? = null,
@@ -113,8 +113,8 @@ class MemoryStore : UpdateStore {
 
 class FakeEnv : UpdateEnvironment {
     override var sdk = 34
-    override val installedVersion = "1.8.6"
-    override val betaChannel = false
+    override var installedVersion = "1.8.6"
+    override var betaChannel = false
     var now = 10_000_000L
     var conditions = UpdateConditions(
         scriptBusy = false,
@@ -129,6 +129,8 @@ class FakeEnv : UpdateEnvironment {
     var canInstall = true
     var json = TestRelease.json()
     var calls = 0
+    var beforeResponse: suspend (Boolean) -> Unit = {}
+    var failure: Exception? = null
     val commits = mutableListOf<File>()
     var commitFails = false
     var inspectorHook: () -> Unit = {}
@@ -152,6 +154,8 @@ class FakeEnv : UpdateEnvironment {
     override fun releaseSource() = object : UpdateReleaseSource {
         override suspend fun releasesJson(beta: Boolean): String {
             calls++
+            beforeResponse(beta)
+            failure?.let { throw it }
             return json
         }
     }

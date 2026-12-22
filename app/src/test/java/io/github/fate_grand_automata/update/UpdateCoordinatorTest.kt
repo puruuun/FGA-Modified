@@ -40,9 +40,9 @@ class UpdateCoordinatorTest {
         env.dir.deleteRecursively()
     }
 
-    @Test fun `GitHub is called once within 30 minutes and the stored result is used`() = runBlocking<Unit> {
+    @Test fun `GitHub is called once within 1 hour and the stored result is used`() = runBlocking<Unit> {
         assertNotNull(coordinator.check())
-        env.now += 29 * 60_000L
+        env.now += 59 * 60_000L
         assertEquals("1.8.7", coordinator.check()?.version)
         assertEquals(1, env.calls)
         env.now += 60_000L
@@ -57,7 +57,7 @@ class UpdateCoordinatorTest {
         coordinator.later()
         assertNull(coordinator.state.value.update)
         env.now += 24 * 60 * 60_000L
-        env.now += 31 * 60_000L
+        env.now += 61 * 60_000L
         coordinator.check()
         assertNotNull(coordinator.state.value.update)
         coordinator.skip()
@@ -91,7 +91,7 @@ class UpdateCoordinatorTest {
         coordinator.backgroundRun()
         assertEquals("", store.pendingVersion)
         store.mobileData = true
-        env.now += 31 * 60_000L
+        env.now += 61 * 60_000L
         coordinator.backgroundRun()
         assertEquals("1.8.7", store.pendingVersion)
     }
@@ -267,7 +267,7 @@ class UpdateCoordinatorTest {
         val old = File(store.pendingPath)
         store.skippedVersion = "1.8.8"
         env.json = TestRelease.json(version = "1.8.8")
-        env.now += 31 * 60_000L
+        env.now += 61 * 60_000L
         fast.backgroundRun()
         assertFalse(old.exists())
         assertEquals("", store.pendingVersion)
@@ -278,7 +278,7 @@ class UpdateCoordinatorTest {
     @Test fun `a waiting file whose release lost its digest ends the retry`() = runBlocking<Unit> {
         val fast = waitingInstall()
         env.json = TestRelease.json(sha = "missing")
-        env.now += 31 * 60_000L
+        env.now += 61 * 60_000L
         fast.backgroundRun()
         assertEquals("1.8.7", store.pendingVersion)
         awaitRetryEnd(fast)

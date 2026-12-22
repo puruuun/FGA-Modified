@@ -20,13 +20,21 @@ class UpdatePolicyTest {
         screenOn = true,
     )
 
-    @Test fun `GitHub is called at most once per 30 minutes`() {
+    @Test fun `GitHub is called at most once per 1 hour`() {
         val last = 1_000_000L
         assertTrue(UpdatePolicy.shouldCallGitHub(last, null))
-        assertFalse(UpdatePolicy.shouldCallGitHub(last + 29 * minute, last))
-        assertFalse(UpdatePolicy.shouldCallGitHub(last + 30 * minute - 1, last))
-        assertTrue(UpdatePolicy.shouldCallGitHub(last + 30 * minute, last))
+        assertFalse(UpdatePolicy.shouldCallGitHub(last + 59 * minute, last))
+        assertFalse(UpdatePolicy.shouldCallGitHub(last + 60 * minute - 1, last))
+        assertTrue(UpdatePolicy.shouldCallGitHub(last + 60 * minute, last))
         assertTrue(UpdatePolicy.shouldCallGitHub(last - minute, last))
+    }
+
+    @Test fun `a manual check may call GitHub once per minute`() {
+        val last = 1_000_000L
+        assertTrue(UpdatePolicy.manualMayCallGitHub(last, null))
+        assertFalse(UpdatePolicy.manualMayCallGitHub(last + minute - 1, last))
+        assertTrue(UpdatePolicy.manualMayCallGitHub(last + minute, last))
+        assertTrue(UpdatePolicy.manualMayCallGitHub(last - 1, last))
     }
 
     @Test fun `Later hides only that version for 24 hours`() {
