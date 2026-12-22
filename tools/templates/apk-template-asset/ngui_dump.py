@@ -1,24 +1,3 @@
-"""Decode the NGUI layout of a game build: every widget, atlas, UI Root, layout component and bitmap font.
-
-The game is an il2cpp build without a type tree, so the MonoBehaviours are read at fixed offsets (NGUI 3, checked
-on KR 8.1.0 and the JP build of the same week; little endian, every field 4-byte aligned):
-
-  0    MonoBehaviour header: m_GameObject PPtr(12) m_Enabled(4) m_Script PPtr(12) m_Name(4, empty)
-  32   UIRect: 4 AnchorPoints (target PPtr 12, relative f32, absolute i32) left, right, bottom, top; updateAnchors @112
-  116  UIWidget: mColor(16) mPivot mWidth mHeight mDepth autoResizeBoxCollider hideIfOffScreen keepAspectRatio
-       aspectRatio(f32)                                              (a plain UIWidget ends at 164)
-  164  UIBasicSprite: mType mFillDirection mFillAmount(f32) mInvert mFlip + 5 words
-  204  UISprite: mAtlas PPtr(12), mSpriteName (string)
-  164  UILabel: keepCrispWhenShrunk, mTrueTypeFont PPtr, mFont PPtr (UIFont), mText, mFontSize mFontStyle mAlignment
-       mEncoding mMaxLineCount mEffectStyle mEffectColor(16) mSymbols mEffectDistance(8) mOverflow mMaterial PPtr
-       mApplyGradient mGradientTop(16) mGradientBottom(16) mSpacingX mSpacingY mUseFloatSpacing mFloatSpacing(8)
-       mOverflowEllipsis
-  UIAtlas: a List<UISpriteData> (name, x, y, w, h, border l r t b, padding l r t b) found by scanning, then
-       mPixelSize(f32) and mReplacement PPtr
-  UIFont: mMat PPtr(12) mUVRect(16), BMFont mSize mBase mWidth mHeight mSpriteName, List<BMGlyph> (index x y width
-       height offsetX offsetY advance channel, kerning list)
-  UIRoot: words; words[2] is manualHeight (576 on FGO: 1 unit = 720/576 = 1.25 px at 720p)
-"""
 import struct
 
 LAYOUT_CLASSES = ('UIAnchor', 'TweenScale', 'UIButtonScale', 'UIRootReScale', 'FSAnchor', 'FSWidgetSize',
@@ -95,8 +74,6 @@ def parse_sprite_list(raw, start):
         x, y, w, h = v[:4]
         if not (0 <= x <= 4096 and 0 <= y <= 4096 and 0 < w <= 4096 and 0 < h <= 4096):
             return None, None
-        # NGUI UISpriteData: borderLeft, borderRight, borderTop, borderBottom, paddingLeft, paddingRight,
-        # paddingTop, paddingBottom
         sprites.append({'name': name, 'x': x, 'y': y, 'w': w, 'h': h, 'border': list(v[4:8]),
                         'padding': list(v[8:12])})
     return sprites, p
@@ -155,7 +132,7 @@ class Dumper:
             ms = self.deref(obj.assets_file, fid, pid)
             try:
                 self.script_cache[key] = ms.read().m_ClassName if ms else None
-            except Exception:  # noqa: BLE001 - an unreadable script is skipped
+            except Exception:
                 self.script_cache[key] = None
         return self.script_cache[key]
 
@@ -165,7 +142,7 @@ class Dumper:
             c = comp.component if hasattr(comp, 'component') else comp
             try:
                 o = c.deref()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 continue
             if o.type.name in ('Transform', 'RectTransform'):
                 return o
@@ -173,7 +150,6 @@ class Dumper:
 
     @staticmethod
     def chain(tr_obj):
-        """[(name, file, pid, pos xyz, scale xyz, rot xyzw, active)] from the widget's Transform up to the root."""
         out = []
         seen = set()
         while tr_obj is not None:
@@ -186,14 +162,14 @@ class Dumper:
                 gobj = tr.m_GameObject.read()
                 name = gobj.m_Name
                 active = int(bool(getattr(gobj, 'm_IsActive', True)))
-            except Exception:  # noqa: BLE001
+            except Exception:
                 name, active = '?', 1
             p, s, r = tr.m_LocalPosition, tr.m_LocalScale, tr.m_LocalRotation
             out.append([name, tr_obj.assets_file.name, tr_obj.path_id, [p.x, p.y, p.z], [s.x, s.y, s.z],
                         [r.x, r.y, r.z, r.w], active])
             try:
                 tr_obj = tr.m_Father.deref() if tr.m_Father.path_id else None
-            except Exception:  # noqa: BLE001
+            except Exception:
                 tr_obj = None
         return out
 
@@ -203,7 +179,7 @@ class Dumper:
             return None
         try:
             return '/'.join(reversed([c[0] for c in self.chain(o)]))
-        except Exception:  # noqa: BLE001
+        except Exception:
             return '?'
 
     def obj_name(self, af, ptr):
@@ -219,12 +195,11 @@ class Dumper:
                     self.names[k] = 'UIFont:' + go.m_Name
                 else:
                     self.names[k] = o.type.name + ':' + o.read().m_Name
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:
                 self.names[k] = 'ERR ' + type(e).__name__
         return self.names[k]
 
     def material_texture(self, af, ptr):
-        """Name of the _MainTex of a Material, or None."""
         o = self.deref(af, *ptr)
         if o is None or o.type.name != 'Material':
             return None
@@ -233,7 +208,7 @@ class Dumper:
             for name, env in mat.m_SavedProperties.m_TexEnvs:
                 if name == '_MainTex' and env.m_Texture.path_id:
                     return env.m_Texture.read().m_Name
-        except Exception:  # noqa: BLE001
+        except Exception:
             return None
         return None
 
@@ -244,7 +219,7 @@ class Dumper:
                 continue
             try:
                 raw = obj.get_raw_data()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 continue
             if len(raw) < 36:
                 continue
@@ -265,7 +240,7 @@ class Dumper:
                 try:
                     go = obj.assets_file.objects[struct.unpack_from('<q', raw, 4)[0]].read()
                     rec['chain'] = self.chain(self.transform(go))
-                except Exception:  # noqa: BLE001
+                except Exception:
                     pass
                 roots.append(rec)
                 continue
@@ -278,7 +253,7 @@ class Dumper:
                                   'path': '/'.join(reversed([c[0] for c in self.chain(tro)])),
                                   'words': list(struct.unpack_from('<%di' % n, raw, 32)),
                                   'floats': [round(v, 4) for v in struct.unpack_from('<%df' % n, raw, 32)]})
-                except Exception:  # noqa: BLE001
+                except Exception:
                     pass
                 continue
             if cls not in WIDGET_CLASSES or len(raw) < 164:
@@ -294,7 +269,7 @@ class Dumper:
         try:
             go = obj.assets_file.objects[struct.unpack_from('<q', raw, 4)[0]].read()
             rec = parse_uifont(raw)
-        except Exception:  # noqa: BLE001
+        except Exception:
             return None
         if not rec or not rec['glyphs']:
             return None
@@ -314,7 +289,7 @@ class Dumper:
                 break
         try:
             name = obj.assets_file.objects[struct.unpack_from('<q', raw, 4)[0]].read().m_Name
-        except Exception:  # noqa: BLE001
+        except Exception:
             name = '?'
         rec = {'class': cls, 'file': obj.assets_file.name, 'pid': obj.path_id, 'name': name}
         if found:
@@ -329,7 +304,7 @@ class Dumper:
             go = obj.assets_file.objects[struct.unpack_from('<q', raw, 4)[0]].read()
             tro = self.transform(go)
             ch = self.chain(tro) if tro is not None else []
-        except Exception:  # noqa: BLE001
+        except Exception:
             return None
         anchors = {}
         for side, off in (('left', 32), ('right', 52), ('bottom', 72), ('top', 92)):
@@ -363,6 +338,6 @@ class Dumper:
                 lab['uifontName'] = self.obj_name(obj.assets_file, lab.pop('uifont'))
                 lab.pop('material')
                 rec['label'] = lab
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:
                 rec['label_error'] = str(e)
         return rec

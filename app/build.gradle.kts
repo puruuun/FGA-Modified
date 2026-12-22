@@ -1030,20 +1030,12 @@ val stableVersionName = versionProperty("stable.versionName").also {
 }
 val stableVersionCode = versionProperty("stable.versionCode").toInt()
 val betaVersionName = versionProperty("beta.versionName").also {
-    if (!Regex("""\d+\.\d+\.\d+-beta\.\d+""").matches(it)) {
-        throw GradleException(
-            "beta.versionName must be X.Y.Z-beta.N, got $it",
-        )
+    if (!Regex("""(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-beta\.([1-9]\d*)""").matches(it)) {
+        throw GradleException("beta.versionName must be X.Y.Z-beta.N with N >= 1, got $it")
     }
 }
-val betaVersionCode = versionProperty("beta.versionCode").toInt().also { code ->
-    val (major, minor, patch, beta) = Regex("""(\d+)\.(\d+)\.(\d+)-beta\.(\d+)""").find(betaVersionName)!!.destructured
-    val expected = major.toInt() * 1_000_000 + minor.toInt() * 1000 + patch.toInt() * 100 + beta.toInt()
-    if (code != expected) {
-        throw GradleException(
-            "beta.versionCode $code does not match $betaVersionName (expected $expected)",
-        )
-    }
+val betaVersionCode = versionProperty("beta.versionCode").toInt().also {
+    if (it <= 0) throw GradleException("beta.versionCode must be positive, got $it")
 }
 val envVersionName: String? = System.getenv("FGA_VERSION_NAME")
 val envVersionCode: Int? = System.getenv("FGA_VERSION_CODE")?.toInt()

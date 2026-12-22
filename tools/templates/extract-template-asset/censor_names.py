@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Black out other players' names in a reference screenshot, in place. Requires Pillow.
+CLI_HELP = """Black out other players' names in a reference screenshot, in place. Requires Pillow.
 
 Boxes are X1,Y1,X2,Y2 in the image's own pixels:
 
@@ -22,7 +22,7 @@ def parse_box(text: str) -> tuple[int, int, int, int]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=CLI_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("image")
     parser.add_argument("boxes", nargs="+", type=parse_box, metavar="X1,Y1,X2,Y2")
     args = parser.parse_args()

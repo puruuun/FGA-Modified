@@ -3,7 +3,7 @@
 - 상태: 구현 완료 (검증: `docs/releases/beta/FGA-beta-1.4.0-beta.1-validation.md`)
 - 버전: 베타 **1.4.0-beta.1** (`1004001`). §9 항목도 beta.1에 포함
 - 대상 서버: **KR, JP** (KR 화면은 소유자 제공. JP 화면은 소유자에게 요청 — 6절)
-- 기본 팀: 구현 Codex gpt-6.1-sol medium. 실제 게임 QA는 소유자가 지시할 때만, **시험 모드 먼저**.
+- 후속 변경은 [공통 검증 기준](../agents/verification.md)을 따릅니다. 실제 게임 확인은 소유자가 **시험 모드부터** 진행합니다.
 
 ## 1. 배경
 
@@ -77,7 +77,7 @@
 - `app`
   - FP 소환 설정 화면(지금 `limitFP`를 설정하는 곳)에 "자동 판매" 섹션: 기능 켜기, 종류별 스위치 6개, NEW!만, 시험 모드
   - `ScriptManager`/종료 화면: 새 종료 사유 문구(en/ko/ja), 시험 모드 종료 시 "선택만 하고 판매하지 않았습니다"
-- `assets/Kr`, `assets/Jp`: 버튼·제목 템플릿(가득 참 경고의 판매 버튼, 영기변환 제목, 서번트 탭, 확인/변환/닫기, 다빈치 공방, MENU, 소환 메뉴, 소환 화면 화살표·점). 칸 판별 템플릿(라벨, 별, NEW! 밝음/어두움, 잠금, 선택 테두리)은 서버 공통이면 `En`에 둡니다([`docs/agents/servers-and-assets.md`](../agents/servers-and-assets.md)). 템플릿은 `.claude/skills/extract-template-asset` 절차로 자릅니다.
+- `assets/Kr`, `assets/Jp`: 버튼·제목 템플릿(가득 참 경고의 판매 버튼, 영기변환 제목, 서번트 탭, 확인/변환/닫기, 다빈치 공방, MENU, 소환 메뉴, 소환 화면 화살표·점). 칸 판별 템플릿(라벨, 별, NEW! 밝음/어두움, 잠금, 선택 테두리)은 서버 공통이면 `En`에 둡니다([`docs/agents/servers-and-assets.md`](../agents/servers-and-assets.md)). 템플릿은 [스크린샷 추출](../../tools/templates/extract-template-asset/README.md) 절차로 자릅니다.
 - 문서: `wiki/scripts/FP-Auto-Sell-KR.md`(사용 안내), README 기능 표 한 줄
 
 ## 5. 검증

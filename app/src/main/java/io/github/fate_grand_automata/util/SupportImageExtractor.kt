@@ -2,23 +2,32 @@ package io.github.fate_grand_automata.util
 
 import android.content.Context
 import android.content.res.AssetManager
+import android.net.Uri
 import io.github.fate_grand_automata.SupportImageKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.IOException
 import java.security.DigestInputStream
 import java.security.DigestOutputStream
 import java.security.MessageDigest
 
-class SupportImageExtractor(val context: Context, val storageProvider: StorageProvider) {
+class SupportImageExtractor(
+    val context: Context,
+    val storageProvider: StorageProvider,
+    private val onlyIfMissing: Boolean = false,
+) {
+    private val requested = storageProvider.rootUri
     private val SupportImageKind.assetFolder get() = assetFolder(this)
 
-    private fun extract(kind: SupportImageKind) {
+    private fun extract(kind: SupportImageKind, folder: Uri) {
         val assetFolder = kind.assetFolder
         val assets = context.assets
-        val writer = storageProvider.supportImageWriter(kind)
+        val writer = SupportImageWriter(storageProvider.resolver, kind, folder)
 
         for (assetFileName in assets.list(assetFolder)!!) {
             val assetPath = "$assetFolder/$assetFileName"
@@ -69,36 +78,45 @@ class SupportImageExtractor(val context: Context, val storageProvider: StoragePr
         } while (!MessageDigest.isEqual(originalDigest.digest(), copiedFileDigest.digest()))
     }
 
-    suspend fun extract() =
+    suspend fun extract() = extractToFolders(::extract)
+
+    internal suspend fun extractToFolders(copy: (SupportImageKind, Uri) -> Unit) {
         // Concurrent extractions would both create missing files, leading to "name (1).png" duplicates
         extractionLock.withLock {
             withContext(Dispatchers.IO) {
-                storageProvider.createNoMediaFile()
-                extract(SupportImageKind.Servant)
-                extract(SupportImageKind.CE)
-                storageProvider.markSupportImagesExtracted()
+                repeat(2) { attempt ->
+                    val root = storageProvider.rootUri ?: throw IOException("No support folder")
+                    val retry = attempt > 0 || root != requested
+                    try {
+                        val (servants, ces) = storageProvider.extractionFolders(root, onlyIfMissing || retry)
+                        copy(SupportImageKind.Servant, servants)
+                        ensureActive()
+                        if (storageProvider.rootUri != root) throw IOException("Support folder changed")
+                        copy(SupportImageKind.CE, ces)
+                        ensureActive()
+                        storageProvider.markSupportImagesExtracted(root)
+                        return@withContext
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (retry || storageProvider.rootUri == root) throw e
+                        Timber.w(e, "Support folder changed during extraction")
+                    }
+                }
             }
         }
+    }
 
     companion object {
         private val extractionLock = Mutex()
 
         private fun assetFolder(kind: SupportImageKind) = "Support/" + when (kind) {
             SupportImageKind.Servant -> "servant"
-
             SupportImageKind.CE -> "ce"
-
             SupportImageKind.Friend -> "friend"
-
-            // No built-in NP images ship; NP images are always made by the user (0006 D-3).
             SupportImageKind.NoblePhantasm -> "np"
         }
 
-        /**
-         * The entries [extract] writes for [kind]: a servant folder or a CE file. Extraction recreates any of
-         * them that is missing (after an app update, or from the More options screen), so a deleted one would
-         * come back.
-         */
         fun builtInEntries(assets: AssetManager, kind: SupportImageKind): Set<String> =
             assets.list(assetFolder(kind))?.map { it.substringBefore('/') }?.toSet().orEmpty()
     }

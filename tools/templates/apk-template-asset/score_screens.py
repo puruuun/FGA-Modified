@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score template drafts on a folder of screenshots the way FGA matches, and compare with the existing templates.
+CLI_HELP = """Score template drafts on a folder of screenshots the way FGA matches, and compare with the existing templates.
 
 Requires Pillow, numpy and opencv-python-headless. Run on Windows with `py -3 -E -P`.
 Each screenshot goes through FGA's pipeline: game area (extract-template-asset's crop_template),
@@ -28,13 +28,12 @@ import sys
 import cv2
 import numpy as np
 
-sys.dont_write_bytecode = True  # no __pycache__ inside the skill folder
-# Korean and Japanese text; a Korean Windows console defaults to cp949, which cannot print Japanese
+sys.dont_write_bytecode = True
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, 'reconfigure'):
         _stream.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import template_lib as lib  # noqa: E402
+import template_lib as lib
 
 EXTENSIONS = (".png", ".webp", ".jpg", ".jpeg")
 
@@ -71,7 +70,7 @@ def read_gray(path: str) -> np.ndarray:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=CLI_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--templates", required=True, help="folder of the existing templates, e.g. app/src/main/assets/Kr")
     parser.add_argument("--drafts", required=True, help="folder of drafts named like the templates (NAME.png)")
     parser.add_argument("--screens", required=True, help="folder of screenshots (searched recursively)")

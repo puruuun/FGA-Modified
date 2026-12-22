@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.History
@@ -114,7 +116,7 @@ fun MainNavigationBar(selected: TopLevelDestination, onSelect: (TopLevelDestinat
 /** The navigation rail for wide screens, shown beside the content. */
 @Composable
 fun MainNavigationRail(selected: TopLevelDestination, onSelect: (TopLevelDestination) -> Unit) {
-    NavigationRail(Modifier.testTag(MAIN_NAVIGATION_RAIL_TAG)) {
+    NavigationRail(Modifier.testTag(MAIN_NAVIGATION_RAIL_TAG).fillMaxHeight().verticalScroll(rememberScrollState())) {
         Spacer(Modifier.weight(1f))
 
         TopLevelDestination.entries.forEachIndexed { index, destination ->

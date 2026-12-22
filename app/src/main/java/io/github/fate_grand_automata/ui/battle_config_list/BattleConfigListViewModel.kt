@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 
@@ -93,6 +94,18 @@ class BattleConfigListViewModel @Inject constructor(
 
     private val _selectionMode = MutableStateFlow(false)
     val selectionMode: StateFlow<Boolean> = _selectionMode
+
+    init {
+        viewModelScope.launch {
+            prefsCore.battleConfigList.asFlow().collect(::retainSelection)
+        }
+    }
+
+    fun retainSelection(ids: Set<String>) {
+        val remaining = selectedConfigs.value.intersect(ids)
+        _selectedConfigs.value = remaining
+        if (remaining.isEmpty()) endSelection()
+    }
 
     fun startSelection(id: String) {
         _selectedConfigs.value = setOf(id)

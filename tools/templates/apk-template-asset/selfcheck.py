@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay the numbers this skill's rules were accepted on, from your own extraction of the KR and JP APKs.
+CLI_HELP = """Replay the numbers this skill's rules were accepted on, from your own extraction of the KR and JP APKs.
 
 1. Sprite sizes (selfcheck_sizes.csv): 90 KR elements (the rule was learned on them) and 106 JP elements (held out),
    each a widget identified by its scene file, path id and Transform path, with the size it was measured at on a
@@ -22,13 +22,12 @@ import os
 import sys
 
 sys.dont_write_bytecode = True
-# Korean and Japanese text; a Korean Windows console defaults to cp949, which cannot print Japanese
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, 'reconfigure'):
         _stream.reconfigure(encoding='utf-8')
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import ngui_layout as nl  # noqa: E402
+import ngui_layout as nl
 
 SIZE_OK = 2.0
 SIZE_REL = 0.03
@@ -83,7 +82,7 @@ def check_sizes(server, data, rows, verbose):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=CLI_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--kr', required=True, help='extract_apk_ui.py output of the KR APK')
     ap.add_argument('--jp', required=True, help='extract_apk_ui.py output of the JP APK')
     ap.add_argument('--repo', default=os.path.abspath(os.path.join(HERE, '..', '..', '..')),
@@ -109,7 +108,7 @@ def main():
             print(line)
 
     if not a.skip_text:
-        import text_check  # noqa: E402 - needs OpenCV and the reference screenshots, sizes do not
+        import text_check
         failed |= not text_check.run(datas, a.repo, os.path.join(HERE, 'selfcheck_text.csv'), TEXT_TOLERANCE)
     sys.exit(1 if failed else 0)
 

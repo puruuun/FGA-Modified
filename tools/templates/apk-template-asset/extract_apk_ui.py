@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pull the UI fonts, string tables, atlas textures and atlas sprites out of a game APK.
+CLI_HELP = """Pull the UI fonts, string tables, atlas textures and atlas sprites out of a game APK.
 
 Requires Pillow and UnityPy. On Windows run it with `py -3 -E -P` so nothing in the current
 folder is imported. Nothing is written next to the input; DIR gets:
@@ -39,12 +39,11 @@ except ImportError:
     sys.exit("Pillow and UnityPy are required")
 
 sys.dont_write_bytecode = True
-# Korean and Japanese text; a Korean Windows console defaults to cp949, which cannot print Japanese
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, 'reconfigure'):
         _stream.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ngui_dump  # noqa: E402
+import ngui_dump
 
 DATA_PREFIX = "assets/bin/Data/"
 
@@ -54,11 +53,6 @@ def safe_name(name: str) -> str:
 
 
 def find_data_apk(package: str) -> zipfile.ZipFile:
-    """The archive that holds assets/bin/Data/.
-
-    An XAPK is a zip of several APKs; the Unity data sits in the base APK, but split names vary
-    between stores, so look for the data instead of for a file name.
-    """
     outer = zipfile.ZipFile(package)
     if any(n.startswith(DATA_PREFIX) for n in outer.namelist()):
         return outer
@@ -89,7 +83,7 @@ def export_fonts(env, out_dir: str) -> list[dict]:
         font = obj.read()
         data = bytes(font.m_FontData or b"")
         if not data:
-            continue  # a dynamic font that points at an OS font holds no file
+            continue
         ext = ".otf" if data[:4] == b"OTTO" else ".ttf"
         path = os.path.join(out_dir, safe_name(font.m_Name) + ext)
         with open(path, "wb") as f:
@@ -113,7 +107,6 @@ def export_text(env, out_dir: str) -> list[dict]:
         if not asset.m_Name.startswith("Localization"):
             continue
         script = asset.m_Script
-        # UnityPy returns str when it could decode the bytes, with the rest smuggled through
         data = script.encode("utf-8", "surrogateescape") if isinstance(script, str) else bytes(script)
         path = os.path.join(out_dir, safe_name(asset.m_Name) + ".txt")
         with open(path, "wb") as f:
@@ -125,11 +118,6 @@ def export_text(env, out_dir: str) -> list[dict]:
 
 
 def read_textures(env) -> tuple[dict[str, Image.Image], int]:
-    """Every decodable Texture2D by name, and how many Texture2D objects there are.
-
-    A repeated name gets _2, _3, ... in file order. A few textures point at streaming data that
-    is not in the APK and cannot be decoded; they are counted but skipped.
-    """
     textures: dict[str, Image.Image] = {}
     seen = collections.Counter()
     total = 0
@@ -140,7 +128,7 @@ def read_textures(env) -> tuple[dict[str, Image.Image], int]:
         try:
             tex = obj.read()
             image = tex.image
-        except Exception as e:  # noqa: BLE001 - a format the decoder lacks must not stop the run
+        except Exception as e:
             print(f"skipped texture {getattr(obj, 'path_id', '?')}: {e}")
             continue
         name = safe_name(tex.m_Name)
@@ -152,10 +140,6 @@ def read_textures(env) -> tuple[dict[str, Image.Image], int]:
 
 
 def merge_alpha(textures: dict[str, Image.Image]) -> dict[str, Image.Image]:
-    """NGUI atlases keep alpha in a second texture: X_alpha holds it in its red channel.
-
-    A repeated name's suffix goes after `_alpha` (X_2 pairs with X_alpha_2).
-    """
     merged = {}
     for name, image in textures.items():
         if "_alpha" in name:
@@ -175,11 +159,6 @@ def merge_alpha(textures: dict[str, Image.Image]) -> dict[str, Image.Image]:
 
 
 def atlas_texture(atlas: str, entries: list[tuple], textures: dict[str, Image.Image]) -> Image.Image | None:
-    """The texture of an atlas: the one named like it, else a close name that holds every rect.
-
-    Atlas and texture names differ for a few atlases (WarBoardAtlas -> WarBoardAtlasTexture,
-    ef_ultimate_a -> ef_ultimate). The rect check keeps a wrong guess from cutting garbage.
-    """
     if atlas in textures:
         return textures[atlas]
     base = re.sub(r"_\d+$", "", atlas)
@@ -191,7 +170,6 @@ def atlas_texture(atlas: str, entries: list[tuple], textures: dict[str, Image.Im
 
 
 def parse_sprite_list(raw: bytes, start: int) -> list[tuple] | None:
-    """NGUI UISpriteData[]: string name; int x, y, width, height; int border[4]; int padding[4]."""
     count = struct.unpack_from("<i", raw, start)[0]
     if not 3 <= count <= 5000:
         return None
@@ -213,21 +191,13 @@ def parse_sprite_list(raw: bytes, start: int) -> list[tuple] | None:
 
 
 def read_atlases(env) -> dict[str, list[tuple]]:
-    """UIAtlas sprite lists by atlas name.
-
-    The game is an il2cpp build with no type tree, so the MonoBehaviour's raw bytes are scanned for
-    a list with the UISpriteData layout. After the 32-byte header (m_GameObject, m_Enabled,
-    m_Script, empty m_Name) the list starts within the first few hundred bytes. The atlas is named
-    after its GameObject, which is also the name of its texture. Rects are top-left origin in the
-    texture as UnityPy exports it (already flipped).
-    """
     atlases: dict[str, list[tuple]] = {}
     for obj in env.objects:
         if obj.type.name != "MonoBehaviour":
             continue
         try:
             raw = obj.get_raw_data()
-        except Exception:  # noqa: BLE001
+        except Exception:
             continue
         if len(raw) < 200:
             continue
@@ -244,7 +214,7 @@ def read_atlases(env) -> dict[str, list[tuple]]:
         game_object = struct.unpack_from("<q", raw, 4)[0]
         try:
             name = obj.assets_file.objects[game_object].read().m_Name
-        except Exception:  # noqa: BLE001
+        except Exception:
             name = f"pid{obj.path_id}"
         key, n = name, 2
         while key in atlases and atlases[key] != found:
@@ -255,7 +225,7 @@ def read_atlases(env) -> dict[str, list[tuple]]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=CLI_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("package", help=".apk or .xapk")
     parser.add_argument("--out-dir", required=True, help="empty or new folder for the extracted files")
     args = parser.parse_args()
@@ -275,7 +245,7 @@ def main() -> None:
         textures = merge_alpha(raw_textures)
         atlases = read_atlases(env)
         layout, uifonts = ngui_dump.Dumper(env).dump()
-        del env  # on Windows its open files keep the temp folder locked
+        del env
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

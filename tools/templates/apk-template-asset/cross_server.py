@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-server acceptance replay: draft every KR template from KR data plus ONE JP screenshot, and every JP template
+CLI_HELP = """Cross-server acceptance replay: draft every KR template from KR data plus ONE JP screenshot, and every JP template
 from JP data plus one KR screenshot, freeze the drafts (sha256 list) before any scoring, then score them on the
 target server's own reference screenshots against the existing templates and the code's threshold.
 
@@ -31,13 +31,12 @@ import sys
 from multiprocessing import Pool
 
 sys.dont_write_bytecode = True
-# Korean and Japanese text; a Korean Windows console defaults to cp949, which cannot print Japanese
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, 'reconfigure'):
         _stream.reconfigure(encoding='utf-8')
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import screen_score as ss  # noqa: E402
+import screen_score as ss
 
 R = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 OTHER = {'Kr': 'Jp', 'Jp': 'Kr'}
@@ -59,7 +58,7 @@ def configure(a):
     os.environ['CROSS_SERVER_ARGS'] = json.dumps([DATA['Kr'], DATA['Jp'], WORK, NAMED])
 
 
-if os.environ.get('CROSS_SERVER_ARGS'):  # pool workers on Windows re-import this module
+if os.environ.get('CROSS_SERVER_ARGS'):
     _k, _j, WORK, NAMED = json.loads(os.environ['CROSS_SERVER_ARGS'])
     DATA.update({'Kr': _k, 'Jp': _j})
 PRED = os.path.join(WORK, 'pred_named' if NAMED else 'pred') if WORK else None
@@ -67,13 +66,11 @@ SUFFIX = '_named' if NAMED else ''
 
 
 def asset(server, n):
-    # Like the app's ImageLoader: a server without its own copy uses En's (Kr/Jp rank_up since v3081)
     path = os.path.join(R, 'app', 'src', 'main', 'assets', server, n + '.png')
     return path if os.path.exists(path) else os.path.join(R, 'app', 'src', 'main', 'assets', 'En', n + '.png')
 
 
 def pick_shot(server, n):
-    """The other server's screenshot used for this element: its own template's best 16:9 positive."""
     thr, _ = ss.threshold_from_code(n + '.png', R)
     t = ss.read_gray(asset(server, n))
     best = None
@@ -88,7 +85,7 @@ def pick_shot(server, n):
 
 
 def init():
-    import draft_element  # noqa: F401
+    import draft_element
     global DE
     DE = draft_element
     for d in DATA.values():
@@ -133,7 +130,7 @@ def predict(job):
         rec['report'] = rep
     except SystemExit as e:
         rec['error'] = str(e)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         import traceback
         rec['error'] = traceback.format_exc()
     rec['log'] = out.getvalue()
@@ -157,7 +154,6 @@ def do_predict(only=None):
         old[(r['target'], r['template'])] = r
     recs = list(old.values())
     json.dump(recs, open(mp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1, default=str)
-    # freeze: hashes of every draft before any scoring
     with open(os.path.join(PRED, 'FROZEN.txt'), 'w', encoding='utf-8') as f:
         for r in sorted(recs, key=lambda r: (r['target'], r['template'])):
             for d in (r.get('report') or {}).get('drafts', []):
@@ -226,7 +222,6 @@ def score_job(job):
 
 def do_score():
     recs = json.load(open(os.path.join(PRED, 'predictions.json'), encoding='utf-8'))
-    # the drafts must be the frozen ones
     frozen = dict(l.split('  ')[::-1] for l in open(os.path.join(PRED, 'FROZEN.txt'), encoding='utf-8').read().splitlines())
     for r in recs:
         for d in (r.get('report') or {}).get('drafts', []):
@@ -276,7 +271,7 @@ def do_score():
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=CLI_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('step', choices=('predict', 'score'))
     ap.add_argument('--kr', required=True)
     ap.add_argument('--jp', required=True)

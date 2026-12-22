@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draft a 720p template from an APK atlas sprite or from the game font, and score the draft.
+CLI_HELP = """Draft a 720p template from an APK atlas sprite or from the game font, and score the draft.
 
 Requires Pillow, numpy and opencv-python-headless. Run on Windows with `py -3 -E -P`.
 The inputs come from extract_apk_ui.py.
@@ -46,13 +46,12 @@ import cv2
 import numpy as np
 from PIL import Image
 
-sys.dont_write_bytecode = True  # no __pycache__ inside the skill folder
-# Korean and Japanese text; a Korean Windows console defaults to cp949, which cannot print Japanese
+sys.dont_write_bytecode = True
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, 'reconfigure'):
         _stream.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import template_lib as lib  # noqa: E402
+import template_lib as lib
 
 
 def parse_box4(value: str) -> tuple[int, int, int, int]:
@@ -71,7 +70,6 @@ def parse_pair(value: str) -> tuple[int, int]:
 
 
 def merge_negative_values(argv: list[str]) -> list[str]:
-    """crop_template's version for --region, extended to the options here that can start with a minus sign."""
     out, i = [], 0
     while i < len(argv):
         arg = argv[i]
@@ -85,7 +83,6 @@ def merge_negative_values(argv: list[str]) -> list[str]:
 
 
 def estimate_colors(region: np.ndarray) -> tuple[tuple, tuple]:
-    """Background = median; text = mean of the 15% of pixels farthest from it in gray."""
     flat = region.reshape(-1, 3).astype(np.float32)
     background = np.median(flat, axis=0)
     weights = np.array([0.299, 0.587, 0.114], np.float32)
@@ -113,7 +110,6 @@ def load_layer(args, sprite: str) -> np.ndarray:
 
 
 def layer_offsets(args, layers, background, ref_rgb) -> list[tuple[int, int]]:
-    """Offsets of every layer from the first: found in the reference, or the given --offset values."""
     if not args.layers_like:
         if len(args.offset) != len(layers) - 1:
             sys.exit(f"{len(layers)} layers need {len(layers) - 1} --offset (or --layers-like), got {len(args.offset)}")
@@ -121,7 +117,6 @@ def layer_offsets(args, layers, background, ref_rgb) -> list[tuple[int, int]]:
     ref = lib.to_gray(ref_rgb)
     positions = []
     for sprite, layer in zip(args.sprite, layers):
-        # A layer is matched flattened on the reference's background, so its transparent margin is as flat as there
         found = lib.locate(ref, lib.to_gray(lib.sprite_on_background(layer, background)))
         if found is None:
             sys.exit(f"{sprite} and {args.layers_like} cannot be matched (flat image, or neither contains the other)")
@@ -133,12 +128,10 @@ def layer_offsets(args, layers, background, ref_rgb) -> list[tuple[int, int]]:
 
 
 def crop_to_reference(draft: np.ndarray, ref_rgb: np.ndarray, path: str) -> np.ndarray:
-    """Crop the draft to the box of the reference template and print the insets that reproduce it."""
     dh, dw = draft.shape[:2]
     rh, rw = ref_rgb.shape[:2]
     pad_w, pad_h = max(0, rw - dw), max(0, rh - dh)
     if pad_w or pad_h:
-        # The padding only lets the match run; a dimension where the reference is larger is left uncropped
         print(f"  {os.path.basename(path)} is larger than the draft ({rw}x{rh} vs {dw}x{dh}): "
               f"{'width' if pad_w else ''}{' and ' if pad_w and pad_h else ''}{'height' if pad_h else ''} not cropped")
         draft_for_match = cv2.copyMakeBorder(draft, pad_h // 2, pad_h - pad_h // 2, pad_w // 2,
@@ -189,7 +182,6 @@ def draft_sprite(args, background, reference) -> np.ndarray:
 def draft_text(args, color, background, checks) -> tuple[np.ndarray, float]:
     size = args.size
     if args.fit:
-        # The worst shift decides, because the real screenshot lands on an arbitrary sub-pixel offset
         first = next(iter(checks.values()))
         fits = []
         for candidate in np.arange(12, 40.01, 0.5):
@@ -221,7 +213,7 @@ def scale_text(scale) -> str:
 
 def main() -> None:
     ct = lib.crop_template_module()
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=CLI_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sprite", action="append", default=[], metavar="ATLAS/NAME",
                         help="sprite mode: a sprite of --extracted; repeat for layers, bottom layer first")
     parser.add_argument("--extracted", help="folder written by extract_apk_ui.py (sprite mode)")
@@ -273,7 +265,6 @@ def main() -> None:
     region_args = SimpleNamespace(region=args.region, anchor=args.anchor, anchor_y=args.anchor_y) \
         if args.region else None
     checks = load_checks(args.check, region_args)
-    # A template to crop or layer by also shows what the screen behind the sprite looks like
     reference_path = args.layers_like or args.crop_like
     reference = lib.load_rgb(reference_path) if reference_path else None
     if args.fit and not checks:

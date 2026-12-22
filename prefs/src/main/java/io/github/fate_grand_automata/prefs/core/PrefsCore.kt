@@ -258,6 +258,7 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
 
     private val battleConfigMap = mutableMapOf<String, BattleConfigCore>()
 
+    @Synchronized
     fun forBattleConfig(id: String): BattleConfigCore = battleConfigMap.getOrPut(id) {
         BattleConfigCore(
             id,
@@ -265,6 +266,7 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
         )
     }
 
+    @Synchronized
     fun removeBattleConfig(id: String) = battleConfigMap.remove(id)
 
     private val perServerConfigPrefsMap = mutableMapOf<String, PerServerConfigPrefsCore>()

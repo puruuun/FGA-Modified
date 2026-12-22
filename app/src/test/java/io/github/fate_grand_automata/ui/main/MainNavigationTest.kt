@@ -32,11 +32,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -150,6 +153,40 @@ class MainNavigationTest {
         val content = compose.onNodeWithText("content").fetchSemanticsNode().boundsInRoot
         assertTrue(rail.right <= content.left)
         compose.onNodeWithTag(mainTabTag(TopLevelDestination.Logs)).assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "ko-w800dp-h300dp-hdpi")
+    fun aShortRailScrollsToOptionsWithoutMovingTheContent() {
+        var selected: TopLevelDestination? = null
+        layout(TopLevelDestination.Home) { selected = it }
+        val content = compose.onNodeWithText("content")
+        val before = content.fetchSemanticsNode().boundsInRoot
+        val options = compose.onNodeWithTag(mainTabTag(TopLevelDestination.Options))
+        val minHeight = 48f * compose.density.density
+        compose.mainClock.advanceTimeBy(250)
+        val clipped = options.fetchSemanticsNode().boundsInRoot
+        assertTrue("before: $clipped", clipped.height < minHeight)
+        compose.onNodeWithTag(MAIN_NAVIGATION_RAIL_TAG).performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        val visible = options.fetchSemanticsNode().boundsInRoot
+        assertTrue("after: $visible", visible.height >= minHeight)
+        assertTrue(railLabel(TopLevelDestination.Options).height > 0f)
+        options.performTouchInput { click() }
+        compose.waitForIdle()
+        assertEquals(TopLevelDestination.Options, selected)
+        assertEquals(before, content.fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
+    @Config(qualifiers = "ko-w1280dp-h800dp-hdpi")
+    fun aRailThatFitsDoesNotMoveWhenSwiped() {
+        layout(TopLevelDestination.Home)
+        val home = compose.onNodeWithTag(mainTabTag(TopLevelDestination.Home))
+        val before = home.fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag(MAIN_NAVIGATION_RAIL_TAG).performTouchInput { swipeUp() }
+        assertEquals(before, home.fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithTag(mainTabTag(TopLevelDestination.Options)).assertIsDisplayed()
     }
 
     @Test fun aSubScreenShowsNeitherBarNorRail() {
