@@ -131,7 +131,7 @@ class FakeEnv : UpdateEnvironment {
     var calls = 0
     var beforeResponse: suspend (Boolean) -> Unit = {}
     var failure: Exception? = null
-    val commits = mutableListOf<File>()
+    val commits = java.util.concurrent.CopyOnWriteArrayList<File>()
     var commitFails = false
     var inspectorHook: () -> Unit = {}
     val inspector = FakeInspector()

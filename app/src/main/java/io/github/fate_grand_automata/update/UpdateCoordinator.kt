@@ -353,9 +353,11 @@ class UpdateCoordinator internal constructor(
                         store.laterUntil.takeIf { laterNow(update.version) },
                     )
                 }
-                publish()
             }
+        } else if (result is ManualCheckState.UpToDate) {
+            manualOffer = null
         }
+        publish()
         _manualCheck.value = result
     }
 
@@ -545,8 +547,8 @@ class UpdateCoordinator internal constructor(
                 markFailed(update.version)
                 return
             }
-            store.pendingVersion = update.version
             store.pendingPath = file.absolutePath
+            store.pendingVersion = update.version
             updateRetry()
             publish()
             if (installAfterDownload) install(update, manual = true) else tryAutoInstall()
@@ -778,7 +780,8 @@ class UpdateCoordinator internal constructor(
         val latest = current ?: storedResult()
         val superseded = latest != null && GitHubUpdateChecker.isNewerFor(latest.version, version, env.betaChannel)
         val requested = (activeSession ?: pendingConfirm?.session)?.takeIf { it.version == version }?.offer
-        val disabled = !store.checkEnabled && requested?.checksOff != true
+        val verifying = manualOffer?.takeIf { it.version == version && (downloading() || installMutex.isLocked) }
+        val disabled = !store.checkEnabled && requested?.checksOff != true && verifying?.checksOff != true
         if (disabled || !stillNewer || superseded || !File(store.pendingPath).isFile) clearPending()
     }
 

@@ -1,6 +1,8 @@
 package io.github.fate_grand_automata.update
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
@@ -46,6 +48,25 @@ class UpdateManualCheckTest {
             first.join()
         }
         assertEquals(ManualCheckState.Found("1.8.7"), coordinator.manualCheck.value)
+    }
+
+    @Test fun `a manual result supersedes a foreground dialog that appeared while waiting`() = runBlocking<Unit> {
+        val release = CompletableDeferred<Unit>()
+        store.automatic = false
+        env.beforeResponse = {
+            if (env.calls == 1) {
+                release.await()
+            } else {
+                env.json = TestRelease.json(version = env.installedVersion)
+            }
+        }
+        val automatic = async(start = CoroutineStart.UNDISPATCHED) { coordinator.check() }
+        val manual = coordinator.checkNow()
+        release.complete(Unit)
+        assertEquals("1.8.7", automatic.await()?.version)
+        manual.join()
+        assertEquals(ManualCheckState.UpToDate(env.installedVersion), coordinator.manualCheck.value)
+        assertNull(coordinator.state.value.update)
     }
 
     @Test fun `a failed refresh never reopens the stale dialog`() {
@@ -208,15 +229,18 @@ class UpdateManualCheckTest {
         )
         runBlocking { blocking.checkNow().join() }
         blocking.updateNow()
-        assertTrue(opened.await(5, TimeUnit.SECONDS))
-        blocking.dismiss()
-        assertNull(blocking.state.value.update)
-        env.now += minutes(5)
-        runBlocking { blocking.checkNow().join() }
-        assertEquals(1, env.calls)
-        assertNotNull(blocking.state.value.update)
-        assertNotNull(blocking.state.value.download)
-        release.countDown()
+        try {
+            assertTrue(opened.await(5, TimeUnit.SECONDS))
+            blocking.dismiss()
+            assertNull(blocking.state.value.update)
+            env.now += minutes(5)
+            runBlocking { blocking.checkNow().join() }
+            assertEquals(1, env.calls)
+            assertNotNull(blocking.state.value.update)
+            assertNotNull(blocking.state.value.download)
+        } finally {
+            release.countDown()
+        }
     }
 
     @Test fun `a skipped version is shown on a manual check but never installed automatically`() {

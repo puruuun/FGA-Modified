@@ -45,6 +45,18 @@ class UpdateConfirmationTest {
         assertTrue(InstallGuard.committed.value)
     }
 
+    @Test fun aForegroundCheckDuringManualVerificationRetainsTheApk() = runBlocking<Unit> {
+        store.checkEnabled = false
+        var checks = 0
+        env.inspectorHook = {
+            if (++checks == 2) runBlocking { coordinator.check() }
+        }
+        installFromManualCheck()
+        assertEquals(2, checks)
+        assertEquals("1.8.7", store.pendingVersion)
+        assertTrue(env.commits.single().isFile)
+    }
+
     @Test fun aManualInstallWithChecksOffCanConfirmAfterReturningToTheApp() = runBlocking<Unit> {
         store.checkEnabled = false
         installFromManualCheck()
@@ -81,8 +93,8 @@ class UpdateConfirmationTest {
         installFromManualCheck()
         store.checkEnabled = false
         coordinator.onInstallStatus(InstallStatus.PendingUserAction(Intent("unwanted"), env.lastSession))
-        assertTrue(launchedAtTheNextScreen().isEmpty())
         assertEquals(listOf(SESSION_ID), env.abandonedSessions)
+        assertTrue(launchedAtTheNextScreen().isEmpty())
     }
 
     @Test fun confirmationArrivingInTheBackgroundIsLaunchedAtTheNextForeground() = runBlocking<Unit> {
