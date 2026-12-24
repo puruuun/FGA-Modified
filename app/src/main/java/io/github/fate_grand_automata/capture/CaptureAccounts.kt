@@ -22,7 +22,9 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import java.io.DataInputStream
 import java.io.File
+import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -703,9 +705,7 @@ internal class CaptureAccounts(
                 written += id
             }
             disk.run {
-                atomicWriteStream(File(folder, "account.json")) {
-                    it.write(metadataJson.encodeToString(entry.metadata).toByteArray())
-                }
+                writeIfChanged(File(folder, "account.json"), metadataJson.encodeToString(entry.metadata).toByteArray())
                 atomicWriteStream(File(folder, SUMMARY_FILE)) {
                     it.write(metadataJson.encodeToString(entry.stored).toByteArray())
                 }
@@ -720,7 +720,7 @@ internal class CaptureAccounts(
                 if (it !in
                     dirty
                 ) {
-                    atomicWriteStream(File(root, "current")) { out -> out.write(it.toByteArray()) }
+                    writeIfChanged(File(root, "current"), it.toByteArray())
                 }
             }
                 ?: File(root, "current").delete()
@@ -730,7 +730,7 @@ internal class CaptureAccounts(
                     if (id !in
                         dirty
                     ) {
-                        atomicWriteStream(File(root, "current-$server")) { out -> out.write(id.toByteArray()) }
+                        writeIfChanged(File(root, "current-$server"), id.toByteArray())
                     }
                 } else {
                     File(root, "current-$server").delete()
@@ -827,6 +827,19 @@ internal class CaptureAccounts(
         .distinct().singleOrNull()
 
     private fun safeId(id: String) = id.matches(Regex("[a-zA-Z0-9_-]+"))
+
+    private fun writeIfChanged(file: File, bytes: ByteArray) {
+        val matches = try {
+            file.isFile && file.length() == bytes.size.toLong() && DataInputStream(file.inputStream()).use {
+                val saved = ByteArray(bytes.size)
+                it.readFully(saved)
+                saved.contentEquals(bytes) && it.read() == -1
+            }
+        } catch (_: IOException) {
+            false
+        }
+        if (!matches) atomicWriteStream(file) { it.write(bytes) }
+    }
 
     private fun atomicWriteStream(file: File, write: (OutputStream) -> Unit) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
