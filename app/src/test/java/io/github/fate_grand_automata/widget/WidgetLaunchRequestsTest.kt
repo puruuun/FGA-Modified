@@ -88,6 +88,42 @@ class WidgetLaunchRequestsTest {
         assertFalse(requests.takeStart())
     }
 
+    @Test
+    @Config(sdk = [32], qualifiers = "280dpi")
+    fun compactWidgetColdTapUsesLauncherDensityWithoutMatchingIcons() {
+        val manager = AppWidgetManager.getInstance(context)
+        shadowOf(manager).addBoundWidget(
+            5,
+            AppWidgetProviderInfo().apply { provider = ComponentName(context, ServiceWidgetReceiver::class.java) },
+        )
+        val sizes = arrayListOf(
+            SizeF(50.440678f, 188.74576f),
+            SizeF(115.52542f, 74.84746f),
+            SizeF(109.01695f, 74.84746f),
+        )
+        val options = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 115)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 74)
+        }
+        val tap = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            .apply { sourceBounds = Rect(0, 0, 213, 138) }
+        val requests = WidgetLaunchRequests(context)
+        for (withSizes in listOf(false, true)) {
+            if (withSizes) options.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, sizes)
+            manager.updateAppWidgetOptions(5, options)
+            requests.consume(Intent(tap))
+            assertFalse(requests.takeHome())
+            assertEquals(true, requests.takeStart())
+            assertFalse(requests.takeStart())
+            for (bounds in listOf(Rect(0, 0, 243, 168), Rect(0, 0, 105, 68), Rect(0, 0, 213, 150))) {
+                requests.consume(Intent(tap).apply { sourceBounds = bounds })
+                assertEquals(true, requests.takeHome())
+                assertFalse(requests.takeStart())
+            }
+        }
+    }
+
     @Test fun firstTapUsesHostWidgetSizeAndWaitsForConnectionOnce() {
         val manager = AppWidgetManager.getInstance(context)
         shadowOf(manager).addBoundWidget(

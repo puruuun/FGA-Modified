@@ -83,12 +83,18 @@ class WidgetLaunchRequests(private val context: Context? = null) {
     fun takeAccount(): String? = accountPending.also { accountPending = null }
 
     @Suppress("DEPRECATION")
-    private fun matchesWidgetSize(bounds: Rect, options: Bundle, density: Float, useHostScale: Boolean = false): Boolean {
+    private fun matchesWidgetSize(bounds: Rect, options: Bundle, density: Float, accountWidget: Boolean = false): Boolean {
         fun matches(width: Float, height: Float): Boolean {
             if (width <= 0 || height <= 0 || bounds.isEmpty) return false
-            val scale = if (useHostScale) bounds.width() / width else density
-            return abs(bounds.width() - width * scale) <= scale &&
-                abs(bounds.height() - height * scale) <= scale
+            if (!accountWidget &&
+                abs(bounds.width() - width * density) <= density &&
+                abs(bounds.height() - height * density) <= density
+            ) {
+                return true
+            }
+            val hostScale = bounds.width() / width
+            if (!accountWidget && abs(hostScale - density) > density * 0.1f) return false
+            return abs(bounds.height() - height * hostScale) <= hostScale
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
@@ -124,7 +130,7 @@ class WidgetLaunchRequests(private val context: Context? = null) {
         return accountIds.any { id ->
             val info = manager.getAppWidgetInfo(id) ?: return@any false
             bounds.width() >= info.minResizeWidth &&
-                matchesWidgetSize(bounds, manager.getAppWidgetOptions(id), density, useHostScale = true)
+                matchesWidgetSize(bounds, manager.getAppWidgetOptions(id), density, accountWidget = true)
         } && loadWidgetSettings(context).showServiceButton
     }
 
