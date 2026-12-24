@@ -1275,7 +1275,7 @@ android {
         }
         create("ci") {
             initWith(getByName("release"))
-            applicationIdSuffix = ".cardcount"
+            applicationIdSuffix = ".modifieded"
             signingConfig = signingConfigs.getByName("debug")
 
             ndk {
