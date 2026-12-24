@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.widget
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -63,6 +64,18 @@ class WidgetStartNavigationTest(private val initialRoute: Route) {
         requests.consume(WidgetIntents.startService(context))
         show()
         assertStartedOnce()
+    }
+
+    @Test fun launcherReturnsHomeWithoutReplayingAQueuedStart() {
+        show()
+        compose.runOnIdle {
+            requests.requestStart()
+            requests.consume(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER))
+        }
+        compose.waitForIdle()
+        assertEquals(listOf(Route.Home), backStack.toList())
+        assertFalse(requests.startPending)
+        assertEquals(0, starts)
     }
 
     @Test fun warmLaunchReturnsHomeAndStartsOnce() {

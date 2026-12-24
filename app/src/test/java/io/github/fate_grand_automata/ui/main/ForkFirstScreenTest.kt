@@ -62,6 +62,8 @@ class ForkFirstScreenTest {
         capture: CaptureMainState = CaptureMainState(),
         accessibility: Boolean = true,
         overlay: Boolean = false,
+        configured: Boolean = false,
+        reconnecting: Boolean = false,
         events: @androidx.compose.runtime.Composable () -> Unit = {},
         recentRuns: @androidx.compose.runtime.Composable () -> Unit = {},
         topScripts: @androidx.compose.runtime.Composable () -> Unit = {},
@@ -74,6 +76,8 @@ class ForkFirstScreenTest {
                     overlayServiceStarted = overlay,
                     toggleOverlayService = { overlayToggles++ },
                     accessibilityServiceStarted = accessibility,
+                    configured = configured,
+                    reconnecting = reconnecting,
                     toggleAccessibilityService = { accessibilityToggles++ },
                     capture = capture,
                     toggleCapture = { captureToggles++ },
@@ -196,12 +200,24 @@ class ForkFirstScreenTest {
         )
     }
 
-    @Test fun theBadgeOpensReleasesAndTheStatusTogglesAccessibility() {
+    @Test fun theBadgeOpensReleasesAndConnectedAccessibilityCannotBeDisabledByATap() {
         home(accessibility = true)
         compose.onNodeWithTag("buildBadge").performClick()
         assertEquals(MainScreenDestinations.Releases, destination)
-        compose.onNodeWithTag("accessibilityStatus").assertIsEnabled().performClick()
-        assertEquals(1, accessibilityToggles)
+        compose.onNodeWithTag("accessibilityStatus").assertIsNotEnabled()
+        assertEquals(0, accessibilityToggles)
+    }
+
+    @Test fun authorizedServiceWaitsForARealConnection() {
+        home(accessibility = false, configured = true, reconnecting = true)
+        compose.onNodeWithText(context.getString(R.string.accessibility_status_connecting)).assertIsDisplayed()
+        compose.onNodeWithTag("accessibilityStatus").assertIsNotEnabled()
+    }
+
+    @Test fun disconnectedServiceIsNotReportedAsDisabled() {
+        home(accessibility = false, configured = true)
+        compose.onNodeWithText(context.getString(R.string.accessibility_status_disconnected)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.accessibility_status_disabled)).assertDoesNotExist()
     }
 
     @Test fun accessibilityCannotBeTurnedOffWhileTheOverlayRuns() {

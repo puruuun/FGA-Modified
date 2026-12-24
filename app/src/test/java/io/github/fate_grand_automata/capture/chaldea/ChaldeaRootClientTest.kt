@@ -211,6 +211,8 @@ class ChaldeaRootClientTest {
     @Test
     fun clientSessionGameDataHandlesLoadedUnchangedErrorAndRemoteExceptions() = runBlocking {
         class FakeStub(private val fn: (String?) -> String) : IChaldeaSyncService.Stub() {
+            override fun grantReconnectPermission() = false
+            override fun setScreenSharing(enabled: Boolean) = false
             override fun destroy() {}
             override fun state() = "{}"
             override fun forceStop() = "{}"

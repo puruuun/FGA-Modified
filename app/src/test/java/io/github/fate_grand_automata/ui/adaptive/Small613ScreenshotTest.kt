@@ -103,7 +103,7 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
     @Composable
     private fun mainRow(running: Boolean) {
         Column {
-            MainBuildStatusRow(serviceStarted = true, overlayServiceStarted = false, openBuild = {}, toggleService = {})
+            MainBuildStatusRow(serviceStarted = true, openBuild = {}, toggleService = {})
             CaptureServiceButtons(CaptureMainState(showButton = true, running = running), {}) {
                 ExtendedFloatingActionButton(onClick = {}) { Text("서비스 시작") }
             }

@@ -153,11 +153,8 @@ fun LazyListScope.advancedGroup(
         UseShizuku(prefs.useShizuku)
     }
 
-    item {
-        prefs.autoStartService.SwitchPreference(
-            title = stringResource(R.string.p_auto_start_service),
-            icon = icon(R.drawable.ic_launch),
-        )
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+        item { ScreenSharingPreference(prefs) }
     }
 
     item {

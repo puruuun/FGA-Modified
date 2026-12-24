@@ -123,7 +123,7 @@ class StandardButtonsTest {
     @Test
     fun `build badge opens the build info and is a button`() {
         var opened = 0
-        compose.setContent { FGATheme { MainBuildStatusRow(false, false, { opened++ }, {}) } }
+        compose.setContent { FGATheme { MainBuildStatusRow(false, { opened++ }, {}) } }
 
         compose.onNodeWithTag("buildBadge").onChildren().onFirst().assertRole(Role.Button).performClick()
         assertEquals(1, opened)

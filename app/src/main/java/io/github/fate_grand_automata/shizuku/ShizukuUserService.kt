@@ -12,6 +12,8 @@ import android.view.InputEvent
 import android.view.MotionEvent
 import android.view.Surface
 import androidx.annotation.Keep
+import io.github.fate_grand_automata.accessibility.refreshTapper
+import io.github.fate_grand_automata.capture.chaldea.runShell
 import io.github.fate_grand_automata.util.FgaTree
 import timber.log.Timber
 import java.lang.reflect.Method
@@ -61,6 +63,21 @@ class ShizukuUserService(private val context: Context?) : IShizukuService.Stub()
      */
     private val mirrors = mutableMapOf<Int, MirrorDisplay>()
     private var nextMirrorId = 0
+
+    @Synchronized
+    override fun reconnectTapper(): Boolean {
+        fun read(vararg args: String): String? = runShell(args, 1_500)
+            .takeIf { it.exit == 0 }?.out?.trimEnd('\r', '\n')
+        if (read("am", "get-current-user") != "0") return false
+        if (read("settings", "--user", "0", "get", "secure", "accessibility_enabled") != "0") return false
+        val key = "enabled_accessibility_services"
+        return refreshTapper(
+            read = { read("settings", "--user", "0", "get", "secure", key) },
+            write = { value ->
+                runShell(arrayOf("settings", "--user", "0", "put", "secure", key, value), 1_500).exit == 0
+            },
+        )
+    }
 
     @Synchronized
     override fun destroy() {

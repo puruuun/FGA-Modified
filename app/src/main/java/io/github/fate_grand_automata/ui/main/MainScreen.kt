@@ -55,6 +55,10 @@ import com.google.accompanist.permissions.rememberPermissionState
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.accessibility.TapperService
+import io.github.fate_grand_automata.accessibility.hasReconnectPermission
+import io.github.fate_grand_automata.accessibility.isTapperConfigured
+import io.github.fate_grand_automata.accessibility.requestTapperReconnect
+import io.github.fate_grand_automata.accessibility.tapperWaitRemaining
 import io.github.fate_grand_automata.capture.CaptureMainState
 import io.github.fate_grand_automata.capture.CaptureProfileRow
 import io.github.fate_grand_automata.capture.CaptureServiceButtons
@@ -64,6 +68,7 @@ import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.scripts.prefs.wantsMediaProjectionToken
 import io.github.fate_grand_automata.shizuku.isShizukuReady
 import io.github.fate_grand_automata.ui.CappedWidth
+import io.github.fate_grand_automata.ui.OnPause
 import io.github.fate_grand_automata.ui.OnResume
 import io.github.fate_grand_automata.ui.StartMediaProjection
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
@@ -75,6 +80,8 @@ import io.github.fate_grand_automata.ui.home.useTwoColumns
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
 import io.github.fate_grand_automata.widget.WidgetStartEffect
+import kotlinx.coroutines.delay
+import rikka.shizuku.Shizuku
 
 private const val WIDGET_START_WINDOW_MS = 3 * 60_000L
 
@@ -96,10 +103,25 @@ fun MainScreen(
     var widgetStartDeadline by rememberSaveable { mutableLongStateOf(0L) }
     var widgetTrackerPending by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
+    val accessibilityServiceStarted by TapperService.serviceStarted
+    var configured by remember { mutableStateOf(!accessibilityServiceStarted && isTapperConfigured(context)) }
+    var pendingStart by rememberSaveable { mutableStateOf(false) }
+    var resumed by remember { mutableStateOf(false) }
+    var checking by remember(resumed, accessibilityServiceStarted) {
+        mutableStateOf(!accessibilityServiceStarted && vm.checkConnection)
+    }
+    val reconnecting = !accessibilityServiceStarted && checking
+
     val accessibilityDisabledDialog = FgaDialog()
     accessibilityDisabledDialog.build {
-        title(stringResource(R.string.accessibility_disabled_title))
-        message(stringResource(R.string.accessibility_disabled_message))
+        if (configured) {
+            title(stringResource(R.string.accessibility_status_disconnected))
+            message(stringResource(R.string.accessibility_reconnect_failed))
+        } else {
+            title(stringResource(R.string.accessibility_disabled_title))
+            message(stringResource(R.string.accessibility_disabled_message))
+        }
 
         buttons(
             okLabel = stringResource(R.string.accessibility_disabled_go_to_settings),
@@ -123,8 +145,6 @@ fun MainScreen(
             },
         )
     }
-
-    val context = LocalContext.current
 
     val startMediaProjection = rememberLauncherForActivityResult(StartMediaProjection()) {
         if (it == null) {
@@ -153,7 +173,15 @@ fun MainScreen(
             pickDirectory = pickDirectory,
             requestNotifications = requestNotifications,
             showOverlayDisabled = { overlayDisabledDialog.show() },
-            showAccessibilityDisabled = { accessibilityDisabledDialog.show() },
+            showAccessibilityDisabled = {
+                if (reconnecting || (vm.checkConnection && requestTapperReconnect(context))) {
+                    pendingStart = true
+                    checking = true
+                } else {
+                    configured = isTapperConfigured(context)
+                    accessibilityDisabledDialog.show()
+                }
+            },
             startMediaProjection = { startMediaProjection.launch() },
             onStartingService = { startTrackerWithService = true },
         )
@@ -167,15 +195,52 @@ fun MainScreen(
         }
     }
 
-    OnResume {
-        if (toggling || vm.autoStartService) {
-            toggleOverlayService()
+    OnResume { resumed = true }
+    OnPause { resumed = false }
+
+    LaunchedEffect(resumed, accessibilityServiceStarted, checking) {
+        if (accessibilityServiceStarted) {
+            accessibilityDisabledDialog.hide()
+            return@LaunchedEffect
+        }
+        if (!resumed) return@LaunchedEffect
+        if (!checking) {
+            configured = isTapperConfigured(context)
+            return@LaunchedEffect
+        }
+        if (requestTapperReconnect(context)) {
+            val listener = if (!TapperService.serviceStarted.value && !hasReconnectPermission(context) &&
+                vm.prefsCore.fastTapperReconnect.get()
+            ) {
+                Shizuku.OnBinderReceivedListener { vm.tryFastReconnect() }
+            } else null
+            if (listener != null) Shizuku.addBinderReceivedListenerSticky(listener)
+            try {
+                delay(tapperWaitRemaining())
+            } finally {
+                if (listener != null) Shizuku.removeBinderReceivedListener(listener)
+            }
+        }
+        configured = !TapperService.serviceStarted.value && isTapperConfigured(context)
+        checking = false
+    }
+
+    val newLaunch = vm.widgetRequests.homePending || vm.widgetRequests.startPending
+    LaunchedEffect(resumed, reconnecting, newLaunch) {
+        if (newLaunch) {
+            toggling = false
+            pendingStart = false
+        } else if (resumed && !reconnecting && (toggling || pendingStart)) {
+            toggling = false
+            pendingStart = false
+            if (!ScriptRunnerService.serviceStarted.value) toggleOverlayService()
         }
     }
 
     WidgetStartEffect(
         requests = vm.widgetRequests,
         serviceStarted = { ScriptRunnerService.serviceStarted.value },
+        ready = resumed && !reconnecting,
     ) {
         widgetStartDeadline = SystemClock.elapsedRealtime() + WIDGET_START_WINDOW_MS
         toggleOverlayService()
@@ -222,8 +287,6 @@ fun MainScreen(
             if (inWindow) (context as? Activity)?.finish()
         }
     }
-    val accessibilityServiceStarted by TapperService.serviceStarted
-
     MainScreenContent(
         navigate = navigate,
         capture = capture.state,
@@ -231,13 +294,9 @@ fun MainScreen(
         overlayServiceStarted = overlayServiceStarted,
         toggleOverlayService = { toggleOverlayService() },
         accessibilityServiceStarted = accessibilityServiceStarted,
-        toggleAccessibilityService = {
-            if (accessibilityServiceStarted) {
-                TapperService.instance?.disableSelf()
-            } else {
-                navigate(MainScreenDestinations.AccessibilitySettings)
-            }
-        },
+        configured = configured,
+        reconnecting = reconnecting,
+        toggleAccessibilityService = { navigate(MainScreenDestinations.AccessibilitySettings) },
         events = events,
         recentRuns = recentRuns,
         topScripts = topScripts,
@@ -315,6 +374,8 @@ internal fun MainScreenContent(
     toggleAccessibilityService: () -> Unit,
     capture: CaptureMainState = CaptureMainState(),
     toggleCapture: () -> Unit = {},
+    configured: Boolean = false,
+    reconnecting: Boolean = false,
     events: @Composable () -> Unit = {},
     recentRuns: @Composable () -> Unit = {},
     topScripts: @Composable () -> Unit = {},
@@ -337,9 +398,10 @@ internal fun MainScreenContent(
                     item {
                         MainBuildStatusRow(
                             accessibilityServiceStarted,
-                            overlayServiceStarted,
                             { navigate(MainScreenDestinations.Releases) },
                             toggleAccessibilityService,
+                            configured = configured,
+                            reconnecting = reconnecting,
                             title = stringResource(R.string.app_name),
                         )
                     }
@@ -441,10 +503,11 @@ private fun OverlayServiceToggleButton(
 @Composable
 internal fun MainBuildStatusRow(
     serviceStarted: Boolean,
-    overlayServiceStarted: Boolean,
     openBuild: () -> Unit,
     toggleService: () -> Unit,
     title: String? = null,
+    configured: Boolean = false,
+    reconnecting: Boolean = false,
 ) {
     Layout(
         modifier = Modifier.fillMaxWidth()
@@ -460,7 +523,7 @@ internal fun MainBuildStatusRow(
             }
             Surface(
                 onClick = toggleService,
-                enabled = !serviceStarted || !overlayServiceStarted,
+                enabled = !reconnecting && !serviceStarted,
                 shape = CircleShape,
                 color = if (serviceStarted) {
                     MaterialTheme.colorScheme.surfaceContainerHighest
@@ -476,10 +539,11 @@ internal fun MainBuildStatusRow(
             ) {
                 Text(
                     stringResource(
-                        if (serviceStarted) {
-                            R.string.accessibility_status_enabled
-                        } else {
-                            R.string.accessibility_status_disabled
+                        when {
+                            serviceStarted -> R.string.accessibility_status_enabled
+                            reconnecting -> R.string.accessibility_status_connecting
+                            configured -> R.string.accessibility_status_disconnected
+                            else -> R.string.accessibility_status_disabled
                         },
                     ),
                     Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

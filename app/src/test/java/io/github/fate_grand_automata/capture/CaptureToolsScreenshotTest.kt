@@ -81,7 +81,7 @@ class CaptureToolsScreenshotTest(private val screen: String, private val dark: B
             ) {
                 Surface(Modifier.fillMaxSize()) {
                     when {
-                        screen.startsWith("Header") -> MainBuildStatusRow(enabled, false, {}, {})
+                        screen.startsWith("Header") -> MainBuildStatusRow(enabled, {}, {})
 
                         screen == "Tools" -> CompositionLocalProvider(LocalNavigateBack provides {}) {
                             AdditionalToolsContent(mainProfiles(3), {}, {}, {})

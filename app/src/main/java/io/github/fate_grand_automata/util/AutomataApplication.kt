@@ -40,13 +40,13 @@ class AutomataApplication : Application() {
 
         initLogging()
         initGlobalUiState()
+        WidgetRefresh.onAppStart(this)
 
         AppCompatDelegate.setDefaultNightMode(prefsCore.appTheme.get().nightMode())
         appThemeObserver.start(prefsCore)
 
         OpenCVLoader.initLocal()
 
-        WidgetRefresh.requestUpdate(this)
         io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager.init(this, prefsCore)
         WidgetSettingsObserver.start(prefsCore) { WidgetRefresh.requestUpdate(this@AutomataApplication) }
         CaptureController.ensureProxy(this)

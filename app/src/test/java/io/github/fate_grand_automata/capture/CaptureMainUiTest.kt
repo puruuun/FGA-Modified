@@ -195,17 +195,15 @@ class CaptureMainUiTest {
 
     @Test fun threeAccountsStayInOneRowAndScrollToLastAccount() = checkProfiles(3)
 
-    @Test fun enabledStatusInvokesTheExistingDisableAction() = checkStatus(true, false)
+    @Test fun connectedStatusPreservesAccessibility() = checkStatus(true)
 
-    @Test fun disabledStatusInvokesTheExistingSettingsAction() = checkStatus(false, false)
+    @Test fun disabledStatusInvokesTheExistingSettingsAction() = checkStatus(false)
 
-    @Test fun runningOverlayStillPreventsDisablingAccessibility() = checkStatus(true, true)
-
-    private fun checkStatus(started: Boolean, overlay: Boolean) {
+    private fun checkStatus(started: Boolean) {
         var clicks = 0
-        compose.setContent { FGATheme { MainBuildStatusRow(started, overlay, {}, { clicks++ }) } }
+        compose.setContent { FGATheme { MainBuildStatusRow(started, {}, { clicks++ }) } }
         val chip = compose.onNodeWithTag("accessibilityStatus")
-        if (started && overlay) {
+        if (started) {
             chip.assertIsNotEnabled()
             assertEquals(0, clicks)
         } else {

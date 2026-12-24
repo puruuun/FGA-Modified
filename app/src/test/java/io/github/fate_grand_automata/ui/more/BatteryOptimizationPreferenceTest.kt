@@ -84,17 +84,11 @@ class BatteryOptimizationPreferenceTest {
         return attempts
     }
 
-    @Test fun buttonFollowsAutoStartWithoutSummaryAndOpensBatteryList() {
+    @Test fun buttonOpensBatteryListWithoutAutoStartOrSummary() {
         openAdvanced()
-        val autoStart = compose.onNodeWithText(app.getString(R.string.p_auto_start_service))
+        compose.onNodeWithText(app.getString(R.string.p_auto_start_service)).assertDoesNotExist()
         val battery = compose.onNodeWithText(batteryTitle)
-        autoStart.assertIsDisplayed()
         battery.assertIsDisplayed().assertHasClickAction()
-        assertEquals(
-            autoStart.fetchSemanticsNode().boundsInRoot.bottom,
-            battery.fetchSemanticsNode().boundsInRoot.top,
-            0.5f,
-        )
         assertEquals(
             listOf(batteryTitle),
             battery.fetchSemanticsNode().config[SemanticsProperties.Text].map {

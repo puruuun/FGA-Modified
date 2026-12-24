@@ -32,6 +32,7 @@ class TapperService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        clearTapperRequest()
         Timber.i("Accessibility Service bound to system")
 
         // We only want events from FGO
@@ -46,7 +47,7 @@ class TapperService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        Timber.i("Accessibility Service unbind")
+        Timber.w("Accessibility Service unbind")
         Toast.makeText(this, "FGA Accessibility stopped", Toast.LENGTH_SHORT).show()
         if (instance === this) {
             gameAreaPreview.hide()

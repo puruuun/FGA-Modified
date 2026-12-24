@@ -95,7 +95,7 @@ class SmallUi613Test {
         compose.setContent {
             FGATheme {
                 Column {
-                    MainBuildStatusRow(false, false, { opened++ }, {})
+                    MainBuildStatusRow(false, { opened++ }, {})
                 }
             }
         }

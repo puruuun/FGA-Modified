@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="@dimen/widget_service_loading_width"
+    android:layout_height="@dimen/widget_service_loading_height"
+    android:contentDescription="@string/widget_service_start">
+
+    <include layout="@layout/glance_default_loading_layout" />
+</FrameLayout>

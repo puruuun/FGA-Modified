@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Widget picker preview of the 1x1 FGA service widget: only the start/stop tile, as the real widget looks. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/service_start_tile"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_tile_background"

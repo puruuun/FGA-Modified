@@ -1503,12 +1503,12 @@ private fun AdGuardProxyCard(
 
 private const val PROXY_HOST = "127.0.0.1"
 
-private fun isIgnoringBatteryOptimizations(context: android.content.Context): Boolean = runCatching {
+internal fun isIgnoringBatteryOptimizations(context: android.content.Context): Boolean = runCatching {
     context.getSystemService(PowerManager::class.java)
         ?.isIgnoringBatteryOptimizations(context.packageName) == true
 }.getOrDefault(false)
 
-private fun requestBatteryExclusion(context: android.content.Context) {
+internal fun requestBatteryExclusion(context: android.content.Context) {
     val request = Intent(
         Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
         Uri.parse("package:${context.packageName}"),

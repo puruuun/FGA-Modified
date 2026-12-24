@@ -27,4 +27,8 @@ interface IChaldeaSyncService {
 
     // Checks whether KR or JP FGO is visible on screen; returns {"visible": true, "package": "..."} or {"visible": false}.
     String gameState() = 7;
+
+    boolean setScreenSharing(boolean enabled) = 8;
+
+    boolean grantReconnectPermission() = 9;
 }

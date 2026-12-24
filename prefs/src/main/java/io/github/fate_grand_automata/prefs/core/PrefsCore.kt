@@ -88,6 +88,7 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
 
     val useRootForScreenshots = maker.bool("use_root_screenshot")
     val useShizuku = maker.bool("use_shizuku")
+    val fastTapperReconnect = maker.bool("fast_tapper_reconnect")
     val recordScreen = maker.bool("record_screen")
     val screenshotDrops = maker.bool("screenshot_drops")
     val screenshotDropsUnmodified = maker.bool("screenshot_drops_unmodified")
@@ -97,7 +98,6 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     val hidePlayButton = maker.bool("hide_play_button")
     val debugMode = maker.bool("debug_mode")
     val supportReaderDiagnostics = maker.bool("support_reader_diagnostics")
-    val autoStartService = maker.bool("auto_start_service")
     val checkForUpdates = maker.bool("check_for_updates", true)
     val updateAutomatically = maker.bool("update_automatically", true)
     val updateOnMobileData = maker.bool("update_on_mobile_data", false)
