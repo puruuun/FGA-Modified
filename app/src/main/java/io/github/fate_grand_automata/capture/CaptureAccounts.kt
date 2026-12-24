@@ -688,7 +688,7 @@ internal class CaptureAccounts(
             val entry = index[id] ?: continue
             val folder = File(root, id)
             var savedState: AccountState? = null
-            var savedByEngineAt: Long? = null
+            var savedByEngine: Pair<CaptureEngine, Long>? = null
             if (id in dirty) {
                 val engine = engine
                 if (engine == null) {
@@ -699,8 +699,12 @@ internal class CaptureAccounts(
                     if (!engine.available()) continue
                     val time = entry.stored.summary.lastUpdateTime
                     if (readingAnotherDate(id, GameDate.of(time))) disk.afterPosted {}
-                    if (!savedByEngine(engine, id)) continue
-                    savedByEngineAt = time
+                    val generation = try {
+                        engine.saveGeneration(id)
+                    } catch (_: CaptureEngineStopped) {
+                        null
+                    } ?: continue
+                    savedByEngine = engine to generation
                 }
                 written += id
             }
@@ -713,7 +717,16 @@ internal class CaptureAccounts(
             dirty.remove(id)
             sideDirty.remove(id)
             savedState?.let { writeDailySummary(root, id, it) }
-            savedByEngineAt?.let { writeDailySummary(root, id, File(folder, STATE_FILE), it) }
+            savedByEngine?.let { (source, generation) ->
+                writeDailySummary(
+                    root,
+                    id,
+                    File(folder, STATE_FILE),
+                    entry.stored.summary.lastUpdateTime,
+                    source,
+                    generation,
+                )
+            }
         }
         disk.run {
             currentId?.let {
@@ -762,7 +775,14 @@ internal class CaptureAccounts(
         if (dates.isEmpty()) summaryReads.remove(id)
     }
 
-    private fun writeDailySummary(root: File, id: String, saved: File, time: Long) {
+    private fun writeDailySummary(
+        root: File,
+        id: String,
+        saved: File,
+        time: Long,
+        source: CaptureEngine,
+        generation: Long,
+    ) {
         val writer = daily ?: return
         if (time <= 0) return
         val file = DailySummaryStore.file(root, id)
@@ -774,7 +794,13 @@ internal class CaptureAccounts(
             disk.post {
                 runCatching {
                     val state = try {
-                        saved.inputStream().buffered().use(AccountState::readSummaryTables)
+                        check(saved.isFile)
+                        val resident = try {
+                            source.readSummary(id, generation)
+                        } catch (_: Exception) {
+                            null
+                        }
+                        resident ?: saved.inputStream().buffered().use(AccountState::readSummaryTables)
                     } finally {
                         release()
                     }
@@ -810,12 +836,6 @@ internal class CaptureAccounts(
         } catch (failure: Exception) {
             warn("the capture engine failed: ${failure.javaClass.simpleName}")
         }
-    }
-
-    private fun savedByEngine(engine: CaptureEngine, id: String): Boolean = try {
-        engine.saveState(id)
-    } catch (_: CaptureEngineStopped) {
-        false
     }
 
     private fun newestId() = index.entries.sortedWith(

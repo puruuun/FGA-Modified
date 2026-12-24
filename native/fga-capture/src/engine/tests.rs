@@ -1119,6 +1119,81 @@ fn c2_9_a_write_failure_in_the_middle_keeps_the_old_file_and_the_state() {
 }
 
 #[test]
+fn daily_input_excludes_unused_servants_and_limits_the_combined_table_bytes() {
+    let (engine, root) = open_engine("daily-limit", Limits::default());
+    let id = "70001";
+    for extra in [0, 1] {
+        let mut items = vec![b' '; 8 * 1024 * 1024 - 4 + extra];
+        items.extend_from_slice(b"[]");
+        let state = AccountState::new(
+            vec![
+                (Arc::new(b"userGame".to_vec()), Arc::new(b"[]".to_vec())),
+                (Arc::new(b"userItem".to_vec()), Arc::new(items)),
+                (Arc::new(b"userSvt".to_vec()), Arc::new(b"[]".to_vec())),
+            ],
+            Arc::default(),
+            None,
+            1,
+            2,
+        );
+        let generation = engine.keep(id, Arc::new(state)).unwrap();
+        let answer = json(engine.read_summary(id, generation));
+        if extra == 0 {
+            assert_eq!(answer.at("state"), "resident");
+            assert_eq!(answer.at("tables").as_array().unwrap().len(), 2);
+        } else {
+            assert_eq!(answer.at("state"), "none");
+        }
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn daily_input_matches_only_the_saved_generation() {
+    let (engine, root) = open_engine("daily-generation", Limits::default());
+    let id = "70001";
+    apply(
+        &engine,
+        "login/top",
+        &login(id, r#","userQuest":[{"questId":71}]"#),
+        id,
+        42,
+    );
+    let generation = json(engine.save_state(id))
+        .at("generation")
+        .as_u64()
+        .unwrap();
+    let projected = json(engine.read_summary(id, generation));
+    assert_eq!(projected.at("generation"), generation);
+    assert_eq!(projected.at("loginResponse"), 0);
+    let names: Vec<_> = projected
+        .at("tables")
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry.nth(0).as_str().unwrap())
+        .collect();
+    assert_eq!(names.len(), 4);
+    for name in ["userGame", "userItem", "userSvt", "userSvtCollection"] {
+        assert!(names.contains(&name));
+    }
+    apply(&engine, "item/use", &item_use(id, 9), id, 42);
+    assert_eq!(
+        json(engine.read_summary(id, generation)).at("state"),
+        "none"
+    );
+    let next = json(engine.save_state(id))
+        .at("generation")
+        .as_u64()
+        .unwrap();
+    assert_ne!(generation, next);
+    assert_eq!(json(engine.read_summary(id, next)).at("state"), "resident");
+    json(engine.drop_account(id));
+    assert_eq!(json(engine.read_summary(id, next)).at("state"), "none");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn a_saved_state_not_held_is_not_held_and_retain_keeps_only_the_named() {
     let (engine, root) = open_engine("retain", Limits::default());
     assert_eq!(json(engine.save_state("70001")).at("saved"), "notHeld");

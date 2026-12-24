@@ -73,7 +73,7 @@
   "runStart.needsDisk": "{\"schema\":1,\"needsDisk\":\"state\",\"id\":\"70001\"}",
   "runStopCollection": "{\"schema\":1,\"failure\":null,\"accountId\":\"70001\",\"expectedServer\":\"KR\",\"unreadable\":0}",
   "saveState.notHeld": "{\"schema\":1,\"saved\":\"notHeld\"}",
-  "saveState.written": "{\"schema\":1,\"saved\":\"written\"}",
+  "saveState.written": "{\"schema\":1,\"saved\":\"written\",\"generation\":1}",
   "status.ok": "{\"schema\":1,\"unavailable\":null,\"handles\":0,\"waitingBytes\":0,\"resident\":[]}",
   "status.unavailable": "{\"schema\":1,\"unavailable\":\"retain\",\"handles\":0,\"waitingBytes\":0,\"resident\":[]}",
   "stoppedAt.notOk": "{\"schema\":1,\"ok\":false,\"periodIdUsed\":false}",
