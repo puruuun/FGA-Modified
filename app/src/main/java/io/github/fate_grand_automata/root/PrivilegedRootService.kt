@@ -55,12 +55,10 @@ private val FOCUSED_APP_REGEX = Regex("""mFocusedApp=ActivityRecord\{[^}]*\s+([A
 private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
 
 internal fun parseFocusedPackage(output: String): String? {
-    val focused = CURRENT_FOCUS_REGEX.find(output)?.groupValues?.get(1)
-        ?: FOCUSED_APP_REGEX.find(output)?.groupValues?.get(1)
-        ?: return null
+    val current = CURRENT_FOCUS_REGEX.find(output)?.groupValues?.get(1)
+        ?.takeUnless { it == "null" || it == SYSTEM_UI_PACKAGE }
+    if (current != null) return current
 
-    if (focused == "null" || focused == SYSTEM_UI_PACKAGE) {
-        return null
-    }
-    return focused
+    return FOCUSED_APP_REGEX.find(output)?.groupValues?.get(1)
+        ?.takeUnless { it == "null" || it == SYSTEM_UI_PACKAGE }
 }

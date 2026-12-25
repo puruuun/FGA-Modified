@@ -257,6 +257,7 @@ class RootServiceConnectionTest {
         assertEquals("com.aniplex.fategrandorder", parseFocusedPackage(currentFocus))
         assertEquals("com.netmarble.fgokr", parseFocusedPackage(focusedApp))
         assertNull(parseFocusedPackage(systemUi))
+        assertEquals("com.netmarble.fgokr", parseFocusedPackage("$systemUi\n$focusedApp"))
         assertNull(parseFocusedPackage(nullFocus))
         assertNull(parseFocusedPackage("mFocusedApp=null"))
         assertNull(parseFocusedPackage(""))

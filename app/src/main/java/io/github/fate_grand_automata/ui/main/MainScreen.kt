@@ -260,21 +260,17 @@ private fun toggleOverlayService(
         return
     }
 
-    when {
-        vm.prefsCore.useRootControl.get() -> Unit
-
-        vm.prefsCore.useShizuku.get() -> {
-            // Only starting needs Shizuku; a running service must stay stoppable after Shizuku died
-            if (!ScriptRunnerService.serviceStarted.value && !isShizukuReady()) {
-                Toast.makeText(context, R.string.error_shizuku_unavailable, Toast.LENGTH_LONG).show()
-                return
-            }
-        }
-
-        !TapperService.serviceStarted.value -> {
-            showAccessibilityDisabled()
+    if (vm.prefsCore.useRootControl.get()) {
+        Unit
+    } else if (vm.prefsCore.useShizuku.get()) {
+        // Only starting needs Shizuku; a running service must stay stoppable after Shizuku died
+        if (!ScriptRunnerService.serviceStarted.value && !isShizukuReady()) {
+            Toast.makeText(context, R.string.error_shizuku_unavailable, Toast.LENGTH_LONG).show()
             return
         }
+    } else if (!TapperService.serviceStarted.value) {
+        showAccessibilityDisabled()
+        return
     }
 
     if (!vm.ensureRootDir(context, pickDirectory)) {
