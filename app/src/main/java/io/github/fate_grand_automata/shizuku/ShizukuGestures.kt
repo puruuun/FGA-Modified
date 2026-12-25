@@ -96,8 +96,14 @@ class ShizukuGestures @Inject constructor(
     }
 
     override fun pinch(startA: Location, endA: Location, startB: Location, endB: Location, durationMs: Long): Boolean {
-        Timber.w("pinch $startA->$endA, $startB->$endB is not supported through Shizuku")
-        return false
+        Timber.d("pinch $startA->$endA, $startB->$endB, ${durationMs}ms")
+
+        val completed = performPinch(startA, endA, startB, endB, durationMs) { action, count, ids, xs, ys, downTime ->
+            connection.call { it.injectMultiTouch(action, count, ids, xs, ys, downTime) }
+        }
+        wait(gesturePrefs.swipeWaitTime)
+
+        return completed
     }
 
     private fun touch(action: Int, location: Location, downTime: Long) {

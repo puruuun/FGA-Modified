@@ -16,7 +16,6 @@ import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.ListPreference
 import io.github.fate_grand_automata.ui.prefs.Preference
 import io.github.fate_grand_automata.ui.prefs.SwitchPreference
-import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.stringRes
 
 internal const val WEEKLY_ROUTE_SWITCH_TAG = "weekly-route-switch"
@@ -91,12 +90,9 @@ fun LazyListScope.battleGroup(prefs: PrefsCore, goToWeeklySettings: () -> Unit =
     }
 
     item {
-        val useShizuku by prefs.useShizuku.remember()
         prefs.weeklyRouteFeatureEnabled.SwitchPreference(
             title = stringResource(R.string.p_weekly_route_feature_enabled),
-            summary = if (useShizuku) stringResource(R.string.p_weekly_route_shizuku_off) else "",
             icon = icon(R.drawable.ic_gift),
-            enabled = !useShizuku,
             modifier = Modifier.testTag(WEEKLY_ROUTE_SWITCH_TAG),
         )
     }

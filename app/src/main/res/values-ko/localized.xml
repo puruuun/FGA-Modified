@@ -23,7 +23,6 @@
     <string name="hakuno_shuffle_read_failed">카드를 읽지 못했습니다.</string>
     <string name="weekly_route_no_quests">실행할 퀘스트가 없습니다</string>
     <string name="p_weekly_route_feature_enabled">주간 미션 자동화 기능 사용</string>
-    <string name="p_weekly_route_shizuku_off">Shizuku 모드에서는 쓸 수 없습니다. Shizuku로는 지도를 축소(핀치)할 수 없습니다.</string>
     <string name="ce_enhancement">개념예장 강화</string>
     <string name="switch_to_ce_enhancement">개념예장 강화로 전환</string>
     <string name="switch_to_servant_enhancement">서번트 레벨업으로 전환</string>

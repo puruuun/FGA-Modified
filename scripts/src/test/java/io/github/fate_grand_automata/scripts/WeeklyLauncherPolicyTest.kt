@@ -16,11 +16,10 @@ class WeeklyLauncherPolicyTest {
         assertEquals(WeeklyLauncherPolicy.Action.Battle, WeeklyLauncherPolicy.action(false, emptyList()))
     }
 
-    @Test fun `the weekly missions are not offered in Shizuku mode`() {
-        assertTrue(WeeklyLauncherPolicy.offered(featureEnabled = true, useShizuku = false, jpOrKr = true))
-        assertFalse(WeeklyLauncherPolicy.offered(featureEnabled = true, useShizuku = true, jpOrKr = true))
-        assertFalse(WeeklyLauncherPolicy.offered(featureEnabled = false, useShizuku = false, jpOrKr = true))
-        assertFalse(WeeklyLauncherPolicy.offered(featureEnabled = true, useShizuku = false, jpOrKr = false))
+    @Test fun `the weekly missions are offered whenever the feature is on for JP or KR`() {
+        assertTrue(WeeklyLauncherPolicy.offered(featureEnabled = true, jpOrKr = true))
+        assertFalse(WeeklyLauncherPolicy.offered(featureEnabled = false, jpOrKr = true))
+        assertFalse(WeeklyLauncherPolicy.offered(featureEnabled = true, jpOrKr = false))
     }
 
     @Test fun `finding lower content moves finger up and reverse search moves it down`() {

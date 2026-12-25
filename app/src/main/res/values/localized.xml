@@ -4,7 +4,6 @@
     <string name="hakuno_shuffle_colour_all">All</string>
     <string name="weekly_route_no_quests">There are no quests to run</string>
     <string name="p_weekly_route_feature_enabled">Use weekly mission automation</string>
-    <string name="p_weekly_route_shizuku_off">Not available in Shizuku mode: Shizuku cannot pinch to zoom out the map.</string>
     <string name="ce_enhancement">CE enhancement</string>
     <string name="switch_to_ce_enhancement">Switch to CE enhancement</string>
     <string name="switch_to_servant_enhancement">Switch to servant level-up</string>

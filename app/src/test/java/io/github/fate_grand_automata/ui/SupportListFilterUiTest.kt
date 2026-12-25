@@ -781,12 +781,12 @@ class SupportListFilterUiTest {
 
     @Test
     @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
-    fun theWeeklyButtonIsGoneInShizukuModeAndBackWithoutIt() {
+    fun theWeeklyButtonStaysInShizukuModeAndWithoutIt() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         fixture.core.weeklyRouteFeatureEnabled.set(true)
         fixture.core.useShizuku.set(true)
         launcher(fixture)
-        compose.onAllNodesWithText(context.getString(R.string.weekly_route_title)).assertCountEquals(0)
+        compose.onAllNodesWithText(context.getString(R.string.weekly_route_title)).assertCountEquals(1)
         fixture.core.useShizuku.set(false)
         compose.waitForIdle()
         compose.onAllNodesWithText(context.getString(R.string.weekly_route_title)).assertCountEquals(1)
