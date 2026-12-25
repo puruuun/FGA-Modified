@@ -140,3 +140,7 @@ When a script can't use Shizuku as it starts or while it runs, one of two messag
 For problems with starting Shizuku itself, see the FAQ in the [Shizuku guide](https://shizuku.rikka.app/guide/setup/).
 
 To go back to the Accessibility Service and screen capture, turn the setting off and restart the FGA service.
+
+## Running directly with root (without the Shizuku app)
+
+On rooted devices and emulators, you can turn on **Options → Advanced → Use root for control and screenshots** to run the same touch, capture, and foreground-server detection service through root (`RootService`) without installing Shizuku. It is mutually exclusive with **Use Shizuku**, and stopping the FGA service unbinds it and releases every mirror.

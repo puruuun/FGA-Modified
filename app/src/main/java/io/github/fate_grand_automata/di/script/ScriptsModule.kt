@@ -110,7 +110,11 @@ abstract class ScriptsModule {
             prefsCore: PrefsCore,
             accessibilityGestures: Provider<AccessibilityGestures>,
             shizukuGestures: Provider<ShizukuGestures>,
-        ): GestureService = if (prefsCore.useShizuku.get()) shizukuGestures.get() else accessibilityGestures.get()
+        ): GestureService = if (prefsCore.useShizuku.get() || prefsCore.useRootControl.get()) {
+            shizukuGestures.get()
+        } else {
+            accessibilityGestures.get()
+        }
     }
 
     @ScriptScope

@@ -42,7 +42,7 @@ fun shizukuUnavailableReason() = if (Shizuku.pingBinder()) {
  * Binds [ShizukuUserService] through Shizuku and hands out its binder.
  */
 @Singleton
-class ShizukuConnection @Inject constructor(@ApplicationContext context: Context) {
+class ShizukuConnection @Inject constructor(@ApplicationContext context: Context) : PrivilegedServiceConnection {
     private val serviceArgs = Shizuku.UserServiceArgs(
         ComponentName(context.packageName, ShizukuUserService::class.java.name),
     )
@@ -82,7 +82,7 @@ class ShizukuConnection @Inject constructor(@ApplicationContext context: Context
      * ready or binding has already started.
      */
     @Synchronized
-    fun connect() {
+    override fun connect() {
         if (isBinding || !isShizukuReady()) {
             return
         }
@@ -96,7 +96,7 @@ class ShizukuConnection @Inject constructor(@ApplicationContext context: Context
      *
      * Safe to call on the main thread, unlike [service].
      */
-    fun connectedOrNull(): IShizukuService? = connected.value
+    override fun connectedOrNull(): IShizukuService? = connected.value
 
     /**
      * Waits for the user service, binding it first if necessary.
@@ -105,7 +105,7 @@ class ShizukuConnection @Inject constructor(@ApplicationContext context: Context
      *
      * @throws KnownException if Shizuku isn't ready or the service doesn't come up in time
      */
-    fun service(): IShizukuService {
+    override fun service(): IShizukuService {
         connected.value?.let { return it }
 
         if (!isShizukuReady()) {
@@ -127,7 +127,7 @@ class ShizukuConnection @Inject constructor(@ApplicationContext context: Context
      *
      * @throws KnownException if Shizuku isn't available or the service dies during [block]
      */
-    fun <T> call(block: (IShizukuService) -> T): T = try {
+    override fun <T> call(block: (IShizukuService) -> T): T = try {
         block(service())
     } catch (e: RemoteException) {
         Timber.e(e, "Shizuku user service died")
@@ -135,7 +135,7 @@ class ShizukuConnection @Inject constructor(@ApplicationContext context: Context
     }
 
     @Synchronized
-    fun disconnect() {
+    override fun disconnect() {
         if (!isBinding) {
             return
         }
@@ -150,6 +150,8 @@ class ShizukuConnection @Inject constructor(@ApplicationContext context: Context
 
         reset()
     }
+
+    override fun unavailableReason(): KnownException.Reason = shizukuUnavailableReason()
 
     @Synchronized
     private fun reset() {

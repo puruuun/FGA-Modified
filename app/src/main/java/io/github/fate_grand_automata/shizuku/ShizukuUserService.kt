@@ -26,7 +26,7 @@ import kotlin.system.exitProcess
  */
 @Keep
 @SuppressLint("PrivateApi")
-class ShizukuUserService(private val context: Context?) : IShizukuService.Stub() {
+open class ShizukuUserService(private val context: Context?) : IShizukuService.Stub() {
     /**
      * Shizuku servers older than v13 don't pass a [Context], which only disables
      * [foregroundPackage].
@@ -63,7 +63,7 @@ class ShizukuUserService(private val context: Context?) : IShizukuService.Stub()
     private var nextMirrorId = 0
 
     @Synchronized
-    override fun destroy() {
+    open override fun destroy() {
         mirrors.values.forEach { it.release() }
         exitProcess(0)
     }
@@ -119,7 +119,7 @@ class ShizukuUserService(private val context: Context?) : IShizukuService.Stub()
         }
     }
 
-    override fun foregroundPackage(): String? {
+    open override fun foregroundPackage(): String? {
         val activityManager = context?.getSystemService(ActivityManager::class.java)
             ?: return null
 
@@ -142,6 +142,12 @@ class ShizukuUserService(private val context: Context?) : IShizukuService.Stub()
                 process.destroy()
             }
         }
+    }
+
+    @Synchronized
+    internal fun releaseMirrors() {
+        mirrors.values.forEach { it.release() }
+        mirrors.clear()
     }
 
     private companion object {

@@ -38,7 +38,7 @@ import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.modules.SkillLevelStep
 import io.github.fate_grand_automata.scripts.modules.SlotStop
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
-import io.github.fate_grand_automata.shizuku.ShizukuConnection
+import io.github.fate_grand_automata.shizuku.PrivilegedServiceConnection
 import io.github.fate_grand_automata.ui.exit.BattleExit
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncher
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncherResponse
@@ -96,7 +96,7 @@ class ScriptManager @Inject constructor(
     private val gameAreaPreview: GameAreaPreviewManager,
     private val battleLog: BattleLogRepository,
     private val ownerTestScripts: OwnerTestScripts,
-    private val shizukuConnection: ShizukuConnection,
+    private val privilegedConnection: PrivilegedServiceConnection,
 ) {
     var scriptState: ScriptState = ScriptState.Stopped
         private set(value) {
@@ -742,14 +742,14 @@ class ScriptManager @Inject constructor(
      * right now; the accessibility service remembers the last FGO app it saw.
      */
     private suspend fun detectFgoServer(): GameServer? {
-        if (!prefsCore.useShizuku.get()) {
+        if (!prefsCore.useShizuku.get() && !prefsCore.useRootControl.get()) {
             return TapperService.instance?.detectedFgoServer
         }
 
         // Waits for the binding off the main thread, which also covers a restarted Shizuku server
         val foregroundPackage = withContext(Dispatchers.IO) {
             try {
-                shizukuConnection.call { it.foregroundPackage() }
+                privilegedConnection.call { it.foregroundPackage() }
             } catch (e: KnownException) {
                 Timber.e(e, "Failed to get the foreground app from Shizuku")
                 null

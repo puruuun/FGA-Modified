@@ -270,3 +270,7 @@ The full MIT License text is viewable in **Options → Advanced → License**. *
 ## Home-Screen Widgets
 
 You can add a 1×1 widget to start/stop the FGA service and an Account info widget showing AP for captured accounts on your home screen. [Details](Widgets-EN.md)
+
+## Root Control Mode
+
+Turning on **Options → Advanced → Use root for control and screenshots** (default off) lets rooted devices and emulators run taps, screenshots (with `screencap` fallback when mirroring is unavailable), screen recording, and foreground server auto-detect through a `RootService`, without the Shizuku app, Accessibility Service, or screen capture consent. It is mutually exclusive with **Use Shizuku** (turning one on turns the other off), changes no system settings, and unbinds and releases every mirror when the service stops. [Shizuku guide](Shizuku-EN.md)

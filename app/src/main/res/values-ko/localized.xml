@@ -140,6 +140,8 @@
     <string name="error_shizuku_connection_lost">"FGA와 Shizuku 서비스의 연결이 끊어졌습니다.
 
 Shizuku 앱에서 서비스를 다시 시작한 후 다시 시도하세요."</string>
+    <string name="error_root_service_unavailable">루트 권한을 사용할 수 없습니다. 루트 권한을 허용하거나 고급에서 \"접근성과 화면 캡처 대신 루트 사용\"을 끄세요.</string>
+    <string name="error_root_service_connection_lost">FGA와 루트 서비스의 연결이 끊어졌습니다. 루트 관리 앱을 확인하고 서비스를 다시 시작해 보세요.</string>
     <string name="error_shizuku_not_running">"Shizuku 서비스가 실행 중이 아닙니다.
 
 Shizuku 앱에서 서비스를 시작하세요.
@@ -456,6 +458,8 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="p_root_screenshot_summary">"화면 캡처 대신 루트 권한으로 스크린샷을 찍습니다. 녹스(안드로이드 7)에서 유용합니다. 변경 후 서비스를 껐다 켜세요."</string>
     <string name="p_use_shizuku">"접근성과 화면 캡처 대신 Shizuku 사용"</string>
     <string name="p_use_shizuku_summary">"스크린샷, 터치, 스와이프와 게임 서버 자동 감지를 Shizuku로 처리합니다. 접근성 서비스와 화면 캡처 권한이 필요 없습니다. 변경한 뒤 서비스를 껐다가 다시 켜세요."</string>
+    <string name="p_use_root_control">접근성과 화면 캡처 대신 루트 사용</string>
+    <string name="p_use_root_control_summary">스크린샷, 터치, 스와이프와 게임 서버 자동 감지를 루트 권한으로 처리합니다. 접근성, 화면 캡처, Shizuku 없이 동작합니다. 변경한 뒤 서비스를 껐다가 다시 켜세요.</string>
     <string name="p_runs">"반복"</string>
     <string name="p_screenshot_bond">"인연 스크린샷"</string>
     <string name="p_screenshot_bond_summary">"실험적 기능으로, 인연 레벨 상승시 'bond' 폴더에 스크린샷을 저장합니다."</string>

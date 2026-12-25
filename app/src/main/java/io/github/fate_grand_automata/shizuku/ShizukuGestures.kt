@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.milliseconds
 class ShizukuGestures @Inject constructor(
     private val gesturePrefs: IGesturesPreferences,
     private val wait: Waiter,
-    private val connection: ShizukuConnection,
+    private val connection: PrivilegedServiceConnection,
 ) : GestureService {
     private companion object {
         val fingerDownHold = 200.milliseconds

@@ -231,6 +231,8 @@ NOTE: You might have to use 'Show Internal Storage' in your device's file picker
     <string name="p_root_screenshot_summary">"Take screenshots with root instead of screen capture. Useful on Nox (Android 7). Toggle service after changing this."</string>
     <string name="p_use_shizuku">"Use Shizuku"</string>
     <string name="p_use_shizuku_summary">"Tap, swipe and take screenshots through the Shizuku Service, without Accessibility or screen capture. Toggle service after changing this."</string>
+    <string name="p_use_root_control">Use root for control and screenshots</string>
+    <string name="p_use_root_control_summary">Run taps, screenshots and server auto-detect through root instead of Accessibility, screen capture or Shizuku. Toggle service after changing this.</string>
     <string name="shizuku_not_running">"Shizuku service is not running. Start it in the Shizuku app first."</string>
     <string name="shizuku_permission_denied">"Shizuku permission was denied"</string>
     <string name="p_auto_start_service">"Auto-start service"</string>
@@ -688,6 +690,8 @@ Alternatively, turn off \"Use Shizuku\" in Options → Advanced."</string>
     <string name="error_shizuku_connection_lost">"FGA lost its connection to the Shizuku Service.
 
 Restart the Service in the Shizuku app, then try again."</string>
+    <string name="error_root_service_unavailable">Root access is not available. Grant root permission or turn off \"Use root for control and screenshots\" in Advanced settings.</string>
+    <string name="error_root_service_connection_lost">FGA lost its connection to the root service. Check your root manager and try restarting the service.</string>
     <string name="error_game_server_not_detected">"FGA couldn't detect which FGO server is running. Leave FGO and open it again, then retry.
 
 If your FGO version isn't recognized or runs inside an app cloner, select your server under %1$s > %2$s > %3$s instead."</string>

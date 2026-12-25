@@ -1,0 +1,54 @@
+package io.github.fate_grand_automata.ui.settings
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.fate_grand_automata.prefs.core.Pref
+import io.github.fate_grand_automata.root.openRootControlShell
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal class RootControlViewModel(
+    private val checkRoot: () -> Boolean,
+    private val ioDispatcher: CoroutineDispatcher,
+) : ViewModel() {
+    constructor() : this(::openRootControlShell, Dispatchers.IO)
+
+    var asking by mutableStateOf(false)
+        private set
+    var denied by mutableStateOf(false)
+        private set
+
+    fun setEnabled(useRootControl: Pref<Boolean>, useShizuku: Pref<Boolean>, enabled: Boolean) {
+        if (asking) return
+        denied = false
+        if (!enabled) {
+            useRootControl.set(false)
+            return
+        }
+
+        asking = true
+        viewModelScope.launch {
+            try {
+                val granted = withContext(ioDispatcher) { checkRoot() }
+                if (granted) {
+                    useShizuku.set(false)
+                    useRootControl.set(true)
+                } else {
+                    denied = true
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                denied = true
+            } finally {
+                asking = false
+            }
+        }
+    }
+}

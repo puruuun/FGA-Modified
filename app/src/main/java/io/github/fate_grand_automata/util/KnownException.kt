@@ -27,6 +27,8 @@ class KnownException(val reason: Reason) : Exception("${reason::class.simpleName
         object ScreenCaptureStopped : Reason(R.string.error_screen_capture_stopped)
         object ShizukuNotRunning : Reason(R.string.error_shizuku_not_running)
         object ShizukuConnectionLost : Reason(R.string.error_shizuku_connection_lost)
+        object RootServiceUnavailable : Reason(R.string.error_root_service_unavailable)
+        object RootServiceConnectionLost : Reason(R.string.error_root_service_connection_lost)
 
         fun msg(context: Context): String = context.getString(resId, *args)
     }

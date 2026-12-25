@@ -12,7 +12,7 @@ import java.io.EOFException
  *
  * Must not be used on the main thread, since it may wait for the service to bind.
  */
-class ShizukuScreencapSource(private val connection: ShizukuConnection) : ScreencapSource {
+class ShizukuScreencapSource(private val connection: PrivilegedServiceConnection) : ScreencapSource {
     override fun capture(read: (DataInputStream) -> Unit) {
         val (readEnd, writeEnd) = ParcelFileDescriptor.createPipe()
         val stream = DataInputStream(ParcelFileDescriptor.AutoCloseInputStream(readEnd).buffered())
@@ -27,7 +27,7 @@ class ShizukuScreencapSource(private val connection: ShizukuConnection) : Screen
             }
         } catch (e: EOFException) {
             Timber.e(e, "screencap output ended early")
-            throw KnownException(shizukuUnavailableReason())
+            throw KnownException(connection.unavailableReason())
         }
     }
 
