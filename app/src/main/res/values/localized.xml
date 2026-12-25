@@ -38,7 +38,6 @@
     <string name="support_imgs_extract_failed">"Couldn't extract support images"</string>
     <string name="battle_config_list_no_items">"No configs"</string>
     <string name="battle_config_list_new">"New config"</string>
-    <string name="battle_config_list_search_hint">"Search names and notes"</string>
     <string name="battle_config_list_all">"All"</string>
     <string name="battle_config_list_import">"Import"</string>
     <string name="battle_config_list_export_all">"Export all"</string>

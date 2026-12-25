@@ -101,7 +101,7 @@ class BattleConfigListViewModel @Inject constructor(
         }
     }
 
-    fun retainSelection(ids: Set<String>) {
+    private fun retainSelection(ids: Set<String>) {
         val remaining = selectedConfigs.value.intersect(ids)
         _selectedConfigs.value = remaining
         if (remaining.isEmpty()) endSelection()
