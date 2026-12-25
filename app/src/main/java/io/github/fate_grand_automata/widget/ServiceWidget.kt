@@ -1,52 +1,19 @@
 package io.github.fate_grand_automata.widget
 
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import androidx.glance.ColorFilter
-import androidx.glance.GlanceId
-import androidx.glance.GlanceModifier
-import androidx.glance.Image
-import androidx.glance.ImageProvider
-import androidx.glance.LocalContext
-import androidx.glance.LocalSize
-import androidx.glance.action.Action
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.action.actionSendBroadcast
-import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.provideContent
-import androidx.glance.background
-import androidx.glance.color.ColorProvider
-import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
-import androidx.glance.layout.Column
-import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.size
-import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
+import android.os.Bundle
+import android.view.View
+import android.widget.RemoteViews
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.runner.ScriptRunnerService
+import kotlinx.coroutines.launch
+import timber.log.Timber
 
 enum class ServiceWidgetAction { Start, Stop }
 
@@ -73,178 +40,111 @@ fun serviceWidgetModel(started: Boolean) = if (started) {
     )
 }
 
-class ServiceWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
+object ServiceWidget {
+    fun requestUpdate(context: Context) {
+        WidgetRefresh.requestUpdate(context)
+    }
+}
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent { ServiceWidgetSessionContent() }
+object ServiceWidgetRenderer {
+    internal const val DEFAULT_WIDTH_DP = 72
+
+    fun updateAll(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(ComponentName(context, ServiceWidgetReceiver::class.java))
+        update(context, manager, ids)
     }
 
-    companion object {
-        fun requestUpdate(context: Context) {
-            WidgetRefresh.requestUpdate(context)
+    fun update(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        if (ids.isEmpty()) return
+        val settings = loadWidgetSettings(context)
+        val started = ScriptRunnerService.serviceStarted.value
+        val collecting = CaptureTracker.running.value
+        val logAvailable = widgetLogButtonAvailable(context, settings)
+        val landscape = ApWidgetRenderer.isLandscape(context)
+        for (id in ids) {
+            runCatching {
+                val widthDp = chooseWidgetWidthDp(
+                    manager.getAppWidgetOptions(id),
+                    landscape,
+                    defaultWidthDp = DEFAULT_WIDTH_DP,
+                )
+                manager.updateAppWidget(
+                    id,
+                    buildServiceWidgetViews(
+                        context = context,
+                        started = started,
+                        settings = settings,
+                        widthDp = widthDp,
+                        collecting = collecting,
+                        logAvailable = logAvailable,
+                    ),
+                )
+            }.onFailure { Timber.w(it, "Service widget %d update failed", id) }
         }
     }
 }
 
-@Composable
-internal fun ServiceWidgetSessionContent() {
-    val context = LocalContext.current
-    val revision by WidgetRefresh.revision.collectAsState()
-    val settings = remember(revision) { loadWidgetSettings(context) }
-    val collecting by CaptureTracker.running.collectAsState()
-    ServiceWidgetContent(
-        ScriptRunnerService.serviceStarted.value,
-        settings,
-        collecting,
-        widgetLogButtonAvailable(context, settings),
-    )
-}
-
-@Composable
-fun ServiceToggleTile(
-    started: Boolean,
-    modifier: GlanceModifier = GlanceModifier,
-    settings: WidgetSettings = WidgetSettings(),
-    asCard: Boolean = false,
-    capture: Boolean = false,
-) {
-    val context = LocalContext.current
-    val model = if (capture) {
-        serviceWidgetModel(started).copy(
-            iconRes = R.drawable.ic_key,
-            descriptionRes = if (started) R.string.capture_main_stop else R.string.capture_main_start,
-        )
-    } else {
-        serviceWidgetModel(started)
-    }
-    val systemNight = isSystemNight(context)
-    val palette = widgetPalette(settings.theme, systemNight)
-    val action: Action = if (capture) {
-        actionSendBroadcast(
-            Intent(context, ToggleCaptureReceiver::class.java).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
-        )
-    } else {
-        when (model.action) {
-            ServiceWidgetAction.Start -> actionStartActivity(WidgetIntents.startService(context))
-            ServiceWidgetAction.Stop -> actionRunCallback<StopServiceCallback>()
-        }
-    }
-    fun themed(select: (WidgetPalette) -> Int): ColorProvider {
-        val night = palette.night
-        return if (night == null) {
-            ColorProvider(select(palette))
-        } else {
-            ColorProvider(
-                day = Color(ContextCompat.getColor(context, select(palette))),
-                night = Color(ContextCompat.getColor(context, select(night))),
-            )
-        }
-    }
-    val accent = themed {
-        if (capture &&
-            started
-        ) {
-            R.color.widget_log_on_foreground
-        } else if (started) {
-            it.on
-        } else {
-            it.accent
-        }
-    }
-    val background = if (capture &&
-        started
-    ) {
-        R.drawable.widget_log_tile_on
-    } else if (asCard) {
-        widgetTileCardRes(settings, systemNight)
-    } else {
-        palette.tileBackground
-    }
-    val circle = if (capture &&
-        started
-    ) {
-        R.drawable.widget_log_circle_on
-    } else if (started) {
-        palette.toggleCircleOn
-    } else {
-        palette.toggleCircle
-    }
-    val labelColor = themed {
-        if (capture &&
-            started
-        ) {
-            R.color.widget_log_on_foreground
-        } else if (started) {
-            it.on
-        } else {
-            it.secondary
-        }
-    }
-    Column(
-        modifier = modifier
-            .background(ImageProvider(background))
-            .clickable(action),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = GlanceModifier.size(30.dp)
-                .background(ImageProvider(circle)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                provider = ImageProvider(model.iconRes),
-                contentDescription = context.getString(model.descriptionRes),
-                modifier = GlanceModifier.size(18.dp),
-                colorFilter = ColorFilter.tint(accent),
-            )
-        }
-        Text(
-            text = context.getString(model.labelRes),
-            style = TextStyle(
-                color = labelColor,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-        )
-    }
-}
-
-@Composable
-fun ServiceWidgetContent(
+fun buildServiceWidgetViews(
+    context: Context,
     started: Boolean,
     settings: WidgetSettings = WidgetSettings(),
+    widthDp: Int = ServiceWidgetRenderer.DEFAULT_WIDTH_DP,
     collecting: Boolean = false,
     logAvailable: Boolean = false,
-) {
-    val showLog =
-        widgetLogTileVisible(logAvailable, LocalSize.current.width.value.toInt(), SERVICE_LOG_TILE_MIN_WIDTH_DP)
+): RemoteViews {
+    val views = RemoteViews(context.packageName, R.layout.widget_service_root)
+    val systemNight = isSystemNight(context)
+    val palette = widgetPalette(settings.theme, systemNight)
+    val showLog = widgetLogTileVisible(logAvailable, widthDp, SERVICE_LOG_TILE_MIN_WIDTH_DP)
+
+    views.setViewVisibility(R.id.service_log_tile, if (showLog) View.VISIBLE else View.GONE)
     if (showLog) {
-        Row(GlanceModifier.fillMaxSize()) {
-            ServiceToggleTile(
-                collecting,
-                GlanceModifier.defaultWeight().fillMaxHeight(),
-                settings,
-                asCard = true,
-                capture = true,
-            )
-            Spacer(GlanceModifier.width(4.dp))
-            ServiceToggleTile(started, GlanceModifier.defaultWeight().fillMaxHeight(), settings, asCard = true)
+        views.setInt(
+            R.id.service_log_tile,
+            "setBackgroundResource",
+            if (collecting) R.drawable.widget_log_tile_on else widgetTileCardRes(settings, systemNight),
+        )
+        views.setInt(
+            R.id.service_log_circle,
+            "setBackgroundResource",
+            if (collecting) R.drawable.widget_log_circle_on else palette.toggleCircle,
+        )
+        views.setThemedFilter(context, R.id.service_log_icon, palette) {
+            if (collecting) R.color.widget_log_on_foreground else it.accent
         }
-    } else {
-        ServiceToggleTile(started, GlanceModifier.fillMaxSize(), settings, asCard = true)
+        views.setTextViewText(
+            R.id.service_log_label,
+            context.getString(if (collecting) R.string.widget_service_on else R.string.widget_service_off),
+        )
+        views.setThemedText(context, R.id.service_log_label, palette) {
+            if (collecting) R.color.widget_log_on_foreground else it.secondary
+        }
+        views.setContentDescription(
+            R.id.service_log_tile,
+            context.getString(if (collecting) R.string.capture_main_stop else R.string.capture_main_start),
+        )
+        views.setOnClickPendingIntent(R.id.service_log_tile, capturePendingIntent(context))
     }
+
+    val model = serviceWidgetModel(started)
+    views.setInt(R.id.service_tile, "setBackgroundResource", widgetTileCardRes(settings, systemNight))
+    views.setInt(
+        R.id.service_tile_circle,
+        "setBackgroundResource",
+        if (started) palette.toggleCircleOn else palette.toggleCircle,
+    )
+    views.setImageViewResource(R.id.service_tile_icon, model.iconRes)
+    views.setThemedFilter(context, R.id.service_tile_icon, palette) { if (started) it.on else it.accent }
+    views.setTextViewText(R.id.service_tile_label, context.getString(model.labelRes))
+    views.setThemedText(context, R.id.service_tile_label, palette) { if (started) it.on else it.secondary }
+    views.setContentDescription(R.id.service_tile, context.getString(model.descriptionRes))
+    views.setOnClickPendingIntent(R.id.service_tile, tilePendingIntent(context, model.action))
+    return views
 }
 
 internal fun stopServiceIfStarted(context: Context) {
     if (ScriptRunnerService.serviceStarted.value) ScriptRunnerService.stopService(context)
-}
-
-class StopServiceCallback : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        stopServiceIfStarted(context)
-    }
 }
 
 class StopServiceReceiver : BroadcastReceiver() {
@@ -253,6 +153,29 @@ class StopServiceReceiver : BroadcastReceiver() {
     }
 }
 
-class ServiceWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = ServiceWidget()
+class ServiceWidgetReceiver : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        render(context, appWidgetManager, appWidgetIds)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        render(context, appWidgetManager, intArrayOf(appWidgetId))
+    }
+
+    private fun render(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val pending = goAsync()
+        val app = context.applicationContext
+        WidgetRefresh.scope.launch {
+            try {
+                ServiceWidgetRenderer.update(app, manager, ids)
+            } finally {
+                pending?.finish()
+            }
+        }
+    }
 }

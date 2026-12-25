@@ -9,8 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.fate_grand_automata.ui.main.MainActivity
+import java.util.concurrent.atomic.AtomicBoolean
 
-/** The intents the home-screen widgets send to [MainActivity]. */
 object WidgetIntents {
     const val EXTRA_WIDGET_START = "io.github.fate_grand_automata.extra.WIDGET_START"
     const val EXTRA_WIDGET_CAPTURE_START = "io.github.fate_grand_automata.extra.WIDGET_CAPTURE_START"
@@ -19,7 +19,6 @@ object WidgetIntents {
     private const val ACTION_OPEN_ACCOUNT = "io.github.fate_grand_automata.action.OPEN_ACCOUNT"
     private const val ACTION_OPEN_ACCOUNT_ITEM = "io.github.fate_grand_automata.action.OPEN_ACCOUNT_ITEM"
 
-    /** Distinct actions and data keep the PendingIntents of the widgets apart; extras do not count for intent equality. */
     fun startService(context: Context) = Intent(context, MainActivity::class.java)
         .setAction(ACTION_WIDGET_START)
         .putExtra(EXTRA_WIDGET_START, true)
@@ -33,10 +32,6 @@ object WidgetIntents {
         .setData(Uri.Builder().scheme("fga").authority("account").appendPath(accountId).build())
         .putExtra(EXTRA_OPEN_ACCOUNT, accountId)
 
-    /**
-     * The tap template of the account stack. Each card adds [openAccountFillIn]; extras of the fill-in
-     * are merged into this intent when the card is tapped.
-     */
     fun openAccountTemplate(context: Context) = Intent(context, MainActivity::class.java)
         .setAction(ACTION_OPEN_ACCOUNT_ITEM)
 
@@ -45,10 +40,6 @@ object WidgetIntents {
     fun openApp(context: Context) = Intent(context, MainActivity::class.java)
 }
 
-/**
- * Requests carried by widget taps into the main activity. Held by the view model so rotation or
- * recreation never replays one: each request is handed out once by [takeStart] / [takeAccount].
- */
 class WidgetLaunchRequests {
     var captureStartPending by mutableStateOf(false)
         private set
@@ -71,23 +62,19 @@ class WidgetLaunchRequests {
     fun takeCaptureStart(): Boolean = captureStartPending.also { captureStartPending = false }
     fun takeAccount(): String? = accountPending.also { accountPending = null }
 
-    /**
-     * Reads the widget extras of a freshly delivered [intent] and removes them, so the same intent
-     * is never read twice. A [restored] activity (recreated from saved state) keeps the original
-     * intent, which already ran once, so it requests nothing.
-     */
-    fun consume(intent: Intent?, restored: Boolean = false) {
-        intent ?: return
+    fun consume(intent: Intent?, restored: Boolean = false): Boolean {
+        intent ?: return false
         val start = intent.getBooleanExtra(WidgetIntents.EXTRA_WIDGET_START, false)
         val captureStart = intent.getBooleanExtra(WidgetIntents.EXTRA_WIDGET_CAPTURE_START, false)
         val account = intent.getStringExtra(WidgetIntents.EXTRA_OPEN_ACCOUNT)
         intent.removeExtra(WidgetIntents.EXTRA_WIDGET_START)
         intent.removeExtra(WidgetIntents.EXTRA_WIDGET_CAPTURE_START)
         intent.removeExtra(WidgetIntents.EXTRA_OPEN_ACCOUNT)
-        if (restored) return
+        if (restored || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
         if (start) requestStart()
         if (captureStart) requestCaptureStart()
         if (account != null) requestAccount(account)
+        return start || captureStart || account != null
     }
 }
 
@@ -124,7 +111,26 @@ fun WidgetCaptureStartEffect(requests: WidgetLaunchRequests, running: Boolean, o
     }
 }
 
-/** Runs [onStart] once for a pending widget start; a service that is already running is left alone. */
+internal class AutoStartLaunchGate(private val widgetRequests: WidgetLaunchRequests) {
+    private val oncePerActivityStart = AtomicBoolean(false)
+    private val skipNextAutoStart = AtomicBoolean(false)
+
+    fun onActivityIntent(intent: Intent?, restored: Boolean = false) {
+        if (widgetRequests.consume(intent, restored)) {
+            skipNextAutoStart.set(true)
+            oncePerActivityStart.set(false)
+        }
+    }
+
+    fun onActivityStarted() {
+        if (!skipNextAutoStart.getAndSet(false)) {
+            oncePerActivityStart.set(true)
+        }
+    }
+
+    fun consume(): Boolean = oncePerActivityStart.getAndSet(false)
+}
+
 @Composable
 fun WidgetStartEffect(requests: WidgetLaunchRequests, serviceStarted: () -> Boolean, onStart: () -> Unit) {
     val pending = requests.startPending

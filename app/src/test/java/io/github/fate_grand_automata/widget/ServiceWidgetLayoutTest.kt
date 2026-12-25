@@ -1,23 +1,21 @@
 package io.github.fate_grand_automata.widget
 
+import android.app.Application
 import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.glance.GlanceId
-import androidx.glance.appwidget.AppWidgetId
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.runComposition
 import androidx.test.core.app.ApplicationProvider
+import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.WidgetTheme
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,26 +26,29 @@ import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "en-xhdpi")
-@OptIn(androidx.glance.ExperimentalGlanceApi::class)
 class ServiceWidgetLayoutTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
+    private val originalScope = WidgetRefresh.scope
 
-    @Test fun actualGlanceViewsFitBothTilesSideBySideOnlyAtTwoCells() = runBlocking {
+    @Before fun inlineScope() {
+        WidgetRefresh.scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    }
+
+    @After fun restoreScope() {
+        WidgetRefresh.scope = originalScope
+    }
+
+    @Test fun plainRemoteViewsFitBothTilesSideBySideOnlyAtTwoCells() {
         for (width in listOf(72, 119, 120, 140, 150, 160)) {
             for (theme in WidgetTheme.entries) {
-                val widget = object : GlanceAppWidget() {
-                    override val sizeMode = SizeMode.Exact
-                    override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent {
-                        ServiceWidgetContent(
-                            false,
-                            WidgetSettings(theme, showLogButton = true),
-                            collecting = true,
-                            logAvailable = true,
-                        )
-                    }
-                }
-                val size = DpSize(width.dp, 72.dp)
-                val views = widget.runComposition(context, AppWidgetId(1), sizes = listOf(size)).first()
+                val views = buildServiceWidgetViews(
+                    context = context,
+                    started = false,
+                    settings = WidgetSettings(theme, showLogButton = true),
+                    widthDp = width,
+                    collecting = true,
+                    logAvailable = true,
+                )
                 val host = AppWidgetHostView(context)
                 val root = views.apply(context, host)
                 host.addView(root)
@@ -61,20 +62,21 @@ class ServiceWidgetLayoutTest {
                 )
                 root.layout(0, 0, w, h)
                 fun labels(view: View): List<TextView> = when (view) {
-                    is TextView -> listOf(view)
-                    is ViewGroup -> (0 until view.childCount).flatMap { labels(view.getChildAt(it)) }
+                    is TextView -> if (view.visibility == View.VISIBLE) listOf(view) else emptyList()
+
+                    is ViewGroup -> if (view.visibility == View.VISIBLE) {
+                        (0 until view.childCount).flatMap { labels(view.getChildAt(it)) }
+                    } else {
+                        emptyList()
+                    }
+
                     else -> emptyList()
                 }
                 val texts = labels(root).filter { it.text.toString() in listOf("ON", "OFF") }
                 assertEquals(
-                    if (width >=
-                        SERVICE_LOG_TILE_MIN_WIDTH_DP
-                    ) {
-                        listOf("ON", "OFF")
-                    } else {
-                        listOf("OFF")
-                    },
+                    if (width >= SERVICE_LOG_TILE_MIN_WIDTH_DP) listOf("ON", "OFF") else listOf("OFF"),
                     texts.map { it.text.toString() },
+                    "$width $theme",
                 )
                 val bounds = texts.map { text ->
                     Rect(0, 0, text.width, text.height).also {
@@ -85,5 +87,45 @@ class ServiceWidgetLayoutTest {
                 if (bounds.size == 2) assertTrue(bounds[0].right < bounds[1].left, "$width $theme $bounds")
             }
         }
+    }
+
+    @Test fun receiverDefaultsToSingleTileWhenOptionsBundleIsEmpty() {
+        val manager = AppWidgetManager.getInstance(context)
+        val app = context as Application
+        val shadowManager = shadowOf(manager)
+        context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("capture_tracker_enabled", true)
+            .putBoolean("widget_show_log_button", true)
+            .commit()
+        val id = shadowManager.createWidget(ServiceWidgetReceiver::class.java, R.layout.widget_service_root)
+        val receiver = ServiceWidgetReceiver()
+        receiver.onUpdate(context, manager, intArrayOf(id))
+        val views = shadowManager.getViewFor(id)
+        assertEquals(View.GONE, views.findViewById<View>(R.id.service_log_tile).visibility)
+        assertEquals(View.VISIBLE, views.findViewById<View>(R.id.service_tile).visibility)
+        views.findViewById<View>(R.id.service_tile).performClick()
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(WidgetIntents.startService(context).action, started.action)
+    }
+
+    @Test fun stopAndLogTilesDispatchDirectBroadcasts() {
+        val app = context as Application
+        val views = buildServiceWidgetViews(
+            context = context,
+            started = true,
+            settings = WidgetSettings(showLogButton = true),
+            widthDp = 150,
+            collecting = false,
+            logAvailable = true,
+        )
+        val root = views.apply(context, AppWidgetHostView(context))
+        root.findViewById<View>(R.id.service_tile).performClick()
+        val stop = shadowOf(app).broadcastIntents.last()
+        assertEquals(StopServiceReceiver::class.java.name, stop.component!!.className)
+
+        root.findViewById<View>(R.id.service_log_tile).performClick()
+        val log = shadowOf(app).broadcastIntents.last()
+        assertEquals(ToggleCaptureReceiver::class.java.name, log.component!!.className)
     }
 }

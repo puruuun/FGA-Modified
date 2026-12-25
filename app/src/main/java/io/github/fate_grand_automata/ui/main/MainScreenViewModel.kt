@@ -19,12 +19,12 @@ import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.update.UpdateCoordinator
 import io.github.fate_grand_automata.util.StorageProvider
 import io.github.fate_grand_automata.util.SupportImageExtractor
+import io.github.fate_grand_automata.widget.AutoStartLaunchGate
 import io.github.fate_grand_automata.widget.WidgetLaunchRequests
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @HiltViewModel
@@ -73,11 +73,14 @@ class MainScreenViewModel @Inject constructor(
     val autoStartService
         get() =
             prefsCore.autoStartService.get() &&
-                oncePerActivityStart.getAndSet(false) &&
+                autoStartGate.consume() &&
                 !ScriptRunnerService.serviceStarted.value
 
-    private val oncePerActivityStart = AtomicBoolean(false)
-    fun activityStarted() = oncePerActivityStart.set(true)
+    private val autoStartGate = AutoStartLaunchGate(widgetRequests)
+
+    fun onActivityIntent(intent: Intent?, restored: Boolean = false) = autoStartGate.onActivityIntent(intent, restored)
+
+    fun activityStarted() = autoStartGate.onActivityStarted()
 
     // Activity context is needed since we can't show AlertDialog with Application context.
     fun ensureRootDir(context: Context, pickDirectory: () -> Unit): Boolean {

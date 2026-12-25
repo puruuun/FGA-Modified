@@ -5,11 +5,6 @@ import android.content.Context
 import android.view.View
 import android.widget.AdapterViewFlipper
 import android.widget.TextView
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.glance.appwidget.testing.unit.hasStartActivityClickAction
-import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
-import androidx.glance.testing.unit.hasText
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.WidgetTheme
@@ -127,27 +122,43 @@ class WidgetLogLayoutTest {
         }
     }
 
-    @Test fun oneCellHasOnlyTheServiceTileEvenWhenLogIsAvailable() = runGlanceAppWidgetUnitTest {
-        setContext(context)
-        setAppWidgetSize(DpSize(72.dp, 72.dp))
-        provideComposable { ServiceWidgetContent(false, logAvailable = true) }
-        onAllNodes(hasText("OFF")).assertCountEquals(1)
-        onNode(hasStartActivityClickAction(WidgetIntents.startService(context))).assertExists()
+    @Test fun oneCellHasOnlyTheServiceTileEvenWhenLogIsAvailable() {
+        val root = buildServiceWidgetViews(context, started = false, widthDp = 72, logAvailable = true)
+            .apply(context, AppWidgetHostView(context))
+        assertEquals(View.GONE, root.findViewById<View>(R.id.service_log_tile).visibility)
+        assertEquals(View.VISIBLE, root.findViewById<View>(R.id.service_tile).visibility)
+        assertEquals("OFF", root.findViewById<TextView>(R.id.service_tile_label).text.toString())
+        root.findViewById<View>(R.id.service_tile).performClick()
+        assertEquals(
+            WidgetIntents.startService(context).action,
+            shadowOf(context as android.app.Application).nextStartedActivity.action,
+        )
     }
 
-    @Test fun twoCellsHaveLogThenServiceWhenEnabled() = runGlanceAppWidgetUnitTest {
-        setContext(context)
-        setAppWidgetSize(DpSize(150.dp, 72.dp))
-        provideComposable { ServiceWidgetContent(false, collecting = true, logAvailable = true) }
-        onNode(hasText("ON")).assertExists()
-        onNode(hasText("OFF")).assertExists()
-        onNode(hasStartActivityClickAction(WidgetIntents.startService(context))).assertExists()
+    @Test fun twoCellsHaveLogThenServiceWhenEnabled() {
+        val root = buildServiceWidgetViews(
+            context,
+            started = false,
+            widthDp = 150,
+            collecting = true,
+            logAvailable = true,
+        ).apply(context, AppWidgetHostView(context))
+        assertEquals(View.VISIBLE, root.findViewById<View>(R.id.service_log_tile).visibility)
+        assertEquals(View.VISIBLE, root.findViewById<View>(R.id.service_tile).visibility)
+        assertEquals("ON", root.findViewById<TextView>(R.id.service_log_label).text.toString())
+        assertEquals("OFF", root.findViewById<TextView>(R.id.service_tile_label).text.toString())
+        root.findViewById<View>(R.id.service_tile).performClick()
+        assertEquals(
+            WidgetIntents.startService(context).action,
+            shadowOf(context as android.app.Application).nextStartedActivity.action,
+        )
     }
 
-    @Test fun twoCellsKeepOnlyServiceWhenDisabled() = runGlanceAppWidgetUnitTest {
-        setContext(context)
-        setAppWidgetSize(DpSize(150.dp, 72.dp))
-        provideComposable { ServiceWidgetContent(false, logAvailable = false) }
-        onAllNodes(hasText("OFF")).assertCountEquals(1)
+    @Test fun twoCellsKeepOnlyServiceWhenDisabled() {
+        val root = buildServiceWidgetViews(context, started = false, widthDp = 150, logAvailable = false)
+            .apply(context, AppWidgetHostView(context))
+        assertEquals(View.GONE, root.findViewById<View>(R.id.service_log_tile).visibility)
+        assertEquals(View.VISIBLE, root.findViewById<View>(R.id.service_tile).visibility)
+        assertEquals("OFF", root.findViewById<TextView>(R.id.service_tile_label).text.toString())
     }
 }

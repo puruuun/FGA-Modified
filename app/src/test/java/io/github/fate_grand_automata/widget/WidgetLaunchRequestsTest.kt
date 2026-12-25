@@ -149,4 +149,67 @@ class WidgetLaunchRequestsTest {
         assertEquals(0, toggles)
         assertFalse(requests.captureStartPending)
     }
+
+    @Test fun historyRelaunchIgnoresAllWidgetExtrasAndRemovesThem() {
+        val requests = WidgetLaunchRequests()
+        val start = WidgetIntents.startService(context).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        val capture = WidgetIntents.startCapture(context).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        val account = WidgetIntents.openAccount(context, "7001").addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        assertFalse(requests.consume(start))
+        assertFalse(requests.consume(capture))
+        assertFalse(requests.consume(account))
+        assertFalse(start.hasExtra(WidgetIntents.EXTRA_WIDGET_START))
+        assertFalse(capture.hasExtra(WidgetIntents.EXTRA_WIDGET_CAPTURE_START))
+        assertFalse(account.hasExtra(WidgetIntents.EXTRA_OPEN_ACCOUNT))
+        assertFalse(requests.takeStart())
+        assertFalse(requests.takeCaptureStart())
+        assertNull(requests.takeAccount())
+    }
+
+    @Test fun autoStartGateSuppressesWidgetLaunchesAndAllowsLauncherAndHistoryRelaunches() {
+        val requests = WidgetLaunchRequests()
+        val gate = io.github.fate_grand_automata.widget.AutoStartLaunchGate(requests)
+
+        gate.onActivityIntent(WidgetIntents.startService(context))
+        gate.onActivityStarted()
+        assertFalse(gate.consume())
+        assertEquals(true, requests.takeStart())
+
+        gate.onActivityIntent(WidgetIntents.startCapture(context))
+        gate.onActivityStarted()
+        assertFalse(gate.consume())
+        assertEquals(true, requests.takeCaptureStart())
+
+        gate.onActivityIntent(WidgetIntents.openAccount(context, "7001"))
+        gate.onActivityStarted()
+        assertFalse(gate.consume())
+        assertEquals("7001", requests.takeAccount())
+
+        gate.onActivityIntent(Intent(Intent.ACTION_MAIN))
+        gate.onActivityStarted()
+        assertEquals(true, gate.consume())
+        assertFalse(gate.consume())
+
+        val historyStart = WidgetIntents.startService(context).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        gate.onActivityIntent(historyStart)
+        gate.onActivityStarted()
+        assertEquals(true, gate.consume())
+        assertFalse(requests.takeStart())
+    }
+
+    @Test fun autoStartGateClearsPendingAutoStartOnWarmWidgetIntent() {
+        val requests = WidgetLaunchRequests()
+        val gate = io.github.fate_grand_automata.widget.AutoStartLaunchGate(requests)
+
+        gate.onActivityStarted()
+        gate.onActivityIntent(WidgetIntents.openAccount(context, "7002"))
+        assertFalse(gate.consume())
+        assertEquals("7002", requests.takeAccount())
+
+        gate.onActivityStarted()
+        assertFalse(gate.consume())
+
+        gate.onActivityStarted()
+        assertEquals(true, gate.consume())
+    }
 }
