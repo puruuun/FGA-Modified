@@ -26,7 +26,7 @@ Use [development](development.md) to choose an implementation per feature. Apply
 - Bound retries and transition waits by attempts or elapsed time. Keep long-running loops interruptible and avoid busy polling.
 - Use named locations. See [coordinates](coordinates.md) and [server assets](servers-and-assets.md).
 - Choose detector-specific overrides from [measured correct and wrong matches](coordinates.md#choosing-a-template-threshold) in the actual search region. Keep the evidence in the PR or QA record.
-- For changes to gestures, capture or server detection, check both the default and Shizuku paths. Shizuku runs gestures, screenshots and server detection in a separate service without Hilt. It cannot pinch, so the weekly map zoom-out is unavailable there.
+- For changes to gestures, capture or server detection, check both the default and Shizuku paths. Shizuku runs gestures (including two-finger pinch), screenshots and server detection in a separate service without Hilt.
 - Game-area preview and the server shown during calibration still depend on `TapperService`.
 
 ## Stopping and cleanup
