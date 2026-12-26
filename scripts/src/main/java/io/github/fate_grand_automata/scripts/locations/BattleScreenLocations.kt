@@ -110,19 +110,18 @@ class BattleScreenLocations @Inject constructor(
             .xFromRight()
             .yFromBottom()
 
-    fun servantPresentRegion(slot: FieldSlot): Region {
-        if (gameServer == GameServer.Kr || gameServer == GameServer.Jp.Original) {
-            return servantHpLeft(slot) + Location(302, 0)
-        }
+    fun servantPresentRegion(slot: FieldSlot) = slot.skill3().let {
+        val skill3Location = locate(it)
 
-        val skill3Location = locate(slot.skill3())
-        return Region(
+        Region(
             skill3Location.x + 35,
             skill3Location.y + 67,
             120,
             120,
         )
     }
+
+    fun servantHpRight(slot: FieldSlot) = servantHpLeft(slot) + Location(302, 0)
 
     fun servantHpLeft(slot: FieldSlot): Region {
         val skill = locate(slot.skill3())

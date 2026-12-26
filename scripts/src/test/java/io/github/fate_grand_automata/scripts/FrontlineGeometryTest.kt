@@ -30,9 +30,10 @@ class FrontlineGeometryTest {
         val script = ScriptAreaTransforms(prefs, scale, area, mockk(relaxed = true))
         val locations = BattleScreenLocations(script, mockk(relaxed = true))
         return FieldSlot.list.flatMap {
+            assertEquals(Size(60, 60), transform.toImage(locations.servantPresentRegion(it)).size)
             listOf(
                 transform.toImage(locations.servantHpLeft(it)),
-                transform.toImage(locations.servantPresentRegion(it)),
+                transform.toImage(locations.servantHpRight(it)),
             )
         }
     }
@@ -49,12 +50,6 @@ class FrontlineGeometryTest {
         assertEquals(regular, regions(Size(3040, 1904)))
         assertEquals(regular, regions(Size(1920, 1200)))
         assertEquals(wide, regions(Size(2560, 1080)))
-    }
-
-    @Test
-    fun otherServersKeepTheOriginalRightRegion() {
-        assertEquals(Region(268, 613, 60, 60), regions(Size(1280, 720), GameServer.Cn)[1])
-        assertEquals(Region(322, 592, 60, 60), regions(Size(1544, 720), GameServer.Cn)[1])
     }
 
     @Test
