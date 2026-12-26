@@ -457,7 +457,7 @@ class CaptureEngineFinishBytesTest {
             CaptureTracker.diskRunner = DiskRunner.Direct
             CaptureTracker.clockSeconds = { now }
             CaptureTracker.parser = RustCaptureParser(true, HostEngine.parserNative)
-            CaptureTracker.core = CaptureCore.Engine(engine)
+            CaptureTracker.core = CaptureTracker.NativeCore(engine)
             CaptureTracker.initAt(File(directory, "capture"), File(directory, "files")) { 100 }
             CaptureTracker.setRunning(true)
             fun respond(path: String, body: String) =

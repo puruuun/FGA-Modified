@@ -1215,6 +1215,11 @@ val debugSigningOnly: Provider<Boolean> = providers.environmentVariable("CI").ma
 }
 
 android {
+    sourceSets {
+        getByName("test").kotlin.directories.add("src/captureTest/kotlin")
+        getByName("androidTest").kotlin.directories.add("src/captureTest/kotlin")
+    }
+
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -1362,6 +1367,8 @@ dependencies {
 
     val composeBom = platform(libs.compose.bom)
     implementation(composeBom)
+    androidTestImplementation(testFixtures(project(":scripts")))
+    testImplementation(testFixtures(project(":scripts")))
     androidTestImplementation(composeBom)
     androidTestImplementation(libs.junit4)
     implementation(libs.compose.ui)

@@ -9,7 +9,6 @@ pub enum ErrorKind {
     Corrupt,
     TooLarge,
     OutOfMemory,
-    Internal,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,19 +32,11 @@ impl DecodeError {
         }
     }
 
-    pub fn internal(step: usize) -> DecodeError {
-        DecodeError {
-            step,
-            kind: ErrorKind::Internal,
-        }
-    }
-
     pub fn refusal(self) -> Refusal {
         match self.kind {
             ErrorKind::Corrupt => Refusal::DecompressionFailed,
             ErrorKind::TooLarge => Refusal::DecodedTooLarge,
             ErrorKind::OutOfMemory => Refusal::OutOfMemory,
-            ErrorKind::Internal => Refusal::Internal,
         }
     }
 }

@@ -5,6 +5,8 @@ import io.github.fate_grand_automata.capture.outsideFixture
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
+import io.github.fate_grand_automata.scripts.capture.add
+import io.github.fate_grand_automata.scripts.capture.of
 import java.util.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals

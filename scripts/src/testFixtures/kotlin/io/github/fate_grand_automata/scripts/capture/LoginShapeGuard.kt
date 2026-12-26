@@ -2,32 +2,10 @@ package io.github.fate_grand_automata.scripts.capture
 
 import java.io.InputStream
 
-/**
- * Lets the streaming login reader skip a value of the wrong JSON type, as [AccountState.reduce] does.
- *
- * kotlinx.serialization cannot look at the next token before it commits to a type, so a string where an object is
- * expected (or an object where an array is expected) throws. This stream passes the body through unchanged except
- * for those values: it renames their key by a leading `~`, and the reader then ignores the unknown key. It tracks
- * only the three levels `cache`, `cache.replaced|updated|deleted` and the other players' tables below them.
- *
- * - `cache` and `cache.replaced|updated|deleted` that are neither an object nor null are renamed;
- * - an other player's table (see [AccountState.OTHER_PLAYER_TABLES]) that is not an array is renamed. Valid ones stay
- *   untouched, so they are still discarded row by row.
- *
- * Speed: the body is tens of MB and is read on the proxy connection's thread, so only the bytes that can change the
- * state are looked at. Runs of bytes are copied in bulk, string contents are skipped to the next quote or backslash,
- * and a key is held back byte by byte only until the first byte of its value shows whether it must be renamed. The
- * held bytes are one key plus the whitespace around its colon.
- *
- * A key written with an escape (`"cache"`) is not recognised, so its value is not checked.
- * Duplicated `cache` or section keys are not special-cased: [AccountState.reduce] keeps the last duplicate, this stream
- * keeps the last duplicate that is valid.
- */
-internal class LoginShapeGuard(private val source: InputStream) : InputStream() {
+class LoginShapeGuard(private val source: InputStream) : InputStream() {
     private val chunk = ByteArray(CHUNK)
     private var out = ByteArray(CHUNK + 1024)
 
-    /** Where the bytes ready to be read are: [out], or [chunk] itself when the whole chunk passed unchanged. */
     private var ready = out
     private var outLength = 0
     private var outPosition = 0
@@ -41,7 +19,6 @@ internal class LoginShapeGuard(private val source: InputStream) : InputStream() 
     private var inString = false
     private var escape = false
 
-    /** Set from the opening quote of a key at depth 1..3 until the first byte of its value. */
     private var holding = false
     private var capturing = false
     private var badKey = false
@@ -64,7 +41,6 @@ internal class LoginShapeGuard(private val source: InputStream) : InputStream() 
         return n
     }
 
-    /** The decoder above reads on while bytes are available; a plain 0 makes it return after every short read. */
     override fun available() = outLength - outPosition
 
     override fun close() = source.close()
@@ -87,7 +63,10 @@ internal class LoginShapeGuard(private val source: InputStream) : InputStream() 
     }
 
     private fun ensure(extra: Int) {
-        if (outLength + extra > out.size) out = out.copyOf(maxOf(out.size * 2, outLength + extra))
+        if (outLength + extra > out.size) {
+            out = out.copyOf(maxOf(out.size * 2, outLength + extra))
+            ready = out
+        }
     }
 
     private fun copyRun(from: Int, to: Int) {
@@ -173,7 +152,6 @@ internal class LoginShapeGuard(private val source: InputStream) : InputStream() 
                 continue
             }
             if (depth > 3) {
-                // The rows: nothing below the other players' tables can change, only where this level ends.
                 var d = depth
                 var inside = false
                 var escaped = false
@@ -245,7 +223,6 @@ internal class LoginShapeGuard(private val source: InputStream) : InputStream() 
         }
     }
 
-    /** [first] is the first byte of the value of the key just read at the current depth. */
     private fun wrongType(first: Int): Boolean {
         val key = currentKey[depth] ?: return false
         val notObject = first != '{'.code && first != 'n'.code

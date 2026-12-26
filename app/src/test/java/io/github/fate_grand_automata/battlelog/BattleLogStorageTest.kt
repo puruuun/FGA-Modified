@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.battlelog
 import io.github.fate_grand_automata.scripts.capture.BattleGains
 import io.github.fate_grand_automata.scripts.capture.GainedItem
 import io.github.fate_grand_automata.scripts.capture.RunGains
+import io.github.fate_grand_automata.scripts.capture.finish
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.ExperimentalSerializationApi

@@ -142,7 +142,7 @@ class CaptureC2AppSpeedTest {
         var periods = 0
         CaptureTracker.periodId = { "period-${++periods}" }
         CaptureTracker.parser = RustCaptureParser(true, HostEngine.parserNative)
-        CaptureTracker.core = if (engineCore) CaptureCore.Engine(engine) else CaptureCore.Kotlin
+        CaptureTracker.core = if (engineCore) CaptureTracker.NativeCore(engine) else KotlinCaptureCore()
         CaptureTracker.initAt(File(root, "capture"), File(root, "files")) { 100 }
         CaptureTracker.setRunning(true)
         val loginBytes = login().toByteArray(Charsets.UTF_8)

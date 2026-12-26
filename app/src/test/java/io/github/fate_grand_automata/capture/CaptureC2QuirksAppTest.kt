@@ -83,7 +83,7 @@ class CaptureC2QuirksAppTest {
         body("""{"cache":{"updated":{"userItem":[{"userId":"$id","itemId":100,"num":$num}]}}}""")
 
     @Test fun theOutsidePeriodIdComesFromTheInjectedSupplier() {
-        val accounts = CaptureAccounts().apply { load(directory) }
+        val accounts = kotlinAccounts().apply { load(directory) }
         var now = 100L
         val ids = ArrayDeque(listOf("first-id", "second-id"))
         val session = CaptureOutsideSession(accounts, { }, { now }, periodId = { ids.removeFirst() }).apply {
@@ -133,7 +133,7 @@ class CaptureC2QuirksAppTest {
     }
 
     @Test fun restoringTheBaselineMovesTheResourceTablesToTheEndAndASummaryNewerThanItSkipsTheRestore() {
-        val accounts = CaptureAccounts().apply { load(directory) }
+        val accounts = kotlinAccounts().apply { load(directory) }
         accounts.apply("$kr/login/top", login("7"), 100)
         accounts.apply(
             "$kr/x",
@@ -150,14 +150,14 @@ class CaptureC2QuirksAppTest {
             listOf("userSvtCollection", "userQuest", "userGame", "tblUserGame", "userItem", "userSvt"),
             moved.keys.toList(),
         )
-        val stale = CaptureAccounts().apply { load(directory) }
+        val stale = kotlinAccounts().apply { load(directory) }
         stale.restoreResourceBaseline("7", baseline, 50)
         assertEquals(before.keys.toList(), assertNotNull(stale.stateOf("7")).rawTables.keys.toList())
         assertTrue(!stale.hasUnsaved)
     }
 
     @Test fun theGameNameComesOnlyFromTheUserGameTableAndNeverFromTblUserGame() {
-        val accounts = CaptureAccounts().apply { load(directory) }
+        val accounts = kotlinAccounts().apply { load(directory) }
         accounts.apply("$kr/login/top", login("7", named = false), 100)
         assertEquals("#7", accounts.displayName("7"))
         accounts.apply("$kr/login/top", login("8", named = true), 101)
@@ -165,7 +165,7 @@ class CaptureC2QuirksAppTest {
     }
 
     @Test fun aResponseForAnotherAccountClosesTheOldPeriodEvenWhileABattleScriptIsActive() {
-        val accounts = CaptureAccounts().apply { load(directory) }
+        val accounts = kotlinAccounts().apply { load(directory) }
         var now = 100L
         val written = mutableListOf<OutsideLogEntry>()
         val session = CaptureOutsideSession(accounts, {
@@ -190,7 +190,7 @@ class CaptureC2QuirksAppTest {
     }
 
     @Test fun theFriendFieldDiagnosticSortsNumericKeysAsText() {
-        val accounts = CaptureAccounts().apply { load(directory) }
+        val accounts = kotlinAccounts().apply { load(directory) }
         fun grand(change: Int) = """{"svtId":1,"script":{"equipTarget2SkillChange":$change}}"""
         val top =
             body(

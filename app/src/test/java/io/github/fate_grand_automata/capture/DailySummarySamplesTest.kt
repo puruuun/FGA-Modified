@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.capture
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
+import io.github.fate_grand_automata.scripts.capture.applyParsed
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -42,7 +43,7 @@ class DailySummarySamplesTest {
                     saves++
                 }
             }
-            val store = CaptureAccounts(warn = {
+            val store = kotlinAccounts(warn = {
                 if (it ==
                     "writing the daily summary failed"
                 ) {

@@ -40,7 +40,7 @@ class DailySummaryTest {
         body("""{"cache":{"updated":{"userItem":[{"userId":$id,"itemId":100,"num":$num}]}}}""")
 
     private fun store(writer: DailySummaryWriter? = dailySummaryWriter { GameNameMap() }) =
-        CaptureAccounts(daily = writer).apply { load(directory) }
+        kotlinAccounts(daily = writer).apply { load(directory) }
 
     private val accounts get() = File(directory, "accounts")
     private fun summaryFile(id: String) = DailySummaryStore.file(accounts, id)
@@ -155,7 +155,7 @@ class DailySummaryTest {
     @Test fun aSummaryWriterFailureDoesNotFailTheAccountSave() {
         val warnings = mutableListOf<String>()
         var calls = 0
-        val store = CaptureAccounts(
+        val store = kotlinAccounts(
             warn = { warnings += it },
             daily = DailySummaryWriter { _, _ ->
                 calls++
@@ -170,7 +170,7 @@ class DailySummaryTest {
         assertEquals("7001", File(accounts, "current").readText())
         assertFalse(store.hasUnsaved)
         assertEquals(listOf("writing the daily summary failed"), warnings)
-        val reloaded = CaptureAccounts().apply { load(directory) }
+        val reloaded = kotlinAccounts().apply { load(directory) }
         assertEquals(3, reloaded.summary("7001", kst0400)!!.goldenApples)
         assertFalse(summaryFile("7001").exists())
     }
@@ -415,7 +415,7 @@ class DailySummaryTest {
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
         val finished = CountDownLatch(1)
-        val store = CaptureAccounts(
+        val store = kotlinAccounts(
             disk = runner,
             daily = DailySummaryWriter { _, _ ->
                 started.countDown()
@@ -441,7 +441,7 @@ class DailySummaryTest {
         val runner = Posting()
         val release = CountDownLatch(1)
         val real = dailySummaryWriter { GameNameMap() }
-        val store = CaptureAccounts(
+        val store = kotlinAccounts(
             disk = runner,
             daily = DailySummaryWriter { file, state ->
                 release.await(10, TimeUnit.SECONDS)

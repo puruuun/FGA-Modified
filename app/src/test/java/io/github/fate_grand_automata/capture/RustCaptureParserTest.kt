@@ -164,7 +164,7 @@ class RustCaptureParserTest {
         val parser = RustCaptureParser(true, native)
         val previous = CaptureTracker.parser
         val previousCore = CaptureTracker.core
-        CaptureTracker.core = CaptureCore.Kotlin
+        CaptureTracker.core = KotlinCaptureCore()
         try {
             CaptureTracker.delete()
             CaptureTracker.parser = parser
@@ -196,7 +196,7 @@ class RustCaptureParserTest {
         val parser = RustCaptureParser(true, native)
         val previous = CaptureTracker.parser
         val previousCore = CaptureTracker.core
-        CaptureTracker.core = CaptureCore.Kotlin
+        CaptureTracker.core = KotlinCaptureCore()
         try {
             CaptureTracker.delete()
             CaptureTracker.parser = parser
@@ -227,7 +227,7 @@ class RustCaptureParserTest {
     @Test fun trackerMapsEachReplyToItsDropReason() {
         val previous = CaptureTracker.parser
         val previousCore = CaptureTracker.core
-        CaptureTracker.core = CaptureCore.Kotlin
+        CaptureTracker.core = KotlinCaptureCore()
         try {
             CaptureTracker.delete()
             val loginTarget = "https://${CaptureNames.GAME_HOST}/login/top"

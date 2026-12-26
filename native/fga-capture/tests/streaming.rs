@@ -335,7 +335,7 @@ mod checks {
     }
 
     #[test]
-    fn a_held_key_is_on_the_budget_and_bounded_by_the_kotlin_out_array() {
+    fn a_large_login_key_respects_the_memory_budget() {
         let plain = peak(LOGIN, br#"{"cache":{}}"#, None);
         for value in ["{}", "1"] {
             let compact = format!(r#"{{"cache":{value}}}"#);
@@ -351,8 +351,20 @@ mod checks {
                 let long = format!(r#"{{"cache"{}:{value}}}"#, " ".repeat(run));
                 let parsed = limited(LOGIN, long.as_bytes(), None, usize::MAX);
                 println!("held key: run={run} held_peak={}", parsed.held_peak);
-                assert_eq!(parsed.result.err(), Some(Refusal::Internal));
-                assert!(parsed.held_peak <= plain + 17408 + 1024, "{run} {value}");
+                assert_eq!(parsed.result, parse(LOGIN, compact.as_bytes(), None));
+                let limit = plain + 2 * run + 32768;
+                assert!(
+                    parsed.held_peak <= limit,
+                    "login stream memory assertion failed for spaces={run}, value={value}. Peak {} bytes exceeds the limit of {limit} bytes",
+                    parsed.held_peak
+                );
+                let small = limited(LOGIN, long.as_bytes(), None, plain);
+                assert_eq!(small.result.err(), Some(Refusal::OutOfMemory));
+                assert!(small.held_peak <= plain);
+                assert_eq!(
+                    parse(LOGIN, long.as_bytes(), None),
+                    parse(LOGIN, compact.as_bytes(), None)
+                );
             }
         }
     }

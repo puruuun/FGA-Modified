@@ -76,7 +76,7 @@ internal class TrackerDriver(
         CaptureTracker.clockSeconds = { time }
         CaptureTracker.periodId = { "period-${++periods}" }
         CaptureTracker.parser = parser
-        CaptureTracker.core = if (engineCore) CaptureCore.Engine(engine) else CaptureCore.Kotlin
+        CaptureTracker.core = if (engineCore) CaptureTracker.NativeCore(engine) else KotlinCaptureCore()
     }
 
     private fun newProcess() {

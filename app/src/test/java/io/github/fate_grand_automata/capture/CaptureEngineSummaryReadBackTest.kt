@@ -35,7 +35,7 @@ class CaptureEngineSummaryReadBackTest {
 
     private fun kotlinCore(times: List<Long>): KotlinCore {
         val root = File(directory, "kotlin")
-        val store = CaptureAccounts({}, RecordingDisk(), writer).apply { load(root) }
+        val store = kotlinAccounts({}, RecordingDisk(), writer).apply { load(root) }
         val states = times.mapIndexed { i, time ->
             store.apply(target, login(5 + i, 10 + 20 * i), time)
             store.save()
@@ -53,8 +53,12 @@ class CaptureEngineSummaryReadBackTest {
         val native = FakeEngineNative(disk)
         private val engine = CaptureEngine(true, native, disk)
         private val held = ArrayDeque<ByteArray>()
-        val store = CaptureAccounts(warnings::add, disk, writer).also {
-            it.engine = engine
+        val store = CaptureAccounts(
+            warnings::add,
+            disk,
+            writer,
+            CaptureAccounts.NativeStorage(engine, warnings::add),
+        ).also {
             it.load(root)
         }
         val stateFile get() = File(root, "accounts/70001/account-state.json")

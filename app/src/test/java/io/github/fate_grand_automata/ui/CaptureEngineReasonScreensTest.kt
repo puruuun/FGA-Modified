@@ -98,7 +98,7 @@ class CaptureEngineReasonScreensTest {
         var current by mutableStateOf<Shown?>(null)
         compose.setContent { FGATheme { current?.let { shown -> key(shown) { screen(shown) } } } }
         for (case in cases()) {
-            CaptureTracker.core = CaptureCore.Engine(case.engine)
+            CaptureTracker.core = CaptureTracker.NativeCore(case.engine)
             assertEquals(case.expected, case.engine.unavailable.value)
             current = Shown(case, CaptureTracker.stateUnavailable.value, CaptureTracker.engineUnavailable.value)
             compose.waitForIdle()
@@ -108,7 +108,7 @@ class CaptureEngineReasonScreensTest {
 
     @Test fun theTrackerReportsTheEngineReasonForTheSavedStateAndForRecording() {
         for (case in cases()) {
-            CaptureTracker.core = CaptureCore.Engine(case.engine)
+            CaptureTracker.core = CaptureTracker.NativeCore(case.engine)
             assertEquals(case.expected, CaptureTracker.stateUnavailable.value)
             assertEquals(case.expected, CaptureTracker.engineUnavailable.value)
         }

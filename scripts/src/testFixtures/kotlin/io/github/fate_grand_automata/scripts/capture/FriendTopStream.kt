@@ -19,12 +19,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromStream
 import java.io.InputStream
 
-/**
- * Bounded-memory reader for the JP friend/top response (issue #254). The decoded body is tens of MB, so it is
- * never turned into a String or a JsonElement tree. Only the slices the roster and the account routing read are
- * kept; every other value is skipped by the streaming decoder. The result is a small JsonObject with the same
- * shape as the full body for those slices, so FriendRoster and AccountRouting behave exactly as before.
- */
 object FriendTopStream {
     private val OWN_TABLES = listOf(
         "userGame",
@@ -37,7 +31,6 @@ object FriendTopStream {
         "userCommandCode",
     )
 
-    /** Reads one row at a time and keeps only its direct userId (null if the row has none). */
     private object UserIdOnly : KSerializer<String?> {
         override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("UserIdOnly", PrimitiveKind.STRING)
         override fun deserialize(decoder: Decoder): String? {
@@ -93,10 +86,6 @@ object FriendTopStream {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /**
-     * Returns the reduced body, or an empty object when the stream has no `cache` object. Malformed JSON, a
-     * non-object top-level JSON value, or a slice with an unexpected type throws; the caller drops the response.
-     */
     @OptIn(ExperimentalSerializationApi::class)
     fun parse(input: InputStream): JsonObject {
         val cache = json.decodeFromStream<Slice>(input).cache ?: return JsonObject(emptyMap())

@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.capture
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
+import io.github.fate_grand_automata.scripts.capture.applyParsed
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
@@ -60,7 +61,7 @@ class CaptureC2MergeRoutingTest {
             } else {
                 capture.mkdirs()
             }
-            val accounts = CaptureAccounts().apply { load(capture) }
+            val accounts = kotlinAccounts().apply { load(capture) }
             val response = accounts.apply(target, parsed!!.view, now, loadPrevious) {
                 AccountState.applyParsed(it, target, parsed, now)
             }

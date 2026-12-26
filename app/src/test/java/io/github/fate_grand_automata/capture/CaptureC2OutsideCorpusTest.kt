@@ -7,7 +7,11 @@ import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.LoginBreakdown
 import io.github.fate_grand_automata.scripts.capture.LoginGrant
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
+import io.github.fate_grand_automata.scripts.capture.add
+import io.github.fate_grand_automata.scripts.capture.between
 import io.github.fate_grand_automata.scripts.capture.gameDay
+import io.github.fate_grand_automata.scripts.capture.of
+import io.github.fate_grand_automata.scripts.capture.withLogin
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -648,7 +652,7 @@ internal class OutsideRun(private val root: File) {
     }
 
     private fun newProcess() {
-        accounts = CaptureAccounts()
+        accounts = kotlinAccounts()
         session = CaptureOutsideSession(accounts, { e ->
             closed += e
             handOverFiles += files()
@@ -753,7 +757,7 @@ internal class OutsideRun(private val root: File) {
                 "newLogin" to JsonPrimitive(next != null && next.rawLoginResponse !== previous?.rawLoginResponse),
                 "changed" to JsonPrimitive(false),
             ),
-        ) { session.collect(target, CaptureAccounts.Response(id, previous, next)) }
+        ) { session.collect(target, KotlinResponse(id, previous, next)) }
     }
 
     fun running(value: Boolean) = apply {

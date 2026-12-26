@@ -13,15 +13,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
@@ -56,25 +51,71 @@ internal fun interface DailySummaryWriter {
     fun write(file: File, state: AccountState)
 }
 
-internal class BodyFacts(private val target: String, private val body: JsonObject) : ResponseFacts {
-    override val ownId: String? by lazy(LazyThreadSafetyMode.NONE) { AccountRouting.bodyUserId(target, body) }
-    override val friendOwner: String? by lazy(LazyThreadSafetyMode.NONE) { AccountRouting.friendOwner(body) }
-    override val hasFollowerInfo: Boolean by lazy(LazyThreadSafetyMode.NONE) { FriendRoster.hasFollowerInfo(body) }
-}
-
-// #258, #952
 internal class CaptureAccounts(
-    private val warn: (String) -> Unit = {},
-    private val disk: DiskRunner = DiskRunner.Direct,
-    private val daily: DailySummaryWriter? = null,
+    internal val warn: (String) -> Unit = {},
+    internal val disk: DiskRunner = DiskRunner.Direct,
+    internal val daily: DailySummaryWriter? = null,
+    @Volatile var storage: Storage,
 ) {
-    @Volatile var engine: CaptureEngine? = null
+    internal interface Storage {
+        fun open(root: File)
+        fun adopt(accounts: CaptureAccounts, folder: File): EngineFolder.Listed?
+        fun persist(accounts: CaptureAccounts, root: File, id: String, time: Long): (() -> Unit)?
+        fun drop(id: String)
+        fun clear()
+        fun retain(keep: Set<String>)
+        fun unsavedRoster(id: String): FriendRoster? = null
+    }
+
+    class NativeStorage(private val engine: CaptureEngine, private val warn: (String) -> Unit) : Storage {
+        override fun open(root: File) {
+            if (engine.available()) {
+                runCatching { engine.open(root) }.onFailure { warn("the capture engine did not open its folder") }
+            }
+        }
+
+        override fun adopt(accounts: CaptureAccounts, folder: File): EngineFolder.Listed? {
+            if (!engine.available()) return null
+            return engine.loadAndAdoptFolder(folder.name) as? EngineFolder.Listed ?: error("unreadable")
+        }
+
+        override fun persist(accounts: CaptureAccounts, root: File, id: String, time: Long): (() -> Unit)? {
+            if (!engine.available()) return null
+            if (accounts.readingAnotherDate(id, GameDate.of(time))) accounts.disk.afterPosted {}
+            val generation = try {
+                engine.saveGeneration(id)
+            } catch (_: CaptureEngineStopped) {
+                null
+            } ?: return null
+            return { accounts.writeDailySummary(root, id, File(File(root, id), STATE_FILE), time, engine, generation) }
+        }
+
+        override fun drop(id: String) = forget { engine.dropAccount(id) }
+        override fun clear() = forget { engine.clearAccounts() }
+        override fun retain(keep: Set<String>) {
+            if (!engine.available()) return
+            try {
+                engine.retain(keep)
+            } catch (_: CaptureEngineStopped) {
+            }
+        }
+
+        private inline fun forget(block: () -> Unit) {
+            if (!engine.available()) return
+            try {
+                block()
+            } catch (_: CaptureEngineStopped) {
+            } catch (failure: Exception) {
+                warn("the capture engine failed: ${failure.javaClass.simpleName}")
+            }
+        }
+    }
 
     @Serializable
-    private data class Metadata(val customName: String? = null, val server: String = "KR")
+    internal data class Metadata(val customName: String? = null, val server: String = "KR")
 
     @Serializable
-    private data class Stored(
+    internal data class Stored(
         val userId: String,
         val gameName: String? = null,
         val summary: AccountSummary,
@@ -82,25 +123,21 @@ internal class CaptureAccounts(
         val friendUpdatedAt: Long = 0,
     )
 
-    private class Entry(var metadata: Metadata, var stored: Stored, var revision: Long = 0)
+    internal class Entry(var metadata: Metadata, var stored: Stored, var revision: Long = 0)
 
     private var revisionSeq = 0L
     private fun nextRevision(): Long = ++revisionSeq
 
     private val index = mutableMapOf<String, Entry>()
-    private val resident = mutableMapOf<String, AccountState>()
     private val dirty = mutableSetOf<String>()
     private val sideDirty = mutableSetOf<String>()
     private val currentByServer = mutableMapOf<String, String>()
     var currentId: String? = null
         private set
     private var directory: File? = null
-
-    val state: AccountState? get() = currentId?.let(::stateOf)
+    internal val accountDirectory get() = directory
 
     fun currentId(server: String): String? = currentByServer[server]?.takeIf { index[it]?.metadata?.server == server }
-
-    fun state(server: String): AccountState? = currentId(server)?.let(::stateOf)
 
     fun serverOf(id: String): String? = index[id]?.metadata?.server
     val currentServers: Map<String, String> get() = currentByServer.toMap()
@@ -113,8 +150,6 @@ internal class CaptureAccounts(
     operator fun contains(id: String) = id in index
     val hasUnsaved get() = dirty.isNotEmpty() || sideDirty.isNotEmpty()
     val hasDirectory get() = directory != null
-
-    data class Response(val id: String, val previous: AccountState?, val next: AccountState?)
 
     class EngineResponse(val id: String, val changed: Boolean, val periodAccounts: List<String>)
 
@@ -129,13 +164,7 @@ internal class CaptureAccounts(
     fun load(captureDirectory: File, migrateLegacy: Boolean = true) {
         val first = directory == null
         directory = File(captureDirectory, "accounts")
-        engine?.let { engine ->
-            if (engine.available()) {
-                runCatching {
-                    engine.open(captureDirectory)
-                }.onFailure { warn("the capture engine did not open its folder") }
-            }
-        }
+        storage.open(captureDirectory)
         directory?.listFiles()?.filter { it.isDirectory && safeId(it.name) && it.name !in index }?.forEach { folder ->
             runCatching {
                 val metadata = runCatching { Json.decodeFromString<Metadata>(File(folder, "account.json").readText()) }
@@ -145,12 +174,7 @@ internal class CaptureAccounts(
                 if (stored != null) {
                     index[folder.name] = Entry(metadata, stored)
                 } else if (migrateLegacy) {
-                    val engine = engine
-                    if (engine == null) {
-                        migrateFolder(folder, metadata)
-                    } else if (engine.available()) {
-                        adoptFolder(folder, metadata, engine)
-                    }
+                    adoptFolder(folder, metadata)
                 }
             }.onFailure { warn("saved account state is unreadable") }
         }
@@ -170,22 +194,8 @@ internal class CaptureAccounts(
         }
     }
 
-    private fun migrateFolder(folder: File, metadata: Metadata) {
-        val (saved, hadOthers) = readStateChecked(File(folder, STATE_FILE)) ?: error("unreadable")
-        check(snapshotId(saved) == folder.name)
-        val roster = runCatching {
-            disk.run { File(folder, ROSTER_FILE).inputStream().buffered().use(FriendRoster::fromStream) }
-        }.getOrNull()
-        index[folder.name] = Entry(metadata, storedFor(folder.name, saved, 0, roster))
-        sideDirty += folder.name
-        if (hadOthers) {
-            resident[folder.name] = saved
-            dirty += folder.name
-        }
-    }
-
-    private fun adoptFolder(folder: File, metadata: Metadata, engine: CaptureEngine) {
-        val adopted = engine.loadAndAdoptFolder(folder.name) as? EngineFolder.Listed ?: error("unreadable")
+    private fun adoptFolder(folder: File, metadata: Metadata) {
+        val adopted = storage.adopt(this, folder) ?: return
         index[folder.name] = Entry(
             metadata,
             Stored(
@@ -200,115 +210,10 @@ internal class CaptureAccounts(
         if (adopted.rewrite) dirty += folder.name
     }
 
-    private fun storedFor(id: String, state: AccountState, now: Long, roster: FriendRoster?): Stored {
-        val game = state.tables["userGame"]?.firstOrNull() as? JsonObject
-        return Stored(
-            id,
-            (game?.get("name") as? JsonPrimitive)?.contentOrNull,
-            AccountSummary.from(state, now),
-            roster?.friends?.size,
-            roster?.updatedAt ?: 0,
-        )
-    }
-
-    fun readState(id: String): AccountState? = directory?.let {
-        readStateChecked(File(File(it, id), STATE_FILE))?.first
-    }
-
-    private fun readStateChecked(file: File): Pair<AccountState, Boolean>? = runCatching {
-        disk.run { readStateFile(file) }
-    }.onFailure { warn("saved account state is unreadable") }.getOrNull()
-
-    private fun readStateFile(file: File): Pair<AccountState, Boolean> =
-        file.inputStream().buffered().use(AccountState::fromStreamChecked)
-
-    fun stateOf(id: String): AccountState? {
-        resident[id]?.let { return it }
-        if (id !in index) return null
-        val loaded = readState(id) ?: return null
-        if (isCurrent(id)) resident[id] = loaded
-        return loaded
-    }
-
-    fun residentState(id: String): AccountState? = resident[id]
-
-    private val memoryRosters = mutableMapOf<String, FriendRoster>()
-
     fun roster(id: String): FriendRoster? {
-        if (directory == null) return memoryRosters[id]
+        if (directory == null) return storage.unsavedRoster(id)
         val file = directory?.let { File(File(it, id), ROSTER_FILE) } ?: return null
         return runCatching { disk.run { file.inputStream().buffered().use(FriendRoster::fromStream) } }.getOrNull()
-    }
-
-    private fun writeRoster(id: String, roster: FriendRoster) {
-        val root = directory ?: return run { memoryRosters[id] = roster }
-        disk.run { atomicWriteStream(File(File(root, id), ROSTER_FILE)) { roster.writeTo(it) } }
-    }
-
-    fun recordFriendFields(target: String, body: JsonObject, now: Long) {
-        val root = directory?.parentFile ?: return
-        val server = CaptureNames.server(target) ?: return
-        runCatching {
-            val updated = (body["cache"] as? JsonObject)?.get("updated") as? JsonObject ?: return
-            val source: String
-            val rows: List<JsonObject>
-            when (CaptureNames.path(target)) {
-                "friend/top" -> {
-                    source = "friendTop"
-                    rows = (updated["otherUserGame"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-                }
-
-                "follower/list", "battle/result" -> {
-                    val followers = updated["userFollower"] as? JsonArray ?: return
-                    source = "followers"
-                    rows = followers.filterIsInstance<JsonObject>().flatMap {
-                        (it["followerInfo"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-                    }
-                }
-
-                else -> return
-            }
-            fun hash(row: JsonObject, key: String): List<JsonObject> = when (val value = row[key]) {
-                is JsonArray -> value.filterIsInstance<JsonObject>()
-                is JsonObject -> value.values.filterIsInstance<JsonObject>()
-                else -> emptyList()
-            }
-            fun slots(row: JsonObject) = listOf("userSvtLeaderHash", "eventUserSvtLeaderHash").flatMap { hash(row, it) }
-            val grandRows = rows.flatMap { hash(it, "userSvtGrandHash") }
-            val grandScript = grandRows.firstOrNull()?.get("script") as? JsonObject
-            val bondCounts = grandRows.groupingBy { row ->
-                val script = row["script"] as? JsonObject
-                (script?.get("equipTarget2SkillChange") as? JsonPrimitive)?.longOrNull?.toString() ?: "none"
-            }.eachCount()
-            val counts = linkedMapOf("0" to 0, "1" to 0)
-            rows.forEach { row ->
-                slots(row).forEach { slot ->
-                    (slot["grandSvt"] as? JsonPrimitive)?.longOrNull?.toString()?.let { value ->
-                        counts[value] = (counts[value] ?: 0) + 1
-                    }
-                }
-            }
-            val diagnostic = buildJsonObject {
-                put("server", server)
-                put("source", source)
-                put("time", now)
-                putJsonArray("friendFields") { rows.firstOrNull()?.keys?.sorted()?.forEach { add(it) } }
-                putJsonArray("slotFields") {
-                    rows.firstOrNull()?.let(::slots)?.firstOrNull()?.keys?.sorted()?.forEach { add(it) }
-                }
-                putJsonArray("grandFields") { grandRows.firstOrNull()?.keys?.sorted()?.forEach { add(it) } }
-                putJsonArray("grandScriptKeys") { grandScript?.keys?.sorted()?.forEach { add(it) } }
-                putJsonObject("bondEffectValues") {
-                    bondCounts.toSortedMap().forEach { (value, count) -> put(value, count) }
-                }
-                putJsonObject("grandValues") { counts.toSortedMap().forEach { (value, count) -> put(value, count) } }
-            }
-            disk.run {
-                writeCaptureStream(File(root, "diagnostics/friend-fields.json")) {
-                    it.write(diagnostic.toString().toByteArray(Charsets.UTF_8))
-                }
-            }
-        }.onFailure { warn("writing friend field diagnostics failed") }
     }
 
     fun recordFriendFields(target: String, handle: Long, now: Long, engine: CaptureEngine) {
@@ -341,29 +246,15 @@ internal class CaptureAccounts(
         }.onFailure { warn("writing support list shape diagnostics failed") }
     }
 
-    private class RosterChange(val friendCount: Int, val updatedAt: Long, val write: () -> Unit)
-
-    fun applyFriends(id: String, target: String, body: JsonObject, now: Long): Boolean =
-        applyFriends(id, target, BodyFacts(target, body)) { entry, ownId ->
-            val previous = if (entry.stored.friendCount == null) null else roster(id)
-            val next = FriendRoster.update(previous, CaptureNames.path(target), body, now, allowNew = ownId != null)
-            if (next == null ||
-                next == previous
-            ) {
-                null
-            } else {
-                RosterChange(next.friends.size, next.updatedAt) { writeRoster(id, next) }
-            }
-        }
+    internal class RosterChange(val friendCount: Int, val updatedAt: Long, val write: () -> Unit)
 
     fun applyFriends(id: String, target: String, parsed: EngineParsed, now: Long, engine: CaptureEngine): Boolean =
-        applyFriends(id, target, parsed) { entry, ownId ->
+        applyFriends(id, target, parsed) { hasRoster, ownId ->
             val reply = engine.roster(
                 parsed.handle,
                 id,
-                hasRoster = entry.stored.friendCount != null,
-                allowNew =
-                ownId != null,
+                hasRoster = hasRoster,
+                allowNew = ownId != null,
                 now,
             )
             when ((reply["roster"] as? JsonPrimitive)?.contentOrNull) {
@@ -384,11 +275,11 @@ internal class CaptureAccounts(
             }
         }
 
-    private inline fun applyFriends(
+    internal inline fun applyFriends(
         id: String,
         target: String,
         facts: ResponseFacts,
-        change: (Entry, String?) -> RosterChange?,
+        change: (Boolean, String?) -> RosterChange?,
     ): Boolean {
         val server = CaptureNames.server(target) ?: return false
         val entry = index[id] ?: return false
@@ -422,7 +313,7 @@ internal class CaptureAccounts(
             currentByServer.entries.removeAll { it.key != server && it.value == id }
         }
         if (path != "friend/top" && (entry.stored.friendCount == null || !facts.hasFollowerInfo)) return false
-        val next = change(entry, ownId) ?: return false
+        val next = change(entry.stored.friendCount != null, ownId) ?: return false
         if (id in dirty) save(id)
         next.write()
         entry.stored = entry.stored.copy(friendCount = next.friendCount, friendUpdatedAt = next.updatedAt)
@@ -430,9 +321,6 @@ internal class CaptureAccounts(
         sideDirty += id
         return true
     }
-
-    fun friendTarget(target: String, body: JsonObject): String? =
-        friendTarget(target, BodyFacts(target, body) as ResponseFacts)
 
     fun friendTarget(target: String, facts: ResponseFacts): String? {
         val server = CaptureNames.server(target) ?: return null
@@ -449,31 +337,7 @@ internal class CaptureAccounts(
         }
     }
 
-    private class Merged(val hasNext: Boolean, val changed: Boolean)
-
-    fun apply(
-        target: String,
-        body: JsonObject,
-        now: Long,
-        loadPrevious: Boolean = true,
-        reduce: (AccountState?) -> AccountState? = { AccountState.reduce(it, target, body, now) },
-    ): Response? {
-        var previous: AccountState? = null
-        var next: AccountState? = null
-        val id = route(target, BodyFacts(target, body)) { id, ownId, server ->
-            previous = if (loadPrevious) stateOf(id) else resident[id]
-            next = runCatching { reduce(previous) }
-                .onFailure { warn("malformed account response; response dropped") }.getOrElse { return@route null }
-            val state = next
-            if (state != null && state !== previous) {
-                resident[id] = state
-                dirty += id
-                touch(id, state, now, server.takeIf { ownId != null })
-            }
-            Merged(next != null, next !== previous)
-        } ?: return null
-        return Response(id, previous, next)
-    }
+    internal class Merged(val hasNext: Boolean, val changed: Boolean)
 
     fun apply(target: String, parsed: EngineParsed, now: Long, engine: CaptureEngine): EngineResponse? {
         var changed = false
@@ -506,8 +370,7 @@ internal class CaptureAccounts(
                     val indexed =
                         engine.indexed(reply)
                             ?: throw RustCaptureFailure("the capture engine's merge reply has no summary")
-                    dirty += id
-                    touch(id, Stored(id, indexed.gameName, indexed.summary), server.takeIf { ownId != null })
+                    updateIndex(id, indexed, server.takeIf { ownId != null })
                     changed = true
                     Merged(hasNext = true, changed = true)
                 }
@@ -522,7 +385,7 @@ internal class CaptureAccounts(
         return EngineResponse(id, changed, periodAccounts)
     }
 
-    private inline fun route(
+    internal inline fun route(
         target: String,
         facts: ResponseFacts,
         merge: (String, String?, String) -> Merged?,
@@ -560,8 +423,10 @@ internal class CaptureAccounts(
         return id
     }
 
-    private fun touch(id: String, state: AccountState, now: Long, server: String? = null) =
-        touch(id, storedFor(id, state, now, null), server)
+    internal fun updateIndex(id: String, indexed: EngineIndexed, server: String?) {
+        dirty += id
+        touch(id, Stored(id, indexed.gameName, indexed.summary), server)
+    }
 
     private fun touch(id: String, fresh: Stored, server: String?) {
         val old = index[id]
@@ -606,23 +471,6 @@ internal class CaptureAccounts(
         sideDirty += id
     }
 
-    fun restoreResourceBaseline(id: String, tables: Map<String, String>, time: Long) {
-        val entry = index[id] ?: return
-        if (entry.stored.summary.lastUpdateTime > time) return
-        val state = stateOf(id) ?: return
-        val resources = setOf("userGame", "tblUserGame", "userItem") + (tables.keys intersect outsideResourceTables)
-        val next = state.withRawTables(
-            state.rawTables.filterKeys {
-                it !in resources
-            } + tables.filterKeys { it in resources },
-            time,
-        )
-        resident[id] = next
-        dirty += id
-        touch(id, next, time)
-        trim()
-    }
-
     fun restoreResourceBaseline(restore: Int, id: String, engine: CaptureEngine) {
         val entry = index[id] ?: return
         val reply = engine.restore(restore, entry.stored.summary.lastUpdateTime, isCurrent(id))
@@ -639,8 +487,7 @@ internal class CaptureAccounts(
                 val indexed =
                     engine.indexed(reply)
                         ?: throw RustCaptureFailure("the capture engine's restore reply has no summary")
-                dirty += id
-                touch(id, Stored(id, indexed.gameName, indexed.summary), null)
+                updateIndex(id, indexed, null)
                 trim()
             }
 
@@ -661,10 +508,9 @@ internal class CaptureAccounts(
             }
         }
         index.remove(id)
-        engine?.let { engine -> forget(engine) { engine.dropAccount(id) } } ?: resident.remove(id)
+        storage.drop(id)
         dirty.remove(id)
         sideDirty.remove(id)
-        memoryRosters.remove(id)
         currentByServer.entries.removeAll { it.value == id }
         if (currentId == id) currentId = newestId()
         save()
@@ -673,10 +519,9 @@ internal class CaptureAccounts(
     fun clear() {
         directory?.let { disk.afterPosted { check(it.deleteRecursively()) } }
         index.clear()
-        engine?.let { engine -> forget(engine) { engine.clearAccounts() } } ?: resident.clear()
+        storage.clear()
         dirty.clear()
         sideDirty.clear()
-        memoryRosters.clear()
         currentByServer.clear()
         currentId = null
     }
@@ -687,26 +532,12 @@ internal class CaptureAccounts(
         for (id in (dirty + sideDirty).filter { userId == null || userId == it }) {
             val entry = index[id] ?: continue
             val folder = File(root, id)
-            var savedState: AccountState? = null
-            var savedByEngine: Pair<CaptureEngine, Long>? = null
-            if (id in dirty) {
-                val engine = engine
-                if (engine == null) {
-                    val state = resident[id] ?: continue
-                    disk.run { atomicWriteStream(File(folder, STATE_FILE)) { state.writeTo(it) } }
-                    savedState = state
-                } else {
-                    if (!engine.available()) continue
-                    val time = entry.stored.summary.lastUpdateTime
-                    if (readingAnotherDate(id, GameDate.of(time))) disk.afterPosted {}
-                    val generation = try {
-                        engine.saveGeneration(id)
-                    } catch (_: CaptureEngineStopped) {
-                        null
-                    } ?: continue
-                    savedByEngine = engine to generation
-                }
+            val afterWrite = if (id in dirty) {
+                val finish = storage.persist(this, root, id, entry.stored.summary.lastUpdateTime) ?: continue
                 written += id
+                finish
+            } else {
+                null
             }
             disk.run {
                 writeIfChanged(File(folder, "account.json"), metadataJson.encodeToString(entry.metadata).toByteArray())
@@ -716,17 +547,7 @@ internal class CaptureAccounts(
             }
             dirty.remove(id)
             sideDirty.remove(id)
-            savedState?.let { writeDailySummary(root, id, it) }
-            savedByEngine?.let { (source, generation) ->
-                writeDailySummary(
-                    root,
-                    id,
-                    File(folder, STATE_FILE),
-                    entry.stored.summary.lastUpdateTime,
-                    source,
-                    generation,
-                )
-            }
+            afterWrite?.invoke()
         }
         disk.run {
             currentId?.let {
@@ -752,14 +573,6 @@ internal class CaptureAccounts(
         }
         trim()
         return written
-    }
-
-    private fun writeDailySummary(root: File, id: String, state: AccountState) {
-        val writer = daily ?: return
-        val file = DailySummaryStore.file(root, id)
-        disk.post {
-            runCatching { writer.write(file, state) }.onFailure { warn("writing the daily summary failed") }
-        }
     }
 
     private val summaryReads = HashMap<String, MutableMap<String, Int>>()
@@ -818,33 +631,13 @@ internal class CaptureAccounts(
     fun dailySummaryFile(id: String): File? =
         directory?.takeIf { id in index && safeId(id) }?.let { DailySummaryStore.file(it, id) }
 
-    private fun trim() {
-        if (directory == null) return
-        val engine = engine ?: return run { resident.keys.retainAll { isCurrent(it) || it in dirty } }
-        if (!engine.available()) return
-        try {
-            engine.retain(keep())
-        } catch (_: CaptureEngineStopped) {
-        }
-    }
-
-    private inline fun forget(engine: CaptureEngine, block: () -> Unit) {
-        if (!engine.available()) return
-        try {
-            block()
-        } catch (_: CaptureEngineStopped) {
-        } catch (failure: Exception) {
-            warn("the capture engine failed: ${failure.javaClass.simpleName}")
-        }
+    internal fun trim() {
+        if (directory != null) storage.retain(keep())
     }
 
     private fun newestId() = index.entries.sortedWith(
         compareByDescending<Map.Entry<String, Entry>> { it.value.stored.summary.lastUpdateTime }.thenBy { it.key },
     ).firstOrNull()?.key
-
-    private fun snapshotId(state: AccountState): String? = state.tables["userGame"].orEmpty()
-        .mapNotNull { ((it as? JsonObject)?.get("userId") as? JsonPrimitive)?.contentOrNull }
-        .distinct().singleOrNull()
 
     private fun safeId(id: String) = id.matches(Regex("[a-zA-Z0-9_-]+"))
 
@@ -861,7 +654,7 @@ internal class CaptureAccounts(
         if (!matches) atomicWriteStream(file) { it.write(bytes) }
     }
 
-    private fun atomicWriteStream(file: File, write: (OutputStream) -> Unit) {
+    internal fun atomicWriteStream(file: File, write: (OutputStream) -> Unit) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
         val temp = File(file.parentFile, file.name + ".tmp")
         temp.outputStream().buffered().use(write)

@@ -25,7 +25,7 @@ class FriendRosterStoreTest {
         "userSvtLeaderHash":[{"supportDeckId":101,"classId":1,"svtId":500,"updatedAt":900}],"eventUserSvtLeaderHash":[]}]},
         "replaced":{"tblFriend":[{"userId":$owner,"friendId":11},{"userId":12,"friendId":$owner}]},"serverTime":1000}}""",
     )
-    private fun store() = CaptureAccounts().apply { load(directory) }
+    private fun store() = kotlinAccounts().apply { load(directory) }
     private fun rosterFile(id: String) = File(directory, "accounts/$id/friends.json")
 
     @Test fun rosterIsSavedBesideTheAccountAndLoadedBack() {

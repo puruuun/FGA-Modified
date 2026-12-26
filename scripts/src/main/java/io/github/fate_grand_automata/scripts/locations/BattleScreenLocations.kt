@@ -121,6 +121,8 @@ class BattleScreenLocations @Inject constructor(
         )
     }
 
+    fun servantHpRight(slot: FieldSlot) = servantHpLeft(slot) + Location(302, 0)
+
     fun servantHpLeft(slot: FieldSlot): Region {
         val skill = locate(slot.skill3())
         return Region(skill.x - if (isWide) 230 else 222, skill.y + if (isWide) 109 else 110, 48, 48)

@@ -25,17 +25,6 @@ fn classify(bytes: &[u8]) -> Key {
     }
 }
 
-enum Stop {
-    OutOfMemory,
-    Grown,
-}
-
-impl From<OutOfMemory> for Stop {
-    fn from(_: OutOfMemory) -> Stop {
-        Stop::OutOfMemory
-    }
-}
-
 pub struct Guard<'a> {
     source: Box<dyn Source + 'a>,
     budget: &'a Budget,
@@ -97,33 +86,45 @@ impl<'a> Guard<'a> {
         usize::try_from(self.depth).unwrap_or(0)
     }
 
-    fn write(&mut self, bytes: &[u8]) -> Result<(), Stop> {
-        let end = self.out_len + bytes.len();
-        let target = self.out.get_mut(self.out_len..end).ok_or(Stop::Grown)?;
+    fn write(&mut self, bytes: &[u8]) -> Result<(), OutOfMemory> {
+        let end = self.out_len.checked_add(bytes.len()).ok_or(OutOfMemory)?;
+        if end > self.out.len() {
+            let more = (end - self.out.len()).max(CHUNK);
+            self.budget.reserve_exact(&mut self.out, more)?;
+            self.out.resize(self.out.len() + more, 0);
+        }
+        let target = self.out.get_mut(self.out_len..end).ok_or(OutOfMemory)?;
         target.copy_from_slice(bytes);
         self.out_len = end;
         Ok(())
     }
 
-    fn copy_run(&mut self, chunk: &[u8], from: usize, to: usize) -> Result<(), Stop> {
+    fn copy_run(&mut self, chunk: &[u8], from: usize, to: usize) -> Result<(), OutOfMemory> {
         self.write(chunk.get(from..to).unwrap_or_default())
     }
 
-    fn hold(&mut self, c: u8) -> Result<(), Stop> {
-        if self.held.len() >= OUT {
-            return Err(Stop::Grown);
-        }
+    fn hold(&mut self, c: u8) -> Result<(), OutOfMemory> {
         if self.held.len() == self.held.capacity() {
-            let more = self.held.capacity().max(128).min(OUT - self.held.len());
+            let more = self.held.capacity().max(128);
             self.budget.reserve_exact(&mut self.held, more)?;
         }
         self.held.push(c);
         Ok(())
     }
 
-    fn flush_held(&mut self, rename: bool) -> Result<(), Stop> {
+    fn flush_held(&mut self, rename: bool) -> Result<(), OutOfMemory> {
         self.holding = false;
         self.capturing = false;
+        if self.out_len == 0 && self.held.len() > OUT {
+            if rename {
+                self.budget.reserve_exact(&mut self.held, 1)?;
+                self.held.insert(1, b'~');
+            }
+            std::mem::swap(&mut self.held, &mut self.out);
+            self.out_len = self.out.len();
+            self.held.clear();
+            return Ok(());
+        }
         let held = std::mem::take(&mut self.held);
         let result = if rename && let Some((first, rest)) = held.split_first() {
             self.write(&[*first, b'~']).and_then(|()| self.write(rest))
@@ -134,18 +135,6 @@ impl<'a> Guard<'a> {
         held.clear();
         self.held = held;
         result
-    }
-
-    fn flush_at_eof(&mut self) {
-        self.holding = false;
-        self.capturing = false;
-        let held = std::mem::take(&mut self.held);
-        if held.len() + 1 > OUT || self.write(&held).is_err() {
-            self.out_len = OUT;
-        }
-        let mut held = held;
-        held.clear();
-        self.held = held;
     }
 
     fn open(&mut self, obj: bool) {
@@ -201,7 +190,7 @@ impl<'a> Guard<'a> {
         }
     }
 
-    fn capture(&mut self, c: u8) -> Result<(), Stop> {
+    fn capture(&mut self, c: u8) -> Result<(), OutOfMemory> {
         self.hold(c)?;
         if self.escape {
             self.escape = false;
@@ -285,7 +274,7 @@ impl<'a> Guard<'a> {
         }
     }
 
-    fn scan_in(&mut self, chunk: &[u8]) -> Result<(), Stop> {
+    fn scan_in(&mut self, chunk: &[u8]) -> Result<(), OutOfMemory> {
         let mut run_start = 0;
         let mut i = 0;
         while let Some(&c) = chunk.get(i) {
@@ -329,7 +318,7 @@ impl<'a> Guard<'a> {
         self.copy_run(chunk, run_start, chunk.len())
     }
 
-    fn scan(&mut self, n: usize) -> Result<(), Stop> {
+    fn scan(&mut self, n: usize) -> Result<(), OutOfMemory> {
         let chunk = std::mem::take(&mut self.chunk);
         let result = self.scan_in(chunk.get(..n).unwrap_or_default());
         self.chunk = chunk;
@@ -356,13 +345,11 @@ impl Source for Guard<'_> {
             if n == 0 {
                 self.eof = true;
                 if self.holding {
-                    self.flush_at_eof();
+                    self.flush_held(false)
+                        .map_err(|_| DecodeError::out_of_memory(0))?;
                 }
             } else {
-                self.scan(n).map_err(|stop| match stop {
-                    Stop::OutOfMemory => DecodeError::out_of_memory(0),
-                    Stop::Grown => DecodeError::internal(0),
-                })?;
+                self.scan(n).map_err(|_| DecodeError::out_of_memory(0))?;
             }
         }
         let ready = if self.from_chunk {
@@ -431,93 +418,68 @@ mod tests {
     }
 
     #[test]
-    fn one_chunk_may_fill_the_kotlin_out_array_but_not_grow_it() {
-        let (fits, _) = run(&renamed_keys(OUT - CHUNK));
-        let fits = fits.unwrap();
-        assert_eq!(fits.iter().filter(|&&c| c == b'~').count(), OUT - CHUNK);
-        assert_eq!(fits.len(), OUT + 6);
-        let (grows, _) = run(&renamed_keys(OUT - CHUNK + 1));
-        assert_eq!(
-            grows.err().map(|e| e.kind),
-            Some(crate::decode::ErrorKind::Internal)
-        );
-    }
-
-    #[test]
-    fn a_held_run_past_the_kotlin_out_array_is_refused_without_holding_it() {
-        for value in ["{}}", "1}"] {
-            let mut body = br#"{"cache""#.to_vec();
-            body.resize(1_000_000, b' ');
-            body.extend_from_slice(format!(":{value}").as_bytes());
-            let (result, peak) = run(&body);
-            assert_eq!(
-                result.err().map(|e| e.kind),
-                Some(crate::decode::ErrorKind::Internal)
-            );
-            assert!(peak <= CHUNK + 2 * OUT, "{peak}");
-        }
-    }
-
-    #[test]
-    fn a_held_run_that_fits_passes_through_unchanged_or_renamed() {
-        for (value, tilde) in [("{}}", false), ("1}", true)] {
-            let mut body = br#"{"cache""#.to_vec();
-            body.resize(OUT - 3, b' ');
-            body.extend_from_slice(format!(":{value}").as_bytes());
+    fn expanded_keys_may_cross_the_initial_output_capacity() {
+        for count in [OUT - CHUNK - 1, OUT - CHUNK, OUT - CHUNK + 1, 1500] {
+            let body = renamed_keys(count);
             let (out, _) = run(&body);
-            let mut expected = body.clone();
-            if tilde {
-                expected.insert(2, b'~');
-            }
-            assert_eq!(out.unwrap(), expected);
+            let expected = String::from_utf8(body)
+                .unwrap()
+                .replace("\"cache\"", "\"~cache\"");
+            assert_eq!(out.unwrap(), expected.as_bytes());
         }
     }
 
     #[test]
-    fn a_held_run_of_exactly_the_out_array_at_the_end_reads_the_stale_array() {
-        let mut body = br#"{"k""#.to_vec();
-        body.resize(1 + OUT, b' ');
-        let (out, _) = run(&body);
-        let mut expected = b"{{".to_vec();
-        expected.resize(1 + OUT, 0);
-        assert_eq!(out.unwrap(), expected);
-        let mut longer = body.clone();
-        longer.push(b' ');
-        let (out, _) = run(&longer);
-        assert_eq!(
-            out.err().map(|e| e.kind),
-            Some(crate::decode::ErrorKind::Internal)
-        );
+    fn long_keys_keep_all_bytes_even_when_renamed() {
+        for size in [OUT - 3, OUT - 1, OUT, OUT + 1, 1_000_000] {
+            for (value, rename) in [(":{}}", false), (":1}", true)] {
+                let mut body = br#"{"cache""#.to_vec();
+                body.resize(size, b' ');
+                body.extend_from_slice(value.as_bytes());
+                let (result, peak) = run(&body);
+                if rename {
+                    body.insert(2, b'~');
+                }
+                let received = result.unwrap();
+                assert_eq!(received.len(), body.len());
+                assert_eq!(received, body);
+                let limit = 2 * size + 4 * CHUNK;
+                assert!(
+                    peak <= limit,
+                    "login buffer memory assertion failed for size={size}, rename={rename}. Peak {peak} bytes exceeds the limit of {limit} bytes"
+                );
+            }
+        }
     }
 
     #[test]
-    fn a_chunk_passed_through_whole_leaves_the_out_array_alone() {
-        let mut first = br#"{"a":["#.to_vec();
-        first.resize(CHUNK, b' ');
-        let mut body = first.clone();
+    fn an_incomplete_key_at_eof_preserves_the_actual_input() {
+        for n in [OUT - 1, OUT, OUT + 1, OUT * 2] {
+            let mut body = br#"{"k""#.to_vec();
+            body.resize(1 + n, b' ');
+            let (out, _) = run(&body);
+            let out = out.unwrap();
+            assert_eq!(out.len(), body.len());
+            assert!(out == body);
+        }
+    }
+
+    #[test]
+    fn a_chunk_passed_through_whole_does_not_leak_an_earlier_buffer() {
+        let mut body = br#"{"a":["#.to_vec();
+        body.resize(CHUNK, b' ');
         body.resize(2 * CHUNK, b'1');
         body.extend_from_slice(br#"],"k""#);
         body.resize(2 * CHUNK + 2 + OUT, b' ');
         let (out, _) = run(&body);
-        let mut expected = body.get(..2 * CHUNK + 2).unwrap().to_vec();
-        expected.extend_from_slice(b"],");
-        expected.extend_from_slice(first.get(2..).unwrap());
-        expected.resize(expected.len() + OUT - CHUNK, 0);
-        assert_eq!(out.unwrap(), expected);
+        assert!(out.unwrap() == body);
     }
 
     #[test]
-    fn a_held_key_that_would_grow_the_out_array_on_its_flush_is_refused() {
-        for value in [":1}", ":{}}"] {
-            let mut body = br#"{"cache""#.to_vec();
-            body.resize(OUT, b' ');
-            body.extend_from_slice(value.as_bytes());
-            let (result, _) = run(&body);
-            assert_eq!(
-                result.err().map(|e| e.kind),
-                Some(crate::decode::ErrorKind::Internal),
-                "{value}"
-            );
-        }
+    fn real_key_across_chunks_is_not_truncated_or_renamed() {
+        let mut body = br#"{"cache":{"replaced":{""#.to_vec();
+        body.resize(3 * CHUNK, b'x');
+        body.extend_from_slice(br#"":[1]}}}"#);
+        assert!(run(&body).0.unwrap() == body);
     }
 }

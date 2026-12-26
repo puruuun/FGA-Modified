@@ -10,6 +10,10 @@ import io.github.fate_grand_automata.scripts.capture.ICaptureParser
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
 import io.github.fate_grand_automata.scripts.capture.ParsedResponse
 import io.github.fate_grand_automata.scripts.capture.ParsedResponseJson
+import io.github.fate_grand_automata.scripts.capture.applyParsed
+import io.github.fate_grand_automata.scripts.capture.parse
+import io.github.fate_grand_automata.scripts.capture.readLogin
+import io.github.fate_grand_automata.scripts.capture.reduce
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -37,7 +41,7 @@ class CaptureParserReplayTest {
         var time = 1_800_000_000L
             private set
         private val capture = File(root, "capture")
-        val stored = CaptureAccounts().apply { load(capture) }
+        val stored = kotlinAccounts().apply { load(capture) }
         private val runSession = CaptureRunSession()
         private val logs = OutsideLogStore(File(root, "outside-log"))
         private val outside =

@@ -9,6 +9,10 @@ import io.github.fate_grand_automata.scripts.capture.ChaldeaExport
 import io.github.fate_grand_automata.scripts.capture.ICaptureParser
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
 import io.github.fate_grand_automata.scripts.capture.RunGains
+import io.github.fate_grand_automata.scripts.capture.applyParsed
+import io.github.fate_grand_automata.scripts.capture.bodyUserId
+import io.github.fate_grand_automata.scripts.capture.finish
+import io.github.fate_grand_automata.scripts.capture.parse
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -302,7 +306,7 @@ internal class CaptureReplayHarness(
     private fun newProcess() {
         pending.clear()
         closed.clear()
-        stored = CaptureAccounts({ warnings += "t=$time $it" }, DiskRunner.Direct)
+        stored = kotlinAccounts({ warnings += "t=$time $it" }, DiskRunner.Direct)
         runSession = CaptureRunSession { time }
         traceRun("newSession", null)
         logs = OutsideLogStore(filesDir)

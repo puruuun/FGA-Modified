@@ -70,7 +70,14 @@ class FrontlinePresenceTest {
                     images[Images.ServantExist] -> {
                         assertEquals(0.70, arg<Double>(3))
                         rightFrame = frame
-                        val slot = "ABC"[FieldSlot.list.indexOfFirst { loc.servantPresentRegion(it) == region }]
+                        val rightRegions = when (server) {
+                            GameServer.Kr, GameServer.Jp.Original -> listOf(580, 1216, 1850).map {
+                                Region(it, 1268, 48, 48)
+                            }
+
+                            else -> FieldSlot.list.map { loc.servantPresentRegion(it) }
+                        }
+                        val slot = "ABC"[rightRegions.indexOf(region)]
                         reads += "R$slot"
                         slot in (currentRetry?.right ?: right)
                     }

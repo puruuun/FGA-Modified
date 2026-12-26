@@ -104,7 +104,7 @@ class CaptureEngineSummaryReadTest {
     }
 
     private fun useEngine(engine: CaptureEngine, expected: CaptureEngineUnavailable) {
-        CaptureTracker.core = CaptureCore.Engine(engine)
+        CaptureTracker.core = CaptureTracker.NativeCore(engine)
         CaptureTracker.restartForTest()
         assertEquals(expected, CaptureTracker.engineUnavailable.value)
         assertEquals(expected, CaptureTracker.stateUnavailable.value)

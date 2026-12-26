@@ -584,7 +584,7 @@ class CaptureC2OldFilesCorpusTest {
         case.before.forEach { (rel, bytes) -> File(capture, rel).apply { parentFile.mkdirs() }.writeBytes(bytes) }
         val warnings = ArrayList<String>()
         var outsideWarnings = 0
-        val accounts = CaptureAccounts(warn = { warnings += it })
+        val accounts = kotlinAccounts(warn = { warnings += it })
         val written = ArrayList<OutsideLogEntry>()
         accounts.load(capture)
         val session = CaptureOutsideSession(accounts, written::add, { OldFilesCases.NOW }, { outsideWarnings += 1 })

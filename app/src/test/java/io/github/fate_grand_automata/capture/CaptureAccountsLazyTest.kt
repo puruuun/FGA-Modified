@@ -40,7 +40,7 @@ class CaptureAccountsLazyTest {
         body(
             """{"cache":{"updated":{"userFollower":[{"followerInfo":[{"type":1,"userId":11,"userName":"Renamed"}]}]}}}""",
         )
-    private fun store(migrate: Boolean = true) = CaptureAccounts().apply { load(directory, migrate) }
+    private fun store(migrate: Boolean = true) = kotlinAccounts().apply { load(directory, migrate) }
 
     @Test fun onlyTheCurrentAccountStaysResidentAndOthersLoadOnDemand() {
         val store = store()
