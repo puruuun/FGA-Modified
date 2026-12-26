@@ -22,9 +22,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class FrontlineGeometryTest {
-    private val prefs = mockk<IPreferences> { every { gameServer } returns GameServer.Kr }
-
-    private fun regions(size: Size): List<Region> {
+    private fun regions(size: Size, server: GameServer = GameServer.Kr): List<Region> {
+        val prefs = mockk<IPreferences> { every { gameServer } returns server }
         val area = FgoGameAreaManager(size) { Location(11, 17) }
         val scale = RealScale(area)
         val transform = RealTransformer(area, scale)
@@ -40,28 +39,22 @@ class FrontlineGeometryTest {
 
     @Test
     fun regionsFollowBattleLayoutWithoutOverlapsOrWindowOffsets() {
-        val regular = listOf(
-            Region(139, 634, 24, 24),
-            Region(268, 613, 60, 60),
-            Region(457, 634, 24, 24),
-            Region(586, 613, 60, 60),
-            Region(774, 634, 24, 24),
-            Region(903, 613, 60, 60),
-        )
-        val wide = listOf(
-            Region(189, 613, 24, 24),
-            Region(322, 592, 60, 60),
-            Region(507, 613, 24, 24),
-            Region(640, 592, 60, 60),
-            Region(824, 613, 24, 24),
-            Region(957, 592, 60, 60),
-        )
+        val regular = listOf(139, 290, 457, 608, 774, 925).map { Region(it, 634, 24, 24) }
+        val wide = listOf(189, 340, 507, 658, 824, 975).map { Region(it, 613, 24, 24) }
         for (width in listOf(1280, 1366, 1439, 1440, 1441, 1500, 1544, 1600, 1680, 1707)) {
-            assertEquals(if (width > 1440) wide else regular, regions(Size(width, 720)), "width $width")
+            for (server in listOf(GameServer.Kr, GameServer.Jp.Original)) {
+                assertEquals(if (width > 1440) wide else regular, regions(Size(width, 720), server), "width $width")
+            }
         }
         assertEquals(regular, regions(Size(3040, 1904)))
         assertEquals(regular, regions(Size(1920, 1200)))
         assertEquals(wide, regions(Size(2560, 1080)))
+    }
+
+    @Test
+    fun otherServersKeepTheOriginalRightRegion() {
+        assertEquals(Region(268, 613, 60, 60), regions(Size(1280, 720), GameServer.Cn)[1])
+        assertEquals(Region(322, 592, 60, 60), regions(Size(1544, 720), GameServer.Cn)[1])
     }
 
     @Test
@@ -85,8 +78,7 @@ class FrontlineGeometryTest {
                     Imgproc.matchTemplate(window, template, scores, Imgproc.TM_CCOEFF_NORMED)
                     val peak = Core.minMaxLoc(scores)
                     assertTrue(peak.maxVal >= 0.70, "$region ${peak.maxVal}")
-                    val center = if (left) 3.0..8.0 else 21.0..26.0
-                    assertTrue(peak.maxLoc.x in center && peak.maxLoc.y in center)
+                    assertTrue(peak.maxLoc.x in 3.0..8.0 && peak.maxLoc.y in 3.0..8.0)
                 } finally {
                     scores.release()
                     window.release()
