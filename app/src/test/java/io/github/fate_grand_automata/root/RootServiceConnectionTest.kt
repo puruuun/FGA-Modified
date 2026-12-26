@@ -7,10 +7,18 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
+import android.view.MotionEvent
 import android.view.Surface
 import androidx.test.core.app.ApplicationProvider
+import io.github.fate_grand_automata.prefs.PreferencesImpl
+import io.github.fate_grand_automata.prefs.core.CompletedRunsHolder
+import io.github.fate_grand_automata.prefs.core.PrefMaker
+import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.shizuku.IShizukuService
+import io.github.fate_grand_automata.shizuku.ShizukuGestures
 import io.github.fate_grand_automata.util.KnownException
+import io.github.lib_automata.Location
+import io.github.lib_automata.Waiter
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,9 +29,11 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
@@ -34,11 +44,20 @@ class RootServiceConnectionTest {
         private val alive: Boolean = true,
         private val packageName: String? = "com.netmarble.fgokr",
         private val onForeground: () -> Unit = {},
+        private val onMultiTouch: (Int, Int) -> Boolean = { _, _ -> true },
     ) : IShizukuService.Stub() {
         override fun asBinder(): IBinder = this
         override fun pingBinder(): Boolean = alive
         override fun destroy() = Unit
         override fun injectTouch(action: Int, x: Float, y: Float, downTime: Long): Boolean = true
+        override fun injectMultiTouch(
+            action: Int,
+            pointerCount: Int,
+            pointerIds: IntArray,
+            xs: FloatArray,
+            ys: FloatArray,
+            downTime: Long,
+        ) = onMultiTouch(action, pointerCount)
         override fun foregroundPackage(): String? {
             onForeground()
             return packageName
@@ -216,6 +235,39 @@ class RootServiceConnectionTest {
 
         assertEquals(KnownException.Reason.RootServiceConnectionLost, ex.reason)
         assertEquals(1, unbound.get())
+        assertNull(conn.connectedOrNull())
+    }
+
+    @Test
+    fun aPinchCannotContinueOrRebindAfterTheServiceStops() {
+        val actions = mutableListOf<Pair<Int, Int>>()
+        val prefs = PrefsCore(PrefMaker(context.getSharedPreferences("pinch", Context.MODE_PRIVATE)), context)
+        val gestures = PreferencesImpl(prefs, CompletedRunsHolder()).gestures
+        val waiter = object : Waiter {
+            override fun invoke(duration: Duration, applyMultiplier: Boolean) = Unit
+        }
+        var binds = 0
+        lateinit var conn: RootServiceConnection
+        conn = connection(
+            bindService = { _, sc ->
+                binds++
+                val binder = FakeRootStub(onMultiTouch = { action, count ->
+                    actions += action to count
+                    if (action == MotionEvent.ACTION_DOWN) conn.disconnect()
+                    true
+                })
+                sc.onServiceConnected(null, binder)
+            },
+        )
+
+        val input = ShizukuGestures(gestures, waiter, conn)
+        fun pinch(duration: Long) =
+            input.pinch(Location(100, 10), Location(150, 10), Location(300, 10), Location(250, 10), duration)
+        assertFalse(pinch(0))
+        assertEquals(0, binds)
+        assertFalse(pinch(1))
+        assertEquals(listOf(MotionEvent.ACTION_DOWN to 1, MotionEvent.ACTION_CANCEL to 1), actions)
+        assertEquals(1, binds)
         assertNull(conn.connectedOrNull())
     }
 

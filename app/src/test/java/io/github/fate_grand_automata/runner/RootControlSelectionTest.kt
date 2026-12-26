@@ -162,6 +162,14 @@ class RootControlSelectionTest {
         val stub = object : IShizukuService.Stub() {
             override fun destroy() = Unit
             override fun injectTouch(action: Int, x: Float, y: Float, downTime: Long): Boolean = true
+            override fun injectMultiTouch(
+                action: Int,
+                pointerCount: Int,
+                pointerIds: IntArray,
+                xs: FloatArray,
+                ys: FloatArray,
+                downTime: Long,
+            ): Boolean = true
             override fun foregroundPackage(): String? = null
             override fun screencap(output: android.os.ParcelFileDescriptor) = output.close()
             override fun startMirror(surface: android.view.Surface, width: Int, height: Int): Int = 1

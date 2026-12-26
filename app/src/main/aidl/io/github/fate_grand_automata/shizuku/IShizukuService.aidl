@@ -23,4 +23,6 @@ interface IShizukuService {
     int startMirror(in Surface surface, int width, int height) = 4;
 
     void stopMirror(int id) = 5;
+
+    boolean injectMultiTouch(int action, int pointerCount, in int[] pointerIds, in float[] xs, in float[] ys, long downTime) = 6;
 }

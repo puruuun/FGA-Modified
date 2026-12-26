@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -19,7 +20,6 @@ import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.settings.WEEKLY_ROUTE_SWITCH_TAG
 import io.github.fate_grand_automata.ui.settings.battleGroup
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,17 +63,17 @@ class BattleGroupTest {
         return prefs
     }
 
-    @Test fun inShizukuModeTheWeeklySwitchShowsWhyAndATapKeepsItsStoredValue() {
+    @Test fun inShizukuModeTheWeeklySwitchStaysUsableAndATapTurnsItOff() {
         val prefs = weeklySwitch(useShizuku = true)
-        composeRule.onAllNodesWithText(context.getString(R.string.p_weekly_route_shizuku_off)).assertCountEquals(1)
+        composeRule.onNodeWithTag(WEEKLY_ROUTE_SWITCH_TAG).assertIsEnabled()
         composeRule.onNodeWithTag(WEEKLY_ROUTE_SWITCH_TAG).performClick()
         composeRule.waitForIdle()
-        assertTrue(prefs.weeklyRouteFeatureEnabled.get())
+        assertFalse(prefs.weeklyRouteFeatureEnabled.get())
     }
 
-    @Test fun withoutShizukuTheWeeklySwitchHasNoReasonAndATapTurnsItOff() {
+    @Test fun withoutShizukuTheWeeklySwitchIsUsableAndATapTurnsItOff() {
         val prefs = weeklySwitch(useShizuku = false)
-        composeRule.onAllNodesWithText(context.getString(R.string.p_weekly_route_shizuku_off)).assertCountEquals(0)
+        composeRule.onNodeWithTag(WEEKLY_ROUTE_SWITCH_TAG).assertIsEnabled()
         composeRule.onNodeWithTag(WEEKLY_ROUTE_SWITCH_TAG).performClick()
         composeRule.waitForIdle()
         assertFalse(prefs.weeklyRouteFeatureEnabled.get())

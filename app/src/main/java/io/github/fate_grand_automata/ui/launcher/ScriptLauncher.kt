@@ -68,7 +68,6 @@ fun ScriptLauncher(
     }
     val weekly = remember { WeeklyPanelState() }
     val weeklyEnabled by prefsCore.weeklyRouteFeatureEnabled.remember()
-    val useShizuku by prefsCore.useShizuku.remember()
     val filterOn by prefsCore.supportFilterOn.remember()
     var selectedConfigId by remember { mutableStateOf<String?>(null) }
     // #695
@@ -157,7 +156,6 @@ fun ScriptLauncher(
                     if (scriptMode == ScriptModeEnum.Battle &&
                         WeeklyLauncherPolicy.offered(
                             weeklyEnabled,
-                            useShizuku,
                             prefs.gameServer is GameServer.Jp || prefs.gameServer is GameServer.Kr,
                         )
                     ) {

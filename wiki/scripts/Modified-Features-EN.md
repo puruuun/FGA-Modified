@@ -237,7 +237,7 @@ Turning the screen off makes Android end screen capture. Tapping Play afterward 
 
 ### Weekly Mission Route Settings
 
-Turning off **Options → Battle → Use weekly mission automation** hides the button in the launcher (on by default). Shizuku mode greys the switch out and hides the button too. Missions appear in their original order without checkboxes on manual missions, while unchecked missions stay grayed out. Empty routes do not execute. Treasure Vault runs last via `Main → Chaldea Gate → Daily Quest list`, verified by the left-hand button and list contents. [Details](Weekly-Mission-Route-EN.md)
+Turning off **Options → Battle → Use weekly mission automation** hides the button in the launcher (on by default). Missions appear in their original order without checkboxes on manual missions, while unchecked missions stay grayed out. Empty routes do not execute. Treasure Vault runs last via `Main → Chaldea Gate → Daily Quest list`, verified by the left-hand button and list contents. [Details](Weekly-Mission-Route-EN.md)
 
 ### Tabs, Home, Tools, Options and the Account Dashboard
 

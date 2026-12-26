@@ -21,8 +21,7 @@ object WeeklyCandidateSettings {
 
 object WeeklyLauncherPolicy {
     enum class Action { Battle, Weekly, Empty }
-    fun offered(featureEnabled: Boolean, useShizuku: Boolean, jpOrKr: Boolean): Boolean =
-        featureEnabled && !useShizuku && jpOrKr
+    fun offered(featureEnabled: Boolean, jpOrKr: Boolean): Boolean = featureEnabled && jpOrKr
     fun action(panelOpen: Boolean, counts: List<Int>, probe: Boolean = false): Action = when {
         !panelOpen -> Action.Battle
         probe || counts.any { it > 0 } -> Action.Weekly

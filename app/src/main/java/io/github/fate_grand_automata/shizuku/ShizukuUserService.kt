@@ -119,6 +119,25 @@ open class ShizukuUserService(private val context: Context?) : IShizukuService.S
         }
     }
 
+    override fun injectMultiTouch(
+        action: Int,
+        pointerCount: Int,
+        pointerIds: IntArray,
+        xs: FloatArray,
+        ys: FloatArray,
+        downTime: Long,
+    ): Boolean = injectMultiTouchEvent(
+        inputManager,
+        injectInputEvent,
+        INJECT_INPUT_EVENT_MODE_ASYNC,
+        action,
+        pointerCount,
+        pointerIds,
+        xs,
+        ys,
+        downTime,
+    )
+
     open override fun foregroundPackage(): String? {
         val activityManager = context?.getSystemService(ActivityManager::class.java)
             ?: return null

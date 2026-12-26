@@ -389,7 +389,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_use_root_control">ユーザー補助と画面キャプチャの代わりにRootを使う</string>
     <string name="p_use_root_control_summary">スクリーンショット、タップ、スワイプ、ゲームサーバーの自動判定をRoot権限で行います。ユーザー補助・画面キャプチャ・Shizukuは不要です。変更した後、サービスを一度停止して再度実行してください。</string>
     <string name="p_weekly_route_feature_enabled">ウィークリーミッション自動化機能を使用</string>
-    <string name="p_weekly_route_shizuku_off">Shizuku モードでは使えません。Shizuku では地図の縮小（ピンチ）ができません。</string>
     <string name="p_runs">"回数"</string>
 
     <!-- Fuzzy -->
