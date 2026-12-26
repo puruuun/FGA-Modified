@@ -1243,6 +1243,10 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="tools_choose_account">Choose an account</string>
     <string name="accessibility_status_enabled">Accessibility service: Enabled</string>
     <string name="accessibility_status_disabled">Accessibility service: Disabled</string>
+    <string name="control_status_shizuku">Shizuku mode</string>
+    <string name="control_status_shizuku_unavailable">Shizuku mode: Unavailable</string>
+    <string name="control_status_root">Root mode</string>
+    <string name="control_status_root_denied">Root mode: No permission</string>
     <string name="capture_log_in_progress">In progress</string>
     <string name="capture_log_delete_selected">Delete selected</string>
     <string name="capture_log_confirm_selected">Delete %1$d selected records?</string>

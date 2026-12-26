@@ -16,6 +16,8 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.launcher.ScriptLauncher
+import io.github.fate_grand_automata.ui.main.ControlMode
+import io.github.fate_grand_automata.ui.main.ControlStatus
 import io.github.fate_grand_automata.ui.main.MainBuildStatusRow
 import io.github.fate_grand_automata.ui.more.AdditionalToolsContent
 import io.github.fate_grand_automata.ui.screenshotRules
@@ -81,7 +83,12 @@ class CaptureToolsScreenshotTest(private val screen: String, private val dark: B
             ) {
                 Surface(Modifier.fillMaxSize()) {
                     when {
-                        screen.startsWith("Header") -> MainBuildStatusRow(enabled, false, {}, {})
+                        screen.startsWith("Header") -> MainBuildStatusRow(
+                            ControlStatus(ControlMode.Accessibility, enabled),
+                            false,
+                            {},
+                            {},
+                        )
 
                         screen == "Tools" -> CompositionLocalProvider(LocalNavigateBack provides {}) {
                             AdditionalToolsContent(mainProfiles(3), {}, {}, {})

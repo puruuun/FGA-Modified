@@ -36,6 +36,8 @@ import io.github.fate_grand_automata.ui.battle_config_item.SupportClassPicker
 import io.github.fate_grand_automata.ui.dialog.FaceThumbnails
 import io.github.fate_grand_automata.ui.launcher.LAUNCHER_RESET_ALL_TAG
 import io.github.fate_grand_automata.ui.launcher.battleLauncher
+import io.github.fate_grand_automata.ui.main.ControlMode
+import io.github.fate_grand_automata.ui.main.ControlStatus
 import io.github.fate_grand_automata.ui.main.MainBuildStatusRow
 import io.github.fate_grand_automata.ui.pref_support.PreferredSupport
 import io.github.fate_grand_automata.ui.pref_support.SupportSelectPreference
@@ -103,7 +105,12 @@ class Small613ScreenshotTest(private val dark: Boolean, private val width: Int) 
     @Composable
     private fun mainRow(running: Boolean) {
         Column {
-            MainBuildStatusRow(serviceStarted = true, overlayServiceStarted = false, openBuild = {}, toggleService = {})
+            MainBuildStatusRow(
+                ControlStatus(ControlMode.Accessibility, true),
+                overlayServiceStarted = false,
+                openBuild = {},
+                toggleService = {},
+            )
             CaptureServiceButtons(CaptureMainState(showButton = true, running = running), {}) {
                 ExtendedFloatingActionButton(onClick = {}) { Text("서비스 시작") }
             }

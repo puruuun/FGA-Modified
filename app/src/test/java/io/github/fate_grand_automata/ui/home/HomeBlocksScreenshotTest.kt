@@ -12,6 +12,8 @@ import io.github.fate_grand_automata.capture.DailyChanges
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.mainProfiles
 import io.github.fate_grand_automata.scripts.event.BasicEvent
+import io.github.fate_grand_automata.ui.main.ControlMode
+import io.github.fate_grand_automata.ui.main.ControlStatus
 import io.github.fate_grand_automata.ui.main.MainScreenContent
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
@@ -117,8 +119,8 @@ class HomeBlocksScreenshotTest {
             navigate = {},
             overlayServiceStarted = false,
             toggleOverlayService = {},
-            accessibilityServiceStarted = true,
-            toggleAccessibilityService = {},
+            status = ControlStatus(ControlMode.Accessibility, true),
+            onStatusClick = {},
             capture = CaptureMainState(showButton = true, profiles = mainProfiles(profiles)),
             events = {
                 RunningEventsBlockContent(HomeEventsState(listOf(krRunning, jpRunning), now, progress), { _, _ -> })
@@ -184,8 +186,8 @@ class HomeBlocksScreenshotTest {
                 navigate = {},
                 overlayServiceStarted = false,
                 toggleOverlayService = {},
-                accessibilityServiceStarted = true,
-                toggleAccessibilityService = {},
+                status = ControlStatus(ControlMode.Accessibility, true),
+                onStatusClick = {},
                 capture = CaptureMainState(showButton = true, profiles = mainProfiles(2)),
                 events = { RunningEventsBlockContent(HomeEventsState(listOf(jpRunning), now), { _, _ -> }) },
                 recentRuns = { RecentRunsBlockContent(recentRunsState(runEntries.take(1))) },

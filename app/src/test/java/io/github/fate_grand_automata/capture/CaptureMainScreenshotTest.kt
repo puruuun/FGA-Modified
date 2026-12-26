@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
+import io.github.fate_grand_automata.ui.main.ControlMode
+import io.github.fate_grand_automata.ui.main.ControlStatus
 import io.github.fate_grand_automata.ui.main.MainScreenContent
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
@@ -47,8 +49,8 @@ class CaptureMainScreenshotTest(private val width: Int, private val accounts: In
                 navigate = {},
                 overlayServiceStarted = false,
                 toggleOverlayService = {},
-                accessibilityServiceStarted = true,
-                toggleAccessibilityService = {},
+                status = ControlStatus(ControlMode.Accessibility, true),
+                onStatusClick = {},
                 capture = CaptureMainState(true, true, mainProfiles(accounts), 1_762_000_000),
             )
         }

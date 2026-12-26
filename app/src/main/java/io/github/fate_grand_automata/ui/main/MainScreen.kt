@@ -72,6 +72,7 @@ import io.github.fate_grand_automata.ui.home.HomeMasonry
 import io.github.fate_grand_automata.ui.home.HomePadded
 import io.github.fate_grand_automata.ui.home.useThreeColumns
 import io.github.fate_grand_automata.ui.home.useTwoColumns
+import io.github.fate_grand_automata.ui.prefs.remember
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import io.github.fate_grand_automata.widget.WidgetCaptureStartEffect
 import io.github.fate_grand_automata.widget.WidgetStartEffect
@@ -222,7 +223,15 @@ fun MainScreen(
             if (inWindow) (context as? Activity)?.finish()
         }
     }
-    val accessibilityServiceStarted by TapperService.serviceStarted
+    val useRootControl by vm.prefsCore.useRootControl.remember()
+    val useShizuku by vm.prefsCore.useShizuku.remember()
+    var retry by remember { mutableIntStateOf(0) }
+    val status = rememberControlStatus(
+        controlMode(useShizuku, useRootControl),
+        TapperService.serviceStarted.value,
+        retry,
+        rootEnabled = { vm.prefsCore.useRootControl.get() },
+    )
 
     MainScreenContent(
         navigate = navigate,
@@ -230,12 +239,12 @@ fun MainScreen(
         toggleCapture = capture.toggle,
         overlayServiceStarted = overlayServiceStarted,
         toggleOverlayService = { toggleOverlayService() },
-        accessibilityServiceStarted = accessibilityServiceStarted,
-        toggleAccessibilityService = {
-            if (accessibilityServiceStarted) {
-                TapperService.instance?.disableSelf()
-            } else {
-                navigate(MainScreenDestinations.AccessibilitySettings)
+        status = status,
+        onStatusClick = {
+            when {
+                status.mode != ControlMode.Accessibility -> retry++
+                status.ready -> TapperService.instance?.disableSelf()
+                else -> navigate(MainScreenDestinations.AccessibilitySettings)
             }
         },
         events = events,
@@ -313,8 +322,8 @@ internal fun MainScreenContent(
     navigate: (MainScreenDestinations) -> Unit,
     overlayServiceStarted: Boolean,
     toggleOverlayService: () -> Unit,
-    accessibilityServiceStarted: Boolean,
-    toggleAccessibilityService: () -> Unit,
+    status: ControlStatus,
+    onStatusClick: () -> Unit,
     capture: CaptureMainState = CaptureMainState(),
     toggleCapture: () -> Unit = {},
     events: @Composable () -> Unit = {},
@@ -338,10 +347,10 @@ internal fun MainScreenContent(
                 ) {
                     item {
                         MainBuildStatusRow(
-                            accessibilityServiceStarted,
+                            status,
                             overlayServiceStarted,
                             { navigate(MainScreenDestinations.Releases) },
-                            toggleAccessibilityService,
+                            onStatusClick,
                             title = stringResource(R.string.app_name),
                         )
                     }
@@ -442,7 +451,7 @@ private fun OverlayServiceToggleButton(
 
 @Composable
 internal fun MainBuildStatusRow(
-    serviceStarted: Boolean,
+    status: ControlStatus,
     overlayServiceStarted: Boolean,
     openBuild: () -> Unit,
     toggleService: () -> Unit,
@@ -462,14 +471,14 @@ internal fun MainBuildStatusRow(
             }
             Surface(
                 onClick = toggleService,
-                enabled = !serviceStarted || !overlayServiceStarted,
+                enabled = status.clickable(overlayServiceStarted),
                 shape = CircleShape,
-                color = if (serviceStarted) {
+                color = if (status.ready) {
                     MaterialTheme.colorScheme.surfaceContainerHighest
                 } else {
                     MaterialTheme.colorScheme.errorContainer
                 },
-                contentColor = if (serviceStarted) {
+                contentColor = if (status.ready) {
                     MaterialTheme.colorScheme.onSurface
                 } else {
                     MaterialTheme.colorScheme.onErrorContainer
@@ -477,13 +486,7 @@ internal fun MainBuildStatusRow(
                 modifier = Modifier.testTag("accessibilityStatus"),
             ) {
                 Text(
-                    stringResource(
-                        if (serviceStarted) {
-                            R.string.accessibility_status_enabled
-                        } else {
-                            R.string.accessibility_status_disabled
-                        },
-                    ),
+                    stringResource(status.label),
                     Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelMedium,
                 )

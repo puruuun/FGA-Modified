@@ -24,6 +24,8 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.ui.FGATheme
+import io.github.fate_grand_automata.ui.main.ControlMode
+import io.github.fate_grand_automata.ui.main.ControlStatus
 import io.github.fate_grand_automata.ui.main.MainBuildStatusRow
 import io.github.fate_grand_automata.ui.main.MainScreenContent
 import io.github.fate_grand_automata.ui.main.MainScreenDestinations
@@ -203,7 +205,11 @@ class CaptureMainUiTest {
 
     private fun checkStatus(started: Boolean, overlay: Boolean) {
         var clicks = 0
-        compose.setContent { FGATheme { MainBuildStatusRow(started, overlay, {}, { clicks++ }) } }
+        compose.setContent {
+            FGATheme {
+                MainBuildStatusRow(ControlStatus(ControlMode.Accessibility, started), overlay, {}, { clicks++ })
+            }
+        }
         val chip = compose.onNodeWithTag("accessibilityStatus")
         if (started && overlay) {
             chip.assertIsNotEnabled()
@@ -222,8 +228,8 @@ class CaptureMainUiTest {
                     navigate = { destination = it },
                     overlayServiceStarted = false,
                     toggleOverlayService = {},
-                    accessibilityServiceStarted = true,
-                    toggleAccessibilityService = {},
+                    status = ControlStatus(ControlMode.Accessibility, true),
+                    onStatusClick = {},
                     capture = CaptureMainState(profiles = mainProfiles(count), now = 1_762_000_000),
                 )
             }
