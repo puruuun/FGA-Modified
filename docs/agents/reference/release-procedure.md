@@ -79,7 +79,7 @@ After explicit owner approval and full recorded-frame QA, when promoting to stab
 1. Update `version.properties`: set `stable.versionName=X.Y.Z` and increment `stable.versionCode`
    by 1. Leave the tested `beta.versionName` and `beta.versionCode` unchanged.
 2. Add `wiki/releases/<version>-KR.md`. Then bring all three READMEs up to this stable release; this is the only time they change.
-   - **Feature tables** in `README.md` (Korean), `README.en.md` (English), and `README.ja.md` (Japanese), kept 1:1. Take the rows from the release notes and from `git diff v<last-stable>..HEAD -- wiki/scripts`.
+   - Update the three localized feature tables linked from the READMEs as described in the [manual guide](../docs-site.md).
    - **Korean latest-release line:** `**정규판 <version>** — ... [변경 사항](wiki/releases/<version>-KR.md).`
    - **English release-notes link:** `- [Release notes (Korean)](wiki/releases/<version>-KR.md)`.
    - **Japanese latest-release line:** `**正式版 <version>** — ... [変更内容（韓国語）](wiki/releases/<version>-KR.md).`
