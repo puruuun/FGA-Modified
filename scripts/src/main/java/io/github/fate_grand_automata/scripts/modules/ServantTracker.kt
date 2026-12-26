@@ -498,7 +498,7 @@ class ServantTracker(
     }
 
     private fun melusineChangedAscension(fieldSlot: FieldSlot) {
-        val teamSlot = _deployed[fieldSlot]!!
+        val teamSlot = _deployed[fieldSlot] ?: return
         val teamSlotData = checkImages[teamSlot]
         if (teamSlotData != null && teamSlotData.checkImage.size == 1) {
             teamSlotData.checkImage.add(

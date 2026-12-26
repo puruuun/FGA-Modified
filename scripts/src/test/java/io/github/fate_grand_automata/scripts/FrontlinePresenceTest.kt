@@ -236,6 +236,14 @@ class FrontlinePresenceTest {
     }
 
     @Test
+    fun missingSlotDuringTransformationDoesNotInterruptTargetSelection() = Fixture().use { f ->
+        f.turn(Frame("AC"))
+        f.tracker.servantTransformed(FieldSlot.B)
+        f.targetA()
+        assertEquals(listOf(1176), f.taps)
+    }
+
+    @Test
     fun emptyFieldIsNotAScriptExit() = Fixture().use { f ->
         f.turn(Frame(""), Frame(""))
         assertTrue(f.tracker.deployed.isEmpty())
