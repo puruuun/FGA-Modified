@@ -8,6 +8,7 @@ object KotlinParserFixture {
     fun install() {
         CaptureTracker.core = KotlinCaptureCore()
         CaptureTracker.parser = KotlinCaptureParser()
+        CaptureTracker.restartForTest()
     }
 
     fun restore() {
