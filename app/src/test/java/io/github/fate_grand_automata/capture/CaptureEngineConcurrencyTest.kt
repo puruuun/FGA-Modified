@@ -129,8 +129,10 @@ class CaptureEngineConcurrencyTest {
             assertTrue(done.await(300, TimeUnit.SECONDS), "a thread did not finish: deadlock")
             CaptureTracker.setRunning(false)
             val drained = CountDownLatch(1)
-            CaptureTracker.scheduler.execute { drained.countDown() }
-            assertTrue(drained.await(60, TimeUnit.SECONDS))
+            CaptureTracker.scheduler.execute {
+                CaptureTracker.diskRunner.post { drained.countDown() }
+            }
+            assertTrue(drained.await(60, TimeUnit.SECONDS), "capture saves or daily summaries did not finish")
             val status = engine.status()
             fun number(key: String) = (status[key] as JsonPrimitive).longOrNull
             println(

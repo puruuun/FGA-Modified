@@ -352,7 +352,12 @@ mod checks {
                 let parsed = limited(LOGIN, long.as_bytes(), None, usize::MAX);
                 println!("held key: run={run} held_peak={}", parsed.held_peak);
                 assert_eq!(parsed.result, parse(LOGIN, compact.as_bytes(), None));
-                assert!(parsed.held_peak <= plain + 2 * run + 32768, "{run} {value}");
+                let limit = plain + 2 * run + 32768;
+                assert!(
+                    parsed.held_peak <= limit,
+                    "login stream memory assertion failed for spaces={run}, value={value}. Peak {} bytes exceeds the limit of {limit} bytes",
+                    parsed.held_peak
+                );
                 let small = limited(LOGIN, long.as_bytes(), None, plain);
                 assert_eq!(small.result.err(), Some(Refusal::OutOfMemory));
                 assert!(small.held_peak <= plain);

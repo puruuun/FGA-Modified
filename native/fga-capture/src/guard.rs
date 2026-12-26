@@ -443,7 +443,11 @@ mod tests {
                 let received = result.unwrap();
                 assert_eq!(received.len(), body.len());
                 assert_eq!(received, body);
-                assert!(peak <= 2 * size + 4 * CHUNK, "{peak}");
+                let limit = 2 * size + 4 * CHUNK;
+                assert!(
+                    peak <= limit,
+                    "login buffer memory assertion failed for size={size}, rename={rename}. Peak {peak} bytes exceeds the limit of {limit} bytes"
+                );
             }
         }
     }
