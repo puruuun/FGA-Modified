@@ -17,8 +17,10 @@ import io.github.fate_grand_automata.widget.WidgetRefresh
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.JsonPrimitive
 import timber.log.Timber
 import java.io.File
+import java.util.Collections
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -365,7 +367,9 @@ object CaptureTracker {
 
     fun accountSummaries(now: Long): List<CaptureAccount> = synchronized(lock) { stored.accounts(now) }
 
-    private class HeldState(val id: String, val generation: Long, val state: AccountState)
+    private class HeldState(val engine: CaptureEngine, val id: String, val generation: Long, state: AccountState) {
+        val state = state.withRawTables(Collections.unmodifiableMap(state.rawTables))
+    }
 
     @Volatile private var dashboardCopy: HeldState? = null
 
@@ -376,39 +380,45 @@ object CaptureTracker {
             if (id !in stored) return null
             id to (if (engine == null) stored.residentState(id) else null)
         }
-        if (engine != null) return readState(engine, id, reuse = false)?.let { id to it }
+        if (engine != null) return readState(engine, id, retain = false)?.let { id to it }
         return (resident ?: stored.readState(id))?.let { id to it }
     }
 
     fun loadState(userId: String): AccountState? {
         val engine = engine() ?: return snapshot(userId)?.second
         if (synchronized(lock) { userId !in stored }) return null
-        return readState(engine, userId, reuse = true)
+        return readState(engine, userId, retain = true)
     }
 
     fun releaseState(userId: String) {
         if (dashboardCopy?.id == userId) dashboardCopy = null
     }
 
-    private fun readState(engine: CaptureEngine, id: String, reuse: Boolean): AccountState? {
+    private fun readState(engine: CaptureEngine, id: String, retain: Boolean): AccountState? {
         if (!engine.available()) return null
-        val held = if (reuse) dashboardCopy?.takeIf { it.id == id } else null
+        val held = dashboardCopy?.takeIf {
+            it.engine === engine && it.id == id &&
+                (retain || it.state.serverTime == null || it.state.serverTime is JsonPrimitive)
+        }
         return try {
             var read = engine.readState(id, held?.generation, onDisk = false)
             if (read is EngineState.None) read = engine.readState(id, held?.generation, onDisk = true)
-            if (read is EngineState.Same && read.generation != held?.generation) {
+            if (read is EngineState.Same) {
+                if (held != null && read.generation == held.generation) {
+                    return if (retain) held.state else held.state.withRawTables(LinkedHashMap(held.state.rawTables))
+                }
                 read = engine.readState(id, null, onDisk = false)
                 if (read is EngineState.None) read = engine.readState(id, null, onDisk = true)
             }
             when (read) {
-                is EngineState.Same -> held?.state
-
                 is EngineState.Read -> {
-                    if (reuse) dashboardCopy = read.generation?.let { HeldState(id, it, read.state) }
-                    read.state
+                    if (!retain) return read.state
+                    val copy = read.generation?.takeIf { it > 0 }?.let { HeldState(engine, id, it, read.state) }
+                    dashboardCopy = copy
+                    copy?.state ?: read.state
                 }
 
-                EngineState.Unreadable -> {
+                is EngineState.Same, EngineState.Unreadable -> {
                     warn("saved account state is unreadable")
                     null
                 }
