@@ -18,6 +18,8 @@ Android 7 이상 ARM 기기에서 실행되며, 앱 내 업데이트는 9부터,
 
 **정규판 1.8.7** — 커맨드 카드를 읽은 뒤 조건별로 커맨드를 나누는 기능(조건 전 커맨드, 조건 여러 개, 이상·이하)을 넣고, 홈과 워크스루를 개편했습니다. 홈은 FGA 화면이 보일 때만 계정 기록을 읽습니다. 앱 안에서 업데이트를 받아 확인한 뒤 설치하고, FGA를 쓰지 않을 때 자동으로 설치합니다. [변경 사항](wiki/releases/1.8.7-KR.md).
 
+공식 [FGA v3094](https://github.com/Fate-Grand-Automata/FGA/commit/972ff4c3469a2122da49054bb7210c29f15aa994)까지 동기화했습니다.
+
 | 배포판 | APK | Obtainium |
 |---|---|---|
 | **정규판 FGA(mod)** | [최신 정규판](https://github.com/puruuun/FGA-Modified/releases/latest) | [정규판 추가](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522io.github.fate_grand_automata.cardcount%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fpuruuun%252FFGA-Modified%2522%252C%2522author%2522%253A%2522puruuun%2522%252C%2522name%2522%253A%2522FGA%2528mod%2529%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522includePrereleases%255C%2522%253Afalse%252C%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522%255EFGA-mod-.%252A-arm%255C%255C%255C%255C.apk%2524%255C%2522%257D%2522%257D) |
@@ -27,11 +29,3 @@ Android 7 이상 ARM 기기에서 실행되며, 앱 내 업데이트는 9부터,
 FGA(mod)가 도움이 되었다면 [Ko-fi](https://ko-fi.com/puruuun)에서 후원해 주세요.
 
 <a href="https://ko-fi.com/puruuun"><img height="36" src="https://storage.ko-fi.com/cdn/kofi2.png?v=6" alt="Buy Me a Coffee at ko-fi.com"></a>
-
-## 원본 및 라이선스
-
-[원본 저장소](https://github.com/Fate-Grand-Automata/FGA) · [원본 사용 안내](https://github.com/Fate-Grand-Automata/FGA/wiki) · [MIT 라이선스](LICENSE)
-
-수정 기준: 공식 FGA v3094 ([기준 커밋](https://github.com/Fate-Grand-Automata/FGA/commit/972ff4c3469a2122da49054bb7210c29f15aa994)). 원본 개발팀의 저작권 고지를 유지합니다. 추가·수정한 부분의 저작권은 puruuun에게 있으며, 같은 MIT 라이선스로 배포합니다.
-
-참조: Chaldea 링크로 커맨드 입력의 변환 규칙은 [Unic31/fgo-converter](https://github.com/Unic31/fgo-converter)(커밋 `c4b6571`)의 변환 로직을 참조해 Kotlin으로 옮겼습니다.

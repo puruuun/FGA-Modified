@@ -12,7 +12,7 @@
 | [バトル設定フォルダー](../wiki/scripts/Battle-Config-Folders-JA.md) | バトル設定をフォルダー枠にまとめて、一覧やランチャーで開閉できます。 |
 | [FGAスクリプト管理](../wiki/scripts/Script-Management-JA.md) | バトルの設定のスクリプトとサポート画像の取り込みと、選んだスクリプトの書き出しを1つの画面で行います。 |
 | [オリジナルFGAのデータを取り込む](../wiki/scripts/Original-FGA-Import-JA.md) | オリジナルFGAのスクリプトとサポート画像を取り込みます。 |
-| [Chaldeaリンクからコマンド入力](../wiki/scripts/Chaldea-Import-JA.md) | 共有リンクの戦闘行動をコマンドに変換し、クエストのウェーブ数に応じてウェーブとターンを分割します。 |
+| [Chaldeaリンクからコマンド入力](../wiki/scripts/Chaldea-Import-JA.md) | 共有リンクの戦闘行動をコマンドに変換し、クエストのウェーブ数に応じてウェーブとターンを分割します。<br>[Unic31/fgo-converter](https://github.com/Unic31/fgo-converter)（コミット `c4b6571`）の変換ロジックを参考に Kotlin で実装しました。 |
 | [サーヴァント図鑑番号での画像作成](../wiki/scripts/Servant-Number-Portraits-JA.md) | 図鑑番号・名前からサポート画像を作成して保存し、選択するサーヴァント・礼装の選択画面から直接取得でき、長押しで保存した画像を削除できます。 |
 | [ゲームエリア](../wiki/scripts/Game-Area-Preview-JA.md) | 分割画面のゲームエリアをプレビューしながら調整し、スクリーンショットから自動調整します。 |
 | [追加機能の微調整](../wiki/scripts/Added-Features-Fine-Tune-JA.md) | 修正版機能の待機時間と認識の類似度を機能ごとに調整します。 |

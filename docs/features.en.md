@@ -12,7 +12,7 @@
 | [Battle config folders](../wiki/scripts/Battle-Config-Folders-EN.md) | Groups battle configs into folder boxes you can fold in the list and the launcher. |
 | [FGA script management](../wiki/scripts/Script-Management-EN.md) | Imports battle config scripts and support images, and exports chosen scripts, on one screen. |
 | [Import original FGA data](../wiki/scripts/Original-FGA-Import-EN.md) | Imports scripts and support images from the original FGA. |
-| [Chaldea command import](../wiki/scripts/Chaldea-Import-EN.md) | Converts a Chaldea share link into script commands, splitting waves and turns by the quest's wave count. |
+| [Chaldea command import](../wiki/scripts/Chaldea-Import-EN.md) | Converts a Chaldea share link into script commands, splitting waves and turns by the quest's wave count.<br>The Kotlin implementation follows the conversion logic in [Unic31/fgo-converter](https://github.com/Unic31/fgo-converter) (commit `c4b6571`). |
 | [Servant number images](../wiki/scripts/Servant-Number-Portraits-EN.md) | Creates and saves support images by number or name, also straight from the Preferred Servant / CE picker, where a long press deletes a saved image. |
 | [Game area](../wiki/scripts/Game-Area-Preview-EN.md) | Previews the split-screen game area while adjusting it, with auto-fit from a screenshot. |
 | [Added-features fine tune](../wiki/scripts/Added-Features-Fine-Tune-EN.md) | Adjusts waits and match similarity of the fork's features per area. |

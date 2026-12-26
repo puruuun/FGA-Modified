@@ -12,7 +12,7 @@
 | [오토 스킬 폴더](../wiki/scripts/Battle-Config-Folders-KR.md) | 배틀 설정을 폴더 상자로 묶어 목록과 런처에서 접고 폅니다. |
 | [FGA 스크립트 관리](../wiki/scripts/Script-Management-KR.md) | 오토 스킬 스크립트와 서포트 이미지를 한 화면에서 가져오고 골라서 내보냅니다. |
 | [원본 FGA 데이터 가져오기](../wiki/scripts/Original-FGA-Import-KR.md) | 원본 FGA의 스크립트·서포트 이미지를 가져옵니다. |
-| [Chaldea 링크로 커맨드 입력](../wiki/scripts/Chaldea-Import-KR.md) | 공유 링크의 전투 행동을 커맨드로 변환하고, 퀘스트의 웨이브 수로 웨이브와 턴을 나눕니다. |
+| [Chaldea 링크로 커맨드 입력](../wiki/scripts/Chaldea-Import-KR.md) | 공유 링크의 전투 행동을 커맨드로 변환하고, 퀘스트의 웨이브 수로 웨이브와 턴을 나눕니다.<br>[Unic31/fgo-converter](https://github.com/Unic31/fgo-converter)의 변환 로직(커밋 `c4b6571`)을 참고해 Kotlin으로 구현했습니다. |
 | [서번트 번호 이미지 생성](../wiki/scripts/Servant-Number-Portraits-KR.md) | 도감 번호·이름으로 서포트 이미지를 만들어 저장하고, 선호 서번트·예장 선택창에서 바로 받거나 길게 눌러 지웁니다. |
 | [게임 영역](../wiki/scripts/Game-Area-Preview-KR.md) | 분할 화면의 게임 영역을 미리 보며 맞추고, 스크린샷으로 자동 맞춤합니다. |
 | [추가 기능 미세 조정](../wiki/scripts/Added-Features-Fine-Tune-KR.md) | 수정판 기능의 대기 시간과 인식 유사도를 구역별로 조정합니다. |
