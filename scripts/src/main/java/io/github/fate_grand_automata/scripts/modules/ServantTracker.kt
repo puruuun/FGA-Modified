@@ -4,6 +4,7 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
+import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.OrderChangeMember
@@ -37,6 +38,12 @@ class ServantTracker(
         this(api, battleConfig, ChainPriorityAvailability.SHOWN)
 
     private val servantQueue = mutableListOf<TeamSlot>()
+    private val frontline by lazy {
+        when (locations.battle.gameServer) {
+            GameServer.Kr, GameServer.Jp.Original -> FrontlineReader(api)
+            else -> null
+        }
+    }
     private val _deployed = mutableMapOf<FieldSlot, TeamSlot>()
     val deployed: Map<FieldSlot, TeamSlot> = _deployed
 
@@ -279,7 +286,7 @@ class ServantTracker(
         return npCardTypesToReadAgain.isDue(teamSlot)
     }
 
-    private fun check(slot: FieldSlot) {
+    private fun checkOriginal(slot: FieldSlot) {
         // If a servant is not present, that means none are left in the backline
         if (!locations.battle.servantPresentRegion(slot)
                 .exists(images[Images.ServantExist], similarity = 0.70)
@@ -288,7 +295,10 @@ class ServantTracker(
             servantQueue.clear()
             return
         }
+        checkIdentity(slot)
+    }
 
+    private fun checkIdentity(slot: FieldSlot) {
         val teamSlot = deployed[slot] ?: return
         if (teamSlot is TeamSlot.Unknown) return
 
@@ -327,10 +337,18 @@ class ServantTracker(
     }
 
     fun beginTurn() {
+        val present = frontline?.read()
         if (readsNpCardTypes) npCardTypesToReadAgain.beginTurn()
 
-        FieldSlot.list.forEach {
-            check(it)
+        if (present == null) {
+            FieldSlot.list.forEach(::checkOriginal)
+        } else {
+            _deployed.keys.retainAll(present)
+            present.forEach { slot ->
+                _deployed.getOrPut(slot) { TeamSlot.Unknown }
+                checkIdentity(slot)
+            }
+            if (present.size < FieldSlot.list.size) servantQueue.clear()
         }
 
         // An NP type changed by a skill reverts when the skill's effect ends
@@ -351,10 +369,11 @@ class ServantTracker(
 
         if (subIndex in servantQueue.indices) {
             deployed[startingSlot]?.let { swapOut ->
+                frontline?.confirmSwap(deployed.keys)
                 _deployed[startingSlot] = servantQueue[subIndex]
                 servantQueue[subIndex] = swapOut
 
-                check(startingSlot)
+                if (frontline == null) checkOriginal(startingSlot) else checkIdentity(startingSlot)
 
                 // beginTurn() only runs NP type re-checks for the Servants on the field at that time,
                 // so a Servant brought in here with a changed type or a due re-check is read now

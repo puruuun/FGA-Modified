@@ -11,6 +11,8 @@ interface ScreenshotService : AutoCloseable {
      */
     fun takeScreenshot(): Pattern
 
+    fun takeFreshScreenshot(): Pattern? = takeScreenshot()
+
     /**
      * Starts recording
      *

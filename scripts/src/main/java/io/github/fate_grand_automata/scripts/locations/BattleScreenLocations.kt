@@ -60,7 +60,7 @@ class BattleScreenLocations @Inject constructor(
 
         EnemyTarget.C -> normalEnemy(1050)
 
-        // Six-enemy layout: HP bars of the top (y 80) and bottom (y 276) rows.
+        // wiki/scripts/Enemy-Layout-Targets-KR.md
         EnemyTarget.SixTopLeft -> layoutEnemy(460, 80)
 
         EnemyTarget.SixTopMiddle -> layoutEnemy(860, 80)
@@ -73,18 +73,15 @@ class BattleScreenLocations @Inject constructor(
 
         EnemyTarget.SixBottomRight -> layoutEnemy(1060, 276)
 
-        // Raid layout: the boss HP bar, then up to two rows of three enemies below it.
+        // #163
         EnemyTarget.RaidBoss -> layoutEnemy(780, 80)
 
-        // These points sit where both raid shapes overlap (Grand Marie: HP bars at the screen edges;
-        // six-below raid: the grid under the boss).
         EnemyTarget.RaidLeft -> layoutEnemy(300, 288)
 
         EnemyTarget.RaidMiddle -> layoutEnemy(800, 288)
 
         EnemyTarget.RaidRight -> layoutEnemy(1250, 288)
 
-        // Second row of the six-below raid: only the right slot was measured; left and middle follow the same columns.
         EnemyTarget.RaidLowerLeft -> layoutEnemy(460, 433)
 
         EnemyTarget.RaidLowerMiddle -> layoutEnemy(860, 433)
@@ -94,7 +91,6 @@ class BattleScreenLocations @Inject constructor(
 
     private fun normalEnemy(x: Int) = Location(x + if (isWide) 183 else 0, 80)
 
-    // Measured on 21:9 captures: every six-enemy and raid widget sits 155 to the right of its 16:9 position.
     private fun layoutEnemy(x: Int, y: Int) = Location(x + if (isWide) 155 else 0, y)
 
     fun dangerRegion(enemy: EnemyTarget.Normal) = when (enemy) {
@@ -124,6 +120,13 @@ class BattleScreenLocations @Inject constructor(
             120,
         )
     }
+
+    fun servantHpRight(slot: FieldSlot): Region {
+        val skill = locate(slot.skill3())
+        return Region(skill.x + if (isWide) 72 else 80, skill.y + if (isWide) 109 else 110, 48, 48)
+    }
+
+    fun servantHpLeft(slot: FieldSlot) = servantHpRight(slot) - Location(302, 0)
 
     val attackClick =
         (
@@ -169,13 +172,7 @@ class BattleScreenLocations @Inject constructor(
      */
     val servantNpCardTypeRegion = Region(-50, 350, 100, 50) + servantDetailsFaceCardRegion.location
 
-    /**
-     * Digits on the remaining-turns line of the banner covering the NP card art. The JP and default region is
-     * upstream's (#2087), which fits JP's "(残りNターン)". KR's "(앞으로 N턴)" puts the digit further right, where
-     * upstream's region would read a Hangul glyph: the KR region was measured on the two KR banner captures in
-     * docs/reference-images/Kr/battle and drawn on both by a verifier (#654). That the digit is read there is shown
-     * only by the planner's device run of the npType suite.
-     */
+    // #654, FGA #2087
     val servantNpChangeTurnsRegion = when (gameServer) {
         is GameServer.Kr -> Region(75, 354, 26, 34)
         else -> Region(29, 354, 28, 34)
