@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.scripts.locations
 
 import assertk.assertThat
+import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThanOrEqualTo
 import assertk.assertions.isLessThanOrEqualTo
 import io.github.fate_grand_automata.scripts.enums.GameServer
@@ -24,6 +25,20 @@ class AttackScreenLocationsTest {
             override fun Location.yFromBottom() = this + Location(0, scriptArea.bottom)
             override fun Region.yFromBottom() = this + Location(0, scriptArea.bottom)
         }
+
+    @Test
+    fun `servantMatchRegion follows each face card across screen widths`() {
+        for (width in listOf(2560, 2880, 3360)) {
+            for (server in listOf(GameServer.Kr, GameServer.Jp.Original, GameServer.Cn)) {
+                val loc = AttackScreenLocations(transforms(width, server))
+                val y = if (server == GameServer.Cn && width > 2880) 768 else 810
+                CommandCard.Face.list.forEachIndexed { index, card ->
+                    val x = (width - 2560) / 2 + 182 + 512 * index
+                    assertThat(loc.servantMatchRegion(card)).isEqualTo(Region(x, y, 160, 180))
+                }
+            }
+        }
+    }
 
     @Test
     fun `swapIconRegion sits inside typeRegion column and never overlaps across cards in 16x9 and 21x9`() {
