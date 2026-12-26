@@ -1159,6 +1159,24 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureEngine_readSummary<
+    'l,
+>(
+    mut env: JNIEnv<'l>,
+    _this: JObject<'l>,
+    id: JString<'l>,
+    generation: jlong,
+) -> jbyteArray {
+    let reply = with_engine(engine, |e| {
+        entry_with(
+            || Ok((fetch_text(&mut env, &id)?, handle_of(generation)?)),
+            |(id, generation)| e.read_summary(&id, generation),
+        )
+    });
+    deliver(&mut env, reply)
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureEngine_readState<
     'l,
 >(

@@ -735,10 +735,17 @@ pub(crate) fn prefetched(loaded: bool, unreadable: bool) -> Reply {
     })
 }
 
-pub(crate) fn saved(written: bool) -> Reply {
+pub(crate) fn saved(generation: Option<u64>) -> Reply {
     encode(|out| {
         let mut f = open(out);
-        string(f.key("saved"), if written { "written" } else { "notHeld" });
+        if let Some(generation) = generation {
+            string(f.key("saved"), "written");
+            if let Ok(value) = i64::try_from(generation) {
+                f.long("generation", value);
+            }
+        } else {
+            string(f.key("saved"), "notHeld");
+        }
         f.close();
     })
 }

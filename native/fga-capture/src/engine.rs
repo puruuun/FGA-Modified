@@ -1433,13 +1433,13 @@ impl Engine {
         checked_id(id)?;
         let accounts = self.accounts().ok_or(EngineError::BadArgument)?;
         let Some(resident) = self.resident(id) else {
-            return reply::saved(false);
+            return reply::saved(None);
         };
         self.hook("saveState");
         file_work();
         crate::state::write_state_file(&accounts.join(id).join(STATE_FILE), &resident.state)
             .map_err(|_| EngineError::Io)?;
-        reply::saved(true)
+        reply::saved(Some(resident.generation))
     }
 
     pub fn retain(&self, keep: &[String]) -> Reply {
@@ -1486,6 +1486,42 @@ impl Engine {
         self.hook("clearAccounts");
         drop(removed);
         reply::done()
+    }
+
+    pub fn read_summary(&self, id: &str, generation: u64) -> Reply {
+        let _mark = self.mark("readSummary")?;
+        checked_id(id)?;
+        let Some(resident) = self.resident(id).filter(|r| r.generation == generation) else {
+            return reply::state(&StateRead::None);
+        };
+        let state = &resident.state;
+        let collection = state.table(b"userSvtCollection").is_some();
+        let mut tables = Vec::new();
+        tables
+            .try_reserve_exact(4)
+            .map_err(|_| EngineError::OutOfMemory)?;
+        let mut remaining = 8 * 1024 * 1024usize;
+        for (name, data) in state.tables() {
+            if matches!(
+                name.as_slice(),
+                b"userGame" | b"userItem" | b"userSvtCollection"
+            ) || (collection && name.as_slice() == b"userSvt")
+            {
+                let Some(left) = remaining.checked_sub(data.len()) else {
+                    return reply::state(&StateRead::None);
+                };
+                remaining = left;
+                tables.push((name.clone(), data.clone()));
+            }
+        }
+        let summary = AccountState::new(
+            tables,
+            Arc::default(),
+            None,
+            state.snapshot_time(),
+            state.last_update_time(),
+        );
+        reply::state(&StateRead::State(&summary, Some(generation)))
     }
 
     pub fn read_state(&self, id: &str, known: Option<u64>, disk: bool) -> Reply {

@@ -2,11 +2,13 @@ package io.github.fate_grand_automata.scripts.capture
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.EOFException
 import java.time.LocalDateTime
 import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -114,11 +116,7 @@ class HttpReaderTest {
 
     @Test
     fun outOfMemoryWhileWritingDropsCaptureAndForwardsWireBytesForFixedLength() {
-        val oomOnWrite = {
-            object : ByteArrayOutputStream() {
-                override fun write(b: ByteArray, off: Int, len: Int): Unit = throw OutOfMemoryError("synthetic OOM")
-            }
-        }
+        val oomOnWrite: (Int) -> ByteArray = { throw OutOfMemoryError() }
         val msg = bytes("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")
         val r = HttpReader(ByteArrayInputStream(msg), bufferFactory = oomOnWrite)
         val out = ByteArrayOutputStream()
@@ -133,11 +131,7 @@ class HttpReaderTest {
 
     @Test
     fun outOfMemoryWhileWritingDropsCaptureAndForwardsWireBytesForChunked() {
-        val oomOnWrite = {
-            object : ByteArrayOutputStream() {
-                override fun write(b: ByteArray, off: Int, len: Int): Unit = throw OutOfMemoryError("synthetic OOM")
-            }
-        }
+        val oomOnWrite: (Int) -> ByteArray = { throw OutOfMemoryError() }
         val chunkedMsg = bytes(
             "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" +
                 "4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n",
@@ -155,11 +149,7 @@ class HttpReaderTest {
 
     @Test
     fun outOfMemoryWhileWritingDropsCaptureAndForwardsWireBytesForUntilClose() {
-        val oomOnWrite = {
-            object : ByteArrayOutputStream() {
-                override fun write(b: ByteArray, off: Int, len: Int): Unit = throw OutOfMemoryError("synthetic OOM")
-            }
-        }
+        val oomOnWrite: (Int) -> ByteArray = { throw OutOfMemoryError() }
         val untilCloseMsg = bytes("HTTP/1.1 200 OK\r\n\r\nstreamed data until disconnect")
         val r = HttpReader(ByteArrayInputStream(untilCloseMsg), bufferFactory = oomOnWrite)
         val out = ByteArrayOutputStream()
@@ -174,14 +164,12 @@ class HttpReaderTest {
     }
 
     @Test
-    fun outOfMemoryInToByteArrayReportsDroppedAndPreservesForwarding() {
-        val oomOnToByteArray = {
-            object : ByteArrayOutputStream() {
-                override fun toByteArray(): ByteArray = throw OutOfMemoryError("synthetic toByteArray OOM")
-            }
+    fun outOfMemoryAssemblingUnknownLengthReportsDroppedAndPreservesForwarding() {
+        val msg = bytes("HTTP/1.1 200 OK\r\n\r\n") + ByteArray(40001) { it.toByte() }
+        val r = HttpReader(msg.inputStream()) { size ->
+            if (size == 40001) throw OutOfMemoryError()
+            ByteArray(size)
         }
-        val msg = bytes("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\ntest")
-        val r = HttpReader(ByteArrayInputStream(msg), bufferFactory = oomOnToByteArray)
         val out = ByteArrayOutputStream()
         val head = r.readHead()!!
         out.write(head.raw)
@@ -195,15 +183,12 @@ class HttpReaderTest {
     @Test
     fun readerSurvivesOutOfMemoryAndNextMessageOnSameReaderSucceeds() {
         var failFirst = true
-        val factory = {
+        val factory: (Int) -> ByteArray = { size ->
             if (failFirst) {
                 failFirst = false
-                object : ByteArrayOutputStream() {
-                    override fun write(b: ByteArray, off: Int, len: Int): Unit = throw OutOfMemoryError("synthetic OOM")
-                }
-            } else {
-                ByteArrayOutputStream()
+                throw OutOfMemoryError()
             }
+            ByteArray(size)
         }
         val msg1 = bytes("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nfirst")
         val msg2 = bytes("HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nsecond")
@@ -238,5 +223,151 @@ class HttpReaderTest {
         assertContentEquals(msg, out.toByteArray())
         assertNull(body.payload)
         assertEquals(DropReason.TooLarge, body.dropped)
+    }
+
+    @Test
+    fun oversizedFixedBodyForwardsWithoutUsingCaptureMemory() {
+        val data = ByteArray(40001) { it.toByte() }
+        val wire = bytes("HTTP/1.1 200 OK\r\nContent-Length: 40001\r\n\r\n") + data +
+            bytes("HTTP/1.1 204 No Content\r\n\r\n")
+        val reader = HttpReader(wire.inputStream(), maxCapture = 40000) { throw OutOfMemoryError() }
+        val out = ByteArrayOutputStream()
+        val result = reader.copyBody(reader.readHead()!!, out, isResponse = true)
+        assertContentEquals(data, out.toByteArray())
+        assertEquals(40001L, result.rawBytes)
+        assertNull(result.payload)
+        assertEquals(DropReason.TooLarge, result.dropped)
+        assertEquals(204, reader.readHead()!!.status)
+    }
+
+    @Test
+    fun fixedBodyUsesBoundedAllocationAndSurvivesShortReads() {
+        val data = ByteArray(40001) { (it * 13).toByte() }
+        val wire = bytes("HTTP/1.1 200 OK\r\nContent-Length: 40001\r\n\r\n") + data
+        val input = object : ByteArrayInputStream(wire) {
+            override fun read(b: ByteArray, off: Int, len: Int) = super.read(b, off, minOf(len, 113))
+            override fun available() = 0
+        }
+        val out = ByteArrayOutputStream()
+        var allocated = 0
+        val reader = HttpReader(input, maxCapture = data.size) { size ->
+            assertTrue(size <= maxOf(64, out.size() * 2))
+            allocated += size
+            ByteArray(size)
+        }
+        val result = reader.copyBody(reader.readHead()!!, out, isResponse = true)
+        assertContentEquals(data, result.payload)
+        assertContentEquals(data, out.toByteArray())
+        assertNull(result.dropped)
+        assertTrue(allocated in data.size..2 * data.size)
+    }
+
+    @Test
+    fun chunkedTrailersIgnoreLengthAndKeepNextResponse() {
+        val head = bytes("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 9999999999\r\n\r\n")
+        val first = ByteArray(12001) { it.toByte() }
+        val second = ByteArray(25314) { (255 - it).toByte() }
+        val data = first + second
+        val wire =
+            bytes("2ee1;ext=1\r\n") + first + bytes("\r\n62e2\r\n") + second + bytes("\r\n0\r\nX-Test: 1\r\n\r\n")
+        for (limit in listOf(data.size, data.size - 1)) {
+            val reader = HttpReader((head + wire + bytes("HTTP/1.1 204 No Content\r\n\r\n")).inputStream(), limit)
+            val out = ByteArrayOutputStream()
+            val result = reader.copyBody(reader.readHead()!!, out, isResponse = true)
+            assertTrue(result.hadTrailers)
+            assertEquals(wire.size.toLong(), result.rawBytes)
+            assertContentEquals(wire, out.toByteArray())
+            if (limit == data.size) {
+                assertContentEquals(data, result.payload)
+                assertNull(result.dropped)
+            } else {
+                assertNull(result.payload)
+                assertEquals(DropReason.TooLarge, result.dropped)
+            }
+            assertEquals(204, reader.readHead()!!.status)
+        }
+    }
+
+    @Test
+    fun disabledAndTruncatedBodiesDoNotReserveDeclaredLength() {
+        val data = ByteArray(1000) { it.toByte() }
+        for (capture in listOf(false, true)) {
+            val input = bytes("HTTP/1.1 200 OK\r\nContent-Length: 33554432\r\n\r\n") + data
+            val out = ByteArrayOutputStream()
+            val reader = HttpReader(input.inputStream()) { size ->
+                assertTrue(capture && size <= 2000)
+                ByteArray(size)
+            }
+            assertFailsWith<EOFException> {
+                reader.copyBody(reader.readHead()!!, out, isResponse = true, captureBody = capture)
+            }
+            assertContentEquals(data, out.toByteArray())
+        }
+    }
+
+    @Test
+    fun failureGrowingToFinalLengthStillForwardsRestAndNextBody() {
+        val data = ByteArray(40001) { it.toByte() }
+        val first = bytes("HTTP/1.1 200 OK\r\nContent-Length: 40001\r\n\r\n") + data
+        val second = bytes("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+        val reader = HttpReader((first + second).inputStream()) { size ->
+            if (size == 40001) throw OutOfMemoryError()
+            ByteArray(size)
+        }
+        val out = ByteArrayOutputStream()
+        val result = reader.copyBody(reader.readHead()!!, out, isResponse = true)
+        assertNull(result.payload)
+        assertEquals(DropReason.OutOfMemory, result.dropped)
+        assertContentEquals(data, out.toByteArray())
+        val next = reader.copyBody(reader.readHead()!!, out, isResponse = true)
+        assertContentEquals(bytes("ok"), next.payload)
+        assertNull(next.dropped)
+    }
+
+    @Test
+    fun forwardingOnlySkipsCaptureLimitAndAllocation() {
+        for (size in listOf(5000, 20000)) {
+            val data = ByteArray(size) { it.toByte() }
+            val header = bytes("HTTP/1.1 200 OK\r\nContent-Length: $size\r\n\r\n")
+            val reader = HttpReader((header + data).inputStream(), maxCapture = 1) { error("unexpected allocation") }
+            val out = ByteArrayOutputStream()
+            val result = reader.copyBody(reader.readHead()!!, out, isResponse = true, captureBody = false)
+            assertContentEquals(data, out.toByteArray())
+            assertEquals(size.toLong(), result.rawBytes)
+            assertNull(result.payload)
+            assertNull(result.dropped)
+        }
+    }
+
+    @Test
+    fun shortFixedBodyForwardsEachFragmentWithoutWaitingForTheRest() {
+        for (size in listOf(1, 8191, 8192, 8193)) {
+            val data = ByteArray(size) { (it * 71).toByte() }
+            val out = ByteArrayOutputStream()
+            val input = object : ByteArrayInputStream(data) {
+                override fun available() = 0
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    assertEquals(pos, out.size())
+                    return super.read(b, off, minOf(len, 137))
+                }
+            }
+            val reader = HttpReader(input)
+            val head = HttpHead(bytes("HTTP/1.1 200 OK\r\nContent-Length: $size\r\n\r\n"))
+            val result = reader.copyBody(head, out, isResponse = true)
+            assertContentEquals(data, out.toByteArray())
+            assertContentEquals(data, result.payload)
+            assertEquals(size.toLong(), result.rawBytes)
+            assertNull(result.dropped)
+        }
+    }
+
+    @Test
+    fun shortFixedBodyPropagatesEofWithPartialForwarding() {
+        val data = bytes("first")
+        val out = ByteArrayOutputStream()
+        val reader = HttpReader(data.inputStream())
+        val head = HttpHead(bytes("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n"))
+        assertFailsWith<EOFException> { reader.copyBody(head, out, isResponse = true) }
+        assertContentEquals(data, out.toByteArray())
     }
 }

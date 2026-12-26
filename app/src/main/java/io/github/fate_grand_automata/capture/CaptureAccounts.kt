@@ -22,7 +22,9 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import java.io.DataInputStream
 import java.io.File
+import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -686,7 +688,7 @@ internal class CaptureAccounts(
             val entry = index[id] ?: continue
             val folder = File(root, id)
             var savedState: AccountState? = null
-            var savedByEngineAt: Long? = null
+            var savedByEngine: Pair<CaptureEngine, Long>? = null
             if (id in dirty) {
                 val engine = engine
                 if (engine == null) {
@@ -697,15 +699,17 @@ internal class CaptureAccounts(
                     if (!engine.available()) continue
                     val time = entry.stored.summary.lastUpdateTime
                     if (readingAnotherDate(id, GameDate.of(time))) disk.afterPosted {}
-                    if (!savedByEngine(engine, id)) continue
-                    savedByEngineAt = time
+                    val generation = try {
+                        engine.saveGeneration(id)
+                    } catch (_: CaptureEngineStopped) {
+                        null
+                    } ?: continue
+                    savedByEngine = engine to generation
                 }
                 written += id
             }
             disk.run {
-                atomicWriteStream(File(folder, "account.json")) {
-                    it.write(metadataJson.encodeToString(entry.metadata).toByteArray())
-                }
+                writeIfChanged(File(folder, "account.json"), metadataJson.encodeToString(entry.metadata).toByteArray())
                 atomicWriteStream(File(folder, SUMMARY_FILE)) {
                     it.write(metadataJson.encodeToString(entry.stored).toByteArray())
                 }
@@ -713,14 +717,23 @@ internal class CaptureAccounts(
             dirty.remove(id)
             sideDirty.remove(id)
             savedState?.let { writeDailySummary(root, id, it) }
-            savedByEngineAt?.let { writeDailySummary(root, id, File(folder, STATE_FILE), it) }
+            savedByEngine?.let { (source, generation) ->
+                writeDailySummary(
+                    root,
+                    id,
+                    File(folder, STATE_FILE),
+                    entry.stored.summary.lastUpdateTime,
+                    source,
+                    generation,
+                )
+            }
         }
         disk.run {
             currentId?.let {
                 if (it !in
                     dirty
                 ) {
-                    atomicWriteStream(File(root, "current")) { out -> out.write(it.toByteArray()) }
+                    writeIfChanged(File(root, "current"), it.toByteArray())
                 }
             }
                 ?: File(root, "current").delete()
@@ -730,7 +743,7 @@ internal class CaptureAccounts(
                     if (id !in
                         dirty
                     ) {
-                        atomicWriteStream(File(root, "current-$server")) { out -> out.write(id.toByteArray()) }
+                        writeIfChanged(File(root, "current-$server"), id.toByteArray())
                     }
                 } else {
                     File(root, "current-$server").delete()
@@ -762,7 +775,14 @@ internal class CaptureAccounts(
         if (dates.isEmpty()) summaryReads.remove(id)
     }
 
-    private fun writeDailySummary(root: File, id: String, saved: File, time: Long) {
+    private fun writeDailySummary(
+        root: File,
+        id: String,
+        saved: File,
+        time: Long,
+        source: CaptureEngine,
+        generation: Long,
+    ) {
         val writer = daily ?: return
         if (time <= 0) return
         val file = DailySummaryStore.file(root, id)
@@ -774,7 +794,13 @@ internal class CaptureAccounts(
             disk.post {
                 runCatching {
                     val state = try {
-                        readStateFile(saved).first
+                        check(saved.isFile)
+                        val resident = try {
+                            source.readSummary(id, generation)
+                        } catch (_: Exception) {
+                            null
+                        }
+                        resident ?: saved.inputStream().buffered().use(AccountState::readSummaryTables)
                     } finally {
                         release()
                     }
@@ -812,12 +838,6 @@ internal class CaptureAccounts(
         }
     }
 
-    private fun savedByEngine(engine: CaptureEngine, id: String): Boolean = try {
-        engine.saveState(id)
-    } catch (_: CaptureEngineStopped) {
-        false
-    }
-
     private fun newestId() = index.entries.sortedWith(
         compareByDescending<Map.Entry<String, Entry>> { it.value.stored.summary.lastUpdateTime }.thenBy { it.key },
     ).firstOrNull()?.key
@@ -827,6 +847,19 @@ internal class CaptureAccounts(
         .distinct().singleOrNull()
 
     private fun safeId(id: String) = id.matches(Regex("[a-zA-Z0-9_-]+"))
+
+    private fun writeIfChanged(file: File, bytes: ByteArray) {
+        val matches = try {
+            file.isFile && file.length() == bytes.size.toLong() && DataInputStream(file.inputStream()).use {
+                val saved = ByteArray(bytes.size)
+                it.readFully(saved)
+                saved.contentEquals(bytes) && it.read() == -1
+            }
+        } catch (_: IOException) {
+            false
+        }
+        if (!matches) atomicWriteStream(file) { it.write(bytes) }
+    }
 
     private fun atomicWriteStream(file: File, write: (OutputStream) -> Unit) {
         check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())

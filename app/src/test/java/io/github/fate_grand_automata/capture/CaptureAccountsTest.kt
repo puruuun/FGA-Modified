@@ -11,8 +11,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -61,6 +63,49 @@ class CaptureAccountsTest {
     private fun store() = CaptureAccounts().apply { load(directory) }
     private fun fruit(store: CaptureAccounts, id: String) =
         store.accounts(100).first { it.id == id }.summary.goldenApples
+
+    @Test fun unchangedMetadataAndCurrentFilesSurviveStateUpdatesWithoutReplacement() {
+        val store = store()
+        store.apply(kr("login/top"), login(7001, "KR"), 10)
+        store.apply(jp("login/top"), login(7002, "JP"), 20)
+        store.save()
+        val files = listOf("7001/account.json", "7002/account.json", "current", "current-KR", "current-JP")
+            .map { File(directory, "accounts/$it") }
+        val marker = 1600000000000L
+        files.forEach { assertTrue(it.setLastModified(marker)) }
+        store.apply(kr("item/use"), item(7001, 8), 30)
+        store.apply(jp("item/use"), item(7002, 9), 40)
+        store.save()
+        assertEquals(files.map { marker }, files.map { it.lastModified() })
+        val reloaded = store()
+        assertEquals(8L, fruit(reloaded, "7001"))
+        assertEquals(9L, fruit(reloaded, "7002"))
+    }
+
+    @Test fun missingOrCorruptSideFilesAreRepairedAndRenameRetriesAfterFailure() {
+        val store = store()
+        store.apply(kr("login/top"), login(7001, "KR"), 10)
+        store.save()
+        val root = File(directory, "accounts")
+        val metadata = File(root, "7001/account.json")
+        val original = metadata.readBytes()
+        metadata.writeBytes(original.copyOf().apply { this[0] = 0 })
+        File(root, "current").writeText("7002")
+        assertTrue(File(root, "current-KR").delete())
+        store.apply(kr("item/use"), item(7001, 7), 20)
+        store.save()
+        assertTrue(metadata.readBytes().contentEquals(original))
+        assertEquals("7001", File(root, "current").readText())
+        assertEquals("7001", File(root, "current-KR").readText())
+        val blocked = File(root, "7001/account.json.tmp")
+        assertTrue(blocked.mkdir())
+        store.rename("7001", "Farm")
+        assertFailsWith<IOException> { store.save() }
+        assertTrue(metadata.readBytes().contentEquals(original))
+        assertTrue(blocked.delete())
+        store.save()
+        assertEquals("Farm", store().displayName("7001"))
+    }
 
     @Test fun jpAndKrMetadataStaySeparateAfterSaveAndReload() {
         val store = store()
