@@ -193,6 +193,43 @@ class CaptureEngineDailySummaryTest {
         assertEquals(emptyList(), engine.summaryWarnings())
     }
 
+    @Test fun aDeferredSummaryUsesOnlyThePersistedGeneration() {
+        assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
+        val t = SyntheticFlows.T0
+        val start = listOf(
+            Op(t, "appStart"),
+            Op(t + 1, "captureOn"),
+            respond(t + 10, login("70001", 5, 10)),
+            Op(t + 11, "flush"),
+        )
+        val expected = run("reference", false, start)
+        val answers = mutableListOf<String>()
+        val watch = object : CaptureEngineNative by HostEngine.native {
+            override fun readSummary(id: String, generation: Long): ByteArray? {
+                val result = HostEngine.native.readSummary(id, generation)
+                answers += result?.let { String(it, Charsets.UTF_8).substringBefore('\n') }.orEmpty()
+                return result
+            }
+        }
+        val saved = run("saved", true, start, deferPosts = true, drain = false, native = { watch })
+        assertTrue(answers.isEmpty())
+        saved.disk.drainPosted()
+        assertTrue(answers.single().contains("\"resident\""))
+        assertSameSummaries("resident", expected, saved)
+        answers.clear()
+        val changed = run(
+            "changed",
+            true,
+            start + respond(t + 12, login("70001", 7, 35)),
+            deferPosts = true,
+            drain = false,
+            native = { watch },
+        )
+        changed.disk.drainPosted()
+        assertTrue(answers.single().contains("\"none\""))
+        assertSameSummaries("changed", expected, changed)
+    }
+
     private class SaveWatch(private val accounts: File) : CaptureEngineNative by HostEngine.native {
         var saves = 0
         val mismatches = mutableListOf<String>()

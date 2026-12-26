@@ -616,10 +616,21 @@ internal class CaptureEngine(
         return bool(reply, "loaded") to bool(reply, "unreadable")
     }
 
-    fun saveState(id: String): Boolean = when (text(onDisk("saveState") { native.saveState(id) }, "saved")) {
-        "written" -> true
-        "notHeld" -> false
-        else -> bad("saved")
+    fun saveState(id: String): Boolean = saveGeneration(id) != null
+
+    fun saveGeneration(id: String): Long? {
+        val reply = onDisk("saveState") { native.saveState(id) }
+        return when (text(reply, "saved")) {
+            "written" -> (reply["generation"] as? JsonPrimitive)?.longOrNull ?: 0L
+            "notHeld" -> null
+            else -> bad("saved")
+        }
+    }
+
+    fun readSummary(id: String, generation: Long): AccountState? {
+        if (generation <= 0 || !available()) return null
+        val read = decodeState(raw { native.readSummary(id, generation) }) as? EngineState.Read
+        return read?.takeIf { it.generation == generation }?.state
     }
 
     fun retain(keep: Collection<String>) {
@@ -646,6 +657,10 @@ internal class CaptureEngine(
                 )
             }
         }
+        return decodeState(reply)
+    }
+
+    private fun decodeState(reply: ByteArray): EngineState {
         val end = reply.indexOf('\n'.code.toByte()).let { if (it < 0) reply.size else it }
         val header = decode(reply.copyOfRange(0, end))
         return when (text(header, "state")) {
