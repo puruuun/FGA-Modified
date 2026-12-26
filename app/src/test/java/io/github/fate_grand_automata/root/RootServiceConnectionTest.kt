@@ -220,6 +220,65 @@ class RootServiceConnectionTest {
     }
 
     @Test
+    fun aPendingCallCannotRunOnAReplacementConnection() {
+        lateinit var conn: RootServiceConnection
+        var attempts = 0
+        var calls = 0
+        val replacement = FakeRootStub(onForeground = { calls++ })
+        conn = connection(
+            bindService = { _, sc ->
+                if (++attempts == 1) {
+                    conn.disconnect()
+                    conn.connect()
+                } else {
+                    sc.onServiceConnected(null, replacement)
+                }
+            },
+        )
+
+        val ex = assertFailsWith<KnownException> { conn.call { it.foregroundPackage() } }
+        assertEquals(KnownException.Reason.RootServiceConnectionLost, ex.reason)
+        assertEquals(0, calls)
+        assertEquals("com.netmarble.fgokr", conn.call { it.foregroundPackage() })
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun aLateFailureCannotDisconnectTheReplacement() {
+        lateinit var conn: RootServiceConnection
+        val replacement = FakeRootStub(packageName = "com.aniplex.fategrandorder")
+        val original = FakeRootStub(onForeground = {
+            conn.disconnect()
+            conn.connect()
+            throw RemoteException("old binder")
+        })
+        var attempts = 0
+        conn = connection(
+            bindService = { _, sc -> sc.onServiceConnected(null, if (++attempts == 1) original else replacement) },
+        )
+        val ex = assertFailsWith<KnownException> { conn.call { it.foregroundPackage() } }
+        assertEquals(KnownException.Reason.RootServiceConnectionLost, ex.reason)
+        assertEquals(replacement, conn.connectedOrNull())
+        assertEquals("com.aniplex.fategrandorder", conn.call { it.foregroundPackage() })
+        assertEquals(2, attempts)
+    }
+
+    @Test
+    fun aDisconnectedBindingCannotBecomeActiveAgainFromALateCallback() {
+        lateinit var binding: ServiceConnection
+        val conn = connection(bindService = { _, sc -> binding = sc })
+        conn.connect()
+        binding.onServiceConnected(null, FakeRootStub())
+        binding.onServiceDisconnected(null)
+        binding.onServiceConnected(null, FakeRootStub())
+
+        assertNull(conn.connectedOrNull())
+        conn.connect()
+        binding.onServiceConnected(null, FakeRootStub())
+        assertEquals("com.netmarble.fgokr", conn.call { it.foregroundPackage() })
+    }
+
+    @Test
     fun timeoutDisconnectsAndSubsequentConnectCanRetry() {
         val bindCalls = AtomicInteger(0)
         val unbound = AtomicInteger(0)

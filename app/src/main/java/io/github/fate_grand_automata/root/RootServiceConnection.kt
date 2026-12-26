@@ -67,9 +67,13 @@ class RootServiceConnection internal constructor(
     private var activeConnection: ServiceConnection? = null
 
     override fun connect() {
+        beginConnection()
+    }
+
+    private fun beginConnection(): Long {
         val gen = synchronized(lock) {
             when (state.value) {
-                is BindState.Connected, is BindState.Connecting -> return
+                is BindState.Connected, is BindState.Connecting -> return generation
 
                 is BindState.Idle, is BindState.Failed -> {
                     val next = ++generation
@@ -112,12 +116,13 @@ class RootServiceConnection internal constructor(
                     }
             }
         }
+        return gen
     }
 
     private fun createServiceConnection(gen: Long): ServiceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val staleOrDead = synchronized(lock) {
-                if (generation != gen) {
+                if (generation != gen || activeConnection !== this) {
                     true
                 } else if (binder == null || !binder.pingBinder()) {
                     Timber.e("RootService returned a dead binder")
@@ -139,49 +144,49 @@ class RootServiceConnection internal constructor(
         override fun onServiceDisconnected(name: ComponentName?) {
             Timber.w("Root user service disconnected")
             synchronized(lock) {
-                if (generation == gen) {
-                    activeConnection = null
-                    state.value = BindState.Failed(gen, KnownException.Reason.RootServiceConnectionLost)
-                }
+                if (generation != gen || activeConnection !== this) return
+                activeConnection = null
+                state.value = BindState.Failed(gen, KnownException.Reason.RootServiceConnectionLost)
             }
+            runOnMain { runCatching { unbindService(this) } }
         }
     }
 
     override fun connectedOrNull(): IShizukuService? = (state.value as? BindState.Connected)?.service
 
-    override fun service(): IShizukuService {
-        connectedOrNull()?.let { return it }
+    override fun service(): IShizukuService = awaitConnection().service
 
-        connect()
-
+    private fun awaitConnection(): BindState.Connected {
+        (state.value as? BindState.Connected)?.let { return it }
+        val gen = beginConnection()
         val resolved = runBlocking {
             withTimeoutOrNull(timeoutMs) {
-                state.first { it is BindState.Connected || it is BindState.Failed }
+                state.first { it !is BindState.Connecting || it.generation != gen }
             }
         }
 
-        return when (resolved) {
-            is BindState.Connected -> resolved.service
-
-            is BindState.Failed -> throw KnownException(resolved.reason)
-
-            BindState.Idle, is BindState.Connecting, null -> {
-                disconnect()
-                throw KnownException(KnownException.Reason.RootServiceConnectionLost)
-            }
-        }
-    }
-
-    override fun <T> call(block: (IShizukuService) -> T): T = try {
-        block(service())
-    } catch (e: RemoteException) {
-        Timber.e(e, "Root user service died")
-        disconnect()
+        if (resolved is BindState.Connected && resolved.generation == gen) return resolved
+        if (resolved is BindState.Failed && resolved.generation == gen) throw KnownException(resolved.reason)
+        if (resolved == null) disconnect(gen)
         throw KnownException(KnownException.Reason.RootServiceConnectionLost)
     }
 
-    override fun disconnect() {
+    override fun <T> call(block: (IShizukuService) -> T): T {
+        val bound = awaitConnection()
+        return try {
+            block(bound.service)
+        } catch (e: RemoteException) {
+            Timber.e(e, "Root user service died")
+            disconnect(bound.generation)
+            throw KnownException(KnownException.Reason.RootServiceConnectionLost)
+        }
+    }
+
+    override fun disconnect() = disconnect(null)
+
+    private fun disconnect(expectedGeneration: Long?) {
         val toUnbind = synchronized(lock) {
+            if (expectedGeneration != null && generation != expectedGeneration) return
             generation++
             val current = activeConnection
             activeConnection = null
