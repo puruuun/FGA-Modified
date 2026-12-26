@@ -35,12 +35,11 @@ class PrivilegedRootService : RootService() {
 
         private fun readFocusedPackageFromDumpsys(): String? {
             val process = runCatching {
-                ProcessBuilder("/system/bin/dumpsys", "window", "displays").start()
+                ProcessBuilder("/system/bin/dumpsys", "window", "displays").redirectErrorStream(true).start()
             }.getOrNull() ?: return null
 
             return try {
-                val output = process.inputStream.bufferedReader().use { it.readText() }
-                parseFocusedPackage(output)
+                process.inputStream.bufferedReader().useLines(::focusedPackageFromLines)
             } catch (_: Exception) {
                 null
             } finally {
@@ -52,13 +51,21 @@ class PrivilegedRootService : RootService() {
 
 private val CURRENT_FOCUS_REGEX = Regex("""mCurrentFocus=Window\{[^}]*\s+([A-Za-z0-9_.]+)/""")
 private val FOCUSED_APP_REGEX = Regex("""mFocusedApp=ActivityRecord\{[^}]*\s+([A-Za-z0-9_.]+)/""")
-private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+private val DISPLAY_ID = Regex("""^\s*Display:\s+mDisplayId=(\d+)\b""")
 
-internal fun parseFocusedPackage(output: String): String? {
-    val current = CURRENT_FOCUS_REGEX.find(output)?.groupValues?.get(1)
-        ?.takeUnless { it == "null" || it == SYSTEM_UI_PACKAGE }
-    if (current != null) return current
+internal fun focusedPackageFromLines(lines: Sequence<String>): String? {
+    fun Regex.packageName(line: String) = find(line)?.groupValues?.get(1)
+        ?.takeUnless { it == "null" || it == "com.android.systemui" }
 
-    return FOCUSED_APP_REGEX.find(output)?.groupValues?.get(1)
-        ?.takeUnless { it == "null" || it == SYSTEM_UI_PACKAGE }
+    var primary = true
+    var fallback: String? = null
+    for (line in lines) {
+        if ("mDisplayId=" in line) {
+            DISPLAY_ID.find(line)?.let { primary = it.groupValues[1] == "0" }
+        }
+        if (!primary) continue
+        if ("mCurrentFocus=" in line) CURRENT_FOCUS_REGEX.packageName(line)?.let { return it }
+        if ("mFocusedApp=" in line && fallback == null) fallback = FOCUSED_APP_REGEX.packageName(line)
+    }
+    return fallback
 }

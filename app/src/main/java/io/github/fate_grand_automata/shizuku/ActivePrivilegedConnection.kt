@@ -19,20 +19,29 @@ class ActivePrivilegedConnection internal constructor(
         root: RootServiceConnection,
     ) : this(prefsCore, shizuku as PrivilegedServiceConnection, root as PrivilegedServiceConnection)
 
-    private fun active(): PrivilegedServiceConnection = if (prefsCore.useRootControl.get()) root else shizuku
+    private fun active(): PrivilegedServiceConnection? = when {
+        prefsCore.useRootControl.get() -> root
+        prefsCore.useShizuku.get() -> shizuku
+        else -> null
+    }
 
-    override fun connect() = active().connect()
+    private fun selected() = active() ?: throw KnownException(KnownException.Reason.ScreenCaptureStopped)
 
-    override fun connectedOrNull(): IShizukuService? = active().connectedOrNull()
+    override fun connect() {
+        active()?.connect()
+    }
 
-    override fun service(): IShizukuService = active().service()
+    override fun connectedOrNull(): IShizukuService? = active()?.connectedOrNull()
 
-    override fun <T> call(block: (IShizukuService) -> T): T = active().call(block)
+    override fun service(): IShizukuService = selected().service()
+
+    override fun <T> call(block: (IShizukuService) -> T): T = selected().call(block)
 
     override fun disconnect() {
         shizuku.disconnect()
         root.disconnect()
     }
 
-    override fun unavailableReason(): KnownException.Reason = active().unavailableReason()
+    override fun unavailableReason(): KnownException.Reason =
+        active()?.unavailableReason() ?: KnownException.Reason.ScreenCaptureStopped
 }

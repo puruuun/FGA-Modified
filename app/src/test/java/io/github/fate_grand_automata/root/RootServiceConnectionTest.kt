@@ -15,9 +15,14 @@ import io.github.fate_grand_automata.prefs.core.CompletedRunsHolder
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.shizuku.IShizukuService
+import io.github.fate_grand_automata.shizuku.PrivilegedServiceConnection
 import io.github.fate_grand_automata.shizuku.ShizukuGestures
+import io.github.fate_grand_automata.shizuku.ShizukuScreenshotService
 import io.github.fate_grand_automata.util.KnownException
+import io.github.fate_grand_automata.util.StorageProvider
+import io.github.lib_automata.ColorManager
 import io.github.lib_automata.Location
+import io.github.lib_automata.Size
 import io.github.lib_automata.Waiter
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,12 +49,16 @@ class RootServiceConnectionTest {
         private val alive: Boolean = true,
         private val packageName: String? = "com.netmarble.fgokr",
         private val onForeground: () -> Unit = {},
+        private val onTouch: (Int) -> Unit = {},
         private val onMultiTouch: (Int, Int) -> Boolean = { _, _ -> true },
     ) : IShizukuService.Stub() {
         override fun asBinder(): IBinder = this
         override fun pingBinder(): Boolean = alive
         override fun destroy() = Unit
-        override fun injectTouch(action: Int, x: Float, y: Float, downTime: Long): Boolean = true
+        override fun injectTouch(action: Int, x: Float, y: Float, downTime: Long): Boolean {
+            onTouch(action)
+            return true
+        }
         override fun injectMultiTouch(
             action: Int,
             pointerCount: Int,
@@ -239,13 +248,102 @@ class RootServiceConnectionTest {
     }
 
     @Test
-    fun aPinchCannotContinueOrRebindAfterTheServiceStops() {
-        val actions = mutableListOf<Pair<Int, Int>>()
-        val prefs = PrefsCore(PrefMaker(context.getSharedPreferences("pinch", Context.MODE_PRIVATE)), context)
+    fun delayedScreenshotAfterCloseCannotStartAnotherRootRequest() {
+        var requests = 0
+        val conn = connection(
+            isRootShell = { ++requests == 1 },
+            bindService = { _, sc -> sc.onServiceConnected(null, FakeRootStub()) },
+        )
+        val prefs =
+            PrefsCore(PrefMaker(context.getSharedPreferences("delayed-screenshot", Context.MODE_PRIVATE)), context)
+        var recordingLookups = 0
+        val monitored = object : PrivilegedServiceConnection by conn {
+            override fun connectedOrNull(): IShizukuService? {
+                recordingLookups++
+                return conn.connectedOrNull()
+            }
+        }
+        val capture = ShizukuScreenshotService(
+            context,
+            StorageProvider(prefs, context),
+            monitored,
+            ColorManager(),
+            Size(1280, 720),
+        ) { error("Unexpected screencap fallback") }
+        capture.close()
+        conn.disconnect()
+        assertFailsWith<KnownException> { capture.takeScreenshot() }
+        assertEquals(1, requests)
+        assertFailsWith<KnownException> { capture.startRecording() }
+        assertEquals(0, recordingLookups)
+    }
+
+    private fun gestures(conn: PrivilegedServiceConnection): ShizukuGestures {
+        val prefs = PrefsCore(PrefMaker(context.getSharedPreferences("single-touch", Context.MODE_PRIVATE)), context)
         val gestures = PreferencesImpl(prefs, CompletedRunsHolder()).gestures
         val waiter = object : Waiter {
             override fun invoke(duration: Duration, applyMultiplier: Boolean) = Unit
         }
+        return ShizukuGestures(gestures, waiter, conn)
+    }
+
+    @Test
+    fun repeatedTapsUseOneConnectionAndFinishEachTouch() {
+        val events = mutableListOf<Int>()
+        var binds = 0
+        val conn = connection(
+            bindService = { _, sc ->
+                binds++
+                sc.onServiceConnected(null, FakeRootStub(onTouch = { events += it }))
+            },
+        )
+        val input = gestures(conn)
+        val point = Location(120, 300)
+        input.click(point, 0)
+        assertEquals(0, binds)
+        input.click(point, 2)
+        assertEquals(
+            listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP),
+            events,
+        )
+        assertEquals(1, binds)
+    }
+
+    @Test
+    fun singleTouchCannotResumeOnAnotherBindingAfterStop() {
+        val start = Location(120, 300)
+        val end = Location(240, 500)
+        val requests = listOf<(ShizukuGestures) -> Unit>(
+            { it.click(start, 2) },
+            { it.swipe(start, end) },
+            { it.scroll(start, end) },
+        )
+        for (request in requests) {
+            val actions = mutableListOf<Int>()
+            var binds = 0
+            lateinit var conn: RootServiceConnection
+            conn = connection(
+                bindService = { _, sc ->
+                    binds++
+                    val binder = FakeRootStub(onTouch = { action ->
+                        actions += action
+                        if (action == MotionEvent.ACTION_DOWN) conn.disconnect()
+                    })
+                    sc.onServiceConnected(null, binder)
+                },
+            )
+            val input = gestures(conn)
+            val failure = assertFailsWith<KnownException> { request(input) }
+            assertEquals(KnownException.Reason.RootServiceConnectionLost, failure.reason)
+            assertEquals(1, binds)
+            assertEquals(listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_CANCEL), actions)
+            assertNull(conn.connectedOrNull())
+        }
+    }
+
+    @Test
+    fun aPinchCannotContinueOrRebindAfterTheServiceStops() {
+        val actions = mutableListOf<Pair<Int, Int>>()
         var binds = 0
         lateinit var conn: RootServiceConnection
         conn = connection(
@@ -260,7 +358,7 @@ class RootServiceConnectionTest {
             },
         )
 
-        val input = ShizukuGestures(gestures, waiter, conn)
+        val input = gestures(conn)
         fun pinch(duration: Long) =
             input.pinch(Location(100, 10), Location(150, 10), Location(300, 10), Location(250, 10), duration)
         assertFalse(pinch(0))
@@ -354,6 +452,19 @@ class RootServiceConnectionTest {
 
         assertEquals("com.netmarble.fgokr", conn.call { it.foregroundPackage() })
         assertEquals(2, bindCalls.get())
+    }
+
+    private fun parseFocusedPackage(output: String) = focusedPackageFromLines(output.lineSequence())
+
+    @Test
+    fun focusedPackageComesFromTheSameDisplayAsTheScreenMirror() {
+        val secondary = "Display: mDisplayId=8 (organized)\n" +
+            "mCurrentFocus=Window{111 u0 com.aniplex.fategrandorder/Activity}"
+        val primary = "Display: mDisplayId=0 (organized)\n" +
+            "mFocusedApp=ActivityRecord{222 u0 com.netmarble.fgokr/Activity t8}"
+        assertEquals("com.netmarble.fgokr", parseFocusedPackage("$secondary\n$primary"))
+        assertEquals("com.netmarble.fgokr", parseFocusedPackage("$primary\n$secondary"))
+        assertNull(parseFocusedPackage(secondary))
     }
 
     @Test

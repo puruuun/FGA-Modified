@@ -43,6 +43,7 @@ class ShizukuScreenshotService(
     override fun takeScreenshot(): Pattern = currentDelegate().takeScreenshot()
 
     private fun currentDelegate(): ScreenshotService = synchronized(creationLock) {
+        if (closed) throw KnownException(connection.unavailableReason())
         delegate?.let { return it }
 
         val created = createDelegate()
@@ -105,6 +106,7 @@ class ShizukuScreenshotService(
      * always bound it by the time a recording starts.
      */
     override fun startRecording(): AutoCloseable {
+        if (closed) throw KnownException(connection.unavailableReason())
         val service = connection.connectedOrNull()
             ?: throw KnownException(connection.unavailableReason())
 

@@ -78,6 +78,18 @@ import kotlin.time.Duration.Companion.milliseconds
 
 private const val PROBE_SUMMARY_LINES = 25
 
+internal fun PrivilegedServiceConnection.foregroundPackageOrNull(): String? = try {
+    call { it.foregroundPackage() }
+} catch (e: KnownException) {
+    if (e.reason == KnownException.Reason.RootServiceUnavailable ||
+        e.reason == KnownException.Reason.RootServiceConnectionLost
+    ) {
+        throw e
+    }
+    Timber.e(e, "Failed to get the foreground app from Shizuku")
+    null
+}
+
 @ServiceScoped
 class ScriptManager @Inject constructor(
     private val service: Service,
@@ -748,12 +760,7 @@ class ScriptManager @Inject constructor(
 
         // Waits for the binding off the main thread, which also covers a restarted Shizuku server
         val foregroundPackage = withContext(Dispatchers.IO) {
-            try {
-                privilegedConnection.call { it.foregroundPackage() }
-            } catch (e: KnownException) {
-                Timber.e(e, "Failed to get the foreground app from Shizuku")
-                null
-            }
+            privilegedConnection.foregroundPackageOrNull()
         }
 
         return foregroundPackage?.let { GameServers.fromPackageName(it) }
@@ -830,7 +837,13 @@ class ScriptManager @Inject constructor(
         screenshotService: ScreenshotService,
         componentBuilder: ScriptComponentBuilder,
     ): StartFailure? {
-        if (!updateGameServer()) {
+        val serverReady = try {
+            updateGameServer()
+        } catch (e: KnownException) {
+            uiStateHolder.isPlayButtonEnabled = true
+            return StartFailure(context.getString(R.string.p_game_server), e.reason.msg(context))
+        }
+        if (!serverReady) {
             Timber.w("Game Server: auto-detect found no FGO app, not starting")
 
             uiStateHolder.isPlayButtonEnabled = true

@@ -17,6 +17,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -232,13 +233,15 @@ private const val SHIZUKU_PERMISSION_REQUEST_CODE = 1
  * necessary.
  */
 @Composable
-private fun UseShizuku(pref: Pref<Boolean>, rootControlPref: Pref<Boolean>) {
+private fun UseShizuku(pref: Pref<Boolean>, rootControlPref: Pref<Boolean>, vm: RootControlViewModel = viewModel()) {
     var state by pref.remember()
     var errorRes: Int? by remember { mutableStateOf(null) }
+    var pending by remember { mutableLongStateOf(-1L) }
 
     DisposableEffect(Unit) {
         val listener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
-            if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE) {
+            if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE && vm.isCurrent(pending)) {
+                pending = -1L
                 if (grantResult == PackageManager.PERMISSION_GRANTED) {
                     rootControlPref.set(false)
                     state = true
@@ -254,6 +257,7 @@ private fun UseShizuku(pref: Pref<Boolean>, rootControlPref: Pref<Boolean>) {
 
     val action: (Boolean) -> Unit = { enable ->
         errorRes = null
+        val request = vm.beginSelection()
 
         when {
             !enable -> state = false
@@ -265,7 +269,10 @@ private fun UseShizuku(pref: Pref<Boolean>, rootControlPref: Pref<Boolean>) {
                 state = true
             }
 
-            else -> Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE)
+            else -> {
+                pending = request
+                Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE)
+            }
         }
     }
 

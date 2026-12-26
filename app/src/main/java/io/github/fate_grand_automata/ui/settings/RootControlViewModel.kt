@@ -24,18 +24,29 @@ internal class RootControlViewModel(
     var denied by mutableStateOf(false)
         private set
 
+    private var selection = 0L
+
+    fun beginSelection(): Long {
+        denied = false
+        return ++selection
+    }
+
+    fun isCurrent(request: Long) = request == selection
+
     fun setEnabled(useRootControl: Pref<Boolean>, useShizuku: Pref<Boolean>, enabled: Boolean) {
         if (asking) return
-        denied = false
+        val request = beginSelection()
         if (!enabled) {
             useRootControl.set(false)
             return
         }
 
+        val previousShizuku = useShizuku.get()
         asking = true
         viewModelScope.launch {
             try {
                 val granted = withContext(ioDispatcher) { checkRoot() }
+                if (!isCurrent(request) || useShizuku.get() != previousShizuku) return@launch
                 if (granted) {
                     useShizuku.set(false)
                     useRootControl.set(true)
@@ -45,7 +56,7 @@ internal class RootControlViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                denied = true
+                if (isCurrent(request)) denied = true
             } finally {
                 asking = false
             }

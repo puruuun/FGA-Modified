@@ -62,12 +62,19 @@ class RootControlSelectionTest {
         private val throwOnCall: Boolean = false,
     ) : PrivilegedServiceConnection {
         var disconnects = 0
+        var requests = 0
 
-        override fun connect() = Unit
+        override fun connect() {
+            requests++
+        }
         override fun connectedOrNull(): IShizukuService? = null
-        override fun service(): IShizukuService = throw KnownException(reason)
+        override fun service(): IShizukuService {
+            requests++
+            throw KnownException(reason)
+        }
 
         override fun <T> call(block: (IShizukuService) -> T): T {
+            requests++
             if (throwOnCall) throw EOFException("eof")
             throw KnownException(reason)
         }
@@ -109,14 +116,98 @@ class RootControlSelectionTest {
         val active = ActivePrivilegedConnection(core, shizuku, root)
 
         core.useRootControl.set(false)
+        core.useShizuku.set(true)
         assertEquals(KnownException.Reason.ShizukuNotRunning, active.unavailableReason())
 
+        core.useShizuku.set(false)
         core.useRootControl.set(true)
         assertEquals(KnownException.Reason.RootServiceConnectionLost, active.unavailableReason())
 
         active.disconnect()
         assertEquals(1, shizuku.disconnects)
         assertEquals(1, root.disconnects)
+    }
+
+    @Test
+    fun serverDetectionPreservesRootFailureInsteadOfReportingAnUnknownGame() {
+        for (reason in listOf(
+            KnownException.Reason.RootServiceUnavailable,
+            KnownException.Reason.RootServiceConnectionLost,
+        )) {
+            val connection = FakePrivilegedConnection(reason)
+            val error = assertFailsWith<KnownException> { connection.foregroundPackageOrNull() }
+            assertSame(reason, error.reason)
+        }
+        val shizuku = FakePrivilegedConnection(KnownException.Reason.ShizukuNotRunning)
+        assertEquals(null, shizuku.foregroundPackageOrNull())
+    }
+
+    @Test
+    fun disablingBothModesDoesNotFallBackToShizuku() {
+        val (core, _) = prefs()
+        val shizuku = FakePrivilegedConnection(KnownException.Reason.ShizukuNotRunning)
+        val root = FakePrivilegedConnection(KnownException.Reason.RootServiceConnectionLost)
+        val active = ActivePrivilegedConnection(core, shizuku, root)
+
+        core.useRootControl.set(true)
+        active.connect()
+        core.useRootControl.set(false)
+        core.useShizuku.set(false)
+        assertEquals(KnownException.Reason.ScreenCaptureStopped, active.unavailableReason())
+        active.connect()
+        assertFailsWith<KnownException> { active.service() }
+        assertFailsWith<KnownException> { active.call { it.foregroundPackage() } }
+        assertEquals(1, root.requests)
+        assertEquals(0, shizuku.requests)
+
+        core.useShizuku.set(true)
+        active.connect()
+        assertEquals(1, shizuku.requests)
+    }
+
+    @Test
+    fun aNewSelectionSupersedesAnOlderGrantEvenWhenTheSwitchReturnsToItsInitialState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val (core, _) = prefs()
+            core.useShizuku.set(true)
+            val vm = RootControlViewModel({ true }, dispatcher)
+            val old = vm.beginSelection()
+            vm.setEnabled(core.useRootControl, core.useShizuku, true)
+            assertFalse(vm.isCurrent(old))
+            vm.beginSelection()
+            core.useShizuku.set(false)
+            vm.beginSelection()
+            core.useShizuku.set(true)
+            advanceUntilIdle()
+            assertTrue(core.useShizuku.get())
+            assertFalse(core.useRootControl.get())
+            assertFalse(vm.asking)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun aLateRootGrantCannotUndoANewerShizukuSelection() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val (core, _) = prefs()
+            val vm = RootControlViewModel({
+                core.useShizuku.set(true)
+                true
+            }, dispatcher)
+            vm.setEnabled(core.useRootControl, core.useShizuku, true)
+            advanceUntilIdle()
+            assertTrue(core.useShizuku.get())
+            assertFalse(core.useRootControl.get())
+            assertFalse(vm.asking)
+            assertFalse(vm.denied)
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     @Test

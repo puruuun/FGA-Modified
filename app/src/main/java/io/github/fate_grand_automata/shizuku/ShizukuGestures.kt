@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.shizuku
 import android.os.SystemClock
 import android.view.MotionEvent
 import io.github.fate_grand_automata.scripts.prefs.IGesturesPreferences
+import io.github.fate_grand_automata.util.KnownException
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.Location
 import io.github.lib_automata.Waiter
@@ -34,13 +35,17 @@ class ShizukuGestures @Inject constructor(
     override fun click(location: Location, times: Int) {
         Timber.d("click $location x$times")
 
-        repeat(times) {
-            sleep(gesturePrefs.clickDelay)
+        if (times > 0) {
+            singleTouch { touch ->
+                repeat(times) {
+                    sleep(gesturePrefs.clickDelay)
 
-            val downTime = SystemClock.uptimeMillis()
-            touch(MotionEvent.ACTION_DOWN, location, downTime)
-            sleep(gesturePrefs.clickDuration)
-            touch(MotionEvent.ACTION_UP, location, downTime)
+                    val downTime = SystemClock.uptimeMillis()
+                    touch(MotionEvent.ACTION_DOWN, location, downTime)
+                    sleep(gesturePrefs.clickDuration)
+                    touch(MotionEvent.ACTION_UP, location, downTime)
+                }
+            }
         }
 
         wait(gesturePrefs.clickWaitTime)
@@ -50,7 +55,7 @@ class ShizukuGestures @Inject constructor(
      * Holds the finger still before and after moving, so FGO registers a drag instead of a fling
      * and the list stops exactly where the swipe ends.
      */
-    override fun swipe(start: Location, end: Location) {
+    override fun swipe(start: Location, end: Location) = singleTouch { touch ->
         Timber.d("swipe $start, $end")
 
         val downTime = SystemClock.uptimeMillis()
@@ -72,7 +77,7 @@ class ShizukuGestures @Inject constructor(
         touch(MotionEvent.ACTION_UP, end, downTime)
     }
 
-    override fun scroll(start: Location, end: Location) {
+    override fun scroll(start: Location, end: Location) = singleTouch { touch ->
         Timber.d("scroll $start, $end")
 
         val downTime = SystemClock.uptimeMillis()
@@ -112,13 +117,25 @@ class ShizukuGestures @Inject constructor(
         return completed
     }
 
-    private fun touch(action: Int, location: Location, downTime: Long) {
-        val injected = connection.call {
-            it.injectTouch(action, location.x.toFloat(), location.y.toFloat(), downTime)
-        }
-
-        if (!injected) {
-            Timber.w("Touch event $action at $location was not injected")
+    private fun singleTouch(gesture: ((Int, Location, Long) -> Unit) -> Unit) = connection.call { service ->
+        var held: Location? = null
+        var started = 0L
+        try {
+            gesture { action, location, downTime ->
+                if (connection.connectedOrNull() !== service) throw KnownException(connection.unavailableReason())
+                if (service.injectTouch(action, location.x.toFloat(), location.y.toFloat(), downTime)) {
+                    held = if (action == MotionEvent.ACTION_UP) null else location
+                    started = downTime
+                } else {
+                    Timber.w("Touch event $action at $location was not injected")
+                }
+            }
+        } finally {
+            held?.let { point ->
+                runCatching {
+                    service.injectTouch(MotionEvent.ACTION_CANCEL, point.x.toFloat(), point.y.toFloat(), started)
+                }
+            }
         }
     }
 
