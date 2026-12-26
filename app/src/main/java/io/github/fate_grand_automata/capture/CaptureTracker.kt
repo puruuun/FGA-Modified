@@ -191,7 +191,7 @@ object CaptureTracker {
         set(value) = synchronized(lock) {
             field = value
             stored.engine = (value as? CaptureCore.Engine)?.engine
-            dashboardCopy = null
+            clearDashboard()
         }
 
     init {
@@ -371,6 +371,11 @@ object CaptureTracker {
         val state = state.withRawTables(Collections.unmodifiableMap(state.rawTables))
     }
 
+    private class DashboardLoad(val id: String)
+
+    private val dashboardLock = Any()
+    private var latestLoad: DashboardLoad? = null
+
     @Volatile private var dashboardCopy: HeldState? = null
 
     fun snapshot(userId: String? = null): Pair<String, AccountState>? {
@@ -380,41 +385,55 @@ object CaptureTracker {
             if (id !in stored) return null
             id to (if (engine == null) stored.residentState(id) else null)
         }
-        if (engine != null) return readState(engine, id, retain = false)?.let { id to it }
+        if (engine != null) return readState(engine, id)?.let { id to it }
         return (resident ?: stored.readState(id))?.let { id to it }
     }
 
     fun loadState(userId: String): AccountState? {
-        val engine = engine() ?: return snapshot(userId)?.second
-        if (synchronized(lock) { userId !in stored }) return null
-        return readState(engine, userId, retain = true)
+        val source = engine() ?: return snapshot(userId)?.second
+        val load = DashboardLoad(userId)
+        synchronized(dashboardLock) { latestLoad = load }
+        try {
+            if (synchronized(lock) { userId !in stored || source !== engine() }) return null
+            return readState(source, userId, load)
+        } finally {
+            synchronized(dashboardLock) {
+                if (latestLoad === load) latestLoad = null
+            }
+        }
     }
 
-    fun releaseState(userId: String) {
-        if (dashboardCopy?.id == userId) dashboardCopy = null
+    fun releaseState(userId: String) = clearDashboard(userId)
+
+    private fun clearDashboard(id: String? = null) = synchronized(dashboardLock) {
+        if (id == null || latestLoad?.id == id) latestLoad = null
+        if (id == null || dashboardCopy?.id == id) dashboardCopy = null
     }
 
-    private fun readState(engine: CaptureEngine, id: String, retain: Boolean): AccountState? {
+    private fun readState(engine: CaptureEngine, id: String, load: DashboardLoad? = null): AccountState? {
         if (!engine.available()) return null
         val held = dashboardCopy?.takeIf {
             it.engine === engine && it.id == id &&
-                (retain || it.state.serverTime == null || it.state.serverTime is JsonPrimitive)
+                (load != null || it.state.serverTime == null || it.state.serverTime is JsonPrimitive)
         }
         return try {
             var read = engine.readState(id, held?.generation, onDisk = false)
             if (read is EngineState.None) read = engine.readState(id, held?.generation, onDisk = true)
             if (read is EngineState.Same) {
                 if (held != null && read.generation == held.generation) {
-                    return if (retain) held.state else held.state.withRawTables(LinkedHashMap(held.state.rawTables))
+                    if (load != null) return held.state
+                    return held.state.withRawTables(LinkedHashMap(held.state.rawTables))
                 }
                 read = engine.readState(id, null, onDisk = false)
                 if (read is EngineState.None) read = engine.readState(id, null, onDisk = true)
             }
             when (read) {
                 is EngineState.Read -> {
-                    if (!retain) return read.state
+                    if (load == null) return read.state
                     val copy = read.generation?.takeIf { it > 0 }?.let { HeldState(engine, id, it, read.state) }
-                    dashboardCopy = copy
+                    synchronized(dashboardLock) {
+                        if (latestLoad === load) dashboardCopy = copy
+                    }
                     copy?.state ?: read.state
                 }
 
@@ -784,7 +803,7 @@ object CaptureTracker {
             lifecycle { execute(engine, engine.outsideClear(), throwFailure = true) }
         }
         stored.clear()
-        dashboardCopy = null
+        clearDashboard()
         resetDropped()
         publish()
         captureSafely("chaldeaSyncDeletedAll") { ChaldeaSyncManager.onAccountDeleted(null) }
@@ -849,7 +868,7 @@ object CaptureTracker {
         runSession = CaptureRunSession { clockSeconds() }
         outside = newOutside()
         periodCandidate = null
-        dashboardCopy = null
+        clearDashboard()
         initialized = false
         indexLoaded = false
         _running.value = false

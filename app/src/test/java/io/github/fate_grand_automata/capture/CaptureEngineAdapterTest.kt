@@ -566,9 +566,8 @@ class CaptureEngineAdapterTest {
         tracker()
         CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
         native.calls.clear()
-        val wrong = r(
-            "readState.same",
-        ).decodeToString().replace("\"generation\":1", "\"generation\":2").encodeToByteArray()
+        val wrong = r("readState.same").decodeToString()
+            .replace("\"generation\":1", "\"generation\":2").encodeToByteArray()
         native.queue("readState", r("readState.resident"), wrong, r("readState.same"), wrong, r("readState.disk"))
         CaptureTracker.loadState("70001")
         assertNull(CaptureTracker.snapshot("70001"))
@@ -604,6 +603,65 @@ class CaptureEngineAdapterTest {
         assertEquals(dashboard, snapshot)
         assertNotSame(dashboard.serverTime, snapshot.serverTime)
         assertEquals(listOf(0L, 0L), native.calls.filter { it.method == "readState" }.map { it.args[1] })
+    }
+
+    @Test fun aReleaseDuringLoadPreventsAClosedDashboardFromBeingRetainedAgain() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        native.calls.clear()
+        native.queue(
+            "readState",
+            r("readState.resident"),
+            r("readState.resident"),
+            r("readState.resident"),
+            r("readState.same"),
+        )
+        native.onCall = { if (it.method == "readState") CaptureTracker.releaseState("70001") }
+        assertEquals(1800000010L, CaptureTracker.loadState("70001")!!.lastUpdateTime)
+        native.onCall = {}
+        assertEquals(1800000010L, CaptureTracker.snapshot("70001")!!.second.lastUpdateTime)
+        native.onCall = { if (it.method == "readState") CaptureTracker.releaseState("70002") }
+        val fresh = CaptureTracker.loadState("70001")
+        native.onCall = {}
+        assertEquals(fresh, CaptureTracker.snapshot("70001")!!.second)
+        assertEquals(listOf(0L, 0L, 0L, 1L), native.calls.filter { it.method == "readState" }.map { it.args[1] })
+    }
+
+    @Test fun anEngineResetInvalidatesADashboardLoadEvenIfTheSameEngineIsSelectedAgain() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        native.calls.clear()
+        native.queue("readState", r("readState.resident"), r("readState.resident"))
+        native.onCall = {
+            if (it.method == "readState") {
+                CaptureTracker.core = CaptureCore.Kotlin
+                CaptureTracker.core = CaptureCore.Engine(engine)
+            }
+        }
+        CaptureTracker.loadState("70001")
+        native.onCall = {}
+        assertEquals(1800000010L, CaptureTracker.snapshot("70001")!!.second.lastUpdateTime)
+        assertEquals(listOf(0L, 0L), native.calls.filter { it.method == "readState" }.map { it.args[1] })
+    }
+
+    @Test fun aLateDashboardLoadCannotReplaceANewerLoad() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        native.calls.clear()
+        fun next(reply: String) = r(reply).decodeToString()
+            .replace("\"generation\":1", "\"generation\":2")
+            .replace("\"lastUpdateTime\":1800000010", "\"lastUpdateTime\":1800000030").encodeToByteArray()
+
+        native.queue("readState", next("readState.resident"), r("readState.resident"), next("readState.same"))
+        native.onCall = {
+            if (it.method == "readState") {
+                native.onCall = {}
+                assertEquals(1800000030L, CaptureTracker.loadState("70001")!!.lastUpdateTime)
+            }
+        }
+        assertEquals(1800000010L, CaptureTracker.loadState("70001")!!.lastUpdateTime)
+        assertEquals(1800000030L, CaptureTracker.snapshot("70001")!!.second.lastUpdateTime)
+        assertEquals(listOf(0L, 0L, 2L), native.calls.filter { it.method == "readState" }.map { it.args[1] })
     }
 
     @Test fun aDashboardReadFinishingAfterAnEngineSwapCannotReuseTheOldGeneration() {
