@@ -10,7 +10,7 @@ import io.github.fate_grand_automata.di.script.ScriptComponentBuilder
 import io.github.fate_grand_automata.di.service.ServiceCoroutineScope
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.scripts.prefs.wantsMediaProjectionToken
-import io.github.fate_grand_automata.shizuku.ShizukuConnection
+import io.github.fate_grand_automata.shizuku.PrivilegedServiceConnection
 import io.github.fate_grand_automata.ui.more.GameAreaPreviewManager
 import io.github.fate_grand_automata.util.DisplayHelper
 import io.github.fate_grand_automata.util.ImageLoader
@@ -44,7 +44,7 @@ class ScriptRunnerServiceController @Inject constructor(
     private val gameAreaPreview: GameAreaPreviewManager,
     @get:VisibleForTesting internal val projectionRestart: ProjectionRestart,
     @get:VisibleForTesting internal val scriptComponentBuilder: ScriptComponentBuilder,
-    private val shizukuConnection: ShizukuConnection,
+    private val privilegedConnection: PrivilegedServiceConnection,
     @param:ServiceCoroutineScope @get:VisibleForTesting internal val scope: CoroutineScope,
 ) {
     private val screenOffReceiver = ScreenOffReceiver()
@@ -63,7 +63,7 @@ class ScriptRunnerServiceController @Inject constructor(
         // A run being prepared or a stopping script frees its resources itself; otherwise nothing else will
         scriptManager.releaseRunResourcesUnlessRunning()
         screenshotServiceHolder.close()
-        shizukuConnection.disconnect()
+        privilegedConnection.disconnect()
 
         imageLoader.clearImageCache()
 

@@ -125,9 +125,10 @@ fun LazyListScope.advancedGroup(
     item {
         val rootForScreenshots by prefs.useRootForScreenshots.remember()
         val useShizuku by prefs.useShizuku.remember()
+        val useRootControl by prefs.useRootControl.remember()
 
         val enabled = when {
-            useShizuku -> true
+            useShizuku || useRootControl -> true
 
             rootForScreenshots -> false
 
@@ -150,7 +151,11 @@ fun LazyListScope.advancedGroup(
     }
 
     item {
-        UseShizuku(prefs.useShizuku)
+        UseShizuku(prefs.useShizuku, prefs.useRootControl)
+    }
+
+    item {
+        UseRootControl(prefs.useRootControl, prefs.useShizuku)
     }
 
     item {
@@ -220,21 +225,22 @@ private fun RootForScreenshots(pref: Pref<Boolean>, vm: RootScreenshotViewModel 
     )
 }
 
-private const val SHIZUKU_PERMISSION_REQUEST_CODE = 1
-
 /**
  * Only turns on once Shizuku is running and has granted FGA its permission, asking for it if
  * necessary.
  */
 @Composable
-private fun UseShizuku(pref: Pref<Boolean>) {
+private fun UseShizuku(pref: Pref<Boolean>, rootControlPref: Pref<Boolean>, vm: RootControlViewModel = viewModel()) {
     var state by pref.remember()
     var errorRes: Int? by remember { mutableStateOf(null) }
+    var pending by remember { mutableStateOf<Int?>(null) }
 
     DisposableEffect(Unit) {
         val listener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
-            if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE) {
+            if (requestCode == pending && vm.isCurrent(requestCode)) {
+                pending = null
                 if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                    rootControlPref.set(false)
                     state = true
                 } else {
                     errorRes = R.string.shizuku_permission_denied
@@ -248,12 +254,22 @@ private fun UseShizuku(pref: Pref<Boolean>) {
 
     val action: (Boolean) -> Unit = { enable ->
         errorRes = null
+        val request = vm.beginSelection()
 
         when {
             !enable -> state = false
+
             !Shizuku.pingBinder() -> errorRes = R.string.shizuku_not_running
-            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED -> state = true
-            else -> Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE)
+
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED -> {
+                rootControlPref.set(false)
+                state = true
+            }
+
+            else -> {
+                pending = request
+                Shizuku.requestPermission(request)
+            }
         }
     }
 
@@ -262,6 +278,18 @@ private fun UseShizuku(pref: Pref<Boolean>) {
         summary = stringResource(errorRes ?: R.string.p_use_shizuku_summary),
         checked = state,
         onCheckedChange = action,
+    )
+}
+
+@Composable
+private fun UseRootControl(pref: Pref<Boolean>, shizukuPref: Pref<Boolean>, vm: RootControlViewModel = viewModel()) {
+    val state by pref.remember()
+    PermissionSwitch(
+        title = stringResource(R.string.p_use_root_control),
+        summary = stringResource(if (vm.denied) R.string.root_failed else R.string.p_use_root_control_summary),
+        checked = state,
+        onCheckedChange = { vm.setEnabled(pref, shizukuPref, it) },
+        enabled = !vm.asking,
     )
 }
 

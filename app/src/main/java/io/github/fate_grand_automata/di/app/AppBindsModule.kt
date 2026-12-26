@@ -8,6 +8,8 @@ import io.github.fate_grand_automata.IStorageProvider
 import io.github.fate_grand_automata.prefs.PreferencesImpl
 import io.github.fate_grand_automata.scripts.IImageLoader
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fate_grand_automata.shizuku.ActivePrivilegedConnection
+import io.github.fate_grand_automata.shizuku.PrivilegedServiceConnection
 import io.github.fate_grand_automata.util.ImageLoader
 import io.github.fate_grand_automata.util.StorageProvider
 import javax.inject.Singleton
@@ -26,4 +28,8 @@ interface AppBindsModule {
     @Singleton
     @Binds
     fun bindStorageProvider(storageProvider: StorageProvider): IStorageProvider
+
+    @Singleton
+    @Binds
+    fun bindPrivilegedServiceConnection(connection: ActivePrivilegedConnection): PrivilegedServiceConnection
 }

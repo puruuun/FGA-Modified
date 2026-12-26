@@ -4,6 +4,7 @@ import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
 import io.github.fate_grand_automata.scripts.ScriptLog
 import io.github.fate_grand_automata.scripts.enums.CardTypeEnum
+import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.models.CommandCard
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import io.github.fate_grand_automata.scripts.models.OrderChangeMember
@@ -279,11 +280,23 @@ class ServantTracker(
         return npCardTypesToReadAgain.isDue(teamSlot)
     }
 
+    private fun isPresent(slot: FieldSlot): Boolean {
+        val battle = locations.battle
+        fun right() = battle.servantPresentRegion(slot).exists(images[Images.ServantExist], similarity = 0.70)
+        if (battle.gameServer != GameServer.Kr && battle.gameServer != GameServer.Jp.Original) return right()
+
+        fun eitherEdge() = right() || battle.servantHpLeft(slot).exists(images[Images.ServantHpLeft], similarity = 0.70)
+        if (useSameSnapIn { eitherEdge() }) return true
+
+        200.milliseconds.wait()
+        return useFreshSnapIn {
+            battle.screenCheckRegion.exists(images[Images.BattleScreen]) && eitherEdge()
+        } ?: false
+    }
+
     private fun check(slot: FieldSlot) {
         // If a servant is not present, that means none are left in the backline
-        if (!locations.battle.servantPresentRegion(slot)
-                .exists(images[Images.ServantExist], similarity = 0.70)
-        ) {
+        if (!isPresent(slot)) {
             _deployed.remove(slot)
             servantQueue.clear()
             return

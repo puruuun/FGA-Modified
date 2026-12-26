@@ -45,6 +45,9 @@ Upstream's `render-template-asset` (v3073) is not taken (owner, 2026-11-19): the
 drafts templates from a server's APK with `tools/templates/apk-template-asset/` instead. Keep it
 deleted if a sync brings it in.
 
+Upstream's battle configuration list search (FGA #2352, v3101) is not taken (owner, 2026-12-25):
+leave search out of `BattleConfigListScreen` on future syncs.
+
 When upstream changes something the fork has deleted (modify/delete conflict), keep it deleted
 unless the table says otherwise.
 

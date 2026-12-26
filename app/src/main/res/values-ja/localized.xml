@@ -27,7 +27,6 @@
     <string name="battle_config_list_export_failed">"%d 個の設定がエクスポートできませんでした"</string>
     <string name="battle_config_list_import_failed">"%d 個の設定がインポートできませんでした"</string>
     <string name="battle_config_list_new">"新しい設定"</string>
-    <string name="battle_config_list_search_hint">"名前とメモを検索"</string>
     <string name="battle_config_list_no_items">"未設定"</string>
     <string name="battle_config_materials_none">"カウントしない"</string>
     <string name="battle_config_notes_hint">"メモを追加"</string>
@@ -92,6 +91,8 @@
     <string name="error_shizuku_connection_lost">"FGAとShizukuサービスの接続が切れました。
 
 Shizukuアプリでサービスを再起動してから、もう一度お試しください。"</string>
+    <string name="error_root_service_unavailable">Root権限を使用できません。Root権限を許可するか、その他の\"ユーザー補助と画面キャプチャの代わりにRootを使う\"をオフにしてください。</string>
+    <string name="error_root_service_connection_lost">FGAとRootサービスの接続が切れました。Root管理アプリを確認し、サービスを再起動してください。</string>
     <string name="error_shizuku_not_running">"Shizukuサービスが実行されていません。
 
 Shizukuアプリでサービスを開始してください。
@@ -384,8 +385,9 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_root_screenshot_summary">"画面キャプチャの代わりにRoot権限でスクリーンショットを撮影します。Nox (Android 7)などで有効です。変更後はサービスを一度停止して再度開始してください。"</string>
     <string name="p_use_shizuku">"ユーザー補助と画面キャプチャの代わりにShizukuを使う"</string>
     <string name="p_use_shizuku_summary">"スクリーンショット、タップ、スワイプ、ゲームサーバーの自動判定をShizukuで行います。ユーザー補助サービスと画面キャプチャの許可は不要です。変更した後、サービスを一度停止して再度実行してください。"</string>
+    <string name="p_use_root_control">ユーザー補助と画面キャプチャの代わりにRootを使う</string>
+    <string name="p_use_root_control_summary">スクリーンショット、タップ、スワイプ、ゲームサーバーの自動判定をRoot権限で行います。ユーザー補助・画面キャプチャ・Shizukuは不要です。変更した後、サービスを一度停止して再度実行してください。</string>
     <string name="p_weekly_route_feature_enabled">ウィークリーミッション自動化機能を使用</string>
-    <string name="p_weekly_route_shizuku_off">Shizuku モードでは使えません。Shizuku では地図の縮小（ピンチ）ができません。</string>
     <string name="p_runs">"回数"</string>
 
     <!-- Fuzzy -->
@@ -1043,6 +1045,10 @@ Shizukuアプリでサービスを開始してください。
     <string name="tools_choose_account">アカウントを選択</string>
     <string name="accessibility_status_enabled">ユーザー補助サービス: 有効</string>
     <string name="accessibility_status_disabled">ユーザー補助サービス: 無効</string>
+    <string name="control_status_shizuku">Shizuku モード</string>
+    <string name="control_status_shizuku_unavailable">Shizuku モード: 未接続</string>
+    <string name="control_status_root">Root モード</string>
+    <string name="control_status_root_denied">Root モード: 権限なし</string>
     <string name="capture_log_in_progress">進行中</string>
     <string name="capture_log_delete_selected">選択削除</string>
     <string name="capture_log_confirm_selected">選択した記録%1$d件を削除しますか？</string>

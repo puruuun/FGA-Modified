@@ -111,15 +111,14 @@ Without root, Shizuku stops when the phone restarts. Start it again before using
 
 ## What changes
 
-- FGA taps, swipes, scrolls and takes screenshots through Shizuku. It uses Shizuku even when **Use Root for Screenshots** is on.
+- FGA taps, swipes, scrolls, pinches with two fingers and takes screenshots through Shizuku, so the [Weekly mission route](Weekly-Mission-Route-EN.md) works in Shizuku mode too. It uses Shizuku even when **Use Root for Screenshots** is on.
 - **Game Server: Auto-detect** asks Shizuku which FGO app is open.
 - **Record Screen** works on every Android version.
+- **Shizuku mode** at the top of Home means Shizuku is ready. Tap **Shizuku mode: Unavailable** to check the connection and permission again.
 
 ## What FGA(mod) can't do through Shizuku yet
 
-- The map zoom-out (a two-finger pinch) of the **Weekly mission route** doesn't work through Shizuku, because Shizuku sends one finger only. So in Shizuku mode the launcher shows no Weekly mission clear button, and **Options → Battle → Use weekly mission automation** is greyed out. Turn Shizuku off and use the [Weekly mission route](Weekly-Mission-Route-EN.md) with the Accessibility Service.
 - The border of the [game area preview](Game-Area-Preview-EN.md) needs the Accessibility Service.
-- The status row on the main screen keeps showing the Accessibility Service status. While you use Shizuku, it may say the service is off; that is fine.
 
 ## Troubleshooting
 
@@ -140,3 +139,9 @@ When a script can't use Shizuku as it starts or while it runs, one of two messag
 For problems with starting Shizuku itself, see the FAQ in the [Shizuku guide](https://shizuku.rikka.app/guide/setup/).
 
 To go back to the Accessibility Service and screen capture, turn the setting off and restart the FGA service.
+
+## Running directly with root (without the Shizuku app)
+
+**Root mode** at the top of Home means FGA has root access. Tap **Root mode: No permission** to check again.
+
+On rooted devices and emulators, you can turn on **Options → Advanced → Use root for control and screenshots** to run the same touch, capture, and foreground-server detection service through root (`RootService`) without installing Shizuku. It is mutually exclusive with **Use Shizuku**, and stopping the FGA service unbinds it and releases every mirror.

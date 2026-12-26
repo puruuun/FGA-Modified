@@ -27,6 +27,7 @@ enum class Images(val path: String, val masked: Boolean = false) {
     SkillLevelResult("skill_level_result.png"),
     BattleScreen("battle.png"),
     ServantExist("servant_exist.png"),
+    ServantHpLeft("servant_hp_left.png"),
     TargetDanger("target_danger.png"),
     TargetServant("target_servant.png"),
     Buster("buster.png"),

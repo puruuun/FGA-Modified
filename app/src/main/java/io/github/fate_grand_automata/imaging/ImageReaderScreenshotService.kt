@@ -106,7 +106,11 @@ class ImageReaderScreenshotService(private val colorManager: ColorManager, priva
         previous.close()
     }
 
-    override fun takeScreenshot(): Pattern = synchronized(lock) {
+    override fun takeScreenshot(): Pattern = checkNotNull(readFrame(requireFresh = false))
+
+    override fun takeFreshScreenshot(): Pattern? = readFrame(requireFresh = true)
+
+    private fun readFrame(requireFresh: Boolean): Pattern? = synchronized(lock) {
         /*
          * The mirror can stop at any moment, e.g. the system revokes the projection or the
          * Shizuku service dies. [close] releases the Mats when that happens, and a released Mat
@@ -118,7 +122,7 @@ class ImageReaderScreenshotService(private val colorManager: ColorManager, priva
             throw KnownException(mirror.stoppedReason)
         }
 
-        screenshotIntoBuffer()
+        if (!screenshotIntoBuffer() && requireFresh) return@synchronized null
 
         if (colorManager.isColor) {
             Imgproc.cvtColor(bufferMat, colorMat, Imgproc.COLOR_RGBA2BGR)

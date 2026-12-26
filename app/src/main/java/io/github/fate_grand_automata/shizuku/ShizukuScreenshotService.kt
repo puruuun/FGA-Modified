@@ -22,7 +22,7 @@ import timber.log.Timber
 class ShizukuScreenshotService(
     private val context: Context,
     private val storageProvider: StorageProvider,
-    private val connection: ShizukuConnection,
+    private val connection: PrivilegedServiceConnection,
     private val colorManager: ColorManager,
     private val imageSize: Size,
     private val fallback: () -> ScreenshotService,
@@ -42,7 +42,10 @@ class ShizukuScreenshotService(
 
     override fun takeScreenshot(): Pattern = currentDelegate().takeScreenshot()
 
+    override fun takeFreshScreenshot(): Pattern? = currentDelegate().takeFreshScreenshot()
+
     private fun currentDelegate(): ScreenshotService = synchronized(creationLock) {
+        if (closed) throw KnownException(connection.unavailableReason())
         delegate?.let { return it }
 
         val created = createDelegate()
@@ -54,14 +57,17 @@ class ShizukuScreenshotService(
          */
         if (closed) {
             created.close()
-            throw KnownException(shizukuUnavailableReason())
+            throw KnownException(connection.unavailableReason())
         }
 
         created
     }
 
     private fun createDelegate(): ScreenshotService {
-        val mirrored = ImageReaderScreenshotService(colorManager, ShizukuScreenMirror(connection.service(), imageSize))
+        val mirrored = ImageReaderScreenshotService(
+            colorManager,
+            ShizukuScreenMirror(connection.service(), imageSize, connection::unavailableReason),
+        )
 
         if (mirrored.isMirroring) {
             return mirrored
@@ -102,9 +108,14 @@ class ShizukuScreenshotService(
      * always bound it by the time a recording starts.
      */
     override fun startRecording(): AutoCloseable {
+        if (closed) throw KnownException(connection.unavailableReason())
         val service = connection.connectedOrNull()
-            ?: throw KnownException(shizukuUnavailableReason())
+            ?: throw KnownException(connection.unavailableReason())
 
-        return ScreenMirrorRecording(context, storageProvider, ShizukuScreenMirror(service, recordingSize(imageSize)))
+        return ScreenMirrorRecording(
+            context,
+            storageProvider,
+            ShizukuScreenMirror(service, recordingSize(imageSize), connection::unavailableReason),
+        )
     }
 }

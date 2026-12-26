@@ -3,20 +3,12 @@ package io.github.fate_grand_automata.widget
 import android.content.Context
 import android.view.View
 import android.widget.FrameLayout
-import androidx.compose.runtime.Composable
+import android.widget.RemoteViews
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.glance.GlanceId
-import androidx.glance.appwidget.AppWidgetId
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.runComposition
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.WidgetTheme
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -27,19 +19,13 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
-@OptIn(androidx.glance.ExperimentalGlanceApi::class)
 class WidgetScreenshotTest(private val light: Boolean) {
     private val settings get() = WidgetSettings(if (light) WidgetTheme.Light else WidgetTheme.Dark, 0)
     private val half get() = settings.copy(transparencyPercent = 50)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val now get() = System.currentTimeMillis() / 1000
 
-    private class Fixed(override val sizeMode: SizeMode, private val content: @Composable () -> Unit) :
-        GlanceAppWidget() {
-        override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent(content)
-    }
-
-    private fun shoot(name: String, size: DpSize, backdrop: Boolean = false, content: @Composable () -> Unit) {
+    private fun shoot(name: String, size: DpSize, backdrop: Boolean = false, views: RemoteViews) {
         RuntimeEnvironment.setQualifiers("ko-w480dp-h900dp-notnight-xhdpi")
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"))
         android.provider.Settings.System.putString(
@@ -47,8 +33,6 @@ class WidgetScreenshotTest(private val light: Boolean) {
             android.provider.Settings.System.TIME_12_24,
             "12",
         )
-        val widget = Fixed(SizeMode.Exact, content)
-        val views = runBlocking { widget.runComposition(context, AppWidgetId(1), sizes = listOf(size)).first() }
         val density = context.resources.displayMetrics.density
         val parent = android.appwidget.AppWidgetHostView(context)
         val view = views.apply(context, parent)
@@ -61,22 +45,6 @@ class WidgetScreenshotTest(private val light: Boolean) {
             View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
         )
         view.layout(0, 0, w, h)
-        fun dump(v: View) {
-            if (v is android.widget.StackView) {
-                println(
-                    "WIDGET STACK adapter=${v.adapter} count=${v.adapter?.count} children=${v.childCount} width=${v.width} height=${v.height} pad=${v.paddingLeft},${v.paddingTop},${v.paddingRight},${v.paddingBottom}",
-                )
-                for (i in 0 until
-                    v.childCount) {
-                    val c = v.getChildAt(i)
-                    println(
-                        "WIDGET STACK child $i l=${c.left} t=${c.top} w=${c.width} h=${c.height} sx=${c.scaleX} sy=${c.scaleY} a=${c.alpha}",
-                    )
-                }
-            }
-            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) dump(v.getChildAt(i))
-        }
-        dump(view)
         val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
         if (backdrop) canvas.drawColor(android.graphics.Color.parseColor("#7C93B3"))
@@ -106,33 +74,61 @@ class WidgetScreenshotTest(private val light: Boolean) {
         ),
     )
 
-    @Test fun serviceStopped() = shoot("service_stopped_1x1", DpSize(72.dp, 72.dp)) {
-        ServiceWidgetContent(started = false, settings = settings)
-    }
+    @Test fun serviceStopped() = shoot(
+        "service_stopped_1x1",
+        DpSize(72.dp, 72.dp),
+        views = buildServiceWidgetViews(context, started = false, settings = settings, widthDp = 72),
+    )
 
-    @Test fun serviceRunning() = shoot("service_running_1x1", DpSize(72.dp, 72.dp)) {
-        ServiceWidgetContent(started = true, settings = settings)
-    }
+    @Test fun serviceRunning() = shoot(
+        "service_running_1x1",
+        DpSize(72.dp, 72.dp),
+        views = buildServiceWidgetViews(context, started = true, settings = settings, widthDp = 72),
+    )
 
-    @Test fun logService1x1() = shoot("log_service_1x1", DpSize(72.dp, 72.dp)) {
-        ServiceWidgetContent(false, settings.copy(showLogButton = true), logAvailable = true)
-    }
+    @Test fun logService1x1() = shoot(
+        "log_service_1x1",
+        DpSize(72.dp, 72.dp),
+        views = buildServiceWidgetViews(
+            context,
+            started = false,
+            settings = settings.copy(showLogButton = true),
+            widthDp = 72,
+            logAvailable = true,
+        ),
+    )
 
-    @Test fun logService2x1Off() = shoot("log_service_2x1_off", DpSize(150.dp, 72.dp)) {
-        ServiceWidgetContent(false, settings.copy(showLogButton = true), logAvailable = true)
-    }
+    @Test fun logService2x1Off() = shoot(
+        "log_service_2x1_off",
+        DpSize(150.dp, 72.dp),
+        views = buildServiceWidgetViews(
+            context,
+            started = false,
+            settings = settings.copy(showLogButton = true),
+            widthDp = 150,
+            logAvailable = true,
+        ),
+    )
 
-    @Test fun logService2x1On() = shoot("log_service_2x1_on", DpSize(150.dp, 72.dp)) {
-        ServiceWidgetContent(true, settings.copy(showLogButton = true), collecting = true, logAvailable = true)
-    }
+    @Test fun logService2x1On() = shoot(
+        "log_service_2x1_on",
+        DpSize(150.dp, 72.dp),
+        views = buildServiceWidgetViews(
+            context,
+            started = true,
+            settings = settings.copy(showLogButton = true),
+            widthDp = 150,
+            collecting = true,
+            logAvailable = true,
+        ),
+    )
 
     @Test fun serviceStoppedHalfOpacity() = shoot(
         "service_stopped_1x1_opacity50",
         DpSize(72.dp, 72.dp),
         backdrop = true,
-    ) {
-        ServiceWidgetContent(started = false, settings = half)
-    }
+        views = buildServiceWidgetViews(context, started = false, settings = half, widthDp = 72),
+    )
 
     private fun data(m: ApWidgetModel = model) = ApWidgetState.Data(listOf(m))
 

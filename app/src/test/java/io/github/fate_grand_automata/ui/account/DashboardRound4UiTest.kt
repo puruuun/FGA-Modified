@@ -31,6 +31,8 @@ import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.log.LogResource
 import io.github.fate_grand_automata.ui.log.ResourceTile
+import io.github.fate_grand_automata.ui.main.ControlMode
+import io.github.fate_grand_automata.ui.main.ControlStatus
 import io.github.fate_grand_automata.ui.main.MainScreenContent
 import io.github.fate_grand_automata.ui.main.MainScreenDestinations
 import io.github.fate_grand_automata.ui.main.Route
@@ -93,7 +95,14 @@ class DashboardRound4UiTest {
     @Test fun eachAccountCardRoutesToItsOwnDashboardAndHomeHasNoTools() {
         var destination: MainScreenDestinations? = null
         content {
-            MainScreenContent({ destination = it }, false, {}, false, {}, CaptureMainState(profiles = mainProfiles(3)))
+            MainScreenContent(
+                { destination = it },
+                false,
+                {},
+                ControlStatus(ControlMode.Accessibility, false),
+                {},
+                CaptureMainState(profiles = mainProfiles(3)),
+            )
         }
         listOf(1, 2, 3).forEach { n ->
             compose.onNodeWithText("마스터 $n").performClick()

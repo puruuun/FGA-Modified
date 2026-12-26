@@ -4,7 +4,6 @@
     <string name="hakuno_shuffle_colour_all">All</string>
     <string name="weekly_route_no_quests">There are no quests to run</string>
     <string name="p_weekly_route_feature_enabled">Use weekly mission automation</string>
-    <string name="p_weekly_route_shizuku_off">Not available in Shizuku mode: Shizuku cannot pinch to zoom out the map.</string>
     <string name="ce_enhancement">CE enhancement</string>
     <string name="switch_to_ce_enhancement">Switch to CE enhancement</string>
     <string name="switch_to_servant_enhancement">Switch to servant level-up</string>
@@ -38,7 +37,6 @@
     <string name="support_imgs_extract_failed">"Couldn't extract support images"</string>
     <string name="battle_config_list_no_items">"No configs"</string>
     <string name="battle_config_list_new">"New config"</string>
-    <string name="battle_config_list_search_hint">"Search names and notes"</string>
     <string name="battle_config_list_all">"All"</string>
     <string name="battle_config_list_import">"Import"</string>
     <string name="battle_config_list_export_all">"Export all"</string>
@@ -231,6 +229,8 @@ NOTE: You might have to use 'Show Internal Storage' in your device's file picker
     <string name="p_root_screenshot_summary">"Take screenshots with root instead of screen capture. Useful on Nox (Android 7). Toggle service after changing this."</string>
     <string name="p_use_shizuku">"Use Shizuku"</string>
     <string name="p_use_shizuku_summary">"Tap, swipe and take screenshots through the Shizuku Service, without Accessibility or screen capture. Toggle service after changing this."</string>
+    <string name="p_use_root_control">Use root for control and screenshots</string>
+    <string name="p_use_root_control_summary">Run taps, screenshots and server auto-detect through root instead of Accessibility, screen capture or Shizuku. Toggle service after changing this.</string>
     <string name="shizuku_not_running">"Shizuku service is not running. Start it in the Shizuku app first."</string>
     <string name="shizuku_permission_denied">"Shizuku permission was denied"</string>
     <string name="p_auto_start_service">"Auto-start service"</string>
@@ -688,6 +688,8 @@ Alternatively, turn off \"Use Shizuku\" in Options → Advanced."</string>
     <string name="error_shizuku_connection_lost">"FGA lost its connection to the Shizuku Service.
 
 Restart the Service in the Shizuku app, then try again."</string>
+    <string name="error_root_service_unavailable">Root access is not available. Grant root permission or turn off \"Use root for control and screenshots\" in Advanced settings.</string>
+    <string name="error_root_service_connection_lost">FGA lost its connection to the root service. Check your root manager and try restarting the service.</string>
     <string name="error_game_server_not_detected">"FGA couldn't detect which FGO server is running. Leave FGO and open it again, then retry.
 
 If your FGO version isn't recognized or runs inside an app cloner, select your server under %1$s > %2$s > %3$s instead."</string>
@@ -1241,6 +1243,10 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="tools_choose_account">Choose an account</string>
     <string name="accessibility_status_enabled">Accessibility service: Enabled</string>
     <string name="accessibility_status_disabled">Accessibility service: Disabled</string>
+    <string name="control_status_shizuku">Shizuku mode</string>
+    <string name="control_status_shizuku_unavailable">Shizuku mode: Unavailable</string>
+    <string name="control_status_root">Root mode</string>
+    <string name="control_status_root_denied">Root mode: No permission</string>
     <string name="capture_log_in_progress">In progress</string>
     <string name="capture_log_delete_selected">Delete selected</string>
     <string name="capture_log_confirm_selected">Delete %1$d selected records?</string>

@@ -49,6 +49,8 @@ import io.github.fate_grand_automata.ui.card_priority.WAVE_TAB_TAG_PREFIX
 import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.dialog.multiChoiceList
 import io.github.fate_grand_automata.ui.dialog.singleChoiceList
+import io.github.fate_grand_automata.ui.main.ControlMode
+import io.github.fate_grand_automata.ui.main.ControlStatus
 import io.github.fate_grand_automata.ui.main.MainBuildStatusRow
 import io.github.fate_grand_automata.ui.pref_support.MAX_SKILL_TAG_PREFIX
 import io.github.fate_grand_automata.ui.pref_support.MaxSkills
@@ -123,7 +125,9 @@ class StandardButtonsTest {
     @Test
     fun `build badge opens the build info and is a button`() {
         var opened = 0
-        compose.setContent { FGATheme { MainBuildStatusRow(false, false, { opened++ }, {}) } }
+        compose.setContent {
+            FGATheme { MainBuildStatusRow(ControlStatus(ControlMode.Accessibility, false), false, { opened++ }, {}) }
+        }
 
         compose.onNodeWithTag("buildBadge").onChildren().onFirst().assertRole(Role.Button).performClick()
         assertEquals(1, opened)

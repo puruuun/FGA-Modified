@@ -248,13 +248,6 @@
       "use": "whole file; the MIT text of part 3 (master branch: the file carries no version)"
     },
     {
-      "id": "glance-protobuf-license",
-      "url": "jar:androidx.glance:glance-appwidget-external-protobuf:1.2.0!/META-INF/androidx/glance/glance-appwidget-external-protobuf/LICENSE.txt",
-      "sha256": "a01b712fbb30f80b86851468b6fa58e80eab68f69f325e88bbc7ddf47cf1b063",
-      "bytes": 1434,
-      "use": "whole file, read from the library jar in the Gradle cache (it has no copyright line)"
-    },
-    {
       "id": "okhttp-publicsuffix-notice",
       "url": "jar:com.squareup.okhttp3:okhttp:4.12.0!/okhttp3/internal/publicsuffix/NOTICE",
       "sha256": "8a9c58fbded5ea3474315e4a9824ca8b1486098a1a03e897e0b19419d5e1876a",
@@ -696,16 +689,6 @@
       "covers": [
         "dev.rikka.shizuku:*"
       ]
-    },
-    {
-      "id": "glance-protobuf",
-      "name": "Protocol Buffers bundled in AndroidX Glance (glance-appwidget-external-protobuf)",
-      "version": "1.2.0",
-      "licence": "BSD-3-Clause",
-      "sources": [
-        "glance-protobuf-license"
-      ],
-      "version_ref": "glance_version"
     }
   ]
 }

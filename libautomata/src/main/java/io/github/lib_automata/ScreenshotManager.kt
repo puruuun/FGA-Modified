@@ -21,8 +21,9 @@ class ScreenshotManager @Inject constructor(
      * Takes a screenshot, crops it to the game area and then scales it to the image scale so
      * it can be used for image comparisons.
      */
-    private fun getScaledScreenshot(): Pattern = screenshotService.takeScreenshot()
-        .crop(gameAreaManager.gameArea * (scale.screenToImage ?: 1.0))
+    private fun Pattern.gameCrop() = crop(gameAreaManager.gameArea * (scale.screenToImage ?: 1.0))
+
+    private fun getScaledScreenshot(): Pattern = screenshotService.takeScreenshot().gameCrop()
 
     /**
      * Takes a screenshot and sets [usePreviousSnap] to `true`. All following [getScreenshot]
@@ -71,9 +72,19 @@ class ScreenshotManager @Inject constructor(
      */
     fun <T> useSameSnapIn(Action: () -> T): T {
         snapshot()
+        return withSnapshot(Action)
+    }
 
+    fun <T> useFreshSnapIn(block: () -> T): T? {
+        val frame = screenshotService.takeFreshScreenshot() ?: return null
+        keepAsPrevious(frame.gameCrop())
+        usePreviousSnap = true
+        return withSnapshot(block)
+    }
+
+    private fun <T> withSnapshot(block: () -> T): T {
         try {
-            return Action()
+            return block()
         } finally {
             usePreviousSnap = false
         }

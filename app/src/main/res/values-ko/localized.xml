@@ -23,7 +23,6 @@
     <string name="hakuno_shuffle_read_failed">카드를 읽지 못했습니다.</string>
     <string name="weekly_route_no_quests">실행할 퀘스트가 없습니다</string>
     <string name="p_weekly_route_feature_enabled">주간 미션 자동화 기능 사용</string>
-    <string name="p_weekly_route_shizuku_off">Shizuku 모드에서는 쓸 수 없습니다. Shizuku로는 지도를 축소(핀치)할 수 없습니다.</string>
     <string name="ce_enhancement">개념예장 강화</string>
     <string name="switch_to_ce_enhancement">개념예장 강화로 전환</string>
     <string name="switch_to_servant_enhancement">서번트 레벨업으로 전환</string>
@@ -58,7 +57,6 @@
     <string name="battle_config_list_export_failed">"%d개의 항목 내보내기 실패"</string>
     <string name="battle_config_list_import_failed">"%d개의 항목 불러오기 실패"</string>
     <string name="battle_config_list_new">"새 설정"</string>
-    <string name="battle_config_list_search_hint">"이름과 메모 검색"</string>
     <string name="battle_config_list_no_items">"오토 스킬 아이템 없음"</string>
     <string name="battle_config_materials_none">"세지 않음"</string>
     <string name="battle_config_notes_hint">"메모 추가"</string>
@@ -140,6 +138,8 @@
     <string name="error_shizuku_connection_lost">"FGA와 Shizuku 서비스의 연결이 끊어졌습니다.
 
 Shizuku 앱에서 서비스를 다시 시작한 후 다시 시도하세요."</string>
+    <string name="error_root_service_unavailable">루트 권한을 사용할 수 없습니다. 루트 권한을 허용하거나 고급에서 \"접근성과 화면 캡처 대신 루트 사용\"을 끄세요.</string>
+    <string name="error_root_service_connection_lost">FGA와 루트 서비스의 연결이 끊어졌습니다. 루트 관리 앱을 확인하고 서비스를 다시 시작해 보세요.</string>
     <string name="error_shizuku_not_running">"Shizuku 서비스가 실행 중이 아닙니다.
 
 Shizuku 앱에서 서비스를 시작하세요.
@@ -456,6 +456,8 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="p_root_screenshot_summary">"화면 캡처 대신 루트 권한으로 스크린샷을 찍습니다. 녹스(안드로이드 7)에서 유용합니다. 변경 후 서비스를 껐다 켜세요."</string>
     <string name="p_use_shizuku">"접근성과 화면 캡처 대신 Shizuku 사용"</string>
     <string name="p_use_shizuku_summary">"스크린샷, 터치, 스와이프와 게임 서버 자동 감지를 Shizuku로 처리합니다. 접근성 서비스와 화면 캡처 권한이 필요 없습니다. 변경한 뒤 서비스를 껐다가 다시 켜세요."</string>
+    <string name="p_use_root_control">접근성과 화면 캡처 대신 루트 사용</string>
+    <string name="p_use_root_control_summary">스크린샷, 터치, 스와이프와 게임 서버 자동 감지를 루트 권한으로 처리합니다. 접근성, 화면 캡처, Shizuku 없이 동작합니다. 변경한 뒤 서비스를 껐다가 다시 켜세요.</string>
     <string name="p_runs">"반복"</string>
     <string name="p_screenshot_bond">"인연 스크린샷"</string>
     <string name="p_screenshot_bond_summary">"실험적 기능으로, 인연 레벨 상승시 'bond' 폴더에 스크린샷을 저장합니다."</string>
@@ -1214,6 +1216,10 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="tools_choose_account">계정 선택</string>
     <string name="accessibility_status_enabled">접근성 서비스: 활성화됨</string>
     <string name="accessibility_status_disabled">접근성 서비스: 비활성화됨</string>
+    <string name="control_status_shizuku">Shizuku 모드</string>
+    <string name="control_status_shizuku_unavailable">Shizuku 모드: 미연결</string>
+    <string name="control_status_root">루트 모드</string>
+    <string name="control_status_root_denied">루트 모드: 권한 없음</string>
     <string name="capture_log_in_progress">진행 중</string>
     <string name="capture_log_delete_selected">선택 삭제</string>
     <string name="capture_log_confirm_selected">선택한 기록 %1$d건을 삭제할까요?</string>

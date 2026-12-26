@@ -18,6 +18,7 @@ interface IPreferences {
 
     val useRootForScreenshots: Boolean
     val useShizuku: Boolean
+    val useRootControl: Boolean
     val recordScreen: Boolean
     val skillDelay: Duration
     val masterSkillMenuDelay: Duration
@@ -79,4 +80,5 @@ interface IPreferences {
     fun resetCompletedRuns()
 }
 
-val IPreferences.wantsMediaProjectionToken get() = !useRootForScreenshots && !useShizuku
+val IPreferences.usesPrivilegedService get() = useShizuku || useRootControl
+val IPreferences.wantsMediaProjectionToken get() = !useRootForScreenshots && !usesPrivilegedService

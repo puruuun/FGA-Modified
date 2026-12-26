@@ -54,8 +54,8 @@ class HomeTabsScreenshotTest(private val width: Int, private val height: Int, pr
                         navigate = {},
                         overlayServiceStarted = false,
                         toggleOverlayService = {},
-                        accessibilityServiceStarted = true,
-                        toggleAccessibilityService = {},
+                        status = ControlStatus(ControlMode.Accessibility, true),
+                        onStatusClick = {},
                         capture = CaptureMainState(
                             showButton = accounts > 0,
                             profiles = mainProfiles(accounts),

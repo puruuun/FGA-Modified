@@ -18,7 +18,7 @@ import io.github.fate_grand_automata.root.SuperUser
 import io.github.fate_grand_automata.scripts.FgoCaptureGeometry
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
 import io.github.fate_grand_automata.scripts.prefs.wantsMediaProjectionToken
-import io.github.fate_grand_automata.shizuku.ShizukuConnection
+import io.github.fate_grand_automata.shizuku.PrivilegedServiceConnection
 import io.github.fate_grand_automata.shizuku.ShizukuScreencapSource
 import io.github.fate_grand_automata.shizuku.ShizukuScreenshotService
 import io.github.fate_grand_automata.util.CutoutManager
@@ -37,9 +37,10 @@ import timber.log.Timber
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
-internal enum class CaptureSource { Shizuku, Root, MediaProjection }
+internal enum class CaptureSource { RootControl, Shizuku, Root, MediaProjection }
 
 internal fun captureSource(prefs: IPreferences) = when {
+    prefs.useRootControl -> CaptureSource.RootControl
     prefs.useShizuku -> CaptureSource.Shizuku
     prefs.useRootForScreenshots -> CaptureSource.Root
     else -> CaptureSource.MediaProjection
@@ -55,7 +56,7 @@ class ScreenshotServiceHolder @Inject constructor(
     private val mediaProjectionManager: MediaProjectionManager,
     private val platformImpl: PlatformImpl,
     private val cutoutManager: CutoutManager,
-    private val shizukuConnection: ShizukuConnection,
+    private val privilegedConnection: PrivilegedServiceConnection,
 ) : AutoCloseable {
     var screenshotService: ScreenshotService? = null
         private set
@@ -70,13 +71,13 @@ class ScreenshotServiceHolder @Inject constructor(
 
         screenshotService = try {
             when (captureSource(prefs)) {
-                CaptureSource.Shizuku -> ShizukuScreenshotService(
+                CaptureSource.RootControl, CaptureSource.Shizuku -> ShizukuScreenshotService(
                     context,
                     storageProvider,
-                    shizukuConnection,
+                    privilegedConnection,
                     colorManager,
                     geometry.captureSize,
-                    fallback = { screencapService(ShizukuScreencapSource(shizukuConnection), scale) },
+                    fallback = { screencapService(ShizukuScreencapSource(privilegedConnection), scale) },
                 )
 
                 CaptureSource.Root -> screencapService(RootScreencapSource(SuperUser()), scale)

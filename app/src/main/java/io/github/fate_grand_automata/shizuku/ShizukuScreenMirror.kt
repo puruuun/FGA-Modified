@@ -4,15 +4,20 @@ import android.os.IBinder
 import android.os.RemoteException
 import android.view.Surface
 import io.github.fate_grand_automata.imaging.ScreenMirror
+import io.github.fate_grand_automata.util.KnownException
 import io.github.lib_automata.Size
 import timber.log.Timber
 
 /**
  * Mirrors the screen through [ShizukuUserService], without the screen capture consent.
  */
-class ShizukuScreenMirror(private val service: IShizukuService, override val imageSize: Size) : ScreenMirror {
+class ShizukuScreenMirror(
+    private val service: IShizukuService,
+    override val imageSize: Size,
+    private val unavailableReason: () -> KnownException.Reason = ::shizukuUnavailableReason,
+) : ScreenMirror {
     override val stoppedReason
-        get() = shizukuUnavailableReason()
+        get() = unavailableReason()
 
     private var deathRecipient: IBinder.DeathRecipient? = null
     private var mirrorId = -1

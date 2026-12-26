@@ -12,6 +12,8 @@ interface AutomataApi {
 
     fun <T> useSameSnapIn(block: () -> T): T
 
+    fun <T> useFreshSnapIn(block: () -> T): T? = useSameSnapIn(block)
+
     fun <T> useColor(block: () -> T): T
 
     /**

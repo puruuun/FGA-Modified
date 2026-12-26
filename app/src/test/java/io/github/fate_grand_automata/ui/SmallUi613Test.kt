@@ -49,6 +49,8 @@ import io.github.fate_grand_automata.ui.battle_config_item.SupportClassPicker
 import io.github.fate_grand_automata.ui.dialog.FACE_PLACEHOLDER_TAG
 import io.github.fate_grand_automata.ui.dialog.FACE_THUMBNAIL_TAG
 import io.github.fate_grand_automata.ui.dialog.FaceThumbnails
+import io.github.fate_grand_automata.ui.main.ControlMode
+import io.github.fate_grand_automata.ui.main.ControlStatus
 import io.github.fate_grand_automata.ui.main.MainBuildStatusRow
 import io.github.fate_grand_automata.ui.pref_support.PreferredSupport
 import io.github.fate_grand_automata.ui.pref_support.SupportSelectPreference
@@ -95,7 +97,7 @@ class SmallUi613Test {
         compose.setContent {
             FGATheme {
                 Column {
-                    MainBuildStatusRow(false, false, { opened++ }, {})
+                    MainBuildStatusRow(ControlStatus(ControlMode.Accessibility, false), false, { opened++ }, {})
                 }
             }
         }

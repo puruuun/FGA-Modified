@@ -1,17 +1,16 @@
 package io.github.fate_grand_automata.widget
 
+import android.app.Application
+import android.appwidget.AppWidgetHostView
 import android.content.Context
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.glance.appwidget.testing.unit.hasRunCallbackClickAction
-import androidx.glance.appwidget.testing.unit.hasStartActivityClickAction
-import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
-import androidx.glance.testing.unit.hasText
+import android.view.View
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.Date
 import kotlin.test.assertEquals
@@ -30,7 +29,6 @@ class ApWidgetContentTest {
         fullAt = fullAt,
         dataTime = now - 600,
     )
-    private val wide = DpSize(272.dp, 66.dp)
     private fun clock(t: Long) = android.text.format.DateFormat.getTimeFormat(context).format(Date(t * 1000))
 
     @Test fun textsShowApFullTimeAndThisAccountsCollectionAge() {
@@ -63,17 +61,19 @@ class ApWidgetContentTest {
         assertTrue(h12.contains("오전") || h12.contains("오후"), h12)
     }
 
-    @Test fun serviceWidgetShowsOffAndStartsWhileStopped() = runGlanceAppWidgetUnitTest {
-        setContext(context)
-        provideComposable { ServiceWidgetContent(false) }
-        onNode(hasText("OFF")).assertExists()
-        onNode(hasStartActivityClickAction(WidgetIntents.startService(context))).assertExists()
+    @Test fun serviceWidgetShowsOffAndStartsWhileStopped() {
+        val root = buildServiceWidgetViews(context, started = false).apply(context, AppWidgetHostView(context))
+        assertEquals("OFF", root.findViewById<TextView>(R.id.service_tile_label).text.toString())
+        root.findViewById<View>(R.id.service_tile).performClick()
+        val intent = shadowOf(context as Application).nextStartedActivity
+        assertEquals(WidgetIntents.startService(context).action, intent.action)
     }
 
-    @Test fun serviceWidgetShowsOnAndStopsWhileRunning() = runGlanceAppWidgetUnitTest {
-        setContext(context)
-        provideComposable { ServiceWidgetContent(true) }
-        onNode(hasText("ON")).assertExists()
-        onNode(hasRunCallbackClickAction<StopServiceCallback>()).assertExists()
+    @Test fun serviceWidgetShowsOnAndStopsWhileRunning() {
+        val root = buildServiceWidgetViews(context, started = true).apply(context, AppWidgetHostView(context))
+        assertEquals("ON", root.findViewById<TextView>(R.id.service_tile_label).text.toString())
+        root.findViewById<View>(R.id.service_tile).performClick()
+        val intent = shadowOf(context as Application).broadcastIntents.last()
+        assertEquals(StopServiceReceiver::class.java.name, intent.component!!.className)
     }
 }

@@ -30,7 +30,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         initializeApplicationLanguage()
-        vm.widgetRequests.consume(intent, restored = savedInstanceState != null)
+        vm.onActivityIntent(intent, restored = savedInstanceState != null)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         setContent {
@@ -49,7 +49,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        vm.widgetRequests.consume(intent)
+        vm.onActivityIntent(intent)
     }
 
     override fun onStart() {
@@ -60,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        vm.activityStopped()
         vm.updates.onBackground()
         super.onStop()
     }

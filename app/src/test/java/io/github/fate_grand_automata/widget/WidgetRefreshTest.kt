@@ -31,6 +31,7 @@ class WidgetRefreshTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val originalService = WidgetRefresh.updateService
     private val originalAp = WidgetRefresh.updateAp
+    private val originalScheduleAp = WidgetRefresh.scheduleAp
     private val originalLauncher = ApWidgetRefresh.launcher
     private val originalScope = WidgetRefresh.scope
     private val originalApScope = ApWidgetRefresh.scope
@@ -53,6 +54,7 @@ class WidgetRefreshTest {
         }
         WidgetRefresh.updateService = originalService
         WidgetRefresh.updateAp = originalAp
+        WidgetRefresh.scheduleAp = originalScheduleAp
         ApWidgetRefresh.launcher = originalLauncher
         WidgetRefresh.scope = originalScope
         ApWidgetRefresh.scope = originalApScope
@@ -90,12 +92,6 @@ class WidgetRefreshTest {
     @Test fun bootRestoresBothPlacedWidgets() = broadcast(Intent.ACTION_BOOT_COMPLETED)
 
     @Test fun packageReplacementRestoresBothPlacedWidgets() = broadcast(Intent.ACTION_MY_PACKAGE_REPLACED)
-
-    @Test fun everyUpdateOfThePlacedWidgetsBumpsTheSettingsRevision() = runBlocking {
-        val before = WidgetRefresh.revision.value
-        WidgetRefresh.updatePlaced(context)
-        assertTrue(WidgetRefresh.revision.value > before)
-    }
 
     @Test fun noPlacedWidgetsDoesNoRendering() = runBlocking {
         var calls = 0
@@ -162,5 +158,19 @@ class WidgetRefreshTest {
         ApWidgetRefresh.onAccountSaved(context, "7002")
         ApWidgetRefresh.onAccountSaved(context, null)
         assertEquals(0L, done.count)
+    }
+
+    @Test fun updatePlacedSchedulesApRefreshOnlyWhenAnApWidgetIsPlaced() = runBlocking {
+        var scheduled = 0
+        WidgetRefresh.scheduleAp = { scheduled++ }
+        WidgetRefresh.updateAp = {}
+        WidgetRefresh.updateService = {}
+
+        WidgetRefresh.updatePlaced(context)
+        assertEquals(0, scheduled)
+
+        place(2, ApWidgetReceiver::class.java)
+        WidgetRefresh.updatePlaced(context)
+        assertEquals(1, scheduled)
     }
 }

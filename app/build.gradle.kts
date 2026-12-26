@@ -1387,7 +1387,6 @@ dependencies {
 
     implementation(libs.reorderable)
 
-    implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.core.remoteviews)
     implementation(libs.androidx.work.runtime)
 
@@ -1411,13 +1410,13 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(composeBom)
     testImplementation(libs.compose.ui.test.junit4)
-    testImplementation(libs.androidx.glance.appwidget.testing)
 }
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    maxHeapSize = "1g"
 
-    jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
+    jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED", "-XX:+ExitOnOutOfMemoryError")
 
     val supportAssets = layout.projectDirectory.dir("src/main/assets/Support")
 

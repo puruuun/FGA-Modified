@@ -20,6 +20,12 @@
       "size": 154759126
     },
     {
+      "sdk": 33,
+      "version": "13-robolectric-9030017-i7",
+      "sha256": "1c3fd182c03d47626686ca3b39c4ec5bdb0898b1056f4eb8f96f32c6209a5c04",
+      "size": 163233590
+    },
+    {
       "sdk": 34,
       "version": "14-robolectric-10818077-i7",
       "sha256": "3fdac2d463f431c6b8d83b9d0ca739e795de75fffedee648c6761bd4bd864701",

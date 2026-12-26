@@ -9,6 +9,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
+import io.github.fate_grand_automata.ui.main.ControlMode
+import io.github.fate_grand_automata.ui.main.ControlStatus
 import io.github.fate_grand_automata.ui.main.MainScreenContent
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
@@ -54,8 +56,8 @@ class CaptureJpScreenshotTest {
                 navigate = {},
                 overlayServiceStarted = false,
                 toggleOverlayService = {},
-                accessibilityServiceStarted = true,
-                toggleAccessibilityService = {},
+                status = ControlStatus(ControlMode.Accessibility, true),
+                onStatusClick = {},
                 capture = CaptureMainState(true, true, accounts, 1_762_003_600),
             )
         }

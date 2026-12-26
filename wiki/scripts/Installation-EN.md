@@ -33,6 +33,12 @@ After installing the app, configure the following items before running scripts:
 
 If you also want to use Log Collection, continue with [Log Collection Setup](Log-Collection-Setup-EN.md).
 
+### Screen sharing
+
+On Android 14 and later, FGA requests the **entire screen** so that positions it reads from the game match where it taps. If your device offers a choice when the service starts or asks again after capture stops, select **Entire screen**.
+
+Other apps and notifications may be visible during sharing. Select **Cancel** if you do not want to share the screen. Capture through Shizuku or root skips this dialog.
+
 ## License
 
 The license notice can be viewed inside the app under **Options → Advanced → License**. Like the upstream FGA, this project is distributed under the MIT License. The notices of the libraries the app contains are in **Open-source notices** on the same screen.
