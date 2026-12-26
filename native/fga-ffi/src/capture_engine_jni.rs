@@ -11,7 +11,7 @@ use crate::capture_jni::{
     deliver_on,
 };
 use crate::guard::catch_panic;
-use fga_capture::engine::{Engine, IndexView, Reply};
+use fga_capture::engine::{Engine, EventQuery, IndexView, Reply};
 use fga_capture::outside::Servers;
 use fga_capture::reply::FinishPart;
 use fga_capture::wtf8::Wtf8;
@@ -448,6 +448,25 @@ pub fn read_state_entry_with<F: FnOnce() -> Result<ReadStateArgs, ArgumentError>
     entry_with(fetch, |(id, known, disk)| e.read_state(&id, known, disk))
 }
 
+pub fn read_event_state_entry_with<F: FnOnce() -> Result<ReadStateArgs, ArgumentError>>(
+    e: &Engine,
+    code: jint,
+    fetch: F,
+) -> Vec<u8> {
+    entry_with(
+        || {
+            let query = match code {
+                1 => EventQuery::Info,
+                2 => EventQuery::Missions,
+                3 => EventQuery::Names,
+                _ => return Err(ArgumentError::Bad),
+            };
+            Ok((fetch()?, query))
+        },
+        |((id, known, disk), query)| e.read_event_state(&id, known, disk, query),
+    )
+}
+
 pub fn status_entry_with<F: FnOnce() -> Result<(), ArgumentError>>(
     e: &Engine,
     fetch: F,
@@ -561,6 +580,19 @@ fn fetch_payload(env: &mut JNIEnv, payload: &JByteArray) -> Result<Vec<u8>, Argu
 
 fn flag(value: jboolean) -> bool {
     value != 0
+}
+
+fn fetch_state_args(
+    env: &mut JNIEnv,
+    id: &JString,
+    known: jlong,
+    disk: jboolean,
+) -> Result<ReadStateArgs, ArgumentError> {
+    Ok((
+        fetch_text(env, id)?,
+        u64::try_from(known).ok().filter(|&g| g > 0),
+        flag(disk),
+    ))
 }
 
 fn fetch_view(
@@ -1187,13 +1219,24 @@ pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureE
     disk: jboolean,
 ) -> jbyteArray {
     let reply = with_engine(engine, |e| {
-        read_state_entry_with(e, || {
-            Ok((
-                fetch_text(&mut env, &id)?,
-                u64::try_from(known).ok().filter(|&g| g > 0),
-                flag(disk),
-            ))
-        })
+        read_state_entry_with(e, || fetch_state_args(&mut env, &id, known, disk))
+    });
+    deliver(&mut env, reply)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_fate_1grand_1automata_capture_RustCaptureEngine_readEventState<
+    'l,
+>(
+    mut env: JNIEnv<'l>,
+    _this: JObject<'l>,
+    id: JString<'l>,
+    known: jlong,
+    disk: jboolean,
+    query: jint,
+) -> jbyteArray {
+    let reply = with_engine(engine, |e| {
+        read_event_state_entry_with(e, query, || fetch_state_args(&mut env, &id, known, disk))
     });
     deliver(&mut env, reply)
 }

@@ -181,6 +181,12 @@ fn entries() -> Vec<(&'static str, Entry)> {
                 read_state_entry_with(e, || f().map(|()| ("1".to_owned(), None, false)))
             }),
         ),
+        (
+            "readEventState",
+            Box::new(|e, f| {
+                read_event_state_entry_with(e, 1, || f().map(|()| ("1".to_owned(), None, false)))
+            }),
+        ),
         ("status", Box::new(|e, f| status_entry_with(e, f))),
     ]
 }
@@ -222,10 +228,25 @@ fn the_engine_codes_are_the_ffi_codes() {
 }
 
 #[test]
+fn event_queries_reject_unknown_codes_without_falling_back_to_full_state() {
+    let engine = Engine::new();
+    for code in [i32::MIN, -1, 0, 4, i32::MAX] {
+        let result =
+            read_event_state_entry_with(&engine, code, || Ok(("70001".to_owned(), None, false)));
+        assert_eq!(result, vec![CODE_BAD_ARGUMENT]);
+    }
+    for code in 1..=3 {
+        let result =
+            read_event_state_entry_with(&engine, code, || Ok(("70001".to_owned(), None, false)));
+        assert_eq!(json(&result)["state"], "none");
+    }
+}
+
+#[test]
 fn every_entry_answers_a_bad_argument_with_101_and_does_not_call() {
     let engine = Engine::new();
     let all = entries();
-    assert_eq!(all.len(), 39);
+    assert_eq!(all.len(), 40);
     for (name, entry) in &all {
         assert_eq!(
             entry(&engine, &|| Err(ArgumentError::Bad)),

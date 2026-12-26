@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
+import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.CapturedBattle
 import io.github.fate_grand_automata.scripts.capture.ChaldeaExport
@@ -418,6 +419,52 @@ class CaptureEngineEqualityTest {
         assertEquals(17, results.size)
         assertEquals(emptyList(), results.flatMap { it.differences })
         assertEquals(emptyList(), results.flatMap { it.switchDifferences })
+    }
+
+    @Test fun eventQueriesUseTheSameTablesAndTimesAcrossTheNativeBoundary() {
+        assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
+        val engine = CaptureEngine(true, HostEngine.native, RecordingDisk())
+        engine.open(directory)
+        val id = "70001"
+        val original = AccountState(
+            mapOf(
+                "userEvent" to """[{"eventId":81}]""",
+                "userQuest" to """[{"questId":23}]""",
+                "userEventMission" to """[{"missionId":52}]""",
+                "userSvt" to """[{"name":"테스트・テスト"}]""",
+                "userGame" to """[{"userId":"70001"}]""",
+            ),
+            "[{}]",
+            JsonPrimitive(42),
+            100,
+            200,
+        )
+        val file = File(directory, "accounts/$id/account-state.json")
+        file.parentFile!!.mkdirs()
+        file.outputStream().use { original.writeTo(it) }
+        val expected = mapOf(
+            EventQuery.Info to setOf("userEvent", "userQuest", "userEventMission"),
+            EventQuery.Missions to setOf("userQuest", "userEventMission"),
+            EventQuery.Names to setOf("userSvt"),
+        )
+        engine.dropAccount(id)
+        try {
+            for (disk in listOf(true, false)) {
+                if (!disk) assertEquals(true to false, engine.prefetch(id))
+                for ((query, keys) in expected) {
+                    val read = engine.readState(id, null, disk, query) as EngineState.Read
+                    assertEquals(disk, read.generation == null)
+                    assertEquals(original.rawTables.filterKeys { it in keys }, read.state.rawTables)
+                    assertEquals("", read.state.rawLoginResponse)
+                    assertEquals(null, read.state.serverTime)
+                    assertEquals(original.snapshotTime, read.state.snapshotTime)
+                    assertEquals(original.lastUpdateTime, read.state.lastUpdateTime)
+                }
+                assertEquals(original, (engine.readState(id, null, disk) as EngineState.Read).state)
+            }
+        } finally {
+            engine.dropAccount(id)
+        }
     }
 
     @Test fun recordedFlowsGiveTheSameFilesAndStateOnBothCores() = recordedFlows(exact = false)
