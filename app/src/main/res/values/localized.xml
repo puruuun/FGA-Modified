@@ -762,7 +762,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_description">Wait with face cards only until the target has at least this many usable face cards. Then start the existing command once, shifting its waves and turns to the start position. Waiting continues across waves. Servant face-card checks are enabled for this config; skills, NPs and automatic shuffle are held while waiting.</string>
     <string name="command_started">Command started at actual wave %1$d, turn %2$d</string>
     <string name="command_start_skipped">Quest ended before the command started (%1$d turns skipped).</string>
-    <string name="frontline_unconfirmed">Stopped because the number of Servants on the field could not be confirmed. Check the battle screen before continuing.</string>
     <string name="command_start_recognition_failed">Cannot reliably recognize the face cards after three checks. Stopped without consuming another turn.</string>
     <string name="command_start_target_unavailable">Target Servant %1$d is no longer on the field. Command start cancelled.</string>
     <string name="command_start_wait_limit">Card condition not met after %1$d skipped turns.</string>

@@ -342,12 +342,13 @@ class ServantTracker(
     }
 
     fun beginTurn() {
-        val present = frontline?.read()
         if (readsNpCardTypes) npCardTypesToReadAgain.beginTurn()
 
-        if (present == null) {
+        val reader = frontline
+        if (reader == null) {
             FieldSlot.list.forEach(::checkOriginal)
         } else {
+            val present = reader.read() ?: return
             _deployed.keys.retainAll(present)
             present.forEach { slot ->
                 _deployed.getOrPut(slot) { TeamSlot.Unknown }
@@ -374,11 +375,12 @@ class ServantTracker(
 
         if (subIndex in servantQueue.indices) {
             deployed[startingSlot]?.let { swapOut ->
-                frontline?.confirmSwap(deployed.keys)
+                val reader = frontline
+                if (reader != null && reader.read() != deployed.keys) return
                 _deployed[startingSlot] = servantQueue[subIndex]
                 servantQueue[subIndex] = swapOut
 
-                if (frontline == null) checkOriginal(startingSlot) else checkIdentity(startingSlot)
+                if (reader == null) checkOriginal(startingSlot) else checkIdentity(startingSlot)
 
                 // beginTurn() only runs NP type re-checks for the Servants on the field at that time,
                 // so a Servant brought in here with a changed type or a due re-check is read now

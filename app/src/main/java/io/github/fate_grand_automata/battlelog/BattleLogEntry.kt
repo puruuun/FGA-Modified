@@ -135,7 +135,6 @@ fun AutoBattle.ExitReason.battleLogKey(): String = when (this) {
     AutoBattle.ExitReason.Paused -> "paused"
     AutoBattle.ExitReason.StopAfterThisRun -> "stop_after_this_run"
     AutoBattle.ExitReason.OutOfCommandSpells -> "out_of_command_spells"
-    AutoBattle.ExitReason.FrontlineUnconfirmed -> "frontline_unconfirmed"
     AutoBattle.ExitReason.CommandStartRecognitionFailed -> "command_start_recognition_failed"
     is AutoBattle.ExitReason.CommandStartTargetUnavailable -> "command_start_target_unavailable"
     is AutoBattle.ExitReason.CommandStartWaitLimit -> "command_start_wait_limit"

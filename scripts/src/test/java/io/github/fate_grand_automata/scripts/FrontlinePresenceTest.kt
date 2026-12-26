@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.scripts
 
-import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.locations.AttackScreenLocations
 import io.github.fate_grand_automata.scripts.locations.BattleScreenLocations
@@ -19,6 +18,7 @@ import io.github.lib_automata.Pattern
 import io.github.lib_automata.RealScale
 import io.github.lib_automata.RealTransformer
 import io.github.lib_automata.Region
+import io.github.lib_automata.ScriptAbortException
 import io.github.lib_automata.Size
 import io.mockk.every
 import io.mockk.mockk
@@ -125,6 +125,10 @@ class FrontlinePresenceTest {
 
         fun targetA() = Caster(api, state, tracker).selectSkillTarget(ServantTarget.A)
 
+        fun cancelDuringRetry() {
+            every { with(api) { 200.milliseconds.wait(true) } } throws ScriptAbortException()
+        }
+
         fun unassignedCards() = CardParser(api, tracker, mockk(relaxed = true), mockk()).parse()
 
         fun swap(first: Frame = Frame(), second: Frame? = null) {
@@ -212,34 +216,69 @@ class FrontlinePresenceTest {
             assertEquals(TeamSlot.B, f.tracker.deployed[FieldSlot.B])
         }
 
-    private fun assertStopped(first: Frame, second: Frame?) = Fixture().use { f ->
+    private fun assertContinuesWithInitialSlots(first: Frame, second: Frame?) = Fixture().use { f ->
         val initial = f.tracker.deployed.toMap()
-        val error = assertFailsWith<AutoBattle.BattleExitException> { f.turn(first, second) }
-        assertEquals(AutoBattle.ExitReason.FrontlineUnconfirmed, error.reason)
+        f.turn(first, second)
         assertEquals(initial, f.tracker.deployed)
         assertTrue(f.tracker.checkImages.isEmpty())
-        assertTrue(f.taps.isEmpty())
+        assertEquals(1, f.waits)
         assertEquals(1, f.freshRequests)
+        f.targetA()
+        assertEquals(listOf(831), f.taps)
+        f.swap()
+        assertEquals(TeamSlot.D, f.tracker.deployed[FieldSlot.A])
     }
 
     @Test
     fun oneSidedOrMovingGapsCannotChangeTheLineup() {
-        assertStopped(Frame("AC", "B"), Frame("AC"))
-        assertStopped(Frame("AC"), Frame("AC", "B"))
-        assertStopped(Frame("AC"), Frame("AB"))
+        assertContinuesWithInitialSlots(Frame("AC", "B"), Frame("AC"))
+        assertContinuesWithInitialSlots(Frame("AC"), Frame("AC", "B"))
+        assertContinuesWithInitialSlots(Frame("AC"), Frame("AB"))
     }
 
     @Test
     fun attackMustBeVisibleToConfirmAnAbsence() {
-        assertStopped(Frame("AC"), Frame(attack = false))
-        assertStopped(Frame("AC", attack = false), Frame("AC"))
+        assertContinuesWithInitialSlots(Frame("AC"), Frame(attack = false))
+        assertContinuesWithInitialSlots(Frame("AC", attack = false), Frame("AC"))
+        assertContinuesWithInitialSlots(Frame(attack = false), Frame(attack = false))
     }
 
     @Test
-    fun missingRetryCannotCountAsConfirmation() = assertStopped(Frame("AC"), null)
+    fun missingRetryCannotCountAsConfirmation() = assertContinuesWithInitialSlots(Frame("AC"), null)
 
     @Test
-    fun twoObscuredFramesCannotConfirmAnEmptyField() = assertStopped(Frame(""), Frame(""))
+    fun twoObscuredFramesCannotConfirmAnEmptyField() = assertContinuesWithInitialSlots(Frame(""), Frame(""))
+
+    @Test
+    fun lastConfirmedTargetsSurviveAmbiguousTurnsUntilTheFieldIsReadableAgain() {
+        for (server in listOf(GameServer.Kr, GameServer.Jp.Original)) {
+            Fixture(server).use { f ->
+                f.turn(Frame("AC"), Frame("AC"))
+                f.turn(Frame("AC"), Frame("AC", "B"))
+                f.targetA()
+                f.turn(Frame("AC"))
+                f.targetA()
+                assertEquals(setOf(FieldSlot.A, FieldSlot.C), f.tracker.deployed.keys)
+                f.turn(Frame("C"), Frame("C"))
+                f.turn(Frame(""), Frame(""))
+                f.targetA()
+                f.turn(Frame())
+                f.targetA()
+                assertEquals(listOf(1176, 1176, 1520, 831), f.taps)
+                assertEquals(TeamSlot.C, f.tracker.deployed[FieldSlot.C])
+                assertEquals(TeamSlot.Unknown, f.tracker.deployed[FieldSlot.B])
+            }
+        }
+    }
+
+    @Test
+    fun manualAbortDuringRetryStillStopsTheTurn() = Fixture().use { f ->
+        f.cancelDuringRetry()
+        assertFailsWith<ScriptAbortException> { f.turn(Frame("AC"), Frame()) }
+        assertEquals(0, f.freshRequests)
+        assertTrue(f.tracker.checkImages.isEmpty())
+        assertTrue(f.taps.isEmpty())
+    }
 
     @Test
     fun invalidInitialAttackCanRecoverOnlyWithAllThreeRightMarkers() = Fixture().use { f ->
@@ -251,11 +290,13 @@ class FrontlinePresenceTest {
     @Test
     fun uncertainOrderChangeCannotConsumeReserve() = Fixture().use { f ->
         f.turn(Frame())
-        val error = assertFailsWith<AutoBattle.BattleExitException> { f.swap(Frame("BC"), Frame("BC", "A")) }
-        assertEquals(AutoBattle.ExitReason.FrontlineUnconfirmed, error.reason)
-        val missing = assertFailsWith<AutoBattle.BattleExitException> { f.swap(Frame("BC"), Frame("BC")) }
-        assertEquals(AutoBattle.ExitReason.FrontlineUnconfirmed, missing.reason)
+        f.swap(Frame("BC"), Frame("BC", "A"))
         assertEquals(TeamSlot.A, f.tracker.deployed[FieldSlot.A])
+        f.targetA()
+        f.swap(Frame("BC"), Frame("BC"))
+        assertEquals(TeamSlot.A, f.tracker.deployed[FieldSlot.A])
+        f.targetA()
+        assertEquals(listOf(831, 831), f.taps)
         f.swap(Frame("BC"), Frame())
         assertEquals(TeamSlot.D, f.tracker.deployed[FieldSlot.A])
     }

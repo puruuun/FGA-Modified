@@ -100,7 +100,6 @@ class AutoBattle @Inject constructor(
         data object Paused : ExitReason()
         data object StopAfterThisRun : ExitReason()
         data object OutOfCommandSpells : ExitReason()
-        data object FrontlineUnconfirmed : ExitReason()
         data object CommandStartRecognitionFailed : ExitReason()
         class CommandStartTargetUnavailable(val servant: Int) : ExitReason()
         class CommandStartWaitLimit(val turns: Int) : ExitReason()

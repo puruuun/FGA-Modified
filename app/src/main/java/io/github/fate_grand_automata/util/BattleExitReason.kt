@@ -62,8 +62,6 @@ fun AutoBattle.ExitReason.displayText(context: Context): String = when (this) {
 
     AutoBattle.ExitReason.OutOfCommandSpells -> context.getString(R.string.p_stop_on_out_of_command_spell)
 
-    AutoBattle.ExitReason.FrontlineUnconfirmed -> context.getString(R.string.frontline_unconfirmed)
-
     AutoBattle.ExitReason.CommandStartRecognitionFailed -> context.getString(R.string.command_start_recognition_failed)
 
     is AutoBattle.ExitReason.CommandStartTargetUnavailable ->

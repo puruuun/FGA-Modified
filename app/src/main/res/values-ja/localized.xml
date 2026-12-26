@@ -232,7 +232,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_battle_config_cmd">"コマンド"</string>
     <string name="command_start_waiting_many">"カード待機: %1$s"</string>
     <string name="command_start_waiting_many_item">"条件%1$d (%2$d番): 現在%3$d枚 (%4$s)、必要 %5$s"</string>
-    <string name="frontline_unconfirmed">前衛のサーヴァントの人数を確認できなかったため停止しました。バトル画面を確認してから続行してください。</string>
     <string name="command_start_stun_title">"スキップ時にスタン使用"</string>
     <string name="command_start_stun_skip">"発動するスキップ回数"</string>
     <string name="command_start_stun_skip_value">"%1$d回目"</string>

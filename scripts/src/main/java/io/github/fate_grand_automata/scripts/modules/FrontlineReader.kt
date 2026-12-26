@@ -2,7 +2,6 @@ package io.github.fate_grand_automata.scripts.modules
 
 import io.github.fate_grand_automata.scripts.IFgoAutomataApi
 import io.github.fate_grand_automata.scripts.Images
-import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import io.github.fate_grand_automata.scripts.models.FieldSlot
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -21,26 +20,13 @@ internal class FrontlineReader(api: IFgoAutomataApi) : IFgoAutomataApi by api {
         }
     }
 
-    fun read(): Set<FieldSlot> {
+    fun read(): Set<FieldSlot>? {
         val first = useSameSnapIn { readFrame() }
         if (first != null && first.values.all { it == Marker.Right }) return first.keys
 
         200.milliseconds.wait()
-        val second = useFreshSnapIn { readFrame() } ?: fail()
-        val present = second.filter { (slot, marker) ->
-            when {
-                marker == Marker.Right -> true
-                first?.get(slot) != marker -> fail()
-                else -> marker == Marker.Left
-            }
-        }.keys
-        if (present.isEmpty()) fail()
-        return present
+        val second = useFreshSnapIn { readFrame() } ?: return null
+        if (second.any { (slot, marker) -> marker != Marker.Right && first?.get(slot) != marker }) return null
+        return second.filterValues { it != Marker.Missing }.keys.takeIf { it.isNotEmpty() }
     }
-
-    fun confirmSwap(expected: Set<FieldSlot>) {
-        if (read() != expected) fail()
-    }
-
-    private fun fail(): Nothing = throw AutoBattle.BattleExitException(AutoBattle.ExitReason.FrontlineUnconfirmed)
 }
