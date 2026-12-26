@@ -155,28 +155,6 @@
     </issue>
 
     <issue
-        id="RestrictedApi"
-        message="ColorProviderKt.ColorProvider can only be called from within the same library group (referenced groupId=`androidx.glance` from groupId=`Fate Grand Automata`)"
-        errorLine1="                colorFilter = ColorFilter.tint(ColorProvider(accent)),"
-        errorLine2="                                               ~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/io/github/fate_grand_automata/widget/ServiceWidget.kt"
-            line="135"
-            column="48"/>
-    </issue>
-
-    <issue
-        id="RestrictedApi"
-        message="ColorProviderKt.ColorProvider can only be called from within the same library group (referenced groupId=`androidx.glance` from groupId=`Fate Grand Automata`)"
-        errorLine1="                color = ColorProvider(labelColor),"
-        errorLine2="                        ~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/io/github/fate_grand_automata/widget/ServiceWidget.kt"
-            line="141"
-            column="25"/>
-    </issue>
-
-    <issue
         id="ComposableNaming"
         message="Composable functions that return Unit should start with an uppercase letter"
         errorLine1="private fun fpSellSwitch(label: Int, initial: Boolean, save: (Boolean) -> Unit) {"

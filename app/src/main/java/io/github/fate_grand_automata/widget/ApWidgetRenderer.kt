@@ -74,7 +74,11 @@ object ApWidgetRenderer {
 }
 
 @Suppress("DEPRECATION")
-fun chooseWidgetWidthDp(options: Bundle, landscape: Boolean): Int {
+fun chooseWidgetWidthDp(
+    options: Bundle,
+    landscape: Boolean,
+    defaultWidthDp: Int = ApWidgetRenderer.DEFAULT_WIDTH_DP,
+): Int {
     val sizes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         runCatching { options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES) }.getOrNull()
     } else {
@@ -86,7 +90,7 @@ fun chooseWidgetWidthDp(options: Bundle, landscape: Boolean): Int {
     val min = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
     val max = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
     val width = fromSizes?.toInt() ?: (if (landscape) max.takeIf { it > 0 } ?: min else min.takeIf { it > 0 } ?: max)
-    return width.takeIf { it > 0 } ?: ApWidgetRenderer.DEFAULT_WIDTH_DP
+    return width.takeIf { it > 0 } ?: defaultWidthDp
 }
 
 @Suppress("DEPRECATION")

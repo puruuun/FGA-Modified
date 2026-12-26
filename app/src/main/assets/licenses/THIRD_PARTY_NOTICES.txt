@@ -136,7 +136,7 @@ Java and Kotlin libraries
 
 * AndroidX and Jetpack Compose libraries various
   Licence: Apache-2.0
-  Source: androidx.* artifacts (AppCompat, Core, Activity, Lifecycle, Navigation 3, Hilt extensions, Work, Glance, Compose and the others of the runtime classpath), https://developer.android.com/jetpack. No copyright line is given by the licence files.
+  Source: androidx.* artifacts (AppCompat, Core, Activity, Lifecycle, Navigation 3, Hilt extensions, Work, Compose and the others of the runtime classpath), https://developer.android.com/jetpack. No copyright line is given by the licence files.
 
 * Annotation-only and interface-only artifacts jsr305 3.0.2, jspecify 1.0.0, JetBrains annotations 13.0 / 20.1.0 / 23.0.0, listenablefuture 1.0
   Licence: Apache-2.0
@@ -199,10 +199,6 @@ Java and Kotlin libraries
   Licence: MIT
   Copyright (c) 2021 RikkaW
   Source: dev.rikka.shizuku (api, provider); https://github.com/RikkaApps/Shizuku-API (LICENSE).
-
-* Protocol Buffers bundled in AndroidX Glance (glance-appwidget-external-protobuf) 1.2.0
-  Licence: BSD-3-Clause
-  Source: androidx.glance:glance-appwidget-external-protobuf; the text is the LICENSE.txt that the library carries. It names no copyright line.
 
 ====================================================================================================
 2. Notices that a licence asks for
@@ -1339,31 +1335,3 @@ loss of use, data, or profits; or business interruption) however caused
 and on any theory of liability, whether in contract, strict liability,
 or tort (including negligence or otherwise) arising in any way out of
 the use of this software, even if advised of the possibility of such damage.
-
-Protocol Buffers bundled in AndroidX Glance: META-INF/androidx/glance/glance-appwidget-external-protobuf/LICENSE.txt
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
-    * Redistributions of source code must retain the above copyright
-notice, this list of conditions and the following disclaimer.
-    * Redistributions in binary form must reproduce the above
-copyright notice, this list of conditions and the following disclaimer
-in the documentation and/or other materials provided with the
-distribution.
-    * Neither the name of the copyright holder nor the names of its
-contributors may be used to endorse or promote products derived from
-this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

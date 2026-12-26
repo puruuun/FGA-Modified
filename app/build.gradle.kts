@@ -1387,7 +1387,6 @@ dependencies {
 
     implementation(libs.reorderable)
 
-    implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.core.remoteviews)
     implementation(libs.androidx.work.runtime)
 
@@ -1411,7 +1410,6 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(composeBom)
     testImplementation(libs.compose.ui.test.junit4)
-    testImplementation(libs.androidx.glance.appwidget.testing)
 }
 
 tasks.withType<Test>().configureEach {
