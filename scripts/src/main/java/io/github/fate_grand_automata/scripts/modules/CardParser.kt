@@ -13,7 +13,7 @@ import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.lib_automata.dagger.ScriptScope
 import javax.inject.Inject
 
-/** Converts Buster/Quick cards with the swap icon to Arts when [enabled]; skips Arts, Unknown, and stunned cards. */
+// #423
 internal fun swapType(type: CardTypeEnum, stunned: Boolean, enabled: Boolean, isPresent: () -> Boolean): CardTypeEnum =
     if (enabled && !stunned && (type == CardTypeEnum.Buster || type == CardTypeEnum.Quick) && isPresent()) {
         CardTypeEnum.Arts
@@ -113,10 +113,7 @@ class CardParser @Inject constructor(
                     .firstOrNull()
                     ?: TeamSlot.Unknown
 
-                val fieldSlot = servantTracker.deployed
-                    .entries
-                    .firstOrNull { (_, teamSlot) -> teamSlot == servant }
-                    ?.key
+                val fieldSlot = servantTracker.cardOwnerSlot(servant)
 
                 ParsedCard(
                     card = it,

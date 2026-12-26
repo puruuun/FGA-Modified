@@ -47,6 +47,11 @@ class ServantTracker(
     private val _deployed = mutableMapOf<FieldSlot, TeamSlot>()
     val deployed: Map<FieldSlot, TeamSlot> = _deployed
 
+    internal fun cardOwnerSlot(owner: TeamSlot): FieldSlot? {
+        if (owner == TeamSlot.Unknown && frontline != null) return null
+        return deployed.entries.firstOrNull { it.value == owner }?.key
+    }
+
     val faceCardCheck: FaceCardCheckDecision =
         FaceCardCheckPolicy.decide(FaceCardCheckPolicy.Input.of(battleConfig, chainShown))
     val faceCardCheckEnabled get() = faceCardCheck.enabled
