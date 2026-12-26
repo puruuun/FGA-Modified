@@ -12,6 +12,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
+
+private val controlRequestCodes = AtomicInteger(0x4000)
 
 internal class RootControlViewModel(
     private val checkRoot: () -> Boolean,
@@ -24,14 +27,15 @@ internal class RootControlViewModel(
     var denied by mutableStateOf(false)
         private set
 
-    private var selection = 0L
+    private var selection = 0
 
-    fun beginSelection(): Long {
+    fun beginSelection(): Int {
         denied = false
-        return ++selection
+        selection = controlRequestCodes.incrementAndGet()
+        return selection
     }
 
-    fun isCurrent(request: Long) = request == selection
+    fun isCurrent(request: Int) = request == selection
 
     fun setEnabled(useRootControl: Pref<Boolean>, useShizuku: Pref<Boolean>, enabled: Boolean) {
         if (asking) return
