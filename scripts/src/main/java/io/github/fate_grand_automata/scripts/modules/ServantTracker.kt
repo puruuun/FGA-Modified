@@ -282,10 +282,12 @@ class ServantTracker(
 
     private fun isPresent(slot: FieldSlot): Boolean {
         val battle = locations.battle
-        fun right() = battle.servantPresentRegion(slot).exists(images[Images.ServantExist], similarity = 0.70)
-        if (battle.gameServer != GameServer.Kr && battle.gameServer != GameServer.Jp.Original) return right()
+        if (battle.gameServer != GameServer.Kr && battle.gameServer != GameServer.Jp.Original) {
+            return battle.servantPresentRegion(slot).exists(images[Images.ServantExist], similarity = 0.70)
+        }
 
-        fun eitherEdge() = right() || battle.servantHpLeft(slot).exists(images[Images.ServantHpLeft], similarity = 0.70)
+        fun eitherEdge() = battle.servantHpRight(slot).exists(images[Images.ServantExist], similarity = 0.70) ||
+            battle.servantHpLeft(slot).exists(images[Images.ServantHpLeft], similarity = 0.70)
         if (useSameSnapIn { eitherEdge() }) return true
 
         200.milliseconds.wait()
