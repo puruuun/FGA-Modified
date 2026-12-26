@@ -31,14 +31,31 @@ class FrontlineGeometryTest {
         val script = ScriptAreaTransforms(prefs, scale, area, mockk(relaxed = true))
         val locations = BattleScreenLocations(script, mockk(relaxed = true))
         return FieldSlot.list.flatMap {
-            listOf(transform.toImage(locations.servantHpLeft(it)), transform.toImage(locations.servantHpRight(it)))
+            listOf(
+                transform.toImage(locations.servantHpLeft(it)),
+                transform.toImage(locations.servantPresentRegion(it)),
+            )
         }
     }
 
     @Test
     fun regionsFollowBattleLayoutWithoutOverlapsOrWindowOffsets() {
-        val regular = listOf(139, 290, 457, 608, 774, 925).map { Region(it, 634, 24, 24) }
-        val wide = listOf(189, 340, 507, 658, 824, 975).map { Region(it, 613, 24, 24) }
+        val regular = listOf(
+            Region(139, 634, 24, 24),
+            Region(268, 613, 60, 60),
+            Region(457, 634, 24, 24),
+            Region(586, 613, 60, 60),
+            Region(774, 634, 24, 24),
+            Region(903, 613, 60, 60),
+        )
+        val wide = listOf(
+            Region(189, 613, 24, 24),
+            Region(322, 592, 60, 60),
+            Region(507, 613, 24, 24),
+            Region(640, 592, 60, 60),
+            Region(824, 613, 24, 24),
+            Region(957, 592, 60, 60),
+        )
         for (width in listOf(1280, 1366, 1439, 1440, 1441, 1500, 1544, 1600, 1680, 1707)) {
             assertEquals(if (width > 1440) wide else regular, regions(Size(width, 720)), "width $width")
         }
@@ -68,7 +85,8 @@ class FrontlineGeometryTest {
                     Imgproc.matchTemplate(window, template, scores, Imgproc.TM_CCOEFF_NORMED)
                     val peak = Core.minMaxLoc(scores)
                     assertTrue(peak.maxVal >= 0.70, "$region ${peak.maxVal}")
-                    assertTrue(peak.maxLoc.x in 3.0..8.0 && peak.maxLoc.y in 3.0..8.0)
+                    val center = if (left) 3.0..8.0 else 21.0..26.0
+                    assertTrue(peak.maxLoc.x in center && peak.maxLoc.y in center)
                 } finally {
                     scores.release()
                     window.release()

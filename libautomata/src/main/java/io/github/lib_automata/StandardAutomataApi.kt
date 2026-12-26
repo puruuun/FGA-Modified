@@ -24,8 +24,6 @@ class StandardAutomataApi @Inject constructor(
 
     override fun <T> useSameSnapIn(block: () -> T) = screenshotManager.useSameSnapIn(block)
 
-    override fun <T> useFreshSnapIn(block: () -> T) = screenshotManager.useFreshSnapIn(block)
-
     override fun <T> useColor(block: () -> T): T = colorManager.useColor(block)
 
     override fun Duration.wait(applyMultiplier: Boolean) = wait(this, applyMultiplier)

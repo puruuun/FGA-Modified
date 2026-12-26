@@ -38,19 +38,8 @@ class ServantTracker(
         this(api, battleConfig, ChainPriorityAvailability.SHOWN)
 
     private val servantQueue = mutableListOf<TeamSlot>()
-    private val frontline by lazy {
-        when (locations.battle.gameServer) {
-            GameServer.Kr, GameServer.Jp.Original -> FrontlineReader(api)
-            else -> null
-        }
-    }
     private val _deployed = mutableMapOf<FieldSlot, TeamSlot>()
     val deployed: Map<FieldSlot, TeamSlot> = _deployed
-
-    internal fun cardOwnerSlot(owner: TeamSlot): FieldSlot? {
-        if (owner == TeamSlot.Unknown && frontline != null) return null
-        return deployed.entries.firstOrNull { it.value == owner }?.key
-    }
 
     val faceCardCheck: FaceCardCheckDecision =
         FaceCardCheckPolicy.decide(FaceCardCheckPolicy.Input.of(battleConfig, chainShown))
@@ -291,23 +280,27 @@ class ServantTracker(
         return npCardTypesToReadAgain.isDue(teamSlot)
     }
 
-    private fun check(slots: List<FieldSlot>) {
-        val reader = frontline
-        val present = if (reader == null) null else reader.read(slots) ?: return
-        slots.forEach { check(it, present) }
+    private fun isPresent(slot: FieldSlot): Boolean {
+        val battle = locations.battle
+        fun right() = battle.servantPresentRegion(slot).exists(images[Images.ServantExist], similarity = 0.70)
+
+        return when (battle.gameServer) {
+            GameServer.Kr, GameServer.Jp.Original -> useSameSnapIn {
+                right() || battle.servantHpLeft(slot).exists(images[Images.ServantHpLeft], similarity = 0.70)
+            }
+
+            else -> right()
+        }
     }
 
-    private fun check(slot: FieldSlot, present: Set<FieldSlot>?) {
-        val occupied = present?.contains(slot)
-            ?: locations.battle.servantPresentRegion(slot).exists(images[Images.ServantExist], similarity = 0.70)
+    private fun check(slot: FieldSlot) {
         // If a servant is not present, that means none are left in the backline
-        if (!occupied) {
+        if (!isPresent(slot)) {
             _deployed.remove(slot)
             servantQueue.clear()
             return
         }
 
-        if (present != null) _deployed.getOrPut(slot) { TeamSlot.Unknown }
         val teamSlot = deployed[slot] ?: return
         if (teamSlot is TeamSlot.Unknown) return
 
@@ -348,7 +341,9 @@ class ServantTracker(
     fun beginTurn() {
         if (readsNpCardTypes) npCardTypesToReadAgain.beginTurn()
 
-        check(FieldSlot.list)
+        FieldSlot.list.forEach {
+            check(it)
+        }
 
         // An NP type changed by a skill reverts when the skill's effect ends
         if (readsNpCardTypes) {
@@ -371,7 +366,7 @@ class ServantTracker(
                 _deployed[startingSlot] = servantQueue[subIndex]
                 servantQueue[subIndex] = swapOut
 
-                check(listOf(startingSlot))
+                check(startingSlot)
 
                 // beginTurn() only runs NP type re-checks for the Servants on the field at that time,
                 // so a Servant brought in here with a changed type or a due re-check is read now
@@ -498,7 +493,7 @@ class ServantTracker(
     }
 
     private fun melusineChangedAscension(fieldSlot: FieldSlot) {
-        val teamSlot = _deployed[fieldSlot] ?: return
+        val teamSlot = _deployed[fieldSlot]!!
         val teamSlotData = checkImages[teamSlot]
         if (teamSlotData != null && teamSlotData.checkImage.size == 1) {
             teamSlotData.checkImage.add(

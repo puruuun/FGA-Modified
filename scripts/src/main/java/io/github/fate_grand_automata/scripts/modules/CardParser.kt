@@ -113,7 +113,10 @@ class CardParser @Inject constructor(
                     .firstOrNull()
                     ?: TeamSlot.Unknown
 
-                val fieldSlot = servantTracker.cardOwnerSlot(servant)
+                val fieldSlot = servantTracker.deployed
+                    .entries
+                    .firstOrNull { (_, teamSlot) -> teamSlot == servant }
+                    ?.key
 
                 ParsedCard(
                     card = it,

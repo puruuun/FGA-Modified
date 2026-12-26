@@ -42,8 +42,6 @@ class ShizukuScreenshotService(
 
     override fun takeScreenshot(): Pattern = currentDelegate().takeScreenshot()
 
-    override fun takeFreshScreenshot(): Pattern? = currentDelegate().takeFreshScreenshot()
-
     private fun currentDelegate(): ScreenshotService = synchronized(creationLock) {
         if (closed) throw KnownException(connection.unavailableReason())
         delegate?.let { return it }
