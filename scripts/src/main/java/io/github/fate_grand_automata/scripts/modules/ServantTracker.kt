@@ -291,19 +291,23 @@ class ServantTracker(
         return npCardTypesToReadAgain.isDue(teamSlot)
     }
 
-    private fun checkOriginal(slot: FieldSlot) {
+    private fun check(slots: List<FieldSlot>) {
+        val reader = frontline
+        val present = if (reader == null) null else reader.read(slots) ?: return
+        slots.forEach { check(it, present) }
+    }
+
+    private fun check(slot: FieldSlot, present: Set<FieldSlot>?) {
+        val occupied = present?.contains(slot)
+            ?: locations.battle.servantPresentRegion(slot).exists(images[Images.ServantExist], similarity = 0.70)
         // If a servant is not present, that means none are left in the backline
-        if (!locations.battle.servantPresentRegion(slot)
-                .exists(images[Images.ServantExist], similarity = 0.70)
-        ) {
+        if (!occupied) {
             _deployed.remove(slot)
             servantQueue.clear()
             return
         }
-        checkIdentity(slot)
-    }
 
-    private fun checkIdentity(slot: FieldSlot) {
+        if (present != null) _deployed.getOrPut(slot) { TeamSlot.Unknown }
         val teamSlot = deployed[slot] ?: return
         if (teamSlot is TeamSlot.Unknown) return
 
@@ -344,18 +348,7 @@ class ServantTracker(
     fun beginTurn() {
         if (readsNpCardTypes) npCardTypesToReadAgain.beginTurn()
 
-        val reader = frontline
-        if (reader == null) {
-            FieldSlot.list.forEach(::checkOriginal)
-        } else {
-            val present = reader.read() ?: return
-            _deployed.keys.retainAll(present)
-            present.forEach { slot ->
-                _deployed.getOrPut(slot) { TeamSlot.Unknown }
-                checkIdentity(slot)
-            }
-            if (present.size < FieldSlot.list.size) servantQueue.clear()
-        }
+        check(FieldSlot.list)
 
         // An NP type changed by a skill reverts when the skill's effect ends
         if (readsNpCardTypes) {
@@ -375,12 +368,10 @@ class ServantTracker(
 
         if (subIndex in servantQueue.indices) {
             deployed[startingSlot]?.let { swapOut ->
-                val reader = frontline
-                if (reader != null && reader.read() != deployed.keys) return
                 _deployed[startingSlot] = servantQueue[subIndex]
                 servantQueue[subIndex] = swapOut
 
-                if (reader == null) checkOriginal(startingSlot) else checkIdentity(startingSlot)
+                check(listOf(startingSlot))
 
                 // beginTurn() only runs NP type re-checks for the Servants on the field at that time,
                 // so a Servant brought in here with a changed type or a due re-check is read now

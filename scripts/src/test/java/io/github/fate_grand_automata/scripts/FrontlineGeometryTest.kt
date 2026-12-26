@@ -67,7 +67,7 @@ class FrontlineGeometryTest {
                     assertEquals(14, template.rows())
                     Imgproc.matchTemplate(window, template, scores, Imgproc.TM_CCOEFF_NORMED)
                     val peak = Core.minMaxLoc(scores)
-                    assertTrue(peak.maxVal >= (if (left) 0.80 else 0.70), "$region ${peak.maxVal}")
+                    assertTrue(peak.maxVal >= 0.70, "$region ${peak.maxVal}")
                     assertTrue(peak.maxLoc.x in 3.0..8.0 && peak.maxLoc.y in 3.0..8.0)
                 } finally {
                     scores.release()

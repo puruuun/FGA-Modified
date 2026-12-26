@@ -42,7 +42,7 @@ class FrontlinePresenceTest {
         private val state = BattleState()
         var retry: Frame? = null
         var waits = 0
-        val leftReads = mutableListOf<Int>()
+        val reads = mutableListOf<String>()
         val taps = mutableListOf<Int>()
         var freshRequests = 0
         val tracker: ServantTracker
@@ -91,13 +91,15 @@ class FrontlinePresenceTest {
 
                     images[Images.ServantExist] -> {
                         assertEquals(0.70, arg<Double>(3))
-                        "ABC"[FieldSlot.list.indexOfFirst { loc.servantHpRight(it) == region }] in current.right
+                        val index = FieldSlot.list.indexOfFirst { loc.servantHpRight(it) == region }
+                        reads += "R$index"
+                        "ABC"[index] in current.right
                     }
 
                     images[Images.ServantHpLeft] -> {
-                        assertEquals(0.80, arg<Double>(3))
+                        assertEquals(0.70, arg<Double>(3))
                         val index = FieldSlot.list.indexOfFirst { loc.servantHpLeft(it) == region }
-                        leftReads += index
+                        reads += "L$index"
                         "ABC"[index] in current.left
                     }
 
@@ -149,7 +151,7 @@ class FrontlinePresenceTest {
         f.targetA()
         assertEquals(listOf(831), f.taps)
         assertEquals(0, f.waits)
-        assertTrue(f.leftReads.isEmpty())
+        assertEquals(listOf("R0", "R1", "R2"), f.reads)
         assertEquals(0, f.freshRequests)
     }
 
@@ -161,7 +163,7 @@ class FrontlinePresenceTest {
                 f.targetA()
                 f.targetA()
                 assertEquals(listOf(831, 831), f.taps)
-                assertEquals(listOf(1), f.leftReads)
+                assertEquals(listOf("R0", "R1", "R2", "L1", "R1"), f.reads)
                 assertEquals(1, f.waits)
                 assertEquals(1, f.freshRequests)
                 assertEquals(TeamSlot.B, f.tracker.deployed[FieldSlot.B])
@@ -172,11 +174,21 @@ class FrontlinePresenceTest {
     }
 
     @Test
-    fun rightOnRetryOverridesAnObscuredFirstFrame() = Fixture().use { f ->
-        f.turn(Frame("AC", "B"), Frame())
-        assertEquals(listOf(1), f.leftReads)
-        assertEquals(1, f.freshRequests)
+    fun leftOnFirstFrameRestoresThreeWithoutWaiting() = Fixture().use { f ->
+        f.turn(Frame("AC", "B"))
+        assertEquals(listOf("R0", "R1", "R2", "L1"), f.reads)
+        assertEquals(0, f.waits)
+        assertEquals(0, f.freshRequests)
         assertEquals(TeamSlot.B, f.tracker.deployed[FieldSlot.B])
+    }
+
+    @Test
+    fun retryOnlyChecksUnresolvedSlotsAndAcceptsEitherEdge() = Fixture().use { f ->
+        f.turn(Frame("A", "B"), Frame("", "C"))
+        assertEquals(listOf("R0", "R1", "R2", "L1", "L2", "R2", "L2"), f.reads)
+        assertEquals(1, f.waits)
+        assertEquals(1, f.freshRequests)
+        assertEquals(FieldSlot.list.toSet(), f.tracker.deployed.keys)
     }
 
     @Test
@@ -185,15 +197,6 @@ class FrontlinePresenceTest {
         f.targetA()
         assertEquals(listOf(1520), f.taps)
         assertEquals(setOf(FieldSlot.C), f.tracker.deployed.keys)
-    }
-
-    @Test
-    fun repeatedLeftMarkerProtectsOnlyItsOwnSlot() = Fixture().use { f ->
-        f.turn(Frame("A", "B"), Frame("A", "B"))
-        assertEquals(listOf(1, 2, 1, 2), f.leftReads)
-        assertEquals(setOf(FieldSlot.A, FieldSlot.B), f.tracker.deployed.keys)
-        f.targetA()
-        assertEquals(listOf(1176), f.taps)
     }
 
     @Test
@@ -216,59 +219,29 @@ class FrontlinePresenceTest {
             assertEquals(TeamSlot.B, f.tracker.deployed[FieldSlot.B])
         }
 
-    private fun assertContinuesWithInitialSlots(first: Frame, second: Frame?) = Fixture().use { f ->
-        val initial = f.tracker.deployed.toMap()
-        f.turn(first, second)
-        assertEquals(initial, f.tracker.deployed)
-        assertTrue(f.tracker.checkImages.isEmpty())
-        assertEquals(1, f.waits)
-        assertEquals(1, f.freshRequests)
-        f.targetA()
-        assertEquals(listOf(831), f.taps)
-        f.swap()
-        assertEquals(TeamSlot.D, f.tracker.deployed[FieldSlot.A])
-    }
-
     @Test
-    fun oneSidedOrMovingGapsCannotChangeTheLineup() {
-        assertContinuesWithInitialSlots(Frame("AC", "B"), Frame("AC"))
-        assertContinuesWithInitialSlots(Frame("AC"), Frame("AC", "B"))
-        assertContinuesWithInitialSlots(Frame("AC"), Frame("AB"))
-    }
-
-    @Test
-    fun attackMustBeVisibleToConfirmAnAbsence() {
-        assertContinuesWithInitialSlots(Frame("AC"), Frame(attack = false))
-        assertContinuesWithInitialSlots(Frame("AC", attack = false), Frame("AC"))
-        assertContinuesWithInitialSlots(Frame(attack = false), Frame(attack = false))
-    }
-
-    @Test
-    fun missingRetryCannotCountAsConfirmation() = assertContinuesWithInitialSlots(Frame("AC"), null)
-
-    @Test
-    fun twoObscuredFramesCannotConfirmAnEmptyField() = assertContinuesWithInitialSlots(Frame(""), Frame(""))
-
-    @Test
-    fun lastConfirmedTargetsSurviveAmbiguousTurnsUntilTheFieldIsReadableAgain() {
-        for (server in listOf(GameServer.Kr, GameServer.Jp.Original)) {
-            Fixture(server).use { f ->
-                f.turn(Frame("AC"), Frame("AC"))
-                f.turn(Frame("AC"), Frame("AC", "B"))
-                f.targetA()
-                f.turn(Frame("AC"))
-                f.targetA()
+    fun noFreshFrameOrMissingAttackUsesOnlyTheFirstReading() {
+        for (retry in listOf(null, Frame(attack = false))) {
+            Fixture().use { f ->
+                f.turn(Frame("A", "C"), retry)
+                assertEquals(listOf("R0", "R1", "R2", "L1", "L2"), f.reads)
                 assertEquals(setOf(FieldSlot.A, FieldSlot.C), f.tracker.deployed.keys)
-                f.turn(Frame("C"), Frame("C"))
-                f.turn(Frame(""), Frame(""))
+                assertEquals(1, f.freshRequests)
                 f.targetA()
                 f.turn(Frame())
                 f.targetA()
-                assertEquals(listOf(1176, 1176, 1520, 831), f.taps)
-                assertEquals(TeamSlot.C, f.tracker.deployed[FieldSlot.C])
-                assertEquals(TeamSlot.Unknown, f.tracker.deployed[FieldSlot.B])
+                assertEquals(listOf(1176, 831), f.taps)
             }
         }
+    }
+
+    @Test
+    fun emptyFieldIsNotAScriptExit() = Fixture().use { f ->
+        f.turn(Frame(""), Frame(""))
+        assertTrue(f.tracker.deployed.isEmpty())
+        assertEquals(1, f.freshRequests)
+        f.turn(Frame())
+        assertEquals(3, f.tracker.deployed.size)
     }
 
     @Test
@@ -281,24 +254,23 @@ class FrontlinePresenceTest {
     }
 
     @Test
-    fun invalidInitialAttackCanRecoverOnlyWithAllThreeRightMarkers() = Fixture().use { f ->
-        f.turn(Frame(attack = false), Frame())
-        assertEquals(1, f.freshRequests)
+    fun framesWithoutAttackDoNotChangeTheLineup() = Fixture().use { f ->
+        f.turn(Frame("C"), Frame("C"))
+        f.turn(Frame(attack = false), Frame(attack = false))
+        assertEquals(setOf(FieldSlot.C), f.tracker.deployed.keys)
+        f.turn(Frame(attack = false), Frame("AC", "B"))
         assertEquals(3, f.tracker.deployed.size)
     }
 
     @Test
-    fun uncertainOrderChangeCannotConsumeReserve() = Fixture().use { f ->
+    fun orderChangeOnlyChecksTheSwappedSlot() = Fixture().use { f ->
         f.turn(Frame())
-        f.swap(Frame("BC"), Frame("BC", "A"))
-        assertEquals(TeamSlot.A, f.tracker.deployed[FieldSlot.A])
-        f.targetA()
-        f.swap(Frame("BC"), Frame("BC"))
-        assertEquals(TeamSlot.A, f.tracker.deployed[FieldSlot.A])
-        f.targetA()
-        assertEquals(listOf(831, 831), f.taps)
-        f.swap(Frame("BC"), Frame())
+        f.reads.clear()
+        f.swap(Frame("", "A"))
+        assertEquals(listOf("R0", "L0"), f.reads)
+        assertEquals(0, f.waits)
         assertEquals(TeamSlot.D, f.tracker.deployed[FieldSlot.A])
+        assertEquals(TeamSlot.B, f.tracker.deployed[FieldSlot.B])
     }
 
     @Test
@@ -314,7 +286,7 @@ class FrontlinePresenceTest {
                 f.turn(Frame("AC"))
                 assertEquals(2, f.tracker.deployed.size)
                 assertEquals(0, f.freshRequests)
-                assertTrue(f.leftReads.isEmpty())
+                assertTrue(f.reads.isEmpty())
             }
         }
     }
