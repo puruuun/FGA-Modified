@@ -1,27 +1,21 @@
 package io.github.fate_grand_automata.widget
 
+import android.appwidget.AppWidgetProvider
 import io.github.fate_grand_automata.repoInput
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class WidgetProguardRulesTest {
     private val rules = repoInput("fga.proguardRules").readText()
 
-    @Test fun actionCallbacksKeepTheirConstructor() {
-        assertTrue(
-            rules.contains("-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }"),
-        )
+    @Test fun glanceKeepRulesAreRemoved() {
+        assertFalse(rules.contains("androidx.glance"))
     }
 
-    @Test fun widgetClassesAreNeitherRenamedNorMerged() {
-        assertTrue(rules.contains("-keep class * extends androidx.glance.appwidget.GlanceAppWidget { <init>(); }"))
-        assertTrue(
-            rules.contains("-keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { <init>(); }"),
-        )
-    }
-
-    @Test fun plainAppWidgetProviderAndStopReceiverKeepTheirNames() {
+    @Test fun plainWidgetReceiversUseAppWidgetProviderAndKeepTheirNames() {
+        assertTrue(AppWidgetProvider::class.java.isAssignableFrom(ServiceWidgetReceiver::class.java))
+        assertTrue(AppWidgetProvider::class.java.isAssignableFrom(ApWidgetReceiver::class.java))
         assertTrue(rules.contains("-keep class * extends android.appwidget.AppWidgetProvider { <init>(); }"))
         assertTrue(rules.contains("-keep class io.github.fate_grand_automata.widget.StopServiceReceiver { <init>(); }"))
         assertTrue(rules.contains("-keep class io.github.fate_grand_automata.widget.ApWidgetNavReceiver { <init>(); }"))

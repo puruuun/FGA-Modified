@@ -183,6 +183,8 @@ class AccountState(
 
         private fun parseArray(text: String): JsonArray = json.parseToJsonElement(text) as JsonArray
 
+        fun readSummaryTables(input: InputStream): AccountState = read(StateSerializer(summaryOnly = true), input)
+
         fun fromJson(value: String): AccountState = read(StateSerializer(), value)
 
         @OptIn(ExperimentalSerializationApi::class)
@@ -383,20 +385,27 @@ class AccountState(
 
         private val tableMapDescriptor = MapSerializer(String.serializer(), JsonElement.serializer()).descriptor
 
-        private object DiscardRow : KSerializer<Unit> {
-            override val descriptor: SerialDescriptor = JsonElement.serializer().descriptor
-            override fun deserialize(decoder: Decoder) {
-                (decoder as JsonDecoder).decodeJsonElement()
-            }
-            override fun serialize(encoder: Encoder, value: Unit) = throw UnsupportedOperationException()
-        }
+        private val summaryTables = setOf("userGame", "userItem", "userSvt", "userSvtCollection")
 
-        private val discardRows = ListSerializer(DiscardRow)
+        private object DiscardRows : KSerializer<Unit> {
+            override val descriptor = ListSerializer(JsonElement.serializer()).descriptor
+            override fun serialize(encoder: Encoder, value: Unit) = throw UnsupportedOperationException()
+            override fun deserialize(decoder: Decoder) {
+                val rows = decoder.beginStructure(descriptor)
+                while (true) {
+                    val index = rows.decodeElementIndex(descriptor)
+                    if (index == CompositeDecoder.DECODE_DONE) break
+                    rows.decodeSerializableElement(descriptor, index, JsonElement.serializer())
+                }
+                rows.endStructure(descriptor)
+            }
+        }
 
         private class TextTables(
             private val onDropped: () -> Unit = {
             },
             private val strict: Boolean = false,
+            private val summaryOnly: Boolean = false,
         ) : KSerializer<Map<String, String>> {
             override val descriptor: SerialDescriptor = tableMapDescriptor
             override fun serialize(encoder: Encoder, value: Map<String, String>) = throw UnsupportedOperationException()
@@ -408,8 +417,8 @@ class AccountState(
                     if (keyIndex == CompositeDecoder.DECODE_DONE) break
                     val key = c.decodeSerializableElement(descriptor, keyIndex, String.serializer())
                     val valueIndex = c.decodeElementIndex(descriptor)
-                    if (key in OTHER_PLAYER_TABLES) {
-                        c.decodeSerializableElement(descriptor, valueIndex, discardRows)
+                    if (key in OTHER_PLAYER_TABLES || (summaryOnly && key !in summaryTables)) {
+                        c.decodeSerializableElement(descriptor, valueIndex, DiscardRows)
                         onDropped()
                         continue
                     }
@@ -441,7 +450,7 @@ class AccountState(
             override fun deserialize(decoder: Decoder): String = (decoder as JsonDecoder).decodeJsonElement().toString()
         }
 
-        private class StateSerializer : KSerializer<AccountState> {
+        private class StateSerializer(private val summaryOnly: Boolean = false) : KSerializer<AccountState> {
             var droppedOtherTables = false
                 private set
             override val descriptor: SerialDescriptor = buildClassSerialDescriptor("AccountState") {
@@ -470,7 +479,7 @@ class AccountState(
                                     0,
                                     TextTables({
                                         droppedOtherTables = true
-                                    }, strict = true),
+                                    }, strict = true, summaryOnly = summaryOnly),
                                 )
 
                         1 -> login = c.decodeSerializableElement(descriptor, 1, RawElement())

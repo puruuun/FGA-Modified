@@ -160,6 +160,7 @@ internal class FakeEngineNative(private val disk: RecordingDisk? = null) : Captu
     override fun retain(keep: Array<String>) = next("retain", "retain", keep)
     override fun dropAccount(id: String) = next("dropAccount", "dropAccount", id)
     override fun clearAccounts() = next("clearAccounts", "clearAccounts")
+    override fun readSummary(id: String, generation: Long) = next("readSummary", "readState.none", id, generation)
     override fun readState(id: String, known: Long, disk: Boolean) =
         next("readState", if (disk) "readState.disk" else "readState.none", id, known, disk)
     override fun status() = next("status", "status.ok")

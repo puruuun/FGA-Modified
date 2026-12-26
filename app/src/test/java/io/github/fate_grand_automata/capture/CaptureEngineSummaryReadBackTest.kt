@@ -78,6 +78,36 @@ class CaptureEngineSummaryReadBackTest {
         }
     }
 
+    @Test fun mismatchedOrFailedSummaryRepliesFallBackToEachSavedDay() {
+        val kotlin = kotlinCore(listOf(SyntheticFlows.T0 + 10, SyntheticFlows.BOUNDARY + 60))
+        val engine = EngineCore()
+        engine.native.queue(
+            "saveState",
+            """{"schema":1,"saved":"written","generation":77}""".toByteArray(),
+            EngineReplies["saveState.written"],
+        )
+        engine.native.queue("readSummary", EngineReplies["readState.resident"], byteArrayOf(11))
+        for (state in kotlin.states) {
+            engine.merge(state)
+            engine.store.save()
+            engine.disk.drainPosted()
+        }
+        assertEquals(2, engine.native.names().count { it == "readSummary" })
+        assertContentEquals(kotlin.summary.readBytes(), engine.summary.readBytes())
+        assertEquals(emptyList(), engine.warnings)
+    }
+
+    @Test fun olderSaveReplyReadsTheFileWithoutCallingANewerEntryPoint() {
+        val kotlin = kotlinCore(listOf(SyntheticFlows.T0 + 10))
+        val engine = EngineCore()
+        engine.native.queue("saveState", """{"schema":1,"saved":"written"}""".toByteArray())
+        engine.merge(kotlin.states.single())
+        engine.store.save()
+        engine.disk.drainPosted()
+        assertFalse("readSummary" in engine.native.names())
+        assertContentEquals(kotlin.summary.readBytes(), engine.summary.readBytes())
+    }
+
     @Test fun aSecondSaveOnTheSameGameDayDoesNotWaitAndEndsWithTheKotlinSummaryBytes() {
         val kotlin = kotlinCore(listOf(SyntheticFlows.T0 + 10, SyntheticFlows.T0 + 600))
         val engine = EngineCore()
@@ -114,6 +144,7 @@ class CaptureEngineSummaryReadBackTest {
         engine.store.save()
         assertTrue(engine.stateFile.delete())
         engine.disk.drainPosted()
+        assertFalse("readSummary" in engine.native.names())
         assertEquals(listOf("writing the daily summary failed"), engine.warnings)
         engine.merge(kotlin.states[1])
         engine.store.save()

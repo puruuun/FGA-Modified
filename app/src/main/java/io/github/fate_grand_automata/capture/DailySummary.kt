@@ -164,23 +164,34 @@ internal object DailySummaryStore {
     fun read(file: File): DailySummaryRead {
         if (!file.exists()) return DailySummaryRead.Missing
         return try {
-            val tree = json.parseToJsonElement(file.readText()).jsonObject
+            val text = file.readText()
+            val current = try {
+                Json.decodeFromString(DailySummaryFile.serializer(), text)
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+            if (current != null && current.version == VERSION &&
+                json.encodeToString(DailySummaryFile.serializer(), current) == text
+            ) {
+                return validated(current.rows)
+            }
+            val tree = json.parseToJsonElement(text).jsonObject
             val version = (tree["version"] as? JsonPrimitive)?.intOrNull
             when {
                 version == null || version < VERSION -> DailySummaryRead.Unreadable
-
                 version > VERSION -> DailySummaryRead.Newer
-
-                else -> json.decodeFromJsonElement(DailySummaryFile.serializer(), tree).rows
-                    .takeIf { rows -> rows.all { GameDate.epochDay(it.date) != null } }
-                    ?.let { rows -> DailySummaryRead.Rows(rows.sortedBy { GameDate.epochDay(it.date) }) }
-                    ?: DailySummaryRead.Unreadable
+                else -> validated(json.decodeFromJsonElement(DailySummaryFile.serializer(), tree).rows)
             }
         } catch (_: SerializationException) {
             DailySummaryRead.Unreadable
         } catch (_: IllegalArgumentException) {
             DailySummaryRead.Unreadable
         }
+    }
+
+    private fun validated(rows: List<DailySummaryRow>): DailySummaryRead {
+        if (rows.any { GameDate.epochDay(it.date) == null }) return DailySummaryRead.Unreadable
+        return DailySummaryRead.Rows(rows.sortedBy { it.date })
     }
 
     fun rows(file: File): List<DailySummaryRow> = (read(file) as? DailySummaryRead.Rows)?.rows.orEmpty()

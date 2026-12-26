@@ -7,7 +7,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
-/** The raw head (start line + headers + blank line) of an HTTP/1.1 message. */
 class HttpHead(val raw: ByteArray) {
     private val lines: List<String> = String(raw, Charsets.ISO_8859_1).split("\r\n").filter { it.isNotEmpty() }
 
@@ -19,28 +18,15 @@ class HttpHead(val raw: ByteArray) {
 
     fun header(name: String): String? = headers.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second
 
-    /** Request: method. */
     val method: String get() = startLine.substringBefore(' ')
 
-    /** Request: target as sent. */
     val target: String get() = startLine.split(' ').getOrElse(1) { "" }
 
-    /** Response: status code, or -1. */
     val status: Int get() = startLine.split(' ').getOrNull(1)?.toIntOrNull() ?: -1
 }
 
-/**
- * Reason why response body capture was dropped.
- */
 enum class DropReason { TooLarge, OutOfMemory }
 
-/**
- * @param rawBytes bytes consumed from the wire for this body (including chunk framing).
- * @param payload the body without chunk framing, or null when it exceeded the capture limit or ran out of memory.
- * @param untilClose the body was delimited by connection close, so the connection cannot be reused.
- * @param dropped the reason why capture was dropped, or null when capture succeeded or was not requested.
- * @param hadTrailers a chunked body ended with trailer fields.
- */
 class BodyResult(
     val rawBytes: Long,
     val payload: ByteArray?,
@@ -49,20 +35,17 @@ class BodyResult(
     val hadTrailers: Boolean = false,
 )
 
-/**
- * Reads HTTP/1.1 messages and tees every consumed byte to an output stream unchanged.
- */
-class HttpReader(
+class HttpReader internal constructor(
     input: InputStream,
-    private val maxCapture: Int = 32 * 1024 * 1024,
-    private val bufferFactory: () -> ByteArrayOutputStream = { ByteArrayOutputStream() },
+    private val maxCapture: Int = MAX_CAPTURE,
+    private val bufferFactory: (Int) -> ByteArray,
 ) {
+    constructor(input: InputStream, maxCapture: Int = MAX_CAPTURE) : this(input, maxCapture, ::ByteArray)
+
     private val input = BufferedInputStream(input, 16 * 1024)
 
-    /** Returns the internal buffered stream so bytes read ahead during header sniffing are preserved. */
     fun inputStream(): InputStream = input
 
-    /** Returns null on a clean EOF before the first byte of a message. */
     fun readHead(): HttpHead? {
         val buf = ByteArrayOutputStream()
         var matched = 0
@@ -72,7 +55,6 @@ class HttpReader(
                 if (buf.size() == 0) return null
                 throw EOFException("EOF inside HTTP head")
             }
-            // Tolerate stray CRLF between messages.
             if (buf.size() == 0 && (b == '\r'.code || b == '\n'.code)) continue
             buf.write(b)
             matched = when {
@@ -86,11 +68,6 @@ class HttpReader(
         }
     }
 
-    /**
-     * Copies the body that follows [head] to [out] byte for byte.
-     * @param isResponse true when [head] is a response.
-     * @param requestMethod for responses, the method of the matching request.
-     */
     fun copyBody(
         head: HttpHead,
         out: OutputStream,
@@ -104,89 +81,130 @@ class HttpReader(
                 return BodyResult(0, ByteArray(0), false)
             }
         }
-        val sink = BodySink(captureBody)
-        val te = head.header("Transfer-Encoding")
-        val cl = head.header("Content-Length")?.toLongOrNull()
+        val chunked = head.header("Transfer-Encoding")?.contains("chunked", ignoreCase = true) == true
+        val length = if (chunked) null else head.header("Content-Length")?.toLongOrNull()
+        if (captureBody && length != null && length in 0L..BUFFER_SIZE.toLong() && length <= maxCapture) {
+            return copySmall(length.toInt(), out)
+        }
+        val sink = BodySink(captureBody, length)
         return when {
-            te != null && te.contains("chunked", ignoreCase = true) -> copyChunked(out, sink)
-            cl != null -> copyFixed(cl, out, sink)
+            chunked -> copyChunked(out, sink)
+
+            length != null -> {
+                copyExact(length, out, sink, ByteArray(BUFFER_SIZE))
+                sink.finish(length, false)
+            }
+
             isResponse -> copyUntilClose(out, sink)
+
             else -> BodyResult(0, ByteArray(0), false)
         }
     }
 
-    private inner class BodySink(private val capturing: Boolean) {
-        private var cap: ByteArrayOutputStream? = if (capturing) {
-            try {
-                bufferFactory()
-            } catch (_: OutOfMemoryError) {
-                null
-            }
-        } else {
-            null
+    private fun copySmall(length: Int, out: OutputStream): BodyResult {
+        val body = try {
+            bufferFactory(length)
+        } catch (_: OutOfMemoryError) {
+            copyExact(length.toLong(), out, BodySink(false, null), ByteArray(BUFFER_SIZE))
+            return BodyResult(length.toLong(), null, false, DropReason.OutOfMemory)
         }
+        var at = 0
+        while (at < length) {
+            val n = input.read(body, at, length - at)
+            if (n < 0) throw EOFException("EOF inside body")
+            out.write(body, at, n)
+            at += n
+        }
+        return BodyResult(length.toLong(), body, false)
+    }
 
-        var dropped: DropReason? = if (capturing && cap == null) DropReason.OutOfMemory else null
-            private set
+    private inner class BodySink(private val capturing: Boolean, private val length: Long?) {
+        private var dropped = if (capturing && length != null && length > maxCapture) DropReason.TooLarge else null
+        private var blocks: ArrayList<ByteArray>? = null
+        private var size = 0
+        private var used = 0
 
         fun add(b: ByteArray, n: Int) {
             if (!capturing || dropped != null) return
-            val c = cap ?: return
-            if (c.size() + n > maxCapture) {
+            if (n > maxCapture - size) {
                 dropped = DropReason.TooLarge
-                c.reset()
-                cap = null
+                blocks = null
                 return
             }
             try {
-                c.write(b, 0, n)
+                val parts = blocks ?: ArrayList<ByteArray>().also { blocks = it }
+                var offset = 0
+                while (offset < n) {
+                    if (parts.isEmpty() || used == parts.last().size) {
+                        grow(parts, n - offset)
+                    }
+                    val tail = parts.last()
+                    val count = minOf(n - offset, tail.size - used)
+                    b.copyInto(tail, used, offset, offset + count)
+                    used += count
+                    offset += count
+                    size += count
+                }
             } catch (_: OutOfMemoryError) {
                 dropped = DropReason.OutOfMemory
-                runCatching { c.reset() }
-                cap = null
+                blocks = null
             }
+        }
+
+        private fun grow(parts: ArrayList<ByteArray>, incoming: Int) {
+            if (length != null && (size + incoming) * 2L >= length) {
+                val payload = assemble(length.toInt())
+                parts.clear()
+                parts.add(payload)
+                used = size
+            } else {
+                val capacity = maxOf(incoming, size.coerceIn(64, 32 * 1024))
+                parts.add(bufferFactory(minOf(capacity, maxCapture - size)))
+                used = 0
+            }
+        }
+
+        private fun assemble(capacity: Int): ByteArray {
+            val parts = blocks
+            if (parts != null && parts.size == 1 && parts[0].size == capacity) return parts[0]
+            val result = bufferFactory(capacity)
+            var offset = 0
+            parts?.forEach { block ->
+                val count = minOf(block.size, size - offset)
+                block.copyInto(result, offset, 0, count)
+                offset += count
+            }
+            return result
         }
 
         fun finish(rawBytes: Long, untilClose: Boolean): BodyResult {
-            if (!capturing) {
-                return BodyResult(rawBytes, null, untilClose, null)
-            }
-            val d = dropped
-            if (d != null) {
-                return BodyResult(rawBytes, null, untilClose, d)
-            }
-            val c = cap
+            if (!capturing || dropped != null) return BodyResult(rawBytes, null, untilClose, dropped)
             val payload = try {
-                c?.toByteArray()
+                assemble(size)
             } catch (_: OutOfMemoryError) {
-                runCatching { c?.reset() }
-                cap = null
-                return BodyResult(rawBytes, null, untilClose, DropReason.OutOfMemory)
+                dropped = DropReason.OutOfMemory
+                null
+            } finally {
+                blocks = null
             }
-            return BodyResult(rawBytes, payload, untilClose, null)
+            return BodyResult(rawBytes, payload, untilClose, dropped)
         }
     }
 
-    private fun copyFixed(length: Long, out: OutputStream, sink: BodySink): BodyResult {
-        copyExact(length, out) { b, n -> sink.add(b, n) }
-        return sink.finish(length, false)
-    }
-
-    private fun copyExact(length: Long, out: OutputStream, sink: (ByteArray, Int) -> Unit) {
+    private fun copyExact(length: Long, out: OutputStream, sink: BodySink, buf: ByteArray) {
         require(length >= 0) { "Negative body length" }
-        val buf = ByteArray(8192)
         var left = length
         while (left > 0) {
             val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
             if (n < 0) throw EOFException("EOF inside body")
             out.write(buf, 0, n)
-            sink(buf, n)
+            sink.add(buf, n)
             left -= n
         }
     }
 
     private fun copyUntilClose(out: OutputStream, sink: BodySink): BodyResult {
-        val buf = ByteArray(8192)
+        val buf = ByteArray(BUFFER_SIZE)
         var total = 0L
         while (true) {
             val n = input.read(buf)
@@ -199,6 +217,7 @@ class HttpReader(
     }
 
     private fun copyChunked(out: OutputStream, sink: BodySink): BodyResult {
+        val buf = ByteArray(BUFFER_SIZE)
         var raw = 0L
         var trailers = false
         while (true) {
@@ -208,7 +227,6 @@ class HttpReader(
             val size = String(line, Charsets.ISO_8859_1).trim().substringBefore(';').trim().toLong(16)
             require(size >= 0) { "Negative chunk size" }
             if (size == 0L) {
-                // trailers until an empty line
                 while (true) {
                     val t = readLineRaw()
                     out.write(t)
@@ -218,7 +236,7 @@ class HttpReader(
                 }
                 break
             }
-            copyExact(size, out) { b, n -> sink.add(b, n) }
+            copyExact(size, out, sink, buf)
             raw += size
             val crlf = readLineRaw()
             out.write(crlf)
@@ -238,7 +256,6 @@ class HttpReader(
         }
     }
 
-    /** One line including its terminator. */
     private fun readLineRaw(): ByteArray {
         val buf = ByteArrayOutputStream()
         while (true) {
@@ -251,6 +268,8 @@ class HttpReader(
     }
 
     companion object {
+        private const val BUFFER_SIZE = 8192
+        private const val MAX_CAPTURE = 32 * 1024 * 1024
         const val MAX_HEAD = 64 * 1024
     }
 }

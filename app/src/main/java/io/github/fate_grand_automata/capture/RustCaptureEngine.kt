@@ -71,6 +71,7 @@ object RustCaptureEngine {
     external fun retain(keep: Array<String>): ByteArray?
     external fun dropAccount(id: String): ByteArray?
     external fun clearAccounts(): ByteArray?
+    external fun readSummary(id: String, generation: Long): ByteArray?
     external fun readState(id: String, known: Long, disk: Boolean): ByteArray?
     external fun status(): ByteArray?
 }
@@ -146,6 +147,7 @@ interface CaptureEngineNative {
     fun retain(keep: Array<String>): ByteArray?
     fun dropAccount(id: String): ByteArray?
     fun clearAccounts(): ByteArray?
+    fun readSummary(id: String, generation: Long): ByteArray?
     fun readState(id: String, known: Long, disk: Boolean): ByteArray?
     fun status(): ByteArray?
 }
@@ -227,6 +229,7 @@ object RustCaptureEngineNative : CaptureEngineNative {
     override fun retain(keep: Array<String>) = RustCaptureEngine.retain(keep)
     override fun dropAccount(id: String) = RustCaptureEngine.dropAccount(id)
     override fun clearAccounts() = RustCaptureEngine.clearAccounts()
+    override fun readSummary(id: String, generation: Long) = RustCaptureEngine.readSummary(id, generation)
     override fun readState(id: String, known: Long, disk: Boolean) = RustCaptureEngine.readState(id, known, disk)
     override fun status() = RustCaptureEngine.status()
 }
