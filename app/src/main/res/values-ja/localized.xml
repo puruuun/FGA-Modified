@@ -1045,6 +1045,10 @@ Shizukuアプリでサービスを開始してください。
     <string name="tools_choose_account">アカウントを選択</string>
     <string name="accessibility_status_enabled">ユーザー補助サービス: 有効</string>
     <string name="accessibility_status_disabled">ユーザー補助サービス: 無効</string>
+    <string name="control_status_shizuku">Shizuku モード</string>
+    <string name="control_status_shizuku_unavailable">Shizuku モード: 未接続</string>
+    <string name="control_status_root">Root モード</string>
+    <string name="control_status_root_denied">Root モード: 権限なし</string>
     <string name="capture_log_in_progress">進行中</string>
     <string name="capture_log_delete_selected">選択削除</string>
     <string name="capture_log_confirm_selected">選択した記録%1$d件を削除しますか？</string>

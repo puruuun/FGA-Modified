@@ -19,6 +19,8 @@ import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.account.DashboardUiFixture
+import io.github.fate_grand_automata.ui.main.ControlMode
+import io.github.fate_grand_automata.ui.main.ControlStatus
 import io.github.fate_grand_automata.ui.main.MainScreenContent
 import io.github.fate_grand_automata.ui.more.TOOLS_LIST_TAG
 import io.github.fate_grand_automata.ui.screenshotRules
@@ -148,8 +150,8 @@ class CaptureGatingUiTest {
                     navigate = {},
                     overlayServiceStarted = false,
                     toggleOverlayService = {},
-                    accessibilityServiceStarted = true,
-                    toggleAccessibilityService = {},
+                    status = ControlStatus(ControlMode.Accessibility, true),
+                    onStatusClick = {},
                     capture = capture.state,
                 )
             }
@@ -182,8 +184,8 @@ class CaptureGatingUiTest {
                     navigate = {},
                     overlayServiceStarted = false,
                     toggleOverlayService = {},
-                    accessibilityServiceStarted = true,
-                    toggleAccessibilityService = {},
+                    status = ControlStatus(ControlMode.Accessibility, true),
+                    onStatusClick = {},
                     capture = capture.state,
                 )
             }

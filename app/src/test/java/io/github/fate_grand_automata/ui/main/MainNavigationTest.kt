@@ -243,8 +243,16 @@ class MainNavigationTest {
                 MainTabLayout(tab, false, { selectTab(stack, it) }) { modifier ->
                     Box(modifier) {
                         when (tab) {
-                            TopLevelDestination.Home -> MainScreenContent({}, false, {}, true, {})
+                            TopLevelDestination.Home -> MainScreenContent(
+                                {},
+                                false,
+                                {},
+                                ControlStatus(ControlMode.Accessibility, true),
+                                {},
+                            )
+
                             TopLevelDestination.Tools -> ToolsContent(prefs = prefs, openWalkthrough = {})
+
                             else -> Text(tab?.name.orEmpty())
                         }
                     }

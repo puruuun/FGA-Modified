@@ -1216,6 +1216,10 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="tools_choose_account">계정 선택</string>
     <string name="accessibility_status_enabled">접근성 서비스: 활성화됨</string>
     <string name="accessibility_status_disabled">접근성 서비스: 비활성화됨</string>
+    <string name="control_status_shizuku">Shizuku 모드</string>
+    <string name="control_status_shizuku_unavailable">Shizuku 모드: 미연결</string>
+    <string name="control_status_root">루트 모드</string>
+    <string name="control_status_root_denied">루트 모드: 권한 없음</string>
     <string name="capture_log_in_progress">진행 중</string>
     <string name="capture_log_delete_selected">선택 삭제</string>
     <string name="capture_log_confirm_selected">선택한 기록 %1$d건을 삭제할까요?</string>
