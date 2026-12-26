@@ -82,6 +82,8 @@ class MainScreenViewModel @Inject constructor(
 
     fun activityStarted() = autoStartGate.onActivityStarted()
 
+    fun activityStopped() = autoStartGate.onActivityStopped()
+
     // Activity context is needed since we can't show AlertDialog with Application context.
     fun ensureRootDir(context: Context, pickDirectory: () -> Unit): Boolean {
         val dirRoot = prefsCore.dirRoot.get()

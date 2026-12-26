@@ -4,7 +4,10 @@ import android.app.Application
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Resources
 import android.graphics.Rect
+import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -12,8 +15,11 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.WidgetTheme
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -21,6 +27,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -107,6 +115,45 @@ class ServiceWidgetLayoutTest {
         views.findViewById<View>(R.id.service_tile).performClick()
         val started = shadowOf(app).nextStartedActivity
         assertEquals(WidgetIntents.startService(context).action, started.action)
+    }
+
+    @Test fun aSlowRenderCannotPutBackTheLogTileAfterItIsDisabled() = runBlocking {
+        val manager = AppWidgetManager.getInstance(context)
+        val host = shadowOf(manager)
+        val id = host.createWidget(ServiceWidgetReceiver::class.java, R.layout.widget_service_root)
+        manager.updateAppWidgetOptions(
+            id,
+            Bundle().apply {
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 150)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 150)
+            },
+        )
+        val prefs = context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("capture_tracker_enabled", true).putBoolean("widget_show_log_button", true).commit()
+        val ids = intArrayOf(id)
+        fun logTile() = host.getViewFor(id).findViewById<View>(R.id.service_log_tile)
+        ServiceWidgetRenderer.update(context, manager, ids)
+        assertEquals(View.VISIBLE, logTile().visibility)
+        val reading = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        val slowContext = object : ContextWrapper(context) {
+            override fun getResources(): Resources {
+                reading.countDown()
+                check(resume.await(10, TimeUnit.SECONDS))
+                return super.getResources()
+            }
+        }
+        val older = async(Dispatchers.IO) { ServiceWidgetRenderer.update(slowContext, manager, ids) }
+        val newer = try {
+            assertTrue(reading.await(10, TimeUnit.SECONDS))
+            prefs.edit().putBoolean("widget_show_log_button", false).commit()
+            async(start = CoroutineStart.UNDISPATCHED) { ServiceWidgetRenderer.update(context, manager, ids) }
+        } finally {
+            resume.countDown()
+        }
+        older.await()
+        newer.await()
+        assertEquals(View.GONE, logTile().visibility)
     }
 
     @Test fun stopAndLogTilesDispatchDirectBroadcasts() {

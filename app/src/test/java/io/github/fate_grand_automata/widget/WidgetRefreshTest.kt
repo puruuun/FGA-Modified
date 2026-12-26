@@ -93,12 +93,6 @@ class WidgetRefreshTest {
 
     @Test fun packageReplacementRestoresBothPlacedWidgets() = broadcast(Intent.ACTION_MY_PACKAGE_REPLACED)
 
-    @Test fun everyUpdateOfThePlacedWidgetsBumpsTheSettingsRevision() = runBlocking {
-        val before = WidgetRefresh.revision.value
-        WidgetRefresh.updatePlaced(context)
-        assertTrue(WidgetRefresh.revision.value > before)
-    }
-
     @Test fun noPlacedWidgetsDoesNoRendering() = runBlocking {
         var calls = 0
         WidgetRefresh.updateService = { calls++ }

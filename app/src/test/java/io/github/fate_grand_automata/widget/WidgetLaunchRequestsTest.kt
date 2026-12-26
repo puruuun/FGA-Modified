@@ -168,28 +168,32 @@ class WidgetLaunchRequestsTest {
 
     @Test fun autoStartGateSuppressesWidgetLaunchesAndAllowsLauncherAndHistoryRelaunches() {
         val requests = WidgetLaunchRequests()
-        val gate = io.github.fate_grand_automata.widget.AutoStartLaunchGate(requests)
+        val gate = AutoStartLaunchGate(requests)
 
         gate.onActivityIntent(WidgetIntents.startService(context))
         gate.onActivityStarted()
         assertFalse(gate.consume())
         assertEquals(true, requests.takeStart())
 
+        gate.onActivityStopped()
         gate.onActivityIntent(WidgetIntents.startCapture(context))
         gate.onActivityStarted()
         assertFalse(gate.consume())
         assertEquals(true, requests.takeCaptureStart())
 
+        gate.onActivityStopped()
         gate.onActivityIntent(WidgetIntents.openAccount(context, "7001"))
         gate.onActivityStarted()
         assertFalse(gate.consume())
         assertEquals("7001", requests.takeAccount())
 
+        gate.onActivityStopped()
         gate.onActivityIntent(Intent(Intent.ACTION_MAIN))
         gate.onActivityStarted()
         assertEquals(true, gate.consume())
         assertFalse(gate.consume())
 
+        gate.onActivityStopped()
         val historyStart = WidgetIntents.startService(context).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
         gate.onActivityIntent(historyStart)
         gate.onActivityStarted()
@@ -197,19 +201,34 @@ class WidgetLaunchRequestsTest {
         assertFalse(requests.takeStart())
     }
 
-    @Test fun autoStartGateClearsPendingAutoStartOnWarmWidgetIntent() {
+    @Test fun warmWidgetIntentOnlySuppressesTheCurrentVisit() {
         val requests = WidgetLaunchRequests()
-        val gate = io.github.fate_grand_automata.widget.AutoStartLaunchGate(requests)
+        val gate = AutoStartLaunchGate(requests)
 
         gate.onActivityStarted()
         gate.onActivityIntent(WidgetIntents.openAccount(context, "7002"))
         assertFalse(gate.consume())
         assertEquals("7002", requests.takeAccount())
 
-        gate.onActivityStarted()
-        assertFalse(gate.consume())
-
+        gate.onActivityStopped()
+        gate.onActivityIntent(Intent(Intent.ACTION_MAIN))
         gate.onActivityStarted()
         assertEquals(true, gate.consume())
+        assertFalse(gate.consume())
+    }
+
+    @Test fun resumedWidgetTapDoesNotBlockTheNextVisitWithoutANewIntent() {
+        val requests = WidgetLaunchRequests()
+        val gate = AutoStartLaunchGate(requests)
+        gate.onActivityStarted()
+        assertEquals(true, gate.consume())
+
+        gate.onActivityIntent(WidgetIntents.startCapture(context))
+        assertFalse(gate.consume())
+        assertEquals(true, requests.takeCaptureStart())
+        gate.onActivityStopped()
+        gate.onActivityStarted()
+        assertEquals(true, gate.consume())
+        assertFalse(gate.consume())
     }
 }

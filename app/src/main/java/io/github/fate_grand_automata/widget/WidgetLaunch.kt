@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.fate_grand_automata.ui.main.MainActivity
-import java.util.concurrent.atomic.AtomicBoolean
 
 object WidgetIntents {
     const val EXTRA_WIDGET_START = "io.github.fate_grand_automata.extra.WIDGET_START"
@@ -112,23 +111,32 @@ fun WidgetCaptureStartEffect(requests: WidgetLaunchRequests, running: Boolean, o
 }
 
 internal class AutoStartLaunchGate(private val widgetRequests: WidgetLaunchRequests) {
-    private val oncePerActivityStart = AtomicBoolean(false)
-    private val skipNextAutoStart = AtomicBoolean(false)
+    private enum class State { Stopped, WidgetBeforeStart, AutoStartPending, Started }
+
+    private var state = State.Stopped
 
     fun onActivityIntent(intent: Intent?, restored: Boolean = false) {
         if (widgetRequests.consume(intent, restored)) {
-            skipNextAutoStart.set(true)
-            oncePerActivityStart.set(false)
+            state = when (state) {
+                State.Stopped, State.WidgetBeforeStart -> State.WidgetBeforeStart
+                State.AutoStartPending, State.Started -> State.Started
+            }
         }
     }
 
     fun onActivityStarted() {
-        if (!skipNextAutoStart.getAndSet(false)) {
-            oncePerActivityStart.set(true)
-        }
+        state = if (state == State.WidgetBeforeStart) State.Started else State.AutoStartPending
     }
 
-    fun consume(): Boolean = oncePerActivityStart.getAndSet(false)
+    fun onActivityStopped() {
+        state = State.Stopped
+    }
+
+    fun consume(): Boolean {
+        if (state != State.AutoStartPending) return false
+        state = State.Started
+        return true
+    }
 }
 
 @Composable

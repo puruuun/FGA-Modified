@@ -13,6 +13,8 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 
 enum class ServiceWidgetAction { Start, Stop }
@@ -48,15 +50,16 @@ object ServiceWidget {
 
 object ServiceWidgetRenderer {
     internal const val DEFAULT_WIDTH_DP = 72
+    private val renderLock = Mutex()
 
-    fun updateAll(context: Context) {
+    suspend fun updateAll(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, ServiceWidgetReceiver::class.java))
         update(context, manager, ids)
     }
 
-    fun update(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        if (ids.isEmpty()) return
+    suspend fun update(context: Context, manager: AppWidgetManager, ids: IntArray) = renderLock.withLock {
+        if (ids.isEmpty()) return@withLock
         val settings = loadWidgetSettings(context)
         val started = ScriptRunnerService.serviceStarted.value
         val collecting = CaptureTracker.running.value

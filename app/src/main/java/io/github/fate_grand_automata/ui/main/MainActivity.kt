@@ -60,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        vm.activityStopped()
         vm.updates.onBackground()
         super.onStop()
     }
