@@ -83,12 +83,15 @@ class HttpReader internal constructor(
         }
         val chunked = head.header("Transfer-Encoding")?.contains("chunked", ignoreCase = true) == true
         val length = if (chunked) null else head.header("Content-Length")?.toLongOrNull()
+        if (captureBody && length != null && length in 0L..BUFFER_SIZE.toLong() && length <= maxCapture) {
+            return copySmall(length.toInt(), out)
+        }
         val sink = BodySink(captureBody, length)
         return when {
             chunked -> copyChunked(out, sink)
 
             length != null -> {
-                copyExact(length, out, sink, ByteArray(8192))
+                copyExact(length, out, sink, ByteArray(BUFFER_SIZE))
                 sink.finish(length, false)
             }
 
@@ -96,6 +99,23 @@ class HttpReader internal constructor(
 
             else -> BodyResult(0, ByteArray(0), false)
         }
+    }
+
+    private fun copySmall(length: Int, out: OutputStream): BodyResult {
+        val body = try {
+            bufferFactory(length)
+        } catch (_: OutOfMemoryError) {
+            copyExact(length.toLong(), out, BodySink(false, null), ByteArray(BUFFER_SIZE))
+            return BodyResult(length.toLong(), null, false, DropReason.OutOfMemory)
+        }
+        var at = 0
+        while (at < length) {
+            val n = input.read(body, at, length - at)
+            if (n < 0) throw EOFException("EOF inside body")
+            out.write(body, at, n)
+            at += n
+        }
+        return BodyResult(length.toLong(), body, false)
     }
 
     private inner class BodySink(private val capturing: Boolean, private val length: Long?) {
@@ -184,7 +204,7 @@ class HttpReader internal constructor(
     }
 
     private fun copyUntilClose(out: OutputStream, sink: BodySink): BodyResult {
-        val buf = ByteArray(8192)
+        val buf = ByteArray(BUFFER_SIZE)
         var total = 0L
         while (true) {
             val n = input.read(buf)
@@ -197,7 +217,7 @@ class HttpReader internal constructor(
     }
 
     private fun copyChunked(out: OutputStream, sink: BodySink): BodyResult {
-        val buf = ByteArray(8192)
+        val buf = ByteArray(BUFFER_SIZE)
         var raw = 0L
         var trailers = false
         while (true) {
@@ -248,6 +268,7 @@ class HttpReader internal constructor(
     }
 
     companion object {
+        private const val BUFFER_SIZE = 8192
         private const val MAX_CAPTURE = 32 * 1024 * 1024
         const val MAX_HEAD = 64 * 1024
     }

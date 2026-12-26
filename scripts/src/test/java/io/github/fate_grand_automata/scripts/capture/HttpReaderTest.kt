@@ -326,14 +326,48 @@ class HttpReaderTest {
 
     @Test
     fun forwardingOnlySkipsCaptureLimitAndAllocation() {
-        val data = ByteArray(20000) { it.toByte() }
-        val header = bytes("HTTP/1.1 200 OK\r\nContent-Length: 20000\r\n\r\n")
-        val reader = HttpReader((header + data).inputStream(), maxCapture = 1) { error("unexpected allocation") }
+        for (size in listOf(5000, 20000)) {
+            val data = ByteArray(size) { it.toByte() }
+            val header = bytes("HTTP/1.1 200 OK\r\nContent-Length: $size\r\n\r\n")
+            val reader = HttpReader((header + data).inputStream(), maxCapture = 1) { error("unexpected allocation") }
+            val out = ByteArrayOutputStream()
+            val result = reader.copyBody(reader.readHead()!!, out, isResponse = true, captureBody = false)
+            assertContentEquals(data, out.toByteArray())
+            assertEquals(size.toLong(), result.rawBytes)
+            assertNull(result.payload)
+            assertNull(result.dropped)
+        }
+    }
+
+    @Test
+    fun shortFixedBodyForwardsEachFragmentWithoutWaitingForTheRest() {
+        for (size in listOf(1, 8191, 8192, 8193)) {
+            val data = ByteArray(size) { (it * 71).toByte() }
+            val out = ByteArrayOutputStream()
+            val input = object : ByteArrayInputStream(data) {
+                override fun available() = 0
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    assertEquals(pos, out.size())
+                    return super.read(b, off, minOf(len, 137))
+                }
+            }
+            val reader = HttpReader(input)
+            val head = HttpHead(bytes("HTTP/1.1 200 OK\r\nContent-Length: $size\r\n\r\n"))
+            val result = reader.copyBody(head, out, isResponse = true)
+            assertContentEquals(data, out.toByteArray())
+            assertContentEquals(data, result.payload)
+            assertEquals(size.toLong(), result.rawBytes)
+            assertNull(result.dropped)
+        }
+    }
+
+    @Test
+    fun shortFixedBodyPropagatesEofWithPartialForwarding() {
+        val data = bytes("first")
         val out = ByteArrayOutputStream()
-        val result = reader.copyBody(reader.readHead()!!, out, isResponse = true, captureBody = false)
+        val reader = HttpReader(data.inputStream())
+        val head = HttpHead(bytes("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n"))
+        assertFailsWith<EOFException> { reader.copyBody(head, out, isResponse = true) }
         assertContentEquals(data, out.toByteArray())
-        assertEquals(20000L, result.rawBytes)
-        assertNull(result.payload)
-        assertNull(result.dropped)
     }
 }
