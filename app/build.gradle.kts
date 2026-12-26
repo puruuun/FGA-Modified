@@ -1414,8 +1414,9 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    maxHeapSize = "1g"
 
-    jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
+    jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED", "-XX:+ExitOnOutOfMemoryError")
 
     val supportAssets = layout.projectDirectory.dir("src/main/assets/Support")
 
