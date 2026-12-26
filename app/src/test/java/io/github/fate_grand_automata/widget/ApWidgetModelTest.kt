@@ -2,9 +2,12 @@ package io.github.fate_grand_automata.widget
 
 import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.CaptureAccounts
+import io.github.fate_grand_automata.capture.apply
 import io.github.fate_grand_automata.capture.fullApAt
+import io.github.fate_grand_automata.capture.kotlinAccounts
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
+import io.github.fate_grand_automata.scripts.capture.from
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlin.test.Test
@@ -85,7 +88,7 @@ class ApWidgetModelTest {
     }
 
     @Test fun accountOrderIsTheTrackerOrderWithCurrentFirstThenNewest() {
-        val store = CaptureAccounts()
+        val store = kotlinAccounts()
         fun add(id: String, time: Long) {
             val s = state(id, 1301, time)
             store.apply(

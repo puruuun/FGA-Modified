@@ -6,6 +6,11 @@ import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.CapturedBattle
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
 import io.github.fate_grand_automata.scripts.capture.RunGains
+import io.github.fate_grand_automata.scripts.capture.add
+import io.github.fate_grand_automata.scripts.capture.applyParsed
+import io.github.fate_grand_automata.scripts.capture.finish
+import io.github.fate_grand_automata.scripts.capture.parse
+import io.github.fate_grand_automata.scripts.capture.start
 import kotlinx.serialization.builtins.ListSerializer
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.io.File

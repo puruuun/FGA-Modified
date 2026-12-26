@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.battlelog.BattleLogRepository
 import io.github.fate_grand_automata.battlelog.battleLogFixture
+import io.github.fate_grand_automata.scripts.capture.add
+import io.github.fate_grand_automata.scripts.capture.withLogin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json

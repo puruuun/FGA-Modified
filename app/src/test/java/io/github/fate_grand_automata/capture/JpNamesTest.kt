@@ -22,7 +22,7 @@ class JpNamesTest {
     private fun jpUrls() = lists.map { "https://api.atlasacademy.io/export/JP/$it.json" }.toSet()
     private fun hasJpAccount(server: String): Boolean {
         val root = File(directory, "capture")
-        val store = CaptureAccounts().apply { load(root) }
+        val store = kotlinAccounts().apply { load(root) }
         val host = if (server == "JP") "game.fate-go.jp" else "yfgo-game.netmarble.com"
         store.apply(
             "https://$host/login/top",
@@ -34,7 +34,7 @@ class JpNamesTest {
             10,
         )
         store.save()
-        return CaptureAccounts().apply { load(root) }.accounts(20).any { it.server == "JP" }
+        return kotlinAccounts().apply { load(root) }.accounts(20).any { it.server == "JP" }
     }
 
     @Test fun krOnlyAccountKeepsExistingResultsAndNeverReadsOrDownloadsJpLists() = runBlocking {

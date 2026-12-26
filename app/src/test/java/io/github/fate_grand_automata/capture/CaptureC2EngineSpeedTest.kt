@@ -4,6 +4,8 @@ import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.CapturedBattle
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
+import io.github.fate_grand_automata.scripts.capture.applyParsed
+import io.github.fate_grand_automata.scripts.capture.parse
 import io.github.fate_grand_automata.scripts.util.replaceFile
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
@@ -117,7 +119,7 @@ class CaptureC2EngineSpeedTest {
     private inner class Handler(private val root: File) {
         var now = t0
         private var ids = 0
-        val accounts = CaptureAccounts().apply { load(root, migrateLegacy = false) }
+        val accounts = kotlinAccounts().apply { load(root, migrateLegacy = false) }
         val run = CaptureRunSession { now }
         val outside = CaptureOutsideSession(accounts, {}, { now }, periodId = { "period-${++ids}" }).apply {
             load(root)

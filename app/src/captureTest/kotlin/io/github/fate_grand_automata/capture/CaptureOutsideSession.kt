@@ -6,7 +6,11 @@ import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.LoginBreakdown
 import io.github.fate_grand_automata.scripts.capture.LoginGrant
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
+import io.github.fate_grand_automata.scripts.capture.add
+import io.github.fate_grand_automata.scripts.capture.between
 import io.github.fate_grand_automata.scripts.capture.gameDay
+import io.github.fate_grand_automata.scripts.capture.of
+import io.github.fate_grand_automata.scripts.capture.withLogin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -40,13 +44,14 @@ internal object RawTableSerializer : KSerializer<RawTable> {
 internal val outsideResourceTables =
     setOf("userGame", "tblUserGame", "userItem", "userSvt", "userSvtStorage", "userCommandCode")
 
+@OptIn(ExperimentalSerializationApi::class)
 internal class CaptureOutsideSession(
     private val accounts: CaptureAccounts,
     private val write: (OutsideLogEntry) -> Unit,
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
     private val warn: () -> Unit = {},
     private val periodId: () -> String = { UUID.randomUUID().toString() },
-    private val _openEntries: MutableStateFlow<List<OutsideLogEntry>> = MutableStateFlow(emptyList()),
+    private val publishEntries: (List<OutsideLogEntry>) -> Unit = {},
 ) {
     @Serializable
     private data class Pending(
@@ -57,6 +62,7 @@ internal class CaptureOutsideSession(
     )
 
     private val periods = mutableMapOf<String, Pending>()
+    private val _openEntries = MutableStateFlow<List<OutsideLogEntry>>(emptyList())
     val openEntries = _openEntries.asStateFlow()
 
     fun publish() {
@@ -71,6 +77,7 @@ internal class CaptureOutsideSession(
                 period,
             )
         }
+        publishEntries(_openEntries.value)
     }
 
     fun deleteEntry(entryId: String) {
@@ -129,7 +136,7 @@ internal class CaptureOutsideSession(
         closeAll()
     }
 
-    fun collect(target: String, response: CaptureAccounts.Response) {
+    fun collect(target: String, response: KotlinResponse) {
         if (!running) return
         val server = CaptureNames.server(target) ?: accounts.serverOf(response.id)
         periods.keys.filter { it != response.id && (server == null || accounts.serverOf(it) == server) }
@@ -168,7 +175,7 @@ internal class CaptureOutsideSession(
     }
 
     private fun record(
-        response: CaptureAccounts.Response,
+        response: KotlinResponse,
         source: ChangeSource,
         delta: AccountDelta,
         login: LoginBreakdown? = null,
@@ -187,7 +194,7 @@ internal class CaptureOutsideSession(
         persist(response.id)
     }
 
-    private fun checkpoint(response: CaptureAccounts.Response) {
+    private fun checkpoint(response: KotlinResponse) {
         val pending = periods[response.id] ?: return
         val state = response.next ?: return
         periods[response.id] = pending.copy(

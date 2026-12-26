@@ -4,6 +4,9 @@ import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.LoginTopServant
+import io.github.fate_grand_automata.scripts.capture.add
+import io.github.fate_grand_automata.scripts.capture.from
+import io.github.fate_grand_automata.scripts.capture.of
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -30,7 +33,7 @@ class CaptureOutsideSessionTest {
     private lateinit var session: CaptureOutsideSession
 
     @BeforeTest fun setup() {
-        accounts = CaptureAccounts().apply {
+        accounts = kotlinAccounts().apply {
             load(directory)
             apply("https://yfgo-game.netmarble.com/login/top", outsideLogin(), 1)
             save()
@@ -55,7 +58,7 @@ class CaptureOutsideSessionTest {
         feed()
         val oldPeriod = Json.parseToJsonElement(pending.readText()).jsonObject.getValue("period").toString()
         assertFalse(oldPeriod.contains("friendPoint"))
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
             setRunning(true)
@@ -72,7 +75,7 @@ class CaptureOutsideSessionTest {
         val opened = session.openEntries.value.single()
         assertEquals(AccountDelta(friendPoint = -200), opened.period.total)
         assertEquals(ChangeSource(ChangeSource.Group.Summon), opened.period.sources.single().source)
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
             setRunning(true)
@@ -135,7 +138,7 @@ class CaptureOutsideSessionTest {
         )
         time++
         response("shop/sell", cardResponse("[]"))
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
             setRunning(true)
@@ -155,7 +158,7 @@ class CaptureOutsideSessionTest {
         response("present/receive", cardResponse("""[{"id":1,"svtId":10}]"""))
         time++
         response("card/move", cardResponse("[]", storage = """[{"id":1,"svtId":10}]"""))
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
             setRunning(true)
@@ -179,7 +182,7 @@ class CaptureOutsideSessionTest {
             },
         )
         pending.writeText(JsonObject(old).toString())
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
             setRunning(true)
@@ -217,7 +220,7 @@ class CaptureOutsideSessionTest {
         assertEquals(10_000, entry.startedAt)
         assertEquals(30_000, entry.endedAt)
         assertFalse(pending.exists())
-        val reloaded = CaptureAccounts().apply { load(directory) }
+        val reloaded = kotlinAccounts().apply { load(directory) }
         assertEquals(7, AccountSummary.from(reloaded.state!!, time).goldenApples)
     }
 
@@ -335,7 +338,7 @@ class CaptureOutsideSessionTest {
     @Test fun reloadAcrossFourResumesAndTheNextLoginCloses() {
         time = kstSeconds(10, 21)
         feed()
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         time = kstSeconds(11, 5)
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
@@ -429,7 +432,7 @@ class CaptureOutsideSessionTest {
 
     @Test fun breakdownSurvivesTheLogAndAReload() {
         response("login/top", outsideLogin(grant = 370, extra = tops))
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
             setRunning(true)
@@ -548,7 +551,7 @@ class CaptureOutsideSessionTest {
 
     @Test fun reloadKeepsOpenPeriodAndResourceBaselineEvenBeforeDebouncedAccountSave() {
         feed(num = 8)
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         assertEquals(10, AccountSummary.from(accounts.state!!, time).goldenApples)
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
@@ -564,7 +567,7 @@ class CaptureOutsideSessionTest {
     @Test fun loginCheckpointSurvivesReloadWithoutReintroducingItsDelta() {
         feed()
         response("login/top", outsideLogin(fruit = 50))
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
             setRunning(true)
@@ -577,7 +580,7 @@ class CaptureOutsideSessionTest {
     @Test fun newlyDiscoveredAccountKeepsPeriodBeforeFirstScheduledSave() {
         response("login/top", outsideLogin("fictionalB"))
         feed(id = "fictionalB", num = 9)
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
             setRunning(true)
@@ -690,7 +693,7 @@ class CaptureOutsideSessionTest {
         feed()
         assertTrue(pending.readText().contains("\"ApRecovery\""))
         pending.writeText(pending.readText().replace("\"ApRecovery\"", "\"FutureGroup\""))
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
             setRunning(true)
@@ -704,7 +707,7 @@ class CaptureOutsideSessionTest {
     @Test fun pendingPeriodWithNonStringGroupIsStillSkipped() {
         feed()
         pending.writeText(pending.readText().replace("\"ApRecovery\"", "7"))
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
             setRunning(true)
@@ -726,7 +729,7 @@ class CaptureOutsideSessionTest {
         )
         val sources = JsonArray(listOf(named("FutureA", 4), named("FutureB", 9)))
         pending.writeText(JsonObject(root + ("period" to JsonObject(period + ("sources" to sources)))).toString())
-        accounts = CaptureAccounts().apply { load(directory) }
+        accounts = kotlinAccounts().apply { load(directory) }
         session = CaptureOutsideSession(accounts, logs::add, { time }).apply {
             load(directory)
             setRunning(true)

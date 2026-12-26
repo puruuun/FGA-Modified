@@ -24,6 +24,8 @@ import io.github.fate_grand_automata.battlelog.battleLogFixture
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.ChangeSource
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
+import io.github.fate_grand_automata.scripts.capture.add
+import io.github.fate_grand_automata.scripts.capture.of
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.log.LogScreenContent
 import io.github.fate_grand_automata.ui.log.longPressCard

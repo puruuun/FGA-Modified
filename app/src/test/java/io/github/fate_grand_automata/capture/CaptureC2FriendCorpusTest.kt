@@ -4,6 +4,10 @@ import io.github.fate_grand_automata.scripts.capture.AccountRouting
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
+import io.github.fate_grand_automata.scripts.capture.bodyUserId
+import io.github.fate_grand_automata.scripts.capture.friendOwner
+import io.github.fate_grand_automata.scripts.capture.hasFollowerInfo
+import io.github.fate_grand_automata.scripts.capture.update
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -1523,7 +1527,7 @@ class CaptureC2FriendCorpusTest {
             if (changed) out["update/${case.name}.next.json"] = FriendCorpusCases.rosterBytes(next!!)
             val capture = File(scratch, case.name).also { it.mkdirs() }
             val warnings = mutableListOf<String>()
-            CaptureAccounts(warn = warnings::add).apply { load(capture) }.recordFriendFields(target, view, case.now)
+            kotlinAccounts(warn = warnings::add).apply { load(capture) }.recordFriendFields(target, view, case.now)
             check(warnings.isEmpty()) { "${case.name}: $warnings" }
             val diagnostic = File(capture, "diagnostics/friend-fields.json")
             put("diagnostic", diagnostic.isFile)

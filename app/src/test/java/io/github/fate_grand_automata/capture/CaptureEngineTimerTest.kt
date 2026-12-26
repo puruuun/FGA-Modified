@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
+import io.github.fate_grand_automata.scripts.capture.add
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -121,7 +122,7 @@ class CaptureEngineTimerTest {
             OutsideLogStore(folder).add(
                 OutsideLogEntry("e", "70001", "A", 1, 2, OutsidePeriod("70001", 1)),
             )
-            val session = CaptureOutsideSession(CaptureAccounts(), {})
+            val session = CaptureOutsideSession(kotlinAccounts(), {})
             session.load(folder)
             session.delete("70001")
         } finally {

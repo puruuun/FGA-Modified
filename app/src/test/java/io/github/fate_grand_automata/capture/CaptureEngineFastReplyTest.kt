@@ -271,7 +271,7 @@ class CaptureEngineFastReplyTest {
             override fun execute(task: () -> Unit) = task()
             override fun schedule(delaySeconds: Long, task: () -> Unit): () -> Unit = {}
         }
-        CaptureTracker.core = CaptureCore.Engine(engine)
+        CaptureTracker.core = CaptureTracker.NativeCore(engine)
         CaptureTracker.initAt(directory, directory) { 100 }
         return native to engine
     }

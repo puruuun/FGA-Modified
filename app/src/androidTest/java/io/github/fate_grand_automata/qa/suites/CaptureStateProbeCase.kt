@@ -14,8 +14,14 @@ import io.github.fate_grand_automata.capture.CaptureEngine
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.DiskRunner
 import io.github.fate_grand_automata.capture.EngineTimer
+import io.github.fate_grand_automata.capture.KotlinCaptureCore
 import io.github.fate_grand_automata.capture.OutsideLogRepository
+import io.github.fate_grand_automata.capture.apply
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
+import io.github.fate_grand_automata.capture.kotlinAccounts
+import io.github.fate_grand_automata.capture.parser
+import io.github.fate_grand_automata.capture.rustParser
+import io.github.fate_grand_automata.capture.stateOf
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.BattleGains
@@ -25,6 +31,10 @@ import io.github.fate_grand_automata.scripts.capture.FriendRoster
 import io.github.fate_grand_automata.scripts.capture.ICaptureParser
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
 import io.github.fate_grand_automata.scripts.capture.ParsedResponse
+import io.github.fate_grand_automata.scripts.capture.applyParsed
+import io.github.fate_grand_automata.scripts.capture.between
+import io.github.fate_grand_automata.scripts.capture.parse
+import io.github.fate_grand_automata.scripts.capture.update
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -89,7 +99,7 @@ internal fun runCaptureStateProbe(
                 teardown()
                 runCatching { engine.clearAccounts() }
             }
-            val core = if (name == "engine") CaptureCore.Engine(engine) else CaptureCore.Kotlin
+            val core = if (name == "engine") CaptureTracker.NativeCore(engine) else KotlinCaptureCore()
             val parser: ICaptureParser? = when (name) {
                 "kotlin" -> KotlinCaptureParser()
                 "rust" -> CaptureTracker.rustParser
@@ -1054,7 +1064,7 @@ private fun saveProbe(
     warm: Boolean = false,
 ): JSONObject {
     check(folder.mkdirs()) { "cannot create the save probe folder $folder" }
-    val store = CaptureAccounts(disk = disk)
+    val store = kotlinAccounts(disk = disk)
     store.load(folder)
     val login = Body("login-top-5mb", "login/top", login(26_500), "deflate")
     val parsed =
@@ -1111,8 +1121,7 @@ private fun saveProbeEngine(
 ): JSONObject {
     check(folder.mkdirs()) { "cannot create the save probe folder $folder" }
     val engine = CaptureTracker.captureEngine
-    val store = CaptureAccounts(disk = disk)
-    store.engine = engine
+    val store = CaptureAccounts(disk = disk, storage = CaptureAccounts.NativeStorage(engine) {})
     try {
         store.load(folder)
         val login = Body("login-top-5mb", "login/top", login(26_500), "deflate")

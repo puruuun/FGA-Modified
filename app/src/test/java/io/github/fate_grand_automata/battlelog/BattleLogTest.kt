@@ -1,5 +1,8 @@
 package io.github.fate_grand_automata.battlelog
 
+import io.github.fate_grand_automata.scripts.capture.add
+import io.github.fate_grand_automata.scripts.capture.finish
+import io.github.fate_grand_automata.scripts.capture.start
 import io.github.fate_grand_automata.scripts.entrypoints.AutoBattle
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

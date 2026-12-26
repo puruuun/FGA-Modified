@@ -21,7 +21,7 @@ class SupportListShapeDiagnosticsTest {
     private fun file(server: String) = File(directory, "diagnostics/support-list-shape-$server.json")
 
     @Test fun followerListWritesOneFilePerServerAndReplacesIt() {
-        val store = CaptureAccounts().apply { load(directory) }
+        val store = kotlinAccounts().apply { load(directory) }
         store.recordSupportListShape("https://yfgo-game.netmarble.com/follower/list", list, 1)
         store.recordSupportListShape("https://game.fate-go.jp/follower/list", list, 2)
         store.recordSupportListShape("https://game.fate-go.jp/follower/list", list, 3)
@@ -35,7 +35,7 @@ class SupportListShapeDiagnosticsTest {
 
     @Test fun otherPathsAndMalformedResponsesWriteNothing() {
         val warnings = mutableListOf<String>()
-        val store = CaptureAccounts(warn = warnings::add).apply { load(directory) }
+        val store = kotlinAccounts(warn = warnings::add).apply { load(directory) }
         for (path in listOf("battle/result", "friend/top", "login/top")) {
             store.recordSupportListShape("https://yfgo-game.netmarble.com/$path", list, 1)
         }
@@ -53,14 +53,14 @@ class SupportListShapeDiagnosticsTest {
 
     @Test fun writeFailureIsSwallowedAndLogged() {
         val warnings = mutableListOf<String>()
-        val store = CaptureAccounts(warn = warnings::add).apply { load(directory) }
+        val store = kotlinAccounts(warn = warnings::add).apply { load(directory) }
         File(directory, "diagnostics").writeText("blocked")
         store.recordSupportListShape("https://yfgo-game.netmarble.com/follower/list", list, 1)
         assertEquals(listOf("writing support list shape diagnostics failed"), warnings)
     }
 
     @Test fun friendFieldsFileIsUnchangedByTheShapeDiagnostics() {
-        val store = CaptureAccounts().apply { load(directory) }
+        val store = kotlinAccounts().apply { load(directory) }
         store.recordSupportListShape("https://yfgo-game.netmarble.com/follower/list", list, 1)
         assertFalse(File(directory, "diagnostics/friend-fields.json").exists())
     }

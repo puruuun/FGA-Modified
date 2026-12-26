@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.capture
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
+import io.github.fate_grand_automata.scripts.capture.applyParsed
 import io.github.fate_grand_automata.scripts.event.EventListing
 import io.github.fate_grand_automata.scripts.event.PastEvents
 import io.github.fate_grand_automata.scripts.event.WarQuestIndex

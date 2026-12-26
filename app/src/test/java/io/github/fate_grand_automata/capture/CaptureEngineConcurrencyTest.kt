@@ -70,7 +70,7 @@ class CaptureEngineConcurrencyTest {
             engine.clearAccounts()
             OutsideLogRepository.resetForTest()
             CaptureTracker.restartForTest()
-            CaptureTracker.core = CaptureCore.Engine(engine)
+            CaptureTracker.core = CaptureTracker.NativeCore(engine)
             var clock = 1_800_000_000L
             CaptureTracker.clockSeconds = { synchronized(this) { ++clock } }
             CaptureTracker.initAt(File(directory, "capture"), File(directory, "files")) { 100 }

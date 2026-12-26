@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("java-library")
+    id("java-test-fixtures")
     id("kotlin")
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
@@ -20,6 +21,8 @@ dependencies {
 
     implementation(libs.dagger.hilt.core)
     ksp(libs.dagger.hilt.compiler)
+
+    testFixturesImplementation(libs.kotlinx.serialization.json)
 
     testImplementation(platform(libs.junit.bom)) {
         because("kotlin-test comes with conflicting junit versions")

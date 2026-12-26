@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
+import io.github.fate_grand_automata.scripts.capture.from
 import io.github.fate_grand_automata.ui.more.FriendManagerAccount
 import io.github.fate_grand_automata.ui.more.defaultFriendAccount
 import kotlin.test.Test

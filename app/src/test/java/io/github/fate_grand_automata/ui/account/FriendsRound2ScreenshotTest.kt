@@ -17,6 +17,7 @@ import io.github.fate_grand_automata.capture.friendTestNames
 import io.github.fate_grand_automata.capture.longNameRoster
 import io.github.fate_grand_automata.capture.syntheticRoster
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
+import io.github.fate_grand_automata.scripts.capture.from
 import io.github.fate_grand_automata.ui.more.FriendManagerAccount
 import io.github.fate_grand_automata.ui.more.FriendManagerContent
 import io.github.fate_grand_automata.ui.screenshotRules

@@ -65,7 +65,7 @@ class EventScreensAccountReadTest {
             override fun execute(task: () -> Unit) = task()
             override fun schedule(delaySeconds: Long, task: () -> Unit): () -> Unit = {}
         }
-        CaptureTracker.core = CaptureCore.Engine(CaptureEngine(true, native, disk))
+        CaptureTracker.core = CaptureTracker.NativeCore(CaptureEngine(true, native, disk))
         val directory = tmp.newFolder()
         CaptureTracker.initAt(directory, directory) { 100 }
         CaptureTracker.onGameResponse("https://yfgo-game.netmarble.com/login/top", byteArrayOf(1), null)

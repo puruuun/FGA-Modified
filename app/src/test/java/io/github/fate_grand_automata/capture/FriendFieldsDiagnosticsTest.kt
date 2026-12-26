@@ -48,7 +48,7 @@ class FriendFieldsDiagnosticsTest {
     }
 
     @Test fun friendTopWritesOnlySortedFieldNamesAndCountsOnKrAndJp() {
-        val store = CaptureAccounts().apply { load(directory) }
+        val store = kotlinAccounts().apply { load(directory) }
         for ((host, server) in listOf("yfgo-game.netmarble.com" to "KR", "game.fate-go.jp" to "JP")) {
             store.recordFriendFields("https://$host/friend/top", top, 42)
             val result = body(file.readText())
@@ -86,7 +86,7 @@ class FriendFieldsDiagnosticsTest {
     }
 
     @Test fun followersOverwriteTheFileAndCountAllSlotsWithoutCopyingValues() {
-        val store = CaptureAccounts().apply { load(directory) }
+        val store = kotlinAccounts().apply { load(directory) }
         store.recordFriendFields("https://yfgo-game.netmarble.com/friend/top", top, 42)
         val followers =
             body(
@@ -119,7 +119,7 @@ class FriendFieldsDiagnosticsTest {
                     )
                     ),
             )
-        val store = CaptureAccounts().apply { load(directory) }
+        val store = kotlinAccounts().apply { load(directory) }
         store.recordFriendFields(
             "https://yfgo-game.netmarble.com/friend/top",
             body("""{"cache":{"updated":{"otherUserGame":[$mapped]}}}"""),
@@ -139,7 +139,7 @@ class FriendFieldsDiagnosticsTest {
     }
 
     @Test fun missingGrandAndEmptyRowsHaveEmptySchemaAndZeroCounts() {
-        val store = CaptureAccounts().apply { load(directory) }
+        val store = kotlinAccounts().apply { load(directory) }
         store.recordFriendFields(
             "https://yfgo-game.netmarble.com/friend/top",
             body("""{"cache":{"updated":{"otherUserGame":[]}}}"""),
@@ -162,7 +162,7 @@ class FriendFieldsDiagnosticsTest {
 
     @Test fun diagnosticsWriteFailureIsLoggedAndRosterStillSaves() {
         val warnings = mutableListOf<String>()
-        val store = CaptureAccounts(warn = warnings::add).apply { load(directory) }
+        val store = kotlinAccounts(warn = warnings::add).apply { load(directory) }
         File(directory, "diagnostics").writeText("blocked")
         val login =
             body(
@@ -181,7 +181,7 @@ class FriendFieldsDiagnosticsTest {
         store.save()
         assertTrue(File(directory, "accounts/7001/friends.json").isFile)
         assertTrue(
-            CaptureAccounts().apply { load(directory) }.roster("7001")!!.friends.getValue("11").slots.single().grand,
+            kotlinAccounts().apply { load(directory) }.roster("7001")!!.friends.getValue("11").slots.single().grand,
         )
     }
 }

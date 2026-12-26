@@ -317,4 +317,19 @@ class LoginShapeGuardOracleTest {
         val bytes = SyntheticAccount.loginBody(megabytes = 3.0).toByteArray()
         assertContentEquals(bytes, LoginShapeGuard(ByteArrayInputStream(bytes)).use { it.readAll(5000) })
     }
+
+    @Test fun expandedOutputAndLongKeysReadOnlyTheCurrentBuffer() {
+        for (size in listOf(17407, 17408, 17409, 65536)) {
+            val spaces = " ".repeat(size)
+            val valid = """{"cache"$spaces:{"updated":{"userItem":[]}}}"""
+            val renamed = """{"cache"$spaces:1}"""
+            val longKey = """{"${"x".repeat(size)}":1}"""
+            val incomplete = """{"k"""" + " ".repeat(size - 3)
+            for (body in listOf(valid, renamed, longKey, incomplete)) {
+                val bytes = body.toByteArray()
+                val out = LoginShapeGuard(bytes.inputStream()).use { it.readAll(5000) }
+                assertTrue(reference(bytes).contentEquals(out), "length=$size")
+            }
+        }
+    }
 }

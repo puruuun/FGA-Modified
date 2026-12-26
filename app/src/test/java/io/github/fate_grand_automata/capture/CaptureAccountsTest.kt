@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.AccountState
+import io.github.fate_grand_automata.scripts.capture.between
+import io.github.fate_grand_automata.scripts.capture.reduce
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -60,7 +62,7 @@ class CaptureAccountsTest {
     private fun item(id: Int, num: Int) =
         body("""{"cache":{"updated":{"userItem":[{"userId":$id,"itemId":100,"num":$num}]}}}""")
     private fun idLessItem(num: Int) = body("""{"cache":{"updated":{"userItem":[{"itemId":100,"num":$num}]}}}""")
-    private fun store() = CaptureAccounts().apply { load(directory) }
+    private fun store() = kotlinAccounts().apply { load(directory) }
     private fun fruit(store: CaptureAccounts, id: String) =
         store.accounts(100).first { it.id == id }.summary.goldenApples
 
@@ -143,7 +145,7 @@ class CaptureAccountsTest {
 
     @Test fun conflictChangesNoStateAndReportsWarningWithoutIdsOrBodies() {
         val warnings = mutableListOf<String>()
-        val store = CaptureAccounts(warnings::add)
+        val store = kotlinAccounts(warnings::add)
         store.apply(kr("login/top"), login(7001), 10)
         val previous = store.states.toMap()
         val conflict =
@@ -169,7 +171,7 @@ class CaptureAccountsTest {
         val legacy = AccountState.reduce(null, kr("login/top"), login(7001), 10)!!
         val file = File(directory, "account-state.json").apply { writeText(legacy.toJson()) }
         val warnings = mutableListOf<String>()
-        val store = CaptureAccounts(warnings::add).apply { load(directory) }
+        val store = kotlinAccounts(warnings::add).apply { load(directory) }
         assertTrue(file.isFile)
         assertEquals(legacy.toJson(), file.readText())
         assertTrue(store.ids.isEmpty())
@@ -278,7 +280,7 @@ class CaptureAccountsTest {
         assertEquals(5, byId.getValue("7001").summary.goldenApples)
 
         val reverseDir = File(directory, "reverse")
-        val reverse = CaptureAccounts().apply { load(reverseDir) }
+        val reverse = kotlinAccounts().apply { load(reverseDir) }
         reverse.apply(kr("login/top"), login(7001, "KR Master"), 10)
         val krBefore = reverse.stateOf("7001")
         assertNull(reverse.apply(jp("gamedata/top"), idLessItem(99), 15))

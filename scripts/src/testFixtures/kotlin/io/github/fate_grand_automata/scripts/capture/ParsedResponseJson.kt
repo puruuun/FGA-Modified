@@ -64,7 +64,7 @@ object ParsedResponseJson {
                 require(value.keys.toList() == listOf("replaced", "updated", "deleted", "serverTime")) {
                     "section keys"
                 }
-                AccountState.Sections(
+                Sections(
                     replaced = (value.getValue("replaced") as JsonObject).mapValuesTo(LinkedHashMap()) {
                         requireNotNull(string(it.value)) { "replaced ${it.key}" }
                     },

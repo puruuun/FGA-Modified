@@ -4,6 +4,8 @@ import io.github.fate_grand_automata.scripts.capture.AccountDelta
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
+import io.github.fate_grand_automata.scripts.capture.applyParsed
+import io.github.fate_grand_automata.scripts.capture.between
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -69,7 +71,7 @@ class CaptureC2OutsideSpeedTest {
         val grantBytes = login(30).toByteArray(Charsets.UTF_8)
         val itemBytes = item.toByteArray(Charsets.UTF_8)
         val capture = File(directory, "capture")
-        val accounts = CaptureAccounts().apply { load(capture) }
+        val accounts = kotlinAccounts().apply { load(capture) }
         var now = before
         val state = assertNotNull(accounts.apply(loginTarget, Json.parseToJsonElement(login(0)).jsonObject, now)?.next)
         accounts.save()
@@ -95,20 +97,20 @@ class CaptureC2OutsideSpeedTest {
         assertEquals(AccountDelta(items = mapOf(100L to -1L)), AccountDelta.between(state, next))
         val results = linkedMapOf<String, List<Double>>()
 
-        fun extending() = CaptureOutsideSession(CaptureAccounts(), {}, { now }, periodId = { "period-1" }).apply {
+        fun extending() = CaptureOutsideSession(kotlinAccounts(), {}, { now }, periodId = { "period-1" }).apply {
             setRunning(true)
-            collect(itemTarget, CaptureAccounts.Response("7001", state, next))
+            collect(itemTarget, KotlinResponse("7001", state, next))
         }
         results["item: parse"] = measure { parser.parse(itemTarget, itemBytes, null) }
         results["item: merge"] = measure { AccountState.applyParsed(state, itemTarget, itemParsed, now) }
         results["item: AccountDelta.between"] = measure { AccountDelta.between(state, next) }
         results["item: record (collect, no file)"] =
-            measure(::extending) { it.collect(itemTarget, CaptureAccounts.Response("7001", state, next)) }
+            measure(::extending) { it.collect(itemTarget, KotlinResponse("7001", state, next)) }
         results["item: period file bytes"] = measure { OutsideCorpus.encodePending(pending) }
         results["item: total"] = measure(::extending) { session ->
             val p = parser.parse(itemTarget, itemBytes, null)!!
             val merged = AccountState.applyParsed(state, itemTarget, p, now)
-            session.collect(itemTarget, CaptureAccounts.Response("7001", state, merged))
+            session.collect(itemTarget, KotlinResponse("7001", state, merged))
             OutsideCorpus.encodePending(pending)
         }
 
@@ -119,7 +121,7 @@ class CaptureC2OutsideSpeedTest {
         results["card: total"] = measure(::extending) { session ->
             val p = parser.parse(cardTarget, cardBytes, null)!!
             val merged = AccountState.applyParsed(state, cardTarget, p, now)
-            session.collect(cardTarget, CaptureAccounts.Response("7001", state, merged))
+            session.collect(cardTarget, KotlinResponse("7001", state, merged))
             OutsideCorpus.encodePending(pending)
         }
 
@@ -129,16 +131,16 @@ class CaptureC2OutsideSpeedTest {
             now = before
             return extending().also { now = after }
         }
-        val check = open().apply { collect(loginTarget, CaptureAccounts.Response("7001", next, afterLogin)) }
+        val check = open().apply { collect(loginTarget, KotlinResponse("7001", next, afterLogin)) }
         assertEquals(30L, check.openEntries.value.single().period.total.friendPoint)
         results["login: parse"] = measure { parser.parse(loginTarget, grantBytes, null) }
         results["login: merge"] = measure { AccountState.applyParsed(next, loginTarget, grantParsed, after) }
         results["login: outside (close, checkpoint, grant)"] =
-            measure(::open) { it.collect(loginTarget, CaptureAccounts.Response("7001", next, afterLogin)) }
+            measure(::open) { it.collect(loginTarget, KotlinResponse("7001", next, afterLogin)) }
         results["login: total"] = measure(::open) { session ->
             val p = parser.parse(loginTarget, grantBytes, null)!!
             val merged = AccountState.applyParsed(next, loginTarget, p, after)
-            session.collect(loginTarget, CaptureAccounts.Response("7001", next, merged))
+            session.collect(loginTarget, KotlinResponse("7001", next, merged))
         }
 
         now = after

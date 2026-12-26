@@ -25,6 +25,7 @@ import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.Friend
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
 import io.github.fate_grand_automata.scripts.capture.FriendSlot
+import io.github.fate_grand_automata.scripts.capture.from
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.more.AgoUnit
 import io.github.fate_grand_automata.ui.more.FriendManagerAccount

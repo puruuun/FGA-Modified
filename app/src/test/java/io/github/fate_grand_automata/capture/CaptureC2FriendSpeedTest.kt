@@ -4,6 +4,10 @@ import io.github.fate_grand_automata.scripts.capture.AccountRouting
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
 import io.github.fate_grand_automata.scripts.capture.KotlinCaptureParser
+import io.github.fate_grand_automata.scripts.capture.bodyUserId
+import io.github.fate_grand_automata.scripts.capture.friendOwner
+import io.github.fate_grand_automata.scripts.capture.hasFollowerInfo
+import io.github.fate_grand_automata.scripts.capture.update
 import io.github.fate_grand_automata.scripts.util.replaceFile
 import kotlinx.serialization.json.JsonObject
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -76,7 +80,7 @@ class CaptureC2FriendSpeedTest {
         assertTrue(merged != full)
         File(out, "friends-merged.json").outputStream().buffered().use { merged.writeTo(it) }
         val capture = File(out, "kotlin-capture").also { it.mkdirs() }
-        val accounts = CaptureAccounts().apply { load(capture) }
+        val accounts = kotlinAccounts().apply { load(capture) }
         val folder = File(capture, "accounts/7001").also { it.mkdirs() }
         val rosterFile = File(folder, "friends.json")
         fun writeRoster(roster: FriendRoster) {

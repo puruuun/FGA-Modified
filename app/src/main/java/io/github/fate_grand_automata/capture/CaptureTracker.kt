@@ -8,9 +8,7 @@ import io.github.fate_grand_automata.prefs.core.LogRetentionPrefsCore
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
-import io.github.fate_grand_automata.scripts.capture.CapturedBattle
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
-import io.github.fate_grand_automata.scripts.capture.ICaptureParser
 import io.github.fate_grand_automata.scripts.capture.RunGains
 import io.github.fate_grand_automata.widget.ApWidgetRefresh
 import io.github.fate_grand_automata.widget.WidgetRefresh
@@ -38,9 +36,28 @@ enum class CaptureDropReason {
 data class DroppedResponse(val time: Long, val path: String, val size: Long, val reason: CaptureDropReason)
 
 // #952
-internal sealed interface CaptureCore {
-    data object Kotlin : CaptureCore
-    class Engine(val engine: CaptureEngine) : CaptureCore
+internal interface CaptureCore {
+    val engineUnavailable: StateFlow<CaptureEngineUnavailable?>
+    val stateUnavailable: StateFlow<CaptureEngineUnavailable?>
+    fun storage(): CaptureAccounts.Storage
+    fun load(directory: File)
+    fun prefetch()
+    fun snapshot(userId: String?): Pair<String, AccountState>?
+    fun loadState(userId: String): AccountState?
+    fun setRunning(running: Boolean)
+    fun onGameResponse(target: String, payload: ByteArray, contentEncoding: String?)
+    fun deleteOutsideEntry(id: String)
+    fun clearOutsideEntries()
+    fun outsideScriptStart(battle: Boolean, server: String)
+    fun serviceStop()
+    fun startRun(server: String)
+    fun endRunCollection()
+    fun finishRun(): RunGains?
+    fun finishRun(entry: BattleLogEntry): BattleLogEntry
+    fun discardRun()
+    fun clear()
+    fun rename()
+    fun delete(id: String)
 }
 
 internal interface CaptureScheduler {
@@ -56,9 +73,6 @@ object CaptureTracker {
 
     @Volatile internal var periodId: () -> String = { java.util.UUID.randomUUID().toString() }
     internal val battleInbox = CaptureBattleInbox()
-    internal val rustParser = RustCaptureParser(BuildConfig.NATIVE_READER, RustCaptureNative)
-
-    @Volatile internal var parser: ICaptureParser = rustParser
     private const val SAVE_DELAY_SECONDS = 2L
     private val _rosterRevision = MutableStateFlow(0L)
 
@@ -172,7 +186,7 @@ object CaptureTracker {
     private val pendingSaves = mutableMapOf<String, () -> Unit>()
     private var initialized = false
     private var widgetContext: Context? = null
-    private val lock = Any()
+    internal val lock = Any()
     private val _openOutsideEntries = MutableStateFlow<List<OutsideLogEntry>>(emptyList())
     val openOutsideEntries: StateFlow<List<OutsideLogEntry>> = _openOutsideEntries.asStateFlow()
 
@@ -181,70 +195,43 @@ object CaptureTracker {
         summaryNames?.cachedRows(list, server).orEmpty()
     }
     private val dailySummary = dailySummaryWriter(summaryNameCache::get)
-    private var stored = CaptureAccounts(::warn, disk, dailySummary)
-    private var runSession = CaptureRunSession { clockSeconds() }
-    private var outside = newOutside()
     private var periodCandidate: String? = null
     internal val captureEngine = CaptureEngine(BuildConfig.NATIVE_READER, RustCaptureEngineNative, disk)
 
-    @Volatile internal var core: CaptureCore = CaptureCore.Engine(captureEngine)
+    @Volatile internal var core: CaptureCore = NativeCore(captureEngine)
         set(value) = synchronized(lock) {
             field = value
-            stored.engine = (value as? CaptureCore.Engine)?.engine
+            stored.storage = value.storage()
             clearDashboard()
         }
 
-    init {
-        stored.engine = captureEngine
-    }
-
-    private fun engine(): CaptureEngine? = (core as? CaptureCore.Engine)?.engine
+    internal var stored = CaptureAccounts(::warn, disk, dailySummary, core.storage())
+        private set
 
     val engineUnavailable: StateFlow<CaptureEngineUnavailable?>
-        get() = engine()?.unavailable ?: rustParser.unavailable
-
-    private val stateReadable = MutableStateFlow<CaptureEngineUnavailable?>(null).asStateFlow()
+        get() = core.engineUnavailable
 
     val stateUnavailable: StateFlow<CaptureEngineUnavailable?>
-        get() = engine()?.unavailable ?: stateReadable
-
-    private fun newOutside() = CaptureOutsideSession(
-        stored,
-        OutsideLogRepository::add,
-        { clockSeconds() },
-        warn = { warnOutside() },
-        periodId = { periodId() },
-        _openEntries = _openOutsideEntries,
-    )
+        get() = core.stateUnavailable
 
     private fun warn(message: String) {
         Timber.w("Capture: %s", message)
         warned(message)
     }
 
-    private fun warnOutside() = warn("unreadable outside period")
+    internal fun warnOutside() = warn("unreadable outside period")
 
     fun deleteOutsideEntry(id: String) = synchronized(lock) {
-        val engine = engine()
-        if (engine == null) {
-            outsideWork { outside.deleteEntry(id) }
-        } else {
-            outsideWork { if (engine.available()) execute(engine, engine.outsideDeleteEntry(id)) }
-        }
+        outsideWork { core.deleteOutsideEntry(id) }
         OutsideLogRepository.delete(id)
     }
 
     fun clearOutsideEntries() = synchronized(lock) {
-        val engine = engine()
-        if (engine == null) {
-            outsideWork { outside.clear() }
-        } else {
-            outsideWork { if (engine.available()) execute(engine, engine.outsideClear()) }
-        }
+        outsideWork { core.clearOutsideEntries() }
         OutsideLogRepository.clear()
     }
 
-    private inline fun outsideWork(block: () -> Unit) {
+    internal inline fun outsideWork(block: () -> Unit) {
         runCatching(block).onFailure { failure ->
             if (failure !is CaptureEngineStopped) warn("outside log storage failed: ${failure.javaClass.simpleName}")
         }
@@ -275,12 +262,7 @@ object CaptureTracker {
         stored.load(captureDirectory)
         outsideWork {
             OutsideLogRepository.init(filesDirectory, retention)
-            val engine = engine()
-            if (engine == null) {
-                outside.load(captureDirectory)
-            } else if (engine.available()) {
-                loadOutside(engine)
-            }
+            core.load(captureDirectory)
         }
         initialized = true
         indexLoaded = true
@@ -288,15 +270,7 @@ object CaptureTracker {
         if (stored.currentId != null || stored.currentServers.isNotEmpty()) {
             scheduler.execute {
                 synchronized(lock) {
-                    runCatching {
-                        val engine = engine()
-                        if (engine == null) {
-                            stored.state
-                            stored.currentServers.keys.forEach(stored::state)
-                        } else if (engine.available()) {
-                            prefetch(engine)
-                        }
-                    }
+                    runCatching { core.prefetch() }
                 }
             }
         }
@@ -378,30 +352,9 @@ object CaptureTracker {
 
     @Volatile private var dashboardCopy: HeldState? = null
 
-    fun snapshot(userId: String? = null): Pair<String, AccountState>? {
-        val engine = engine()
-        val (id, resident) = synchronized(lock) {
-            val id = userId ?: stored.currentId ?: return null
-            if (id !in stored) return null
-            id to (if (engine == null) stored.residentState(id) else null)
-        }
-        if (engine != null) return readState(engine, id)?.let { id to it }
-        return (resident ?: stored.readState(id))?.let { id to it }
-    }
+    fun snapshot(userId: String? = null): Pair<String, AccountState>? = core.snapshot(userId)
 
-    fun loadState(userId: String): AccountState? {
-        val source = engine() ?: return snapshot(userId)?.second
-        val load = DashboardLoad(userId)
-        synchronized(dashboardLock) { latestLoad = load }
-        try {
-            if (synchronized(lock) { userId !in stored || source !== engine() }) return null
-            return readState(source, userId, load)
-        } finally {
-            synchronized(dashboardLock) {
-                if (latestLoad === load) latestLoad = null
-            }
-        }
-    }
+    fun loadState(userId: String): AccountState? = core.loadState(userId)
 
     fun releaseState(userId: String) = clearDashboard(userId)
 
@@ -455,9 +408,15 @@ object CaptureTracker {
     fun loadRoster(userId: String): FriendRoster? =
         synchronized(lock) { if (userId in stored) stored else null }?.roster(userId)
 
-    private fun runState() = runSession.accountId?.let(stored::stateOf) ?: runSession.expectedServer?.let(stored::state)
+    internal fun publishOutside(entries: List<OutsideLogEntry>) {
+        _openOutsideEntries.value = entries
+    }
 
-    private fun publish() {
+    internal fun notifyRosterChanged() {
+        _rosterRevision.value += 1
+    }
+
+    internal fun publish() {
         _currentId.value = stored.currentId
         _accounts.value = stored.accounts(clockSeconds())
     }
@@ -465,16 +424,7 @@ object CaptureTracker {
     fun setRunning(running: Boolean, reason: CaptureStopReason? = null) {
         starting = false
         val changed = synchronized(lock) {
-            val engine = engine()
-            if (engine == null) {
-                runSession.setRunning(running, runState())
-                outsideWork { outside.setRunning(running) }
-            } else if (engine.available()) {
-                quietly { checkRun(engine.runSetRunning(running, stored.indexView())) }
-                outsideWork {
-                    if (engine.available()) execute(engine, engine.outsideSetRunning(running, clockSeconds()))
-                }
-            }
+            core.setRunning(running)
             val changed = _running.value != running
             _running.value = running
             changed
@@ -496,52 +446,8 @@ object CaptureTracker {
 
     fun onGameResponse(target: String, payload: ByteArray, contentEncoding: String?) =
         guardedCapture(CaptureNames.path(target), payload.size) {
-            val engine = engine()
-            if (engine == null) {
-                handleGameResponse(target, payload, contentEncoding)
-            } else {
-                handleEngineResponse(engine, target, payload, contentEncoding)
-            }
+            core.onGameResponse(target, payload, contentEncoding)
         }
-
-    private fun handleGameResponse(target: String, payload: ByteArray, contentEncoding: String?) {
-        if (CaptureNames.isAccountPath(target) || CaptureNames.server(target) == null) return
-        val path = CaptureNames.path(target)
-        val parsed = parser.parse(target, payload, contentEncoding) ?: return
-        val body = parsed.view
-        synchronized(lock) {
-            val previousCurrent = stored.currentId
-            val previousServers = stored.currentServers
-            val now = clockSeconds()
-            stored.recordFriendFields(target, body, now)
-            stored.recordSupportListShape(target, body, now)
-            val rosterId = stored.friendTarget(target, body)
-            val rosterChanged = rosterId != null && stored.applyFriends(rosterId, target, body, now)
-            if (rosterChanged) _rosterRevision.value += 1
-            if (rosterId != null &&
-                (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)
-            ) {
-                publish()
-                scheduleSave(rosterId)
-            }
-            val response = stored.apply(target, body, now, loadPrevious = !parsed.replacesAccount) {
-                AccountState.applyParsed(it, target, parsed, now)
-            } ?: return
-            runSession.collect(target, body, response.previous, response.next, response.id)
-            if (path == "battle/result" && runSession.collectingFor(response.id) &&
-                (runSession.expectedServer == null || CaptureNames.server(target) == runSession.expectedServer)
-            ) {
-                battleInbox.add(CapturedBattle.parse(body, response.previous))
-            }
-            outsideWork { outside.collect(target, response) }
-            publish()
-            if (response.next !== response.previous || stored.currentId != previousCurrent ||
-                stored.currentServers != previousServers || stored.isUnsaved(response.id)
-            ) {
-                scheduleSave(response.id)
-            }
-        }
-    }
 
     private fun handleEngineResponse(
         engine: CaptureEngine,
@@ -561,7 +467,7 @@ object CaptureTracker {
                 parsed.view?.let { stored.recordSupportListShape(target, it, now) }
                 val rosterId = stored.friendTarget(target, parsed)
                 val rosterChanged = rosterId != null && stored.applyFriends(rosterId, target, parsed, now, engine)
-                if (rosterChanged) _rosterRevision.value += 1
+                if (rosterChanged) notifyRosterChanged()
                 if (rosterId != null &&
                     (rosterChanged || stored.isUnsaved(rosterId) || stored.currentServers != previousServers)
                 ) {
@@ -645,7 +551,7 @@ object CaptureTracker {
 
                         is EngineEffect.HandOver -> OutsideLogRepository.add(entryOf(effect.entry))
 
-                        is EngineEffect.Publish -> _openOutsideEntries.value = effect.entries.map(::entryOf)
+                        is EngineEffect.Publish -> publishOutside(effect.entries.map(::entryOf))
                     }
                 } catch (stopped: CaptureEngineStopped) {
                     throw stopped
@@ -680,128 +586,36 @@ object CaptureTracker {
         entry.period,
     )
 
-    fun outsideScriptStart(battle: Boolean = true, server: String = "KR") = synchronized(lock) {
-        val engine = engine()
-        if (engine == null) {
-            outsideWork { outside.scriptStart(battle, server) }
-        } else {
-            outsideWork { if (engine.available()) scriptStart(engine, battle, server) }
-        }
-    }
-
     private fun scriptStart(engine: CaptureEngine, battle: Boolean, server: String) {
         val servers = indexServers().takeUnless { engine.exact } ?: serversOf(engine.outsideAccounts())
         execute(engine, engine.outsideScriptStart(battle, server, servers, clockSeconds()))
     }
 
+    fun outsideScriptStart(battle: Boolean = true, server: String = "KR") = synchronized(lock) {
+        outsideWork { core.outsideScriptStart(battle, server) }
+    }
+
     fun serviceStop() = synchronized(lock) {
-        val engine = engine()
-        if (engine == null) {
-            outsideWork { outside.serviceStop() }
-        } else {
-            outsideWork { if (engine.available()) execute(engine, engine.outsideServiceStop(clockSeconds())) }
-        }
+        outsideWork { core.serviceStop() }
     }
 
     fun startRun(server: String = "KR") = synchronized(lock) {
         battleInbox.clear()
-        val engine = engine()
-        if (engine == null) {
-            outsideWork { outside.scriptStart(battle = true, server = server) }
-            runSession.start(_running.value, stored.state(server), stored.currentId(server), server)
-        } else if (engine.available()) {
-            outsideWork { scriptStart(engine, true, server) }
-            lifecycle { checkRun(engine.runStart(_running.value, server, stored.indexView())) }
-        }
+        core.startRun(server)
     }
 
-    fun endRunCollection() = synchronized(lock) {
-        val engine = engine()
-        if (engine == null) {
-            outside.scriptEnd()
-            runSession.stopCollection(runState())
-        } else if (engine.available()) {
-            quietly { engine.outsideScriptEnd() }
-            quietly {
-                val call = engine.runStopCollection(stored.indexView())
-                repeat(call.unreadable) { warn("saved account state is unreadable") }
-            }
-        }
-    }
+    fun endRunCollection() = synchronized(lock) { core.endRunCollection() }
 
-    fun finishRun(): RunGains? = synchronized(lock) {
-        val engine = engine()
-        if (engine == null) {
-            outside.scriptEnd()
-            return@synchronized runSession.finish(runState())
-        }
-        if (!engine.available()) return@synchronized null
-        quietly { engine.outsideScriptEnd() }
-        try {
-            val finished = engine.runFinish(stored.indexView(), 0, FinishPart.Finished)
-            repeat(finished.unreadable) { warn("saved account state is unreadable") }
-            finished.failure?.let { throw runFailure(it) }
-            finished.finished
-        } catch (_: CaptureEngineStopped) {
-            null
-        }
-    }
+    fun finishRun(): RunGains? = synchronized(lock) { core.finishRun() }
 
-    fun finishRun(entry: BattleLogEntry): BattleLogEntry = synchronized(lock) {
-        val engine = engine()
-        if (engine == null) {
-            outside.scriptEnd()
-            val id = runSession.accountId
-            val name = id?.let { stored.displayName(it) ?: "#$it" }
-            val gains = runSession.finish(runState())
-            return@synchronized entry.copy(
-                gains = gains?.withRunCount(entry.timesRan),
-                accountId = id.takeIf { gains != null },
-                accountName = name.takeIf { gains != null },
-            )
-        }
-        val nothing = entry.copy(gains = null, accountId = null, accountName = null)
-        if (!engine.available()) return@synchronized nothing
-        quietly { engine.outsideScriptEnd() }
-        try {
-            val finished = engine.runFinish(stored.indexView(), entry.timesRan, FinishPart.Gains)
-            repeat(finished.unreadable) { warn("saved account state is unreadable") }
-            finished.failure?.let { throw runFailure(it) }
-            val id = finished.accountId
-            val name = id?.let { stored.displayName(it) ?: "#$it" }
-            val gains = finished.gains.takeIf { finished.hadRun }
-            entry.copy(
-                gains = gains,
-                accountId = id.takeIf {
-                    gains != null
-                },
-                accountName = name.takeIf { gains != null },
-            )
-        } catch (_: CaptureEngineStopped) {
-            nothing
-        }
-    }
+    fun finishRun(entry: BattleLogEntry): BattleLogEntry = synchronized(lock) { core.finishRun(entry) }
 
-    fun discardRun() = synchronized(lock) {
-        val engine = engine()
-        if (engine == null) {
-            outside.scriptEnd()
-            runSession.discard()
-        } else if (engine.available()) {
-            quietly { engine.outsideScriptEnd() }
-            quietly { engine.runDiscard() }
-        }
-    }
+    fun discardRun() = synchronized(lock) { core.discardRun() }
 
     fun delete() = synchronized(lock) {
         pendingSaves.values.forEach { it() }
         pendingSaves.clear()
-        val engine = engine()
-        if (engine == null) {
-            outside.clear()
-        } else if (engine.available()) {
-            lifecycle { execute(engine, engine.outsideClear(), throwFailure = true) }
-        }
+        core.clear()
         stored.clear()
         clearDashboard()
         resetDropped()
@@ -811,24 +625,14 @@ object CaptureTracker {
 
     fun rename(userId: String, name: String) = synchronized(lock) {
         stored.rename(userId, name)
-        val engine = engine()
-        if (engine == null) {
-            outside.publish()
-        } else if (engine.available()) {
-            lifecycle { execute(engine, engine.outsidePublish(), throwFailure = true) }
-        }
+        core.rename()
         publish()
         scheduleSave(userId)
     }
 
     fun delete(userId: String) = synchronized(lock) {
         pendingSaves.remove(userId)?.invoke()
-        val engine = engine()
-        if (engine == null) {
-            outside.delete(userId)
-        } else if (engine.available()) {
-            lifecycle { execute(engine, engine.outsideDelete(userId), throwFailure = true) }
-        }
+        core.delete(userId)
         stored.delete(userId)
         releaseState(userId)
         publish()
@@ -839,7 +643,7 @@ object CaptureTracker {
         captureSafely("chaldeaSyncSaved") { ChaldeaSyncManager.onAccountsSaved(written) }
     }
 
-    private fun scheduleSave(userId: String) {
+    internal fun scheduleSave(userId: String) {
         pendingSaves.remove(userId)?.invoke()
         pendingSaves[userId] = scheduler.schedule(SAVE_DELAY_SECONDS) { save(userId) }
     }
@@ -861,12 +665,138 @@ object CaptureTracker {
         Unit
     }
 
+    internal class NativeCore(private val engine: CaptureEngine) : CaptureCore {
+        override fun snapshot(userId: String?): Pair<String, AccountState>? {
+            val id = synchronized(lock) {
+                val id = userId ?: stored.currentId ?: return null
+                if (id !in stored) return null
+                id
+            }
+            return readState(engine, id)?.let { id to it }
+        }
+
+        override fun loadState(userId: String): AccountState? {
+            val load = DashboardLoad(userId)
+            synchronized(dashboardLock) { latestLoad = load }
+            try {
+                if (synchronized(lock) { userId !in stored || this !== core }) return null
+                return readState(engine, userId, load)
+            } finally {
+                synchronized(dashboardLock) {
+                    if (latestLoad === load) latestLoad = null
+                }
+            }
+        }
+
+        override val engineUnavailable get() = engine.unavailable
+        override val stateUnavailable get() = engine.unavailable
+        override fun storage() = CaptureAccounts.NativeStorage(engine, ::warn)
+        override fun load(directory: File) {
+            if (engine.available()) loadOutside(engine)
+        }
+        override fun prefetch() {
+            if (engine.available()) prefetch(engine)
+        }
+        override fun setRunning(running: Boolean) {
+            if (engine.available()) {
+                quietly { checkRun(engine.runSetRunning(running, stored.indexView())) }
+                outsideWork {
+                    if (engine.available()) execute(engine, engine.outsideSetRunning(running, clockSeconds()))
+                }
+            }
+        }
+
+        override fun onGameResponse(target: String, payload: ByteArray, contentEncoding: String?) =
+            handleEngineResponse(engine, target, payload, contentEncoding)
+
+        override fun deleteOutsideEntry(id: String) {
+            if (engine.available()) execute(engine, engine.outsideDeleteEntry(id))
+        }
+        override fun clearOutsideEntries() {
+            if (engine.available()) execute(engine, engine.outsideClear())
+        }
+        override fun outsideScriptStart(battle: Boolean, server: String) {
+            if (engine.available()) scriptStart(engine, battle, server)
+        }
+        override fun serviceStop() {
+            if (engine.available()) execute(engine, engine.outsideServiceStop(clockSeconds()))
+        }
+
+        override fun startRun(server: String) {
+            if (engine.available()) {
+                outsideWork { scriptStart(engine, true, server) }
+                lifecycle { checkRun(engine.runStart(_running.value, server, stored.indexView())) }
+            }
+        }
+
+        override fun endRunCollection() {
+            if (engine.available()) {
+                quietly { engine.outsideScriptEnd() }
+                quietly {
+                    val call = engine.runStopCollection(stored.indexView())
+                    repeat(call.unreadable) { warn("saved account state is unreadable") }
+                }
+            }
+        }
+
+        override fun finishRun(): RunGains? {
+            if (!engine.available()) return null
+            quietly { engine.outsideScriptEnd() }
+            return try {
+                val finished = engine.runFinish(stored.indexView(), 0, FinishPart.Finished)
+                repeat(finished.unreadable) { warn("saved account state is unreadable") }
+                finished.failure?.let { throw runFailure(it) }
+                finished.finished
+            } catch (_: CaptureEngineStopped) {
+                null
+            }
+        }
+
+        override fun finishRun(entry: BattleLogEntry): BattleLogEntry {
+            val nothing = entry.copy(gains = null, accountId = null, accountName = null)
+            if (!engine.available()) return nothing
+            quietly { engine.outsideScriptEnd() }
+            return try {
+                val finished = engine.runFinish(stored.indexView(), entry.timesRan, FinishPart.Gains)
+                repeat(finished.unreadable) { warn("saved account state is unreadable") }
+                finished.failure?.let { throw runFailure(it) }
+                val id = finished.accountId
+                val name = id?.let { stored.displayName(it) ?: "#$it" }
+                val gains = finished.gains.takeIf { finished.hadRun }
+                entry.copy(
+                    gains = gains,
+                    accountId = id.takeIf {
+                        gains != null
+                    },
+                    accountName = name.takeIf { gains != null },
+                )
+            } catch (_: CaptureEngineStopped) {
+                nothing
+            }
+        }
+
+        override fun discardRun() {
+            if (engine.available()) {
+                quietly { engine.outsideScriptEnd() }
+                quietly { engine.runDiscard() }
+            }
+        }
+
+        override fun clear() {
+            if (engine.available()) lifecycle { execute(engine, engine.outsideClear(), throwFailure = true) }
+        }
+        override fun rename() {
+            if (engine.available()) lifecycle { execute(engine, engine.outsidePublish(), throwFailure = true) }
+        }
+        override fun delete(id: String) {
+            if (engine.available()) lifecycle { execute(engine, engine.outsideDelete(id), throwFailure = true) }
+        }
+    }
+
     internal fun restartForTest() = synchronized(lock) {
         pendingSaves.values.forEach { it() }
         pendingSaves.clear()
-        stored = CaptureAccounts(::warn, disk, dailySummary).also { it.engine = engine() }
-        runSession = CaptureRunSession { clockSeconds() }
-        outside = newOutside()
+        stored = CaptureAccounts(::warn, disk, dailySummary, core.storage())
         periodCandidate = null
         clearDashboard()
         initialized = false

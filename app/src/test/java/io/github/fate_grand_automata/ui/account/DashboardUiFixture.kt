@@ -12,6 +12,7 @@ import io.github.fate_grand_automata.capture.dashboardState
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.GameAreaCaptureSignal
+import io.github.fate_grand_automata.scripts.capture.from
 import io.github.fate_grand_automata.ui.log.LocalLogIconLoader
 import io.github.fate_grand_automata.ui.log.localIconLoader
 import io.github.fate_grand_automata.ui.log.localIconNames

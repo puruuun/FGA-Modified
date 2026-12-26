@@ -6,6 +6,10 @@ import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.FriendRoster
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
+import io.github.fate_grand_automata.scripts.capture.bodyUserId
+import io.github.fate_grand_automata.scripts.capture.friendOwner
+import io.github.fate_grand_automata.scripts.capture.from
+import io.github.fate_grand_automata.scripts.capture.hasFollowerInfo
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

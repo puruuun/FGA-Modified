@@ -56,7 +56,7 @@ class CaptureEngineAdapterTest {
             override fun schedule(delaySeconds: Long, task: () -> Unit): () -> Unit = {}
         }
         CaptureTracker.warned = { trackerWarnings += it }
-        CaptureTracker.core = CaptureCore.Engine(engine)
+        CaptureTracker.core = CaptureTracker.NativeCore(engine)
         CaptureTracker.initAt(directory, directory) { 100 }
         native.calls.clear()
         return native
@@ -350,8 +350,7 @@ class CaptureEngineAdapterTest {
     }
 
     private fun accounts(warnings: MutableList<String> = mutableListOf()): CaptureAccounts =
-        CaptureAccounts(warnings::add, disk).apply {
-            engine = this@CaptureEngineAdapterTest.engine
+        CaptureAccounts(warnings::add, disk, storage = CaptureAccounts.NativeStorage(engine, warnings::add)).apply {
             load(directory)
         }
 
@@ -634,8 +633,8 @@ class CaptureEngineAdapterTest {
         native.queue("readState", r("readState.resident"), r("readState.resident"))
         native.onCall = {
             if (it.method == "readState") {
-                CaptureTracker.core = CaptureCore.Kotlin
-                CaptureTracker.core = CaptureCore.Engine(engine)
+                CaptureTracker.core = KotlinCaptureCore()
+                CaptureTracker.core = CaptureTracker.NativeCore(engine)
             }
         }
         CaptureTracker.loadState("70001")
@@ -670,7 +669,11 @@ class CaptureEngineAdapterTest {
         val other = FakeEngineNative(disk)
         native.queue("readState", r("readState.resident"))
         native.onCall = { call ->
-            if (call.method == "readState") CaptureTracker.core = CaptureCore.Engine(CaptureEngine(true, other, disk))
+            if (call.method ==
+                "readState"
+            ) {
+                CaptureTracker.core = CaptureTracker.NativeCore(CaptureEngine(true, other, disk))
+            }
         }
         CaptureTracker.loadState("70001")
         other.queue("readState", r("readState.none"), r("readState.disk"))
@@ -716,8 +719,11 @@ class CaptureEngineAdapterTest {
         assertFalse("70001" in store)
         val otherNative = FakeEngineNative(disk)
         val other = CaptureEngine(true, otherNative, disk)
-        val second = CaptureAccounts(warnings::add, disk).apply {
-            engine = other
+        val second = CaptureAccounts(
+            warnings::add,
+            disk,
+            storage = CaptureAccounts.NativeStorage(other, warnings::add),
+        ).apply {
             load(directory)
         }
         second.apply(kr("login/top"), parsedLogin(), 10, other)
