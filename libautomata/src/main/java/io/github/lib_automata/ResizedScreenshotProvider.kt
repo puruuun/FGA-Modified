@@ -13,8 +13,12 @@ class ResizedScreenshotProvider(
     }
 
     @Synchronized
-    override fun takeScreenshot(): Pattern {
-        val shot = original.takeScreenshot()
+    override fun takeScreenshot(): Pattern = resizeFrame(original.takeScreenshot())
+
+    @Synchronized
+    override fun takeFreshScreenshot(): Pattern? = original.takeFreshScreenshot()?.let(::resizeFrame)
+
+    private fun resizeFrame(shot: Pattern): Pattern {
         shot.resize(resizeTarget, shot.size * scale)
         return resizeTarget
     }
