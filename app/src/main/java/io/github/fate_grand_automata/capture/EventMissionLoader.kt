@@ -27,6 +27,7 @@ import io.github.fate_grand_automata.scripts.event.WalkthroughState
 import io.github.fate_grand_automata.scripts.event.WalkthroughStep
 import io.github.fate_grand_automata.scripts.weekly.FieldAi
 import io.github.fate_grand_automata.scripts.weekly.FieldEnd
+import io.github.fate_grand_automata.scripts.weekly.NativeEventRouteSearch
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +90,11 @@ private val loaderJson = Json {
 
 internal class EventMissionLoader(
     private val store: EventMissionStore,
+    private val search: NativeEventRouteSearch? = RustEventRoute.forBuild(
+        BuildConfig.NATIVE_READER,
+        BuildConfig.BUILD_TYPE,
+        RustCaptureNative::loadLibrary,
+    ),
     private val allowDownload: () -> Boolean = { true },
 ) {
     companion object {
@@ -399,11 +405,7 @@ internal class EventMissionLoader(
             texts,
             account?.progress,
             now,
-            search = RustEventRoute.forBuild(
-                BuildConfig.NATIVE_READER,
-                BuildConfig.BUILD_TYPE,
-                RustCaptureNative::loadLibrary,
-            ),
+            search = search,
             fieldAi = fieldAi,
         )
 
@@ -499,11 +501,16 @@ internal class EventMissionLoader(
         val input = WalkthroughInput(missions, war, free, story, entry.startedAt, end, commonReleases)
         val names = missions.missions.associate { it.id to it.name }
         return try {
-            val current = Walkthrough.current(input, mode, progress, now)
+            val current = Walkthrough.current(input, mode, progress, now, search)
             if (server != "KR" || issue != null) {
                 EventWalkthrough(current, null, null, issue, names)
             } else {
-                val chart = Walkthrough.chart(input, mode, WalkthroughState.from(null, missions, entry.startedAt))
+                val chart = Walkthrough.chart(
+                    input,
+                    mode,
+                    WalkthroughState.from(null, missions, entry.startedAt),
+                    search,
+                )
                 EventWalkthrough(current, chart, Walkthrough.mark(chart, progress, missions), null, names)
             }
         } catch (e: CancellationException) {

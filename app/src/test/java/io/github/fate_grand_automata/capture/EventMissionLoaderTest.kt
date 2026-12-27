@@ -3,7 +3,9 @@ package io.github.fate_grand_automata.capture
 import io.github.fate_grand_automata.scripts.event.StepNote
 import io.github.fate_grand_automata.scripts.event.StepStatus
 import io.github.fate_grand_automata.scripts.event.WalkthroughMode
+import io.github.fate_grand_automata.scripts.event.WalkthroughRuns
 import io.github.fate_grand_automata.scripts.event.WalkthroughStep
+import io.github.fate_grand_automata.scripts.weekly.NativeEventRouteSearch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -552,6 +554,29 @@ class EventMissionLoaderTest {
         s.bodies["nice/JP/war/9169"] = text("walk/war-9169-kr.json")
         s.bodies += walkBodies("9409")
         return s
+    }
+
+    @Test
+    fun stepwiseUsesTheEventSearchOnBothServersAndFallsBackWhenUnavailable() = runBlocking {
+        for ((server, start) in listOf("KR" to start69, "JP" to 1717750800L)) {
+            val now = start + 10 * day
+            val source = source69()
+            source.bodies["export/$server/basic_event.json"] = list(entry(80476, start, start + 20 * day))
+            val e = env(now, source)
+            val expected = e.loader.load(server, null, WalkthroughMode.Stepwise, false, now).events.single()
+            val costs = mutableListOf<Int>()
+            val search = NativeEventRouteSearch { request ->
+                costs += request[4 + request[2]]
+                null
+            }
+            val loader = EventMissionLoader(e.store, search = search)
+            val event = loader.load(server, null, WalkthroughMode.Stepwise, false, now).events.single()
+            assertTrue(costs.any { it > WalkthroughRuns.RUN_WEIGHT }, "$server walkthrough")
+            assertTrue(costs.any { it in 1 until WalkthroughRuns.RUN_WEIGHT }, "$server missions")
+            assertNotNull(event.walkthrough)
+            assertNull(event.walkthrough.issue)
+            assertEquals(expected.walkthrough, event.walkthrough, server)
+        }
     }
 
     @Test

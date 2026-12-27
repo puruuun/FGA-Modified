@@ -6,6 +6,7 @@ import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import io.github.fate_grand_automata.scripts.event.WalkthroughRuns
 import io.github.fate_grand_automata.scripts.event.WalkthroughState
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.NativeEventRouteSearch
 import io.github.fate_grand_automata.scripts.weekly.RouteEnemy
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 import kotlin.test.Test
@@ -72,6 +73,28 @@ class WalkthroughRunsTest {
         assertEquals(listOf(1 to 3), r.items.map { it.quest.id to it.count })
         assertNull(r.error)
         assertTrue(r.unreachable.isEmpty())
+    }
+
+    @Test fun `stepwise searches each unlocked layer with weighted costs and keeps the first layer on error`() {
+        val first = kill(1, 3, 1)
+        val next = kill(2, 5, 2, MissionGates(missionIds = setOf(1)))
+        val requests = mutableListOf<List<Int>>()
+        val search = NativeEventRouteSearch { input ->
+            requests += input.drop(3)
+            if (requests.size == 1) intArrayOf(input[0], 0, 2) else intArrayOf(input[0], 1)
+        }
+        val result = WalkthroughRuns.runs(
+            WalkthroughMode.Stepwise,
+            listOf(first, next),
+            WalkthroughState(0),
+            listOf(quest(11, 20, "50", 1, 1), quest(12, 40, "90", 2)),
+            maxNodes = 37,
+            search = search,
+        )
+        assertEquals(listOf(listOf(37, 3, 100020, 2), listOf(37, 5, 100040, 1)), requests)
+        assertEquals(listOf(11 to 2), result.items.map { it.quest.id to it.count })
+        assertEquals(listOf(next), result.unreachable)
+        assertEquals("weekly solver node limit reached; no proven route", result.error)
     }
 
     @Test fun `stepwise minimises runs then AP`() {

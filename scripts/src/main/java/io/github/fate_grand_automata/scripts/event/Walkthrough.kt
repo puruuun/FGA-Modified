@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.scripts.event
 import io.github.fate_grand_automata.scripts.weekly.AtlasWeekly
 import io.github.fate_grand_automata.scripts.weekly.FieldEnd
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.NativeEventRouteSearch
 import io.github.fate_grand_automata.scripts.weekly.RouteItem
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 
@@ -93,6 +94,7 @@ internal class Sim(
     val input: WalkthroughInput,
     val mode: WalkthroughMode,
     var st: WalkthroughState,
+    private val search: NativeEventRouteSearch? = null,
     val emit: (WalkthroughStep) -> Boolean,
 ) {
 
@@ -184,6 +186,9 @@ internal class Sim(
     fun hasUnknownRelease(q: RouteQuest) = freeEvent[q.id]?.releases.orEmpty().any { rel(it) == Rel.Unknown }
 
     fun openFree() = input.free.filter { isFreeOpen(it) }
+
+    fun runs(targets: List<EventMission>) =
+        WalkthroughRuns.runs(mode, targets, st, openFree(), missions = ml, search = search)
 
     fun clearStory(onlyLeaves: Boolean = false, withPost: Boolean = false): Pair<List<OneTimeQuest>, List<StepNote>> {
         val cleared = mutableListOf<OneTimeQuest>()
@@ -361,7 +366,7 @@ internal class Sim(
             }
             val targets = gating + extra
             if (targets.isNotEmpty()) {
-                val res = WalkthroughRuns.runs(mode, targets, st, openFree(), missions = ml)
+                val res = runs(targets)
                 if (res.items.isNotEmpty()) {
                     st = res.after
                     val notes =
@@ -404,7 +409,7 @@ internal class Sim(
             val before = clearStory(onlyLeaves = true, withPost = true)
             extra += before.first
             val targets = ml.filter { st.counted(it) && it.id !in st.done && st.isOpen(it) && st.remaining(it) > 0 }
-            val res = WalkthroughRuns.runs(mode, targets, st, openFree(), missions = ml)
+            val res = runs(targets)
             if (res.items.isEmpty()) {
                 if (before.first.isEmpty()) break
                 continue
@@ -473,24 +478,34 @@ object Walkthrough {
         return out.filterNot { it is WalkthroughStep.FirstClears && it.quests.isEmpty() }
     }
 
-    fun rawChart(input: WalkthroughInput, mode: WalkthroughMode, from: WalkthroughState): List<WalkthroughStep> {
-        val sim = Sim(input, mode, from.copy()) { true }
+    fun rawChart(
+        input: WalkthroughInput,
+        mode: WalkthroughMode,
+        from: WalkthroughState,
+        search: NativeEventRouteSearch? = null,
+    ): List<WalkthroughStep> {
+        val sim = Sim(input, mode, from.copy(), search) { true }
         sim.run()
         return sim.steps
     }
 
-    fun chart(input: WalkthroughInput, mode: WalkthroughMode, from: WalkthroughState): List<WalkthroughStep> =
-        foldFirstClears(rawChart(input, mode, from))
+    fun chart(
+        input: WalkthroughInput,
+        mode: WalkthroughMode,
+        from: WalkthroughState,
+        search: NativeEventRouteSearch? = null,
+    ): List<WalkthroughStep> = foldFirstClears(rawChart(input, mode, from, search))
 
     fun current(
         input: WalkthroughInput,
         mode: WalkthroughMode,
         progress: EventProgress?,
         now: Long,
+        search: NativeEventRouteSearch? = null,
     ): WalkthroughCurrent {
         val chain = StoryChain.mainChain(input.war.oneTime, input.missions)
         var blocked = false
-        val sim = Sim(input, mode, WalkthroughState.from(progress, input.missions, now)) { step ->
+        val sim = Sim(input, mode, WalkthroughState.from(progress, input.missions, now), search) { step ->
             when {
                 step is WalkthroughStep.StoryClear && blocked && step.quests.any { it.id in chain } -> false
 
@@ -519,7 +534,7 @@ object Walkthrough {
             sim.st.counted(it) && it.id !in sim.st.done && sim.st.isOpen(it) &&
                 sim.st.remaining(it) > 0
         }
-        val remaining = WalkthroughRuns.runs(mode, targets, sim.st, sim.openFree(), missions = sim.ml).items
+        val remaining = sim.runs(targets).items
         return WalkthroughCurrent(steps, remaining, null, unverified(sim, progress, steps, remaining))
     }
 

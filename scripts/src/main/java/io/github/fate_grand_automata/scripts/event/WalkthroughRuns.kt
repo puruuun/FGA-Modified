@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.scripts.event
 
+import io.github.fate_grand_automata.scripts.weekly.NativeEventRouteSearch
 import io.github.fate_grand_automata.scripts.weekly.RouteItem
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteSolver
@@ -24,6 +25,7 @@ object WalkthroughRuns {
         quests: List<RouteQuest>,
         maxNodes: Int = 200_000,
         missions: List<EventMission> = targets,
+        search: NativeEventRouteSearch? = null,
     ): RunResult {
         val st = state.copy()
         st.settle(missions)
@@ -33,7 +35,7 @@ object WalkthroughRuns {
         val oversized = targets.any { st.counted(it) && it.id !in st.done && st.remaining(it) > MAX_TARGET }
         when (if (oversized) WalkthroughMode.TopFirst else mode) {
             WalkthroughMode.TopFirst -> topFirst(targets, st, sorted, missions, counts)
-            WalkthroughMode.Stepwise -> error = stepwise(targets, st, sorted, missions, maxNodes, counts)
+            WalkthroughMode.Stepwise -> error = stepwise(targets, st, sorted, missions, maxNodes, counts, search)
         }
         val items = counts.entries.sortedWith(
             compareBy(QuestEfficiency.order) {
@@ -78,6 +80,7 @@ object WalkthroughRuns {
         missions: List<EventMission>,
         maxNodes: Int,
         counts: MutableMap<RouteQuest, Int>,
+        search: NativeEventRouteSearch?,
     ): String? {
         repeat(targets.size + 1) {
             val open = pending(targets, st).filter { st.remaining(it) <= MAX_TARGET }
@@ -89,6 +92,7 @@ object WalkthroughRuns {
                     emptySet(),
                     maxNodes,
                     allowEvent = true,
+                    search = search,
                     cost = { RUN_WEIGHT + it.ap },
                 )
             } catch (e: IllegalArgumentException) {

@@ -18,6 +18,7 @@ import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import io.github.fate_grand_automata.scripts.event.WalkthroughState
 import io.github.fate_grand_automata.scripts.event.WalkthroughStep
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.NativeEventRouteSearch
 import io.github.fate_grand_automata.scripts.weekly.RouteEnemy
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 import kotlin.test.Test
@@ -70,6 +71,29 @@ class WalkthroughChartTest {
             0,
             10_000,
         )
+    }
+
+    @Test fun `stepwise falls back for both the story gate and the remaining runs in each view`() {
+        val base = synthetic(listOf(freeQuest(11, 1), freeQuest(12, 2)))
+        val extra = mission(101, 6, MissionKind.EnemyTraitAny, setOf(2))
+        val input = base.copy(missions = base.missions.copy(missions = base.missions.missions + extra))
+        val targets = mutableListOf<Int>()
+        val search = NativeEventRouteSearch { request ->
+            targets += request[4]
+            intArrayOf(request[0], 0, 0)
+        }
+        val mode = WalkthroughMode.Stepwise
+        val current = Walkthrough.current(input, mode, null, 0, search)
+        assertEquals(listOf(2, 5), targets)
+        assertEquals(listOf(12 to 5), current.remaining.map { it.quest.id to it.count })
+        targets.clear()
+        val steps = Walkthrough.chart(input, mode, WalkFixtures.fresh(input), search)
+        assertEquals(listOf(2, 5), targets)
+        assertEquals(9, runsOf(steps) + steps.filterIsInstance<WalkthroughStep.FirstClears>().sumOf { it.quests.size })
+        assertEquals(chart(input, mode), steps)
+        targets.clear()
+        Walkthrough.chart(input, WalkthroughMode.TopFirst, WalkFixtures.fresh(input), search)
+        assertTrue(targets.isEmpty())
     }
 
     private fun replay(
