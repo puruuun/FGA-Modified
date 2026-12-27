@@ -1,22 +1,60 @@
 package io.github.fate_grand_automata.scripts.capture
 
-/**
- * Things in a JSON text that a parse and write-back would silently change: an object with the same key twice
- * (the tree keeps one) and a lone surrogate escape (it cannot be written back as valid UTF-8).
- * The scan reads the text once and keeps one key set per open object.
- */
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.Json
+
 internal object JsonRisks {
+    private class ObjectKeys {
+        private val order = ArrayList<String>()
+        private val names = HashSet<String>()
+        private var next = 0
+
+        fun rewind() {
+            next = 0
+        }
+
+        fun add(text: String, start: Int, end: Int, decoded: String?): Boolean {
+            if (next < order.size) {
+                val expected = order[next]
+                val same = if (decoded != null) {
+                    decoded == expected
+                } else {
+                    end - start == expected.length && text.regionMatches(start, expected, 0, expected.length)
+                }
+                if (same) {
+                    next++
+                    return true
+                }
+                while (order.size > next) names.remove(order.removeAt(order.lastIndex))
+            }
+            val name = decoded ?: text.substring(start, end)
+            if (!names.add(name)) return false
+            order.add(name)
+            next++
+            return true
+        }
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
     fun found(text: String): Boolean {
-        val keys = ArrayList<HashSet<String>?>()
+        val maxDepth = Json.configuration.maxNestingDepth
+        val keys = ArrayList<ObjectKeys?>()
+        val spare = ArrayDeque<ObjectKeys>()
         var i = 0
         val n = text.length
         while (i < n) {
             when (text[i]) {
-                '{' -> keys.add(HashSet())
+                '{', '[' -> {
+                    if (keys.size >= maxDepth) return true
+                    keys.add(if (text[i] == '{') spare.removeLastOrNull() ?: ObjectKeys() else null)
+                }
 
-                '[' -> keys.add(null)
-
-                '}', ']' -> if (keys.isNotEmpty()) keys.removeAt(keys.size - 1)
+                '}', ']' -> if (keys.isNotEmpty()) {
+                    keys.removeAt(keys.lastIndex)?.let {
+                        it.rewind()
+                        spare.addLast(it)
+                    }
+                }
 
                 '"' -> {
                     val start = i + 1
@@ -30,12 +68,11 @@ internal object JsonRisks {
                         i++
                     }
                     if (i >= n) return false
-                    val raw = text.substring(start, i)
-                    val value = if (escaped) unescape(raw) ?: return true else raw
+                    val decoded = if (escaped) unescape(text.substring(start, i)) ?: return true else null
                     var j = i + 1
                     while (j < n && text[j].isWhitespace()) j++
                     val top = keys.lastOrNull()
-                    if (j < n && text[j] == ':' && top != null && !top.add(value)) return true
+                    if (j < n && text[j] == ':' && top != null && !top.add(text, start, i, decoded)) return true
                 }
             }
             i++
@@ -43,7 +80,6 @@ internal object JsonRisks {
         return false
     }
 
-    /** The string value of [raw] (the text between the quotes), or null when it holds a lone surrogate escape. */
     private fun unescape(raw: String): String? {
         val sb = StringBuilder(raw.length)
         var i = 0

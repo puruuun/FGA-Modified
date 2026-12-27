@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.longOrNull
 import java.io.ByteArrayOutputStream
+import java.util.IdentityHashMap
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
 import java.util.zip.GZIPOutputStream
@@ -117,12 +118,13 @@ object SupportListFilter {
     const val MAX_WIRE_BYTES = 2 * 1024 * 1024
     const val MAX_DECODED_BYTES = 4 * 1024 * 1024
 
-    private val SLOT_HASHES = listOf("userSvtLeaderHash", "eventUserSvtLeaderHash", "userSvtGrandHash")
+    private const val GRAND_HASH = "userSvtGrandHash"
+    private val LEADER_HASHES = listOf("userSvtLeaderHash", "eventUserSvtLeaderHash")
+    private val SLOT_HASHES = LEADER_HASHES + GRAND_HASH
     private val FILTERED_TYPES = setOf(1L, 2L, 5L)
     private const val FOLLOW_TYPE = 5L
 
     private val FRIEND_TYPES = setOf(1L, 5L) // owner 2026-11-30, #759
-    private const val GRAND_HASH = "userSvtGrandHash"
 
     fun apply(wire: ByteArray, contentEncoding: String?, criteria: SupportListCriteria): SupportListFiltered? = try {
         applyUnsafe(wire, contentEncoding, criteria)
@@ -300,8 +302,6 @@ object SupportListFilter {
         var filledBefore = 0
         var filledAfter = 0
         var failed = false
-        var changed = false
-        val entries = LinkedHashMap<String, JsonElement>(follower)
         val boards = if (criteria.classScore62 && !excluded) classBoards(follower) else Boards.Missing
         if (boards == Boards.Odd) return null
         val grandBoards = if (criteria.grandScore16 && !excluded) grandBoards(follower) else GrandBoards.Missing
@@ -332,15 +332,19 @@ object SupportListFilter {
         val keptUserSvtIds = HashSet<Long>()
         var keptSlotWithoutUserSvtId = false
 
-        fun reduceSlot(slot: JsonElement): JsonElement {
-            val matches = matchOf(slot, grand = false)
-            if (matches == true) {
-                val id = (slot as JsonObject).long("userSvtId")
-                if (id == null) keptSlotWithoutUserSvtId = true else keptUserSvtIds += id
+        val rejected = IdentityHashMap<JsonElement, Unit>()
+
+        fun inspectSlot(slot: JsonElement) {
+            when (matchOf(slot, grand = false)) {
+                true -> {
+                    val id = (slot as JsonObject).long("userSvtId")
+                    if (id == null) keptSlotWithoutUserSvtId = true else keptUserSvtIds += id
+                }
+
+                false -> rejected[slot] = Unit
+
+                null -> Unit
             }
-            if (matches != false) return slot
-            changed = true
-            return blankSlot(slot as JsonObject)
         }
 
         // #706, #720
@@ -357,40 +361,43 @@ object SupportListFilter {
                     return true
                 }
             }
-            changed = true
             return false
         }
 
-        for (key in SLOT_HASHES) {
-            val hash = follower[key]
-            if (key == GRAND_HASH) {
-                when (hash) {
-                    is JsonArray -> {
-                        val kept = hash.filter { keepGrand(it) }
-                        if (kept.size != hash.size) entries[key] = JsonArray(kept)
-                    }
-
-                    is JsonObject -> {
-                        val kept = hash.filter { keepGrand(it.value) }
-                        if (kept.size != hash.size) entries[key] = JsonObject(kept)
-                    }
-
-                    null -> continue
-
-                    else -> return null
-                }
-                readable = true
-                continue
-            }
-            entries[key] = when (hash) {
-                is JsonArray -> JsonArray(hash.map { reduceSlot(it) })
-                is JsonObject -> JsonObject(hash.mapValues { reduceSlot(it.value) })
+        for (key in LEADER_HASHES) {
+            when (val hash = follower[key]) {
+                is JsonArray -> hash.forEach(::inspectSlot)
+                is JsonObject -> hash.values.forEach(::inspectSlot)
                 else -> continue
             }
             readable = true
         }
-        if (!readable || failed) return null
-        return Reduced(if (changed && anyMatch) JsonObject(entries) else follower, anyMatch, filledBefore, filledAfter)
+        val grand = follower[GRAND_HASH]
+        val keptGrand = when (grand) {
+            is JsonArray -> grand.filter(::keepGrand).takeIf { it.size != grand.size }?.let(::JsonArray)
+            is JsonObject -> grand.filterValues(::keepGrand).takeIf { it.size != grand.size }?.let(::JsonObject)
+            null -> null
+            else -> return null
+        }
+        if ((!readable && grand == null) || failed) return null
+        if (!anyMatch || (rejected.isEmpty() && keptGrand == null)) {
+            return Reduced(follower, anyMatch, filledBefore, filledAfter)
+        }
+
+        fun render(slot: JsonElement) = if (slot in rejected) blankSlot(slot as JsonObject) else slot
+
+        val entries = LinkedHashMap<String, JsonElement>(follower)
+        if (keptGrand != null) entries[GRAND_HASH] = keptGrand
+        if (rejected.isNotEmpty()) {
+            for (key in LEADER_HASHES) {
+                entries[key] = when (val hash = follower[key]) {
+                    is JsonArray -> JsonArray(hash.map(::render))
+                    is JsonObject -> JsonObject(hash.mapValues { render(it.value) })
+                    else -> continue
+                }
+            }
+        }
+        return Reduced(JsonObject(entries), true, filledBefore, filledAfter)
     }
 
     private fun passes(
@@ -681,15 +688,23 @@ object SupportListFilter {
     private val LIMIT_COUNT_KEYS =
         setOf("dispLimitCount", "imageLimitCount", "commandCardLimitCount", "iconLimitCount", "portraitLimitCount")
 
+    private val BLANK_ZERO = JsonPrimitive(0)
+    private val BLANK_LIMIT = JsonPrimitive(1)
+    private val BLANK_TEXT = JsonPrimitive("")
+    private val BLANK_FALSE = JsonPrimitive(false)
+    private val BLANK_ITEMS = JsonArray(emptyList())
+    private val BLANK_SCRIPT = JsonObject(emptyMap())
+    private val BLANK_COMMAND_CARD = JsonArray(java.util.Collections.nCopies(5, BLANK_ZERO))
+
     // #685
     internal fun blankSlot(slot: JsonObject): JsonObject = JsonObject(
         slot.mapValues { (key, value) ->
             when {
                 key in SLOT_OWN_KEYS -> value
-                key in LIMIT_COUNT_KEYS -> JsonPrimitive(1)
-                key == "commandCardParam" -> JsonArray(List(5) { JsonPrimitive(0) })
+                key in LIMIT_COUNT_KEYS -> BLANK_LIMIT
+                key == "commandCardParam" -> BLANK_COMMAND_CARD
                 key == "afterTransformSvtInfo" -> JsonNull
-                key == "script" -> JsonObject(emptyMap())
+                key == "script" -> BLANK_SCRIPT
                 else -> blankValue(value)
             }
         },
@@ -699,12 +714,12 @@ object SupportListFilter {
         is JsonNull -> JsonNull
 
         is JsonPrimitive -> when {
-            value.isString -> JsonPrimitive("")
-            value.booleanOrNull != null -> JsonPrimitive(false)
-            else -> JsonPrimitive(0)
+            value.isString -> BLANK_TEXT
+            value.booleanOrNull != null -> BLANK_FALSE
+            else -> BLANK_ZERO
         }
 
-        is JsonArray -> JsonArray(emptyList())
+        is JsonArray -> BLANK_ITEMS
 
         is JsonObject -> JsonObject(value.mapValues { blankValue(it.value) })
     }
