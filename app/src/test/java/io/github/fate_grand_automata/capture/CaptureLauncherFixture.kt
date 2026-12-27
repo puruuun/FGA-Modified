@@ -19,6 +19,7 @@ internal class CaptureLauncherFixture(context: Context, server: GameServer = Gam
     val prefs = PreferencesImpl(core, CompletedRunsHolder()).apply { gameServer = server }
     val bond = core.forBattleConfig("capture-launcher").bond
     init {
+        core.prepareSupportFilters()
         core.battleConfigList.set(setOf("capture-launcher"))
         core.forBattleConfig("capture-launcher").apply {
             name.set("테스트 주회")

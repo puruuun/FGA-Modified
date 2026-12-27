@@ -13,9 +13,12 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.CaptureLauncherFixture
 import io.github.fate_grand_automata.capture.SupportFilterBuild
+import io.github.fate_grand_automata.capture.SupportListFilterState
 import io.github.fate_grand_automata.capture.SupportListLastResult
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.prefs.core.SupportFilterScope
+import io.github.fate_grand_automata.prefs.core.SupportFilterServer
 import io.github.fate_grand_automata.prefs.core.SupportFilterSource
 import io.github.fate_grand_automata.prefs.core.SupportPrefsCore
 import io.github.fate_grand_automata.scripts.capture.SupportListCounts
@@ -66,7 +69,10 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
         shared.edit().clear().commit()
         context.getSharedPreferences(PrefsCore.MANUAL_SUPPORT_FILTER_FILE, Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("t", Context.MODE_PRIVATE).edit().clear().commit()
-        return PrefsCore(PrefMaker(shared), context).also { it.captureTrackerEnabled.set(true) }
+        return PrefsCore(PrefMaker(shared), context).also {
+            it.captureTrackerEnabled.set(true)
+            it.prepareSupportFilters()
+        }
     }
 
     private fun shoot(
@@ -101,9 +107,9 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
         friendsOnly.set(true)
     }
 
-    private fun launcherFixture(capture: Boolean): CaptureLauncherFixture {
+    private fun launcherFixture(capture: Boolean, game: GameServer = GameServer.Kr): CaptureLauncherFixture {
         context.getSharedPreferences(PrefsCore.MANUAL_SUPPORT_FILTER_FILE, Context.MODE_PRIVATE).edit().clear().commit()
-        return CaptureLauncherFixture(context, GameServer.Kr).also {
+        return CaptureLauncherFixture(context, game).also {
             it.core.captureTrackerEnabled.set(capture)
         }
     }
@@ -120,15 +126,20 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
     @Test fun launcherFilterPanelJa() = filterPanel("ja")
 
     private fun filterPanel(locale: String) {
-        val fixture = launcherFixture(capture = true)
-        fixture.core.supportFilterOn.set(true)
-        fixture.core.activeSupportFilter.longConditions()
-        fixture.core.supportFilterSource.set(SupportFilterSource.Profile)
-        fixture.core.supportFilterSourceName.set("주회용 필터")
-        SupportListLastResult.resetForTesting()
-        fixture.core.addSupportFilterProfile("주회용 필터", "a")
+        val server = if (locale == "ja") SupportFilterServer.JP else SupportFilterServer.KR
+        val fixture = launcherFixture(capture = true, game = server.game)
+        val name = if (locale == "ja") "周回用フィルター" else "주회용 필터"
+        val result = SupportListFilterState[server].result
+        fixture.core.supportFilter(server).apply {
+            enabled.set(true)
+            conditions.longConditions()
+            source.set(SupportFilterSource.Profile)
+            sourceName.set(name)
+        }
+        SupportListFilterState.clearResults()
+        fixture.core.addSupportFilterProfile(name, "a")
         shoot("LauncherFilterPanel", LAUNCHER_FILTER, LAUNCHER_HEIGHT, locale, beforeCapture = {
-            SupportListLastResult.filtered(SupportListCounts(20, 6, 498, 7))
+            result.record(result.revision, SupportListLastResult.Result.Filtered(SupportListCounts(20, 6, 498, 7)))
             compose.waitForIdle()
         }) {
             ScriptLauncher(ScriptModeEnum.Battle, {
@@ -145,12 +156,25 @@ class SupportListFilterScreenshotTest(private val dark: Boolean) {
 
     @Test fun moreScreenWithTwoProfiles() {
         val prefs = prefs()
-        prefs.addSupportFilterProfile("주회용 필터", "a").support.longConditions()
+        prefs.addSupportFilterProfile("주회용 필터", "a").apply {
+            scope.set(SupportFilterScope.KR)
+            support.longConditions()
+        }
         prefs.addSupportFilterProfile("고난도", "b").support.apply {
             preferredServants.set(setOf("Skadi"))
             friendsOnly.set(true)
         }
         shoot("MoreSupportListFilter", 360, 800) { SupportListFilterScreen(prefs, editProfile = {}) }
+    }
+
+    @Test fun profilesInLandscape() {
+        val prefs = prefs()
+        prefs.addSupportFilterProfile("Events", "event").scope.set(SupportFilterScope.JP)
+        prefs.addSupportFilterProfile("Daily", "daily").support.friendsOnly.set(true)
+        val width = if (dark) 840 else 640
+        shoot("ScopedProfiles", width, 360, if (dark) "ja" else "en") {
+            SupportListFilterScreen(prefs, editProfile = {})
+        }
     }
 
     @Test fun profileScreen() {

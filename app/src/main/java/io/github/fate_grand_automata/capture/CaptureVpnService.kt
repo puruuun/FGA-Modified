@@ -227,6 +227,7 @@ class CaptureVpnService : VpnService() {
         drain = null
         runCatching { tun?.close() }
         tun = null
+        proxy?.setContexts(emptyMap())
         proxy?.stop()
         proxy = null
         CertificateSaveGuard.endVpn()

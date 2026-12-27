@@ -15,7 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,6 +31,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.prefs.core.SupportFilterServer
+import io.github.fate_grand_automata.prefs.core.SupportFilterStatus
 import io.github.fate_grand_automata.runner.OwnerTestScript
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
@@ -54,21 +58,27 @@ fun ScriptLauncher(
 ) {
     var shownMode by remember(scriptMode) { mutableStateOf(scriptMode) }
     // #719
-    val featureOffered = rememberSupportFilterOffered(prefsCore)
-    val filterOffered = featureOffered && shownMode in CONFIG_LIST_MODES
+    val server = SupportFilterServer.forGame(prefs.gameServer)
+    val status by prefsCore.supportFilterStatus.collectAsState()
+    val available = rememberSupportFilterOffered(prefsCore) && server != null && shownMode in CONFIG_LIST_MODES
+    val filterOffered = available && status == SupportFilterStatus.Ready
     // #708
-    var openPanel by remember {
+    var openPanel by remember(server) {
         mutableStateOf(
             when {
                 initialPanel != LauncherPanel.None -> initialPanel
-                filterOffered && prefsCore.supportFilterPanelOpen.get() -> LauncherPanel.SupportFilter
+                available && prefsCore.supportFilterPanelOpen.get() -> LauncherPanel.SupportFilter
                 else -> LauncherPanel.None
             },
         )
     }
     val weekly = remember { WeeklyPanelState() }
     val weeklyEnabled by prefsCore.weeklyRouteFeatureEnabled.remember()
-    val filterOn by prefsCore.supportFilterOn.remember()
+    val filterOn = if (filterOffered) {
+        key(server) { prefsCore.supportFilter(server).enabled.remember().value }
+    } else {
+        false
+    }
     var selectedConfigId by remember { mutableStateOf<String?>(null) }
     // #695
     val panel = if (openPanel == LauncherPanel.SupportFilter && !filterOffered) LauncherPanel.None else openPanel
@@ -77,9 +87,9 @@ fun ScriptLauncher(
         onSidePanelExpanded(openPanel.widen)
         if (filterOffered) prefsCore.supportFilterPanelOpen.set(openPanel == LauncherPanel.SupportFilter)
     }
-    LaunchedEffect(Unit) { if (panel != LauncherPanel.None) onSidePanelExpanded(panel.widen) }
-    val filterPanel: (@Composable (Modifier) -> Unit)? = if (panel == LauncherPanel.SupportFilter) {
-        { width -> SupportFilterLauncherPanel(prefsCore, selectedConfigId, width) }
+    LaunchedEffect(server, status) { if (panel != LauncherPanel.None) onSidePanelExpanded(panel.widen) }
+    val filterPanel: (@Composable (Modifier) -> Unit)? = if (panel == LauncherPanel.SupportFilter && server != null) {
+        { width -> key(server) { SupportFilterLauncherPanel(prefsCore, selectedConfigId, server, width) } }
     } else {
         null
     }

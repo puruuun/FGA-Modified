@@ -1798,7 +1798,14 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_filter_profile_delete">"Delete"</string>
     <string name="support_filter_profile_delete_confirm">"Delete the profile %1$s? The active filter keeps its conditions."</string>
     <string name="support_filter_profile_use">"Use as active filter"</string>
-    <string name="support_filter_profile_used">"The support list filter now uses the conditions of %1$s"</string>
+    <string name="support_filter_unavailable">"Could not load the filter settings. Restart FGA to try again."</string>
+    <string name="support_filter_all_servers">"All servers"</string>
+    <string name="support_filter_show_all">"Show all"</string>
+    <string name="support_filter_server_kr">"Korea"</string>
+    <string name="support_filter_server_jp">"Japan"</string>
+    <string name="support_filter_choose_destination">"Apply filter to"</string>
+    <string name="support_filter_panel_server">"Support list filter · %1$s"</string>
+    <string name="support_filter_profile_used">"%2$s now uses the conditions of %1$s"</string>
     <string name="support_filter_profile_migrated">"My filter"</string>
     <string name="support_filter_chip_on">"Support filter · On"</string>
     <string name="support_filter_chip_off">"Support filter · Off"</string>

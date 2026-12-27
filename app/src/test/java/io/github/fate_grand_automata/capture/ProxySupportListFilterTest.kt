@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.prefs.core.SupportFilterServer
 import io.github.fate_grand_automata.scripts.capture.BodyDecoder
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.HttpHead
@@ -22,6 +23,8 @@ import java.security.KeyStore
 import java.security.cert.X509Certificate
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPOutputStream
 import javax.net.ssl.HostnameVerifier
@@ -33,10 +36,13 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ProxySupportListFilterTest {
+    private val result get() = SupportListFilterState[SupportFilterServer.JP].result
+    private val jp get() = SupportListFilterState[SupportFilterServer.JP]
     private val gameHost = CaptureNames.JP_HOST
 
     private fun slot(svt: Long, deck: Int, cls: Int) =
@@ -112,7 +118,8 @@ class ProxySupportListFilterTest {
         criteria: SupportListCriteria?,
         readingOff: Boolean = false,
         configure: ProxyServer.() -> Unit = {},
-        source: () -> SupportListCriteria? = { criteria },
+        source: (SupportFilterServer) -> SupportListCriteria? = { criteria },
+        gameHost: String = this.gameHost,
     ): List<Exchange> {
         val upstreamCerts = SingleUseCa.issue(gameHost)
         val mitmCerts = SingleUseCa.issue(gameHost)
@@ -143,7 +150,7 @@ class ProxySupportListFilterTest {
                         }
                     }
                     val drain = ByteArray(1024)
-                    while (recording.read(drain) >= 0) Unit
+                    while (recording.read(drain) >= 0) { }
                 }
             }
             upstreamDone.countDown()
@@ -238,6 +245,76 @@ class ProxySupportListFilterTest {
         exchangeAll(listOf(Step(request, upstream)), null, source = SupportListFilterState::criteria).single()
 
     @Test(timeout = 30000)
+    fun theConnectionServerSelectsTheFilterAndKeepsResultsApart() {
+        val kr = SupportListFilterState[SupportFilterServer.KR]
+        val upstream = response(listWithOtherServant.toByteArray())
+        SupportListFilterState.clear()
+        try {
+            kr.offer(kr.request(), SupportFilterBuild.Ready(criteria)) { true }
+            val steps = listOf(Step(request, upstream))
+            val korea = exchangeAll(
+                steps,
+                null,
+                source = SupportListFilterState::criteria,
+                gameHost = CaptureNames.GAME_HOST,
+            ).single()
+            assertEquals(1, kept(korea.body).size)
+            assertContentEquals(request, korea.upstreamReceived)
+            assertContentEquals(upstream, exchangeWithState(upstream).clientWire)
+            assertNull(result.last.value)
+            assertEquals(
+                SupportListLastResult.Result.Filtered(SupportListCounts(2, 1, 2, 1)),
+                kr.result.last.value,
+            )
+            jp.offer(jp.request(), SupportFilterBuild.Ready(criteria)) { true }
+            assertEquals(1, kept(exchangeWithState(upstream).body).size)
+            kr.clear()
+            assertNull(kr.result.last.value)
+            assertEquals(
+                SupportListLastResult.Result.Filtered(SupportListCounts(2, 1, 2, 1)),
+                result.last.value,
+            )
+        } finally {
+            SupportListFilterState.clear()
+        }
+    }
+
+    @Test(timeout = 45000)
+    fun simultaneousListsKeepDifferentSlotsForTheSameSupport() {
+        val upstream = response(listWithOtherServant.toByteArray())
+        val steps = listOf(Step(request, upstream))
+        val kr = SupportListFilterState[SupportFilterServer.KR]
+        val barrier = CyclicBarrier(2)
+        val pool = Executors.newFixedThreadPool(2)
+        fun requestSlots(host: String) = pool.submit<List<String>> {
+            val exchange = exchangeAll(
+                steps,
+                null,
+                gameHost = host,
+                source = { server ->
+                    barrier.await(15, TimeUnit.SECONDS)
+                    SupportListFilterState.criteria(server)
+                },
+            ).single()
+            assertContentEquals(listWithOtherServant.toByteArray(), exchange.captured.single())
+            val slots = kept(exchange.body).single().jsonObject["userSvtLeaderHash"]!!.jsonArray
+            listOf(1, 2).map { slots[it].jsonObject["svtId"].toString() }
+        }
+        SupportListFilterState.clear()
+        try {
+            kr.offer(kr.request(), SupportFilterBuild.Ready(criteria)) { true }
+            jp.offer(jp.request(), SupportFilterBuild.Ready(SupportListCriteria(setOf(999L)))) { true }
+            val korean = requestSlots(CaptureNames.GAME_HOST)
+            val japanese = requestSlots(CaptureNames.JP_HOST)
+            assertEquals(listOf("100", "0"), korean.get(30, TimeUnit.SECONDS))
+            assertEquals(listOf("0", "999"), japanese.get(30, TimeUnit.SECONDS))
+        } finally {
+            pool.shutdownNow()
+            SupportListFilterState.clear()
+        }
+    }
+
+    @Test(timeout = 30000)
     fun featureOffOrToggleOffRelaysByteForByteThroughTheAppState() {
         val ready = SupportFilterBuild.Ready(criteria)
         try {
@@ -245,20 +322,20 @@ class ProxySupportListFilterTest {
                 val upstream = response(listJson.toByteArray(), chunked = chunked)
                 for ((feature, toggle) in listOf(false to true, true to false, false to false)) {
                     SupportListFilterState.clear()
-                    SupportListFilterState.offer(SupportListFilterState.request(), ready) { feature && toggle }
+                    jp.offer(jp.request(), ready) { feature && toggle }
                     assertContentEquals(
                         upstream,
                         exchangeWithState(upstream).clientWire,
                         "feature=$feature toggle=$toggle",
                     )
                 }
-                SupportListFilterState.offer(SupportListFilterState.request(), ready) { true }
+                jp.offer(jp.request(), ready) { true }
                 val e = exchangeWithState(upstream)
                 assertEquals(1, kept(e.body).size)
                 assertContentEquals(request, e.upstreamReceived)
             }
         } finally {
-            SupportListFilterState.resetForTesting()
+            SupportListFilterState.clear()
         }
     }
 
@@ -461,13 +538,27 @@ class ProxySupportListFilterTest {
     }
 
     @Test(timeout = 20000)
+    fun disablingCaptureWhilePreparingAReplacementDropsItsResultAndRelaysOriginalBytes() {
+        SupportListFilterState.clearResults()
+        val upstream = response(listWithOtherServant.toByteArray())
+        val e = exchange(upstream, criteria, configure = {
+            setSupportListRewriteHeadForTesting { head, size ->
+                setContexts(emptyMap())
+                SupportListFilter.rewriteHead(head, size)
+            }
+        })
+        assertNull(result.last.value)
+        assertContentEquals(upstream, e.clientWire)
+    }
+
+    @Test(timeout = 20000)
     fun lastResultHoldsTheCountsAfterAFilteredListAndUnchangedAfterAPassThrough() {
-        SupportListLastResult.resetForTesting()
-        assertNull(SupportListLastResult.last.value)
+        SupportListFilterState.clearResults()
+        assertNull(result.last.value)
         exchange(response(listWithOtherServant.toByteArray()), criteria)
         assertEquals(
             SupportListLastResult.Result.Filtered(SupportListCounts(2, 1, 2, 1)),
-            SupportListLastResult.last.value,
+            result.last.value,
         )
         val untouched =
             """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"followerInfo":[${follower(
@@ -477,25 +568,25 @@ class ProxySupportListFilterTest {
             )}]}]},"serverTime":1}}"""
         val upstream = response(untouched.toByteArray())
         assertContentEquals(upstream, exchange(upstream, criteria).clientWire)
-        assertEquals(SupportListLastResult.Result.Unchanged, SupportListLastResult.last.value)
+        assertEquals(SupportListLastResult.Result.Unchanged, result.last.value)
     }
 
     @Test(timeout = 20000)
     fun aListWithNoMatchReachesTheGameWithOneFollowerAndTheLastResultSaysSo() {
-        SupportListLastResult.resetForTesting()
+        SupportListFilterState.clearResults()
         val nobody = SupportListCriteria(setOf(999L))
         val e = exchange(response(listJson.toByteArray()), nobody)
         val expected = SupportListFilter.apply(listJson.toByteArray(), null, nobody)!!
         assertContentEquals(expected.wire, e.body)
         assertEquals(1, kept(e.body).size)
-        assertEquals(SupportListLastResult.Result.Filtered(expected.counts), SupportListLastResult.last.value)
+        assertEquals(SupportListLastResult.Result.Filtered(expected.counts), result.last.value)
         assertEquals(SupportListCounts(3, 0, 1, 0, placeholderKept = true), expected.counts)
         assertContentEquals(request, e.upstreamReceived)
     }
 
     @Test(timeout = 20000)
     fun aFollowThatMatchesNothingReachesTheGameBlankedAndTheRequestIsUntouched() {
-        SupportListLastResult.resetForTesting()
+        SupportListFilterState.clearResults()
         val withFollow = """{"response":[{"resCode":"00"}],"cache":{"updated":{"userFollower":[{"followerInfo":[""" +
             """${follower("a", 1, 100)},${follower("b", 2)},${follower("s", 5, 300)}]}]},"serverTime":1}}"""
         val e = exchange(response(withFollow.toByteArray()), criteria)
@@ -504,22 +595,45 @@ class ProxySupportListFilterTest {
         val list = kept(e.body)
         assertEquals(listOf("a", "s"), list.map { it.jsonObject["userId"]!!.jsonPrimitive.content })
         assertTrue(list[1].jsonObject["userSvtLeaderHash"]!!.jsonArray.all { it.jsonObject["svtId"].toString() == "0" })
-        assertEquals(SupportListLastResult.Result.Filtered(expected.counts), SupportListLastResult.last.value)
+        assertEquals(SupportListLastResult.Result.Filtered(expected.counts), result.last.value)
         assertEquals(1, expected.counts.followsBlanked)
         assertContentEquals(request, e.upstreamReceived)
     }
 
     @Test(timeout = 20000)
     fun aGrandConditionOnAListWithoutGrandEntriesKeepsOneFollowerWithoutServants() {
-        SupportListLastResult.resetForTesting()
+        SupportListFilterState.clearResults()
         val grand = SupportListCriteria(setOf(100L), grandServant = true)
         val e = exchange(response(gzip(listJson), "Content-Encoding: gzip\r\n"), grand)
         val expected = SupportListFilter.apply(gzip(listJson), "gzip", grand)!!
         assertContentEquals(expected.wire, e.body)
         val only = kept(e.body, "gzip").single().jsonObject
         assertTrue(only["userSvtLeaderHash"]!!.jsonArray.all { it.jsonObject["svtId"].toString() == "0" })
-        assertEquals(SupportListLastResult.Result.Filtered(expected.counts), SupportListLastResult.last.value)
+        assertEquals(SupportListLastResult.Result.Filtered(expected.counts), result.last.value)
         assertEquals(SupportListCounts(3, 0, 1, 0, placeholderKept = true), expected.counts)
+    }
+
+    @Test
+    fun removingOnlyOneCaptureHostInvalidatesOnlyItsPendingResponse() {
+        val kr = SupportListFilterState[SupportFilterServer.KR].result
+        val ctx = serverContext(SingleUseCa.issue(gameHost))
+        val proxy = ProxyServer(
+            sslContexts = mapOf(CaptureNames.GAME_HOST to ctx, gameHost to ctx),
+            options = ProxyOptions(socks5 = true, ipSniff = true, maxConnections = 8),
+        )
+        val old = kr.revision
+        val current = result.revision
+        val counts = SupportListLastResult.Result.Filtered(SupportListCounts(2, 1))
+        try {
+            assertTrue(kr.record(old, counts))
+            proxy.setContexts(mapOf(gameHost to ctx))
+            assertNull(kr.last.value)
+            assertFalse(kr.record(old, counts))
+            assertTrue(result.record(current, counts))
+            assertEquals(counts, result.last.value)
+        } finally {
+            proxy.setContexts(emptyMap())
+        }
     }
 
     @Test
@@ -530,14 +644,14 @@ class ProxySupportListFilterTest {
             onGameResponse = { _, _, _ -> },
         )
         val certs = SingleUseCa.issue(gameHost)
-        SupportListLastResult.filtered(SupportListCounts(2, 1, 2, 1))
+        result.record(result.revision, SupportListLastResult.Result.Filtered(SupportListCounts(2, 1, 2, 1)))
         proxy.setContexts(mapOf(gameHost to serverContext(certs)))
         assertEquals(
             SupportListLastResult.Result.Filtered(SupportListCounts(2, 1, 2, 1)),
-            SupportListLastResult.last.value,
+            result.last.value,
         )
         proxy.setContexts(emptyMap())
-        assertNull(SupportListLastResult.last.value)
+        assertNull(result.last.value)
     }
 
     @Test(timeout = 20000)

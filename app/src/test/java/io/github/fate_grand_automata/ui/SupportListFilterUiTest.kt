@@ -1,12 +1,16 @@
 package io.github.fate_grand_automata.ui
 
+import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -43,10 +47,15 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.CaptureLauncherFixture
 import io.github.fate_grand_automata.capture.SupportFilterBuild
+import io.github.fate_grand_automata.capture.SupportListFilterController
+import io.github.fate_grand_automata.capture.SupportListFilterState
 import io.github.fate_grand_automata.capture.SupportListLastResult
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.prefs.core.SupportFilterScope
+import io.github.fate_grand_automata.prefs.core.SupportFilterServer
 import io.github.fate_grand_automata.prefs.core.SupportFilterSource
+import io.github.fate_grand_automata.prefs.core.SupportFilterStatus
 import io.github.fate_grand_automata.scripts.capture.SupportListCounts
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
@@ -80,6 +89,8 @@ import io.github.fate_grand_automata.ui.pref_support.SUPPORT_LIST_FILTER_NOTICE_
 import io.github.fate_grand_automata.ui.pref_support.SupportListFilterUi
 import io.github.fate_grand_automata.ui.pref_support.SupportViewModel
 import io.github.fate_grand_automata.util.StorageProvider
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -87,6 +98,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -94,39 +107,196 @@ import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
+@Config(application = Application::class, sdk = [32], qualifiers = "ko-w360dp-h800dp-hdpi")
 class SupportListFilterUiTest {
+    private val result get() = SupportListFilterState[SupportFilterServer.KR].result
     private val compose = createComposeRule()
 
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
-    @Before fun reset() = SupportListLastResult.resetForTesting()
+    @Before fun reset() = SupportListFilterState.clearResults()
 
     private val lastText = "필터 결과: 20명 중 12명 표시"
 
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    fun switchingServersRestoresOnlyTheirLastFilter() {
+        val fixture = CaptureLauncherFixture(context, GameServer.Kr)
+        fixture.core.captureTrackerEnabled.set(true)
+        fixture.core.addSupportFilterProfile("Shared", "shared").support.friendsOnly.set(true)
+        var game by mutableStateOf<GameServer>(GameServer.Kr)
+        compose.setContent {
+            androidx.compose.runtime.key(game) {
+                fixture.prefs.gameServer = game
+                FGATheme {
+                    ScriptLauncher(
+                        ScriptModeEnum.Battle,
+                        {},
+                        fixture.prefs,
+                        fixture.core,
+                        initialPanel = LauncherPanel.SupportFilter,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithTag(SUPPORT_FILTER_LOAD_PROFILE_TAG).performClick()
+        compose.onNodeWithTag("${SUPPORT_FILTER_PROFILE_ITEM_TAG}shared").performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_TOGGLE_TAG).performClick()
+        compose.onNodeWithTag(SUPPORT_FILTER_TOGGLE_TAG).assertIsOn()
+        compose.onNodeWithText("조건 출처: 프로필 Shared").assertExists()
+        compose.runOnIdle { game = GameServer.Jp.Original }
+        compose.onNodeWithTag(SUPPORT_FILTER_TOGGLE_TAG).assertIsOff()
+        compose.onNodeWithText("조건 출처: 프로필 Shared").assertDoesNotExist()
+        compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).performClick()
+        compose.runOnIdle { game = GameServer.Kr }
+        compose.onNodeWithTag(SUPPORT_FILTER_TOGGLE_TAG).assertIsOn()
+        compose.onNodeWithText("조건 출처: 프로필 Shared").assertExists()
+    }
+
+    @Test fun anUnreadableFilterStopsLoadingWithoutOverwritingProfilesAndCanRecover() {
+        val store = context.getSharedPreferences("filter-failure", Context.MODE_PRIVATE)
+        val prefs = PrefsCore(PrefMaker(store), context)
+        prefs.supportFilterMigrated.set(true)
+        prefs.supportFilterToggleMigrated.set(true)
+        prefs.addSupportFilterProfile("Daily", "saved").support.friendsOnly.set(true)
+        store.edit().putString("support_filter_on", "broken").commit()
+        compose.setContent { FGATheme { SupportListFilterScreen(prefs, editProfile = {}) } }
+        compose.onNodeWithText("Daily").assertDoesNotExist()
+        SupportListFilterController.init(context, prefs)
+        try {
+            runBlocking { withTimeout(10_000) { SupportListFilterController.watcherForTesting!!.join() } }
+            compose.onNodeWithText("필터 설정을 불러올 수 없습니다. FGA를 다시 시작해 주세요.").assertExists()
+            compose.onNodeWithText("Daily").assertDoesNotExist()
+            store.edit().remove("support_filter_on").commit()
+            SupportListFilterController.init(context, prefs)
+            compose.waitUntil(10_000) { prefs.supportFilterStatus.value == SupportFilterStatus.Ready }
+            compose.onNodeWithText("Daily").assertExists()
+            assertTrue(prefs.forSupportFilterProfile("saved").support.friendsOnly.get())
+        } finally {
+            SupportListFilterController.watcherForTesting?.cancel()
+        }
+    }
+
+    @Test fun aSharedProfileIsOnlyUnderShowAllAndRequiresADestinationInTools() {
+        val prefs = prefs()
+        prefs.addSupportFilterProfile("Shared", "shared").support.friendsOnly.set(true)
+        compose.setContent { FGATheme { SupportListFilterScreen(prefs, editProfile = {}) } }
+        compose.onNodeWithText("Shared").assertExists()
+        for (server in listOf("KR", "JP")) {
+            compose.onNodeWithTag("supportListFilter:tab:$server").performClick()
+            compose.onNodeWithText("Shared").assertDoesNotExist()
+        }
+        compose.onNodeWithTag("supportListFilter:tab:All").performClick()
+        compose.onNodeWithTag("${SUPPORT_FILTER_USE_PROFILE_TAG}shared").performClick()
+        compose.onNodeWithTag("supportListFilter:apply:JP").assertExists()
+        compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+        assertFalse(prefs.supportFilter(SupportFilterServer.KR).conditions.friendsOnly.get())
+        assertFalse(prefs.supportFilter(SupportFilterServer.JP).conditions.friendsOnly.get())
+        compose.onNodeWithTag("${SUPPORT_FILTER_USE_PROFILE_TAG}shared").performClick()
+        compose.onNodeWithTag("supportListFilter:apply:KR").performClick()
+        compose.onNodeWithTag("supportListFilter:apply:JP").assertDoesNotExist()
+        assertTrue(prefs.supportFilter(SupportFilterServer.KR).conditions.friendsOnly.get())
+        assertFalse(prefs.supportFilter(SupportFilterServer.JP).conditions.friendsOnly.get())
+        assertEquals(SupportFilterScope.All, prefs.forSupportFilterProfile("shared").scope.get())
+        assertEquals("KR에 Shared의 조건을 적용했습니다", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test fun aNewProfileCanMoveBetweenAllServersAndOneServerWithoutLosingConditions() {
+        val prefs = prefs()
+        val profile = prefs.addSupportFilterProfile("Shared", "s")
+        profile.support.friendsOnly.set(true)
+        profileScreen(prefs, profile)
+        compose.onNodeWithText("모든 서버").assertExists()
+        for (scope in listOf("KR", "JP", "All")) {
+            compose.onNodeWithTag("supportListFilter:server").performClick()
+            compose.onNodeWithTag("supportListFilter:scope:$scope").performClick()
+            compose.waitForIdle()
+            assertEquals(scope, profile.scope.get().name)
+            assertTrue(profile.support.friendsOnly.get())
+        }
+        compose.onNodeWithText("모든 서버").assertExists()
+    }
+
+    @Test fun aScopedProfileMovesToItsNewTabAndAppliesOnlyThere() {
+        val prefs = prefs()
+        val profile = prefs.addSupportFilterProfile("Daily", "one")
+        profile.scope.set(SupportFilterScope.KR)
+        profile.support.friendsOnly.set(true)
+        var resources by mutableStateOf(context.resources)
+        compose.setContent {
+            CompositionLocalProvider(LocalResources provides resources) {
+                FGATheme { SupportListFilterScreen(prefs, editProfile = {}) }
+            }
+        }
+        compose.onNodeWithTag("supportListFilter:tab:All").assertIsSelected()
+        compose.onNodeWithText("Daily").assertExists()
+        compose.onNodeWithTag("supportListFilter:tab:JP").performClick()
+        compose.onNodeWithText("Daily").assertDoesNotExist()
+        compose.onNodeWithTag("supportListFilter:tab:KR").performClick()
+        compose.onNodeWithText("Daily").assertExists()
+        compose.runOnIdle {
+            profile.scope.set(SupportFilterScope.JP)
+            resources =
+                context.createConfigurationContext(Configuration().apply { setLocale(Locale.JAPANESE) }).resources
+        }
+        compose.onNodeWithText("Daily").assertDoesNotExist()
+        compose.onNodeWithTag("supportListFilter:tab:JP").performClick()
+        compose.onNodeWithTag("${SUPPORT_FILTER_USE_PROFILE_TAG}one").performClick()
+        compose.waitForIdle()
+        assertTrue(prefs.supportFilter(SupportFilterServer.JP).conditions.friendsOnly.get())
+        assertFalse(prefs.supportFilter(SupportFilterServer.KR).conditions.friendsOnly.get())
+        assertFalse(prefs.supportFilter(SupportFilterServer.JP).enabled.get())
+        assertEquals("JPにDailyの条件を適用しました", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
+    fun theLauncherOffersSharedAndMatchingProfilesAndRechecksChanges() {
+        val fixture = CaptureLauncherFixture(context, GameServer.Jp.Original)
+        val core = fixture.core
+        core.addSupportFilterProfile("Both", "both")
+        core.addSupportFilterProfile("KR only", "kr").scope.set(SupportFilterScope.KR)
+        val moving = core.addSupportFilterProfile("Changing", "move")
+        moving.scope.set(SupportFilterScope.JP)
+        launcher(fixture, initial = LauncherPanel.SupportFilter)
+        compose.onNodeWithTag(SUPPORT_FILTER_LOAD_PROFILE_TAG).performClick()
+        compose.onNodeWithTag("${SUPPORT_FILTER_PROFILE_ITEM_TAG}both").assertExists()
+        compose.onNodeWithTag("${SUPPORT_FILTER_PROFILE_ITEM_TAG}move").assertExists()
+        compose.onNodeWithTag("${SUPPORT_FILTER_PROFILE_ITEM_TAG}kr").assertDoesNotExist()
+        compose.runOnIdle { moving.scope.set(SupportFilterScope.KR) }
+        compose.onNodeWithTag("${SUPPORT_FILTER_PROFILE_ITEM_TAG}move").assertDoesNotExist()
+        compose.onNodeWithTag("${SUPPORT_FILTER_PROFILE_ITEM_TAG}both").performClick()
+        compose.waitForIdle()
+        assertEquals("Both", core.supportFilter(SupportFilterServer.JP).sourceName.get())
+        assertEquals("", core.supportFilter(SupportFilterServer.KR).sourceName.get())
+    }
+
     @Test fun showsNothingBeforeTheFirstList() {
-        compose.setContent { FGATheme { SupportListLastResultLine() } }
+        compose.setContent { FGATheme { SupportListLastResultLine(SupportFilterServer.KR) } }
         compose.onNodeWithText("필터 결과", substring = true).assertDoesNotExist()
     }
 
     @Test fun showsTheCountsAfterAFilteredList() {
-        SupportListLastResult.filtered(SupportListCounts(20, 12, 498, 15))
-        compose.setContent { FGATheme { SupportListLastResultLine() } }
+        result.record(result.revision, SupportListLastResult.Result.Filtered(SupportListCounts(20, 12, 498, 15)))
+        compose.setContent { FGATheme { SupportListLastResultLine(SupportFilterServer.KR) } }
         compose.onNodeWithText(lastText).assertExists()
         compose.onNodeWithText(context.getString(R.string.capture_support_filter_last, 12, 20)).assertExists()
     }
 
     @Test fun aListKeptWithOneFollowerWithoutServantsStillShowsZero() {
-        SupportListLastResult.filtered(SupportListCounts(20, 0, 40, 0, placeholderKept = true))
-        compose.setContent { FGATheme { SupportListLastResultLine() } }
+        result.record(
+            result.revision,
+            SupportListLastResult.Result.Filtered(SupportListCounts(20, 0, 40, 0, placeholderKept = true)),
+        )
+        compose.setContent { FGATheme { SupportListLastResultLine(SupportFilterServer.KR) } }
         compose.onNodeWithText("필터 결과: 20명 중 0명 표시").assertExists()
     }
 
     @Test fun showsNotChangedAfterAPassThrough() {
-        SupportListLastResult.filtered(SupportListCounts(20, 12, 498, 15))
-        SupportListLastResult.unchanged()
-        compose.setContent { FGATheme { SupportListLastResultLine() } }
+        result.record(result.revision, SupportListLastResult.Result.Filtered(SupportListCounts(20, 12, 498, 15)))
+        result.record(result.revision, SupportListLastResult.Result.Unchanged)
+        compose.setContent { FGATheme { SupportListLastResultLine(SupportFilterServer.KR) } }
         compose.onNodeWithText("필터 결과: 바꾸지 않음").assertExists()
     }
 
@@ -135,7 +305,10 @@ class SupportListFilterUiTest {
         store.edit().clear().commit()
         context.getSharedPreferences(PrefsCore.MANUAL_SUPPORT_FILTER_FILE, Context.MODE_PRIVATE).edit().clear().commit()
         for (id in listOf("t", "src")) context.getSharedPreferences(id, Context.MODE_PRIVATE).edit().clear().commit()
-        return PrefsCore(PrefMaker(store), context).also { it.captureTrackerEnabled.set(true) }
+        return PrefsCore(PrefMaker(store), context).also {
+            it.captureTrackerEnabled.set(true)
+            it.prepareSupportFilters()
+        }
     }
 
     // #708
@@ -269,8 +442,10 @@ class SupportListFilterUiTest {
 
     @Test fun thePanelNamesThePaladinAndSwimsuitLooks() {
         val prefs = prefs()
-        prefs.activeSupportFilter.preferredServants.set(setOf("#800100"))
-        prefs.activeSupportFilter.displayedAscensions.set(setOf("c10|#800100", "c7|#800100", "c1|#800100"))
+        prefs.supportFilter(SupportFilterServer.KR).conditions.preferredServants.set(setOf("#800100"))
+        prefs.supportFilter(
+            SupportFilterServer.KR,
+        ).conditions.displayedAscensions.set(setOf("c10|#800100", "c7|#800100", "c1|#800100"))
         panel(prefs)
         compose.onNodeWithText("서번트: #800100 (영의 1, 팔라딘, 한여름의 수영복 Ver.03)").assertExists()
     }
@@ -436,13 +611,15 @@ class SupportListFilterUiTest {
         assertEquals(setOf("Arcueid"), profile.support.preferredServants.get())
         assertTrue(profile.support.friendsOnly.get())
         assertEquals(emptySet(), profile.support.displayedAscensions.get())
-        assertEquals(emptySet(), prefs.activeSupportFilter.preferredServants.get())
+        assertEquals(emptySet(), prefs.supportFilter(SupportFilterServer.KR).conditions.preferredServants.get())
     }
 
     @Test fun thePanelShowsStageThreeOnceForS3AndLegacyS4() {
         val prefs = prefs()
-        prefs.activeSupportFilter.preferredServants.set(setOf("Arcueid"))
-        prefs.activeSupportFilter.displayedAscensions.set(setOf("s3|Arcueid", "s4|Arcueid"))
+        prefs.supportFilter(SupportFilterServer.KR).conditions.preferredServants.set(setOf("Arcueid"))
+        prefs.supportFilter(
+            SupportFilterServer.KR,
+        ).conditions.displayedAscensions.set(setOf("s3|Arcueid", "s4|Arcueid"))
         panel(prefs)
         val arcueid = io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServantName(
             context,
@@ -454,7 +631,9 @@ class SupportListFilterUiTest {
     private fun panel(prefs: PrefsCore, selected: String? = null, build: SupportFilterBuild? = SupportFilterBuild.Off) {
         compose.setContent {
             FGATheme {
-                Surface(Modifier.fillMaxSize()) { SupportFilterLauncherPanel(prefs, selected, build = { build }) }
+                Surface(Modifier.fillMaxSize()) {
+                    SupportFilterLauncherPanel(prefs, selected, SupportFilterServer.KR, build = { build })
+                }
             }
         }
         compose.waitForIdle()
@@ -462,7 +641,7 @@ class SupportListFilterUiTest {
 
     @Test fun thePanelShowsEveryActiveConditionInFull() {
         val prefs = prefs()
-        val active = prefs.activeSupportFilter
+        val active = prefs.supportFilter(SupportFilterServer.KR).conditions
         active.preferredServants.set(setOf("Arcueid", "No.2 Somebody"))
         active.displayedAscensions.set(setOf("s4|Arcueid", "s1|Arcueid", "c2|Arcueid"))
         active.preferredCEs.set(setOf("Black Grail.png"))
@@ -475,8 +654,8 @@ class SupportListFilterUiTest {
         active.npLevelCheck.set(true)
         active.score62Check.set(true)
         active.friendsOnly.set(true)
-        prefs.supportFilterSource.set(SupportFilterSource.Profile)
-        prefs.supportFilterSourceName.set("주회용")
+        prefs.supportFilter(SupportFilterServer.KR).source.set(SupportFilterSource.Profile)
+        prefs.supportFilter(SupportFilterServer.KR).sourceName.set("주회용")
         panel(prefs)
         val arcueid = io.github.fate_grand_automata.util.SupportNameResources.getLocalizedServantName(
             context,
@@ -494,7 +673,7 @@ class SupportListFilterUiTest {
 
     @Test fun thePanelListsTheGrandConditionsOnTheBuildersTerms() {
         val prefs = prefs()
-        val active = prefs.activeSupportFilter
+        val active = prefs.supportFilter(SupportFilterServer.KR).conditions
         active.preferredServants.set(setOf("Arcueid"))
         active.preferredCEs.set(setOf("Black Grail.png"))
         active.grandServant.set(true)
@@ -531,7 +710,7 @@ class SupportListFilterUiTest {
         panel(prefs, selected = "src")
         compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).performClick()
         compose.waitForIdle()
-        val active = prefs.activeSupportFilter
+        val active = prefs.supportFilter(SupportFilterServer.KR).conditions
         assertTrue(active.grandServant.get())
         assertTrue(active.grandScore16Check.get())
         assertEquals(io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum.Default, active.bondCEEffect.get())
@@ -540,30 +719,30 @@ class SupportListFilterUiTest {
 
     @Test fun thePanelsCheckboxSwitchesTheFilterAndOffClearsTheLastResult() {
         val prefs = prefs()
-        SupportListLastResult.filtered(SupportListCounts(20, 12, 498, 15))
-        prefs.supportFilterOn.set(true)
+        result.record(result.revision, SupportListLastResult.Result.Filtered(SupportListCounts(20, 12, 498, 15)))
+        prefs.supportFilter(SupportFilterServer.KR).enabled.set(true)
         panel(prefs)
         compose.onNodeWithText(lastText).assertExists()
         compose.onNodeWithTag(SUPPORT_FILTER_TOGGLE_TAG, useUnmergedTree = true).assertIsOn().performClick()
         compose.waitForIdle()
-        assertFalse(prefs.supportFilterOn.get())
-        assertNull(SupportListLastResult.last.value)
+        assertFalse(prefs.supportFilter(SupportFilterServer.KR).enabled.get())
+        assertNull(result.last.value)
         compose.onNodeWithTag(SUPPORT_FILTER_TOGGLE_TAG, useUnmergedTree = true).assertIsOff().performClick()
         compose.waitForIdle()
-        assertTrue(prefs.supportFilterOn.get())
+        assertTrue(prefs.supportFilter(SupportFilterServer.KR).enabled.get())
     }
 
     @Test fun tappingTheLabelTogglesTheFilter() {
         val prefs = prefs()
         panel(prefs)
-        compose.onNodeWithText("서포트 목록 필터", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("서포트 목록 필터 · KR", useUnmergedTree = true).performClick()
         compose.waitForIdle()
-        assertTrue(prefs.supportFilterOn.get())
+        assertTrue(prefs.supportFilter(SupportFilterServer.KR).enabled.get())
     }
 
     @Test fun thePanelHasNoHintAndTheLabelSitsAboveTheTwoButtons() {
         val prefs = prefs()
-        SupportListLastResult.filtered(SupportListCounts(20, 12, 498, 15))
+        result.record(result.revision, SupportListLastResult.Result.Filtered(SupportListCounts(20, 12, 498, 15)))
         panel(prefs, selected = "src")
         compose.onNodeWithText("서포트 목록은 없을 때만", substring = true).assertDoesNotExist()
         val result = compose.onNodeWithText(lastText).getUnclippedBoundsInRoot()
@@ -593,10 +772,10 @@ class SupportListFilterUiTest {
 
     @Test fun theStopReasonShowsInsteadOfFilteringOnlyWhileTheToggleIsOn() {
         val prefs = prefs()
-        prefs.activeSupportFilter.preferredServants.set(setOf("Arcueid"))
+        prefs.supportFilter(SupportFilterServer.KR).conditions.preferredServants.set(setOf("Arcueid"))
         panel(prefs, build = SupportFilterBuild.UnknownClass(listOf("Arcueid")))
         compose.onNodeWithTag(SUPPORT_FILTER_REASON_TAG).assertDoesNotExist()
-        prefs.supportFilterOn.set(true)
+        prefs.supportFilter(SupportFilterServer.KR).enabled.set(true)
         compose.waitForIdle()
         compose.onNodeWithText(context.getString(R.string.support_list_filter_unknown_class, "Arcueid")).assertExists()
     }
@@ -610,11 +789,11 @@ class SupportListFilterUiTest {
         panel(prefs, selected = "src")
         compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).assertIsEnabled().performClick()
         compose.waitForIdle()
-        assertEquals(setOf("Arcueid"), prefs.activeSupportFilter.preferredServants.get())
-        assertEquals(SupportFilterSource.Config, prefs.supportFilterSource.get())
+        assertEquals(setOf("Arcueid"), prefs.supportFilter(SupportFilterServer.KR).conditions.preferredServants.get())
+        assertEquals(SupportFilterSource.Config, prefs.supportFilter(SupportFilterServer.KR).source.get())
         compose.onNodeWithText("조건 출처: 전투 설정 일일 주회").assertExists()
         source.support.preferredServants.set(setOf("Other"))
-        assertEquals(setOf("Arcueid"), prefs.activeSupportFilter.preferredServants.get())
+        assertEquals(setOf("Arcueid"), prefs.supportFilter(SupportFilterServer.KR).conditions.preferredServants.get())
     }
 
     @Test fun takingFromAConfigLeavesItsDisplayedAscensionsBehind() {
@@ -623,12 +802,12 @@ class SupportListFilterUiTest {
         source.name.set("Daily")
         source.support.preferredServants.set(setOf("Arcueid"))
         source.support.displayedAscensions.set(setOf("s4|Arcueid"))
-        prefs.activeSupportFilter.displayedAscensions.set(setOf("c1|Other"))
+        prefs.supportFilter(SupportFilterServer.KR).conditions.displayedAscensions.set(setOf("c1|Other"))
         panel(prefs, selected = "src")
         compose.onNodeWithTag(SUPPORT_FILTER_TAKE_CONFIG_TAG).performClick()
         compose.waitForIdle()
-        assertEquals(setOf("Arcueid"), prefs.activeSupportFilter.preferredServants.get())
-        assertEquals(emptySet(), prefs.activeSupportFilter.displayedAscensions.get())
+        assertEquals(setOf("Arcueid"), prefs.supportFilter(SupportFilterServer.KR).conditions.preferredServants.get())
+        assertEquals(emptySet(), prefs.supportFilter(SupportFilterServer.KR).conditions.displayedAscensions.get())
         assertEquals(setOf("s4|Arcueid"), source.support.displayedAscensions.get())
     }
 
@@ -641,7 +820,10 @@ class SupportListFilterUiTest {
         compose.onNodeWithTag(SUPPORT_FILTER_LOAD_PROFILE_TAG).performClick()
         compose.onNodeWithTag("${SUPPORT_FILTER_PROFILE_ITEM_TAG}p9").performClick()
         compose.waitForIdle()
-        assertEquals(setOf("s4|Arcueid"), prefs.activeSupportFilter.displayedAscensions.get())
+        assertEquals(
+            setOf("s4|Arcueid"),
+            prefs.supportFilter(SupportFilterServer.KR).conditions.displayedAscensions.get(),
+        )
     }
 
     @Test fun withoutASelectedConfigOrAProfileTheButtonsAreOff() {
@@ -660,8 +842,8 @@ class SupportListFilterUiTest {
         compose.onNodeWithTag(SUPPORT_FILTER_LOAD_PROFILE_TAG).assertIsEnabled().performClick()
         compose.onNodeWithTag("${SUPPORT_FILTER_PROFILE_ITEM_TAG}p3").performClick()
         compose.waitForIdle()
-        assertTrue(prefs.activeSupportFilter.friendsOnly.get())
-        assertEquals("고난도", prefs.supportFilterSourceName.get())
+        assertTrue(prefs.supportFilter(SupportFilterServer.KR).conditions.friendsOnly.get())
+        assertEquals("고난도", prefs.supportFilter(SupportFilterServer.KR).sourceName.get())
         compose.onNodeWithText("조건 출처: 프로필 고난도").assertExists()
     }
 
@@ -705,8 +887,9 @@ class SupportListFilterUiTest {
         assertEquals("주회용", prefs.forSupportFilterProfile(id).name.get())
 
         compose.onNodeWithTag("$SUPPORT_FILTER_USE_PROFILE_TAG$id").performClick()
+        compose.onNodeWithTag("supportListFilter:apply:KR").performClick()
         compose.waitForIdle()
-        assertEquals("주회용", prefs.supportFilterSourceName.get())
+        assertEquals("주회용", prefs.supportFilter(SupportFilterServer.KR).sourceName.get())
 
         typed = "고난도"
         compose.onNodeWithTag("$SUPPORT_FILTER_PROFILE_MENU_TAG$id").performClick()
@@ -716,7 +899,7 @@ class SupportListFilterUiTest {
         assertEquals("고난도", prefs.forSupportFilterProfile(id).name.get())
         compose.onNodeWithText("고난도").assertExists()
         compose.onNodeWithText("주회용").assertDoesNotExist()
-        assertEquals("주회용", prefs.supportFilterSourceName.get())
+        assertEquals("주회용", prefs.supportFilter(SupportFilterServer.KR).sourceName.get())
     }
 
     @Test fun theMoreScreenHasNoFeatureSwitchAndManagesProfiles() {
@@ -737,10 +920,11 @@ class SupportListFilterUiTest {
         assertEquals(id, edited)
 
         compose.onNodeWithTag("$SUPPORT_FILTER_USE_PROFILE_TAG$id").performClick()
+        compose.onNodeWithTag("supportListFilter:apply:KR").performClick()
         compose.waitForIdle()
-        assertTrue(prefs.activeSupportFilter.friendsOnly.get())
-        assertEquals(SupportFilterSource.Profile, prefs.supportFilterSource.get())
-        assertEquals("새 프로필", prefs.supportFilterSourceName.get())
+        assertTrue(prefs.supportFilter(SupportFilterServer.KR).conditions.friendsOnly.get())
+        assertEquals(SupportFilterSource.Profile, prefs.supportFilter(SupportFilterServer.KR).source.get())
+        assertEquals("새 프로필", prefs.supportFilter(SupportFilterServer.KR).sourceName.get())
 
         prefs.forSupportFilterProfile(id).name.set("이름 바꿈")
         compose.waitForIdle()
@@ -753,7 +937,7 @@ class SupportListFilterUiTest {
         compose.waitForIdle()
         assertEquals(emptySet(), prefs.supportFilterProfiles.get())
         compose.onNodeWithText(context.getString(R.string.support_filter_profiles_none)).assertExists()
-        assertTrue(prefs.activeSupportFilter.friendsOnly.get())
+        assertTrue(prefs.supportFilter(SupportFilterServer.KR).conditions.friendsOnly.get())
     }
 
     private fun launcher(
@@ -900,7 +1084,7 @@ class SupportListFilterUiTest {
     // #719
     private fun assertNoFilterInLauncher(mode: ScriptModeEnum) {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
-        fixture.core.supportFilterOn.set(true)
+        fixture.core.supportFilter(SupportFilterServer.KR).enabled.set(true)
         fixture.core.supportFilterPanelOpen.set(true)
         fixture.core.captureTrackerEnabled.set(true)
         context.getSharedPreferences(PrefsCore.MANUAL_SUPPORT_FILTER_FILE, Context.MODE_PRIVATE).edit().clear().commit()
