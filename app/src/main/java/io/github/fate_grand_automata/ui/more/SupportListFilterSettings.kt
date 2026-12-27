@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -174,6 +175,7 @@ private fun ProfileRow(
     renamed: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val name by profile.name.remember()
     val changes =
         remember(profile) {
@@ -188,7 +190,7 @@ private fun ProfileRow(
     fun applyTo(server: SupportFilterServer) {
         choosing = false
         if (prefs.loadSupportFilter(profile, server)) {
-            val used = context.getString(R.string.support_filter_profile_used, name, server.name)
+            val used = resources.getString(R.string.support_filter_profile_used, name, server.name)
             Toast.makeText(context, used, Toast.LENGTH_SHORT).show()
         }
     }

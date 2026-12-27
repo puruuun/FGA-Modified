@@ -2,12 +2,15 @@ package io.github.fate_grand_automata.ui
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -95,6 +98,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -194,6 +199,7 @@ class SupportListFilterUiTest {
         assertTrue(prefs.supportFilter(SupportFilterServer.KR).conditions.friendsOnly.get())
         assertFalse(prefs.supportFilter(SupportFilterServer.JP).conditions.friendsOnly.get())
         assertEquals(SupportFilterScope.All, prefs.forSupportFilterProfile("shared").scope.get())
+        assertEquals("KR에 Shared의 조건을 적용했습니다", ShadowToast.getTextOfLatestToast())
     }
 
     @Test fun aNewProfileCanMoveBetweenAllServersAndOneServerWithoutLosingConditions() {
@@ -217,14 +223,23 @@ class SupportListFilterUiTest {
         val profile = prefs.addSupportFilterProfile("Daily", "one")
         profile.scope.set(SupportFilterScope.KR)
         profile.support.friendsOnly.set(true)
-        compose.setContent { FGATheme { SupportListFilterScreen(prefs, editProfile = {}) } }
+        var resources by mutableStateOf(context.resources)
+        compose.setContent {
+            CompositionLocalProvider(LocalResources provides resources) {
+                FGATheme { SupportListFilterScreen(prefs, editProfile = {}) }
+            }
+        }
         compose.onNodeWithTag("supportListFilter:tab:All").assertIsSelected()
         compose.onNodeWithText("Daily").assertExists()
         compose.onNodeWithTag("supportListFilter:tab:JP").performClick()
         compose.onNodeWithText("Daily").assertDoesNotExist()
         compose.onNodeWithTag("supportListFilter:tab:KR").performClick()
         compose.onNodeWithText("Daily").assertExists()
-        compose.runOnIdle { profile.scope.set(SupportFilterScope.JP) }
+        compose.runOnIdle {
+            profile.scope.set(SupportFilterScope.JP)
+            resources =
+                context.createConfigurationContext(Configuration().apply { setLocale(Locale.JAPANESE) }).resources
+        }
         compose.onNodeWithText("Daily").assertDoesNotExist()
         compose.onNodeWithTag("supportListFilter:tab:JP").performClick()
         compose.onNodeWithTag("${SUPPORT_FILTER_USE_PROFILE_TAG}one").performClick()
@@ -232,6 +247,7 @@ class SupportListFilterUiTest {
         assertTrue(prefs.supportFilter(SupportFilterServer.JP).conditions.friendsOnly.get())
         assertFalse(prefs.supportFilter(SupportFilterServer.KR).conditions.friendsOnly.get())
         assertFalse(prefs.supportFilter(SupportFilterServer.JP).enabled.get())
+        assertEquals("JPにDailyの条件を適用しました", ShadowToast.getTextOfLatestToast())
     }
 
     @Test
