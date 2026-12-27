@@ -144,15 +144,17 @@ object SupportListFilter {
         if (!criteria.hasConditions || wire.isEmpty() || wire.size > MAX_WIRE_BYTES) return null
         val encoding = contentEncoding?.trim()?.lowercase().orEmpty()
         if (encoding !in SUPPORTED_ENCODINGS) return null
-        val decoded = BodyDecoder.decode(wire, encoding.ifEmpty { null }, MAX_DECODED_BYTES)
-        val text = String(decoded, Charsets.UTF_8)
-        if (text.indexOf('�') >= 0 || JsonRisks.found(text)) return null
-        val root = Json.parseToJsonElement(text) as? JsonObject ?: return null
-        val filtered = filter(root, criteria) ?: return null
+        val filtered = filter(readList(wire, encoding) ?: return null, criteria) ?: return null
         val out = filtered.first.toString().toByteArray(Charsets.UTF_8)
         if (out.size > MAX_DECODED_BYTES) return null
         val encoded = encode(out, encoding, deflateIsRaw(wire, encoding)) ?: return null
         return SupportListFiltered(encoded, filtered.second)
+    }
+
+    private fun readList(wire: ByteArray, encoding: String): JsonObject? {
+        val text = String(BodyDecoder.decode(wire, encoding.ifEmpty { null }, MAX_DECODED_BYTES), Charsets.UTF_8)
+        if (text.indexOf('�') >= 0 || JsonRisks.found(text)) return null
+        return Json.parseToJsonElement(text) as? JsonObject
     }
 
     internal fun filter(root: JsonObject, requested: SupportListCriteria): Pair<JsonObject, SupportListCounts>? {
