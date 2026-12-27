@@ -399,6 +399,7 @@ version = "0.1.0"
 dependencies = [
  "fga-capture",
  "fga-ffi",
+ "fga-route",
  "fga-sensing",
  "flate2",
  "jni",
@@ -410,6 +411,10 @@ dependencies = [
  "serde_json",
  "tract-core",
 ]
+
+[[package]]
+name = "fga-route"
+version = "0.1.0"
 
 [[package]]
 name = "fga-sensing"

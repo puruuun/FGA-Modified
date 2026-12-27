@@ -1,0 +1,11 @@
+[package]
+name = "fga-route"
+version = "0.1.0"
+description = "Minimum AP search for event missions"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

@@ -143,6 +143,7 @@ object WeeklyRouteSolver {
         excludedWars: Set<Int>,
         maxNodes: Int = 200_000,
         allowEvent: Boolean = false,
+        search: NativeEventRouteSearch? = null,
         cost: (RouteQuest) -> Int = { it.ap },
     ): RoutePlan {
         val candidates = quests.filter { it.repeatable(excludedWars, allowEvent) }.sortedWith(order)
@@ -160,7 +161,9 @@ object WeeklyRouteSolver {
                     (cost(all[j].first) < cost(q) || all[j].second != v || j < i)
             }
         }
-        val counts = branchAndBound(target, cols.map { cost(it.first) }, cols.map { it.second }, maxNodes)
+        val prices = cols.map { cost(it.first) }
+        val gains = cols.map { it.second }
+        val counts = search?.solve(target, prices, gains, maxNodes) ?: branchAndBound(target, prices, gains, maxNodes)
         return RoutePlan(cols.indices.filter { counts[it] > 0 }.map { RouteItem(cols[it].first, counts[it]) }, manual)
     }
 

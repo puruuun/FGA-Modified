@@ -26,6 +26,7 @@ tract-core = "0.23"
 fga-sensing = { path = "../fga-sensing", version = "0.1.0", features = ["tract"] }
 # #879, docs/design/0027-capture-rust.md
 fga-capture = { path = "../fga-capture", version = "0.1.0" }
+fga-route = { path = "../fga-route", version = "0.1.0" }
 
 # #924, docs/agents/rust-native.md
 [target.'cfg(any(target_os = "android", target_os = "linux"))'.dependencies]

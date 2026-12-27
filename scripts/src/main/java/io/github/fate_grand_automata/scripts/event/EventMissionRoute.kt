@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.scripts.event
 
 import io.github.fate_grand_automata.scripts.weekly.FieldEnd
 import io.github.fate_grand_automata.scripts.weekly.MissionKind
+import io.github.fate_grand_automata.scripts.weekly.NativeEventRouteSearch
 import io.github.fate_grand_automata.scripts.weekly.RouteItem
 import io.github.fate_grand_automata.scripts.weekly.RouteQuest
 import io.github.fate_grand_automata.scripts.weekly.WeeklyRouteSolver
@@ -104,6 +105,7 @@ object EventMissionRoute {
         progress: EventProgress?,
         now: Long,
         maxNodes: Int = 200_000,
+        search: NativeEventRouteSearch? = null,
         fieldAi: ((Int) -> FieldEnd)? = null,
     ): EventRoutePlan {
         val remaining = missions.missions.associate { it.id to remaining(it, progress) }
@@ -156,6 +158,7 @@ object EventMissionRoute {
                 excludedWars = emptySet(),
                 maxNodes = maxNodes,
                 allowEvent = true,
+                search = search,
             )
             items = plan.items.sortedWith(compareBy({ it.quest.spotId }, { it.quest.id }))
             plan.manual.forEach { manual += ManualMission(byId.getValue(it.id), "no open quest counts for it") }

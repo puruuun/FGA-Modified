@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.scripts.event.CommonRelease
 import io.github.fate_grand_automata.scripts.event.CommonReleaseRow
 import io.github.fate_grand_automata.scripts.event.EventDataMerge
@@ -398,6 +399,11 @@ internal class EventMissionLoader(
             texts,
             account?.progress,
             now,
+            search = RustEventRoute.forBuild(
+                BuildConfig.NATIVE_READER,
+                BuildConfig.BUILD_TYPE,
+                RustCaptureNative::loadLibrary,
+            ),
             fieldAi = fieldAi,
         )
 

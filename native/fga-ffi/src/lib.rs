@@ -4,6 +4,7 @@ pub mod capture_engine_jni;
 pub mod capture_jni;
 #[cfg(feature = "tract-threads")]
 mod core_jni;
+mod event_route_jni;
 mod guard;
 mod jni_exports;
 pub mod probes;
