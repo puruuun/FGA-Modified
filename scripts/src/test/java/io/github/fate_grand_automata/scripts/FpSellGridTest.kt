@@ -2,12 +2,53 @@ package io.github.fate_grand_automata.scripts
 
 import io.github.fate_grand_automata.scripts.modules.FpSellGrid
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class FpSellGridTest {
+    private fun grid(
+        count: Int,
+        pitch: Int,
+        cardHeight: Int,
+        frame: IntRange,
+        contrast: (Int) -> Int = { 30 },
+    ): FpSellGrid.Result {
+        val origin = 169
+        val columns = List(count) { 5 + it * 937 / count }
+        val visible = columns.takeLast((count + 1) / 2)
+        val data = ByteArray(925 * 551)
+        for (y in 0 until 551) {
+            val value = if ((y + origin + 1) % pitch in frame) 10 + contrast(y) else 10
+            for (x in visible) data[y * 925 + x] = value.toByte()
+        }
+        return assertNotNull(FpSellGrid.read(data, 925, 551, columns, origin, pitch, cardHeight))
+    }
+
+    @Test fun `five and six columns can be readable without being seven`() {
+        assertEquals(FpSellGrid.Result(false, listOf(199, 399, 599), true), grid(5, 200, 180, 21..154))
+        assertEquals(FpSellGrid.Result(false, listOf(165, 331, 497, 663), true), grid(6, 166, 150, 17..128))
+    }
+
+    @Test fun `frame contrast must reach the threshold`() {
+        val tops = listOf(141, 283, 425, 567, 709)
+        assertEquals(FpSellGrid.Result(false, tops), grid(7, 142, 126, 15..110) { 29 })
+        assertEquals(FpSellGrid.Result(true, tops), grid(7, 142, 126, 15..110))
+    }
+
+    @Test fun `clipped bands contribute only their visible rows`() {
+        val top = grid(7, 142, 126, 15..110) { y -> if (y < 83) 34 else 29 }
+        val bottom = grid(5, 200, 180, 21..154) { y -> if (y >= 451) 34 else 29 }
+        assertEquals(FpSellGrid.Result(true, listOf(141, 283, 425, 567, 709)), top)
+        assertEquals(FpSellGrid.Result(false, listOf(199, 399, 599), true), bottom)
+    }
+
+    @Test fun `equal scores keep the first row alignment`() {
+        assertEquals(FpSellGrid.Result(true, listOf(142, 284, 426, 568, 710)), grid(7, 142, 126, 15..111))
+    }
+
     @Test fun `empty pixels and incomplete borders never count as a card`() {
         val w = 132
         val h = 92

@@ -1,9 +1,7 @@
 package io.github.fate_grand_automata.scripts.modules
 
-/** Frame geometry at the matching resolution (720p); no card artwork, labels or rarity are interpreted. */
 object FpSellGrid {
     data class Result(val seven: Boolean, val tops: List<Int>, val readable: Boolean = seven)
-    private fun median(values: List<Double>) = values.sorted()[values.size / 2]
     private fun pixel(data: ByteArray, width: Int, x: Int, y: Int) = data[y * width + x].toInt() and 255
     private fun edge(data: ByteArray, width: Int, y: Int, x: Int, rising: Boolean): Double = (-7..8).maxOf { offset ->
         val a = pixel(data, width, (x + offset - 1).coerceIn(0, width - 1), y)
@@ -25,18 +23,31 @@ object FpSellGrid {
         ) {
             return null
         }
-        val edges = columns.map { x -> DoubleArray(height) { y -> edge(data, width, y, x, true) } }
-        val profile = DoubleArray(height) { y -> median(edges.map { it[y] }) }
+        val row = DoubleArray(columns.size)
+        val prefix = DoubleArray(height + 1)
+        for (y in 0 until height) {
+            for (i in row.indices) row[i] = edge(data, width, y, columns[i], true)
+            row.sort()
+            prefix[y + 1] = prefix[y] + row[row.size / 2]
+        }
         val scale = pitch / 142.0
         val frameBand = (15 * scale).toInt()..(110 * scale).toInt()
         val gapBand = (130 * scale).toInt()..(139 * scale).toInt()
-        fun score(phase: Int): Double {
-            val inside = profile.indices.filter { (it + originY - phase).mod(pitch) in frameBand }
-            val gap = profile.indices.filter { (it + originY - phase).mod(pitch) in gapBand }
-            return inside.map { profile[it] }.average() - gap.map { profile[it] }.average()
+        fun mean(phase: Int, band: IntRange): Double {
+            val first = (phase + band.first - originY).mod(pitch)
+            val length = band.last - band.first + 1
+            var sum = 0.0
+            var count = 0
+            for (start in first - pitch until height step pitch) {
+                val from = start.coerceAtLeast(0)
+                val end = (start + length).coerceIn(0, height)
+                sum += prefix[end] - prefix[from]
+                count += end - from
+            }
+            return sum / count
         }
+        fun score(phase: Int) = mean(phase, frameBand) - mean(phase, gapBand)
         val phase = (0 until pitch).maxByOrNull { score(it) } ?: return null
-        // The periodic frame/gap contrast cleanly separates 7 columns from 5/6. A darkened dialog is never a live sell screen.
         val readable = score(phase) >= 30.0
         val tops = generateSequence(phase) { it + pitch }.takeWhile { it < originY + height }
             .filter { it + cardHeight > originY }.toList()
@@ -45,7 +56,6 @@ object FpSellGrid {
 
     fun present(data: ByteArray, width: Int, height: Int, left: Int, cardWidth: Int): Boolean {
         if (width < cardWidth || height == 0 || data.size != width * height) return false
-        // Require a continuous left AND right border. A patterned background or an isolated debug box is insufficient.
         val bands = listOf(0 until height / 2, height / 2 until height)
         return bands.all { rows ->
             val leftMean = rows.map { edge(data, width, it, left, true) }.average()
