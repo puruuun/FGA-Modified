@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.capture
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import io.github.fate_grand_automata.prefs.core.SupportFilterServer
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.HttpReader
 import io.github.fate_grand_automata.scripts.capture.Socks5
@@ -57,7 +58,7 @@ class ProxyServer(
     private val onGameResponse: (String, ByteArray, String?) -> Unit = { target, payload, encoding ->
         CaptureTracker.onGameResponse(target, payload, encoding)
     },
-    private val supportListCriteria: () -> SupportListCriteria? = { null },
+    private val supportListCriteria: (SupportFilterServer) -> SupportListCriteria? = { null },
 ) {
     @Volatile
     private var sslContexts: Map<String, SSLContext> = sslContexts.filterKeys { it in CaptureNames.HOST_SERVERS }
@@ -96,9 +97,18 @@ class ProxyServer(
 
     fun setContexts(contexts: Map<String, SSLContext>) {
         val filtered = contexts.filterKeys { it in CaptureNames.HOST_SERVERS }
-        this.sslContexts = filtered
-        this.reading = filtered.isNotEmpty()
-        if (!reading) SupportListLastResult.clear()
+        val previous = sslContexts
+        sslContexts = filtered
+        reading = filtered.isNotEmpty()
+        if (!reading) {
+            SupportListFilterState.clearResults()
+        } else {
+            for (host in previous.keys) {
+                if (host !in filtered) {
+                    filterServer(host)?.let { SupportListFilterState[it].result.clear() }
+                }
+            }
+        }
     }
 
     fun start(preferredPort: Int = 8899, allowFallback: Boolean = true): Int {
@@ -745,7 +755,14 @@ class ProxyServer(
         }
     }
 
+    private fun filterServer(host: String): SupportFilterServer? {
+        val code = CaptureNames.HOST_SERVERS[host.lowercase()] ?: return null
+        return SupportFilterServer.entries.firstOrNull { it.name == code }
+    }
+
     private fun relay(client: Socket, up: Socket, host: String) {
+        val filterServer = filterServer(host)
+        val result = filterServer?.let { SupportListFilterState[it].result }
         val cr = HttpReader(client.getInputStream())
         val ur = HttpReader(up.getInputStream())
         val cout = client.getOutputStream()
@@ -753,6 +770,7 @@ class ProxyServer(
         while (true) {
             val req = cr.readHead() ?: return
             val recordThis = reading
+            val revision = result?.revision ?: 0L
             uout.write(req.raw)
             cr.copyBody(req, uout, isResponse = false, captureBody = false)
             uout.flush()
@@ -766,14 +784,15 @@ class ProxyServer(
                 resp = ur.readHead() ?: return
             }
             val criteria = if (recordThis && reading && !account && resp.status in 200..299 &&
-                !req.method.equals("HEAD", true) && CaptureNames.path(path) == SupportListFilter.PATH
+                !req.method.equals("HEAD", true) && CaptureNames.path(path) == SupportListFilter.PATH &&
+                filterServer != null && result != null && result.revision == revision && host.lowercase() in sslContexts
             ) {
-                runCatching { supportListCriteria() }.getOrNull()?.takeIf { it.hasConditions }
+                runCatching { supportListCriteria(filterServer) }.getOrNull()?.takeIf { it.hasConditions }
             } else {
                 null
             }
-            val body = if (criteria != null) {
-                relaySupportList(ur, cout, resp, req.method, criteria)
+            val body = if (criteria != null && result != null) {
+                relaySupportList(ur, cout, resp, req.method, criteria, result, revision)
             } else {
                 cout.write(resp.raw)
                 ur.copyBody(
@@ -830,6 +849,8 @@ class ProxyServer(
         resp: io.github.fate_grand_automata.scripts.capture.HttpHead,
         method: String,
         criteria: SupportListCriteria,
+        result: SupportListLastResult,
+        revision: Long,
     ): io.github.fate_grand_automata.scripts.capture.BodyResult {
         val held = HeldResponse(cout, resp.raw, SupportListFilter.MAX_WIRE_BYTES)
         val body = try {
@@ -857,14 +878,14 @@ class ProxyServer(
                     c.slotsAfter,
                     if (c.bondSkipped) " grand bond total skipped: no statistics" else "",
                 )
-                SupportListLastResult.filtered(c)
-                head + filtered.wire
+                val bytes = head + filtered.wire
+                if (result.record(revision, SupportListLastResult.Result.Filtered(c))) bytes else null
             } else {
-                SupportListLastResult.unchanged()
+                result.record(revision, SupportListLastResult.Result.Unchanged)
                 null
             }
         } catch (_: Throwable) {
-            SupportListLastResult.unchanged()
+            result.record(revision, SupportListLastResult.Result.Unchanged)
             null
         }
         if (replacement != null) {

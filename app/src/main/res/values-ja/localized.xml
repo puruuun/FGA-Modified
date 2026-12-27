@@ -1603,7 +1603,14 @@ Shizukuアプリでサービスを開始してください。
     <string name="support_filter_profile_delete">"削除"</string>
     <string name="support_filter_profile_delete_confirm">"プロファイル%1$sを削除しますか？有効なフィルターの条件はそのまま残ります。"</string>
     <string name="support_filter_profile_use">"有効なフィルターにする"</string>
-    <string name="support_filter_profile_used">"サポート一覧フィルターは%1$sの条件を使います"</string>
+    <string name="support_filter_unavailable">"フィルター設定を読み込めませんでした。FGAを再起動してください。"</string>
+    <string name="support_filter_all_servers">"すべてのサーバー"</string>
+    <string name="support_filter_show_all">"すべて表示"</string>
+    <string name="support_filter_server_kr">"韓国サーバー"</string>
+    <string name="support_filter_server_jp">"日本サーバー"</string>
+    <string name="support_filter_choose_destination">"フィルターの適用先"</string>
+    <string name="support_filter_panel_server">"サポート一覧フィルター · %1$s"</string>
+    <string name="support_filter_profile_used">"%2$sに%1$sの条件を適用しました"</string>
     <string name="support_filter_profile_migrated">"マイフィルター"</string>
     <string name="support_filter_chip_on">"サポートフィルター · オン"</string>
     <string name="support_filter_chip_off">"サポートフィルター · オフ"</string>

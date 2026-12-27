@@ -34,14 +34,16 @@ import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.SupportFilterBuild
 import io.github.fate_grand_automata.capture.SupportFilterSettings
-import io.github.fate_grand_automata.capture.SupportListLastResult
+import io.github.fate_grand_automata.capture.SupportListFilterState
 import io.github.fate_grand_automata.capture.loadSupportFilter
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.prefs.core.SupportFilterServer
 import io.github.fate_grand_automata.prefs.core.SupportFilterSource
 import io.github.fate_grand_automata.prefs.core.SupportPrefsCore
 import io.github.fate_grand_automata.scripts.capture.DisplayedAscension
 import io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum
 import io.github.fate_grand_automata.ui.more.SupportListLastResultLine
+import io.github.fate_grand_automata.ui.more.matchingProfiles
 import io.github.fate_grand_automata.ui.pref_support.ascensionLabel
 import io.github.fate_grand_automata.ui.pref_support.rememberCaptureAvailable
 import io.github.fate_grand_automata.ui.pref_support.rememberSupportFilterBuild
@@ -62,20 +64,22 @@ internal fun rememberSupportFilterOffered(prefs: PrefsCore): Boolean = rememberC
 internal fun SupportFilterLauncherPanel(
     prefs: PrefsCore,
     selectedConfigId: String?,
+    server: SupportFilterServer,
     modifier: Modifier = Modifier,
     build: (@Composable (SupportPrefsCore) -> SupportFilterBuild?)? = null,
 ) {
-    val active = prefs.activeSupportFilter
-    var on by prefs.supportFilterOn.remember()
-    val source by prefs.supportFilterSource.remember()
-    val sourceName by prefs.supportFilterSourceName.remember()
+    val filter = prefs.supportFilter(server)
+    val active = filter.conditions
+    var on by filter.enabled.remember()
+    val source by filter.source.remember()
+    val sourceName by filter.sourceName.remember()
     val profileIds by prefs.supportFilterProfiles.remember()
     val changes = remember(active) { SupportFilterSettings.changes(active).map { SupportFilterSettings.of(active) } }
     val settings by changes.collectAsState(initial = SupportFilterSettings.of(active))
     val reason = if (on) supportFilterStopReason(build?.invoke(active) ?: rememberSupportFilterBuild(active)) else null
     val setOn = { value: Boolean ->
         on = value
-        if (!value) SupportListLastResult.clear()
+        if (!value) SupportListFilterState[server].result.clear()
     }
 
     Column(
@@ -88,7 +92,7 @@ internal fun SupportFilterLauncherPanel(
         QuestItemCheckbox(
             checked = on,
             enabled = true,
-            text = stringResource(R.string.support_list_filter),
+            text = stringResource(R.string.support_filter_panel_server, server.name),
             modifier = Modifier.fillMaxWidth(),
             checkboxModifier = Modifier.testTag(SUPPORT_FILTER_TOGGLE_TAG),
             onChange = setOn,
@@ -123,7 +127,7 @@ internal fun SupportFilterLauncherPanel(
                 Text(line, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        SupportListLastResultLine()
+        SupportListLastResultLine(server)
         Text(
             stringResource(R.string.support_filter_take_from),
             style = MaterialTheme.typography.bodyMedium,
@@ -138,7 +142,7 @@ internal fun SupportFilterLauncherPanel(
             OutlinedButton(
                 onClick = {
                     val id = selectedConfigId ?: return@OutlinedButton
-                    loadConfigConditions(prefs, prefs.forBattleConfig(id).support, configName.orEmpty())
+                    filter.load(prefs.forBattleConfig(id).support, SupportFilterSource.Config, configName.orEmpty())
                 },
                 enabled = selectedConfigId != null,
                 contentPadding = LauncherCompactButtonPadding,
@@ -154,22 +158,21 @@ internal fun SupportFilterLauncherPanel(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            LoadProfileButton(prefs, profileIds, loadProfileDescription)
+            LoadProfileButton(prefs, server, profileIds, loadProfileDescription)
         }
     }
 }
 
-// #708
-internal fun loadConfigConditions(prefs: PrefsCore, from: SupportPrefsCore, name: String) {
-    prefs.activeSupportFilter.copyConditionsFrom(from, withDisplayedAscensions = false)
-    prefs.supportFilterSourceName.set(name)
-    prefs.supportFilterSource.set(SupportFilterSource.Config)
-}
-
 @Composable
-private fun LoadProfileButton(prefs: PrefsCore, profileIds: Set<String>, description: String) {
+private fun LoadProfileButton(
+    prefs: PrefsCore,
+    server: SupportFilterServer,
+    profileIds: Set<String>,
+    description: String,
+) {
     var open by remember { mutableStateOf(false) }
     val profiles = remember(profileIds) { prefs.supportFilterProfilesToShow(profileIds) }
+        .matchingProfiles { it.allows(server) }
     Box {
         OutlinedButton(
             onClick = { open = true },
@@ -189,11 +192,11 @@ private fun LoadProfileButton(prefs: PrefsCore, profileIds: Set<String>, descrip
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (profile in profiles) {
-                val name = profile.name.get()
+                val name by androidx.compose.runtime.key(profile.id) { profile.name.remember() }
                 DropdownMenuItem(
                     text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     onClick = {
-                        prefs.loadSupportFilter(profile.support, SupportFilterSource.Profile, name)
+                        prefs.loadSupportFilter(profile, server)
                         open = false
                     },
                     modifier = Modifier.testTag("$SUPPORT_FILTER_PROFILE_ITEM_TAG${profile.id}"),

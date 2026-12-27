@@ -22,6 +22,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -34,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,14 +49,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.SupportFilterSettings
+import io.github.fate_grand_automata.capture.SupportListFilterState
 import io.github.fate_grand_automata.capture.SupportListLastResult
 import io.github.fate_grand_automata.capture.loadSupportFilter
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.SupportFilterProfileCore
-import io.github.fate_grand_automata.prefs.core.SupportFilterSource
+import io.github.fate_grand_automata.prefs.core.SupportFilterScope
+import io.github.fate_grand_automata.prefs.core.SupportFilterServer
+import io.github.fate_grand_automata.prefs.core.SupportFilterStatus
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.OnResume
+import io.github.fate_grand_automata.ui.battle_config_list.ServerBadge
 import io.github.fate_grand_automata.ui.launcher.supportFilterSummary
 import io.github.fate_grand_automata.ui.pref_support.PreferredSupport
 import io.github.fate_grand_automata.ui.pref_support.SupportListFilterUi
@@ -69,10 +75,9 @@ import javax.inject.Inject
 @HiltViewModel
 class SupportListFilterViewModel @Inject constructor(val prefsCore: PrefsCore) : ViewModel()
 
-/** The last follower/list result of this app process, counts only; nothing is shown before the first list. */
 @Composable
-internal fun SupportListLastResultLine(modifier: Modifier = Modifier) {
-    val last by SupportListLastResult.last.collectAsStateWithLifecycle()
+internal fun SupportListLastResultLine(server: SupportFilterServer, modifier: Modifier = Modifier) {
+    val last by SupportListFilterState[server].result.last.collectAsStateWithLifecycle()
     val text = when (val result = last) {
         null -> return
 
@@ -85,27 +90,35 @@ internal fun SupportListLastResultLine(modifier: Modifier = Modifier) {
     Text(text, modifier, style = MaterialTheme.typography.bodySmall)
 }
 
-/**
- * More > 서포트 목록 필터 (#695): the profiles. The filter itself is switched and filled in
- * the play button menu.
- */
 @Composable
 fun SupportListFilterScreen(
     prefs: PrefsCore,
     editProfile: (String) -> Unit,
-    /** The name dialog; a test passes its own, as Robolectric never gets idle with a focused text field in a dialog. */
     nameDialog: ProfileNameDialogContent = { title, initial, onDismiss, onConfirm ->
         ProfileNameDialog(title, initial, onDismiss, onConfirm)
     },
 ) {
+    val status by prefs.supportFilterStatus.collectAsStateWithLifecycle()
+    when (status) {
+        SupportFilterStatus.Loading -> return LinearProgressIndicator(Modifier.fillMaxWidth())
+
+        SupportFilterStatus.Unavailable -> return Text(
+            stringResource(R.string.support_filter_unavailable),
+            modifier = Modifier.padding(16.dp),
+        )
+
+        SupportFilterStatus.Ready -> Unit
+    }
+    var tab by rememberSaveable { mutableStateOf(SupportFilterScope.All) }
     val ids by prefs.supportFilterProfiles.remember()
     var adding by remember { mutableStateOf(false) }
-    // Read again when the list changes, so a rename made on this screen shows.
     var names by remember { mutableIntStateOf(0) }
     val profiles = remember(ids, names) { prefs.supportFilterProfilesToShow(ids) }
+        .matchingProfiles { tab == SupportFilterScope.All || it == tab }
     CappedWidth {
         LazyColumn {
             item { Heading(stringResource(R.string.support_list_filter)) }
+            item { SupportFilterTabs(tab) { tab = it } }
             item {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -170,7 +183,16 @@ private fun ProfileRow(
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    val used = stringResource(R.string.support_filter_profile_used, name)
+    val scope by profile.scope.remember()
+    var choosing by remember(scope) { mutableStateOf(false) }
+    fun applyTo(server: SupportFilterServer) {
+        choosing = false
+        if (prefs.loadSupportFilter(profile, server)) {
+            val used = context.getString(R.string.support_filter_profile_used, name, server.name)
+            Toast.makeText(context, used, Toast.LENGTH_SHORT).show()
+        }
+    }
+    if (choosing) SupportFilterDestination(dismiss = { choosing = false }, apply = ::applyTo)
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -187,13 +209,22 @@ private fun ProfileRow(
                     .weight(1f)
                     .padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
             ) {
-                Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        name,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    scope.server?.let { ServerBadge(it.game) }
+                }
                 Text(supportFilterSummary(settings), style = MaterialTheme.typography.bodySmall)
             }
             TextButton(
                 onClick = {
-                    prefs.loadSupportFilter(profile.support, SupportFilterSource.Profile, name)
-                    Toast.makeText(context, used, Toast.LENGTH_SHORT).show()
+                    val target = profile.scope.get().server
+                    if (target == null) choosing = true else applyTo(target)
                 },
                 modifier = Modifier.testTag("$SUPPORT_FILTER_USE_PROFILE_TAG${profile.id}"),
             ) { Text(stringResource(R.string.support_filter_profile_use)) }
@@ -257,10 +288,8 @@ private fun ProfileRow(
     }
 }
 
-/** Title, initial name, dismiss, and confirm with the name as [profileName] gives it. */
 internal typealias ProfileNameDialogContent = @Composable (String, String, () -> Unit, (String) -> Unit) -> Unit
 
-/** The name a profile gets from what was typed: trimmed, and null (confirm disabled) when nothing is left. */
 internal fun profileName(typed: String): String? = typed.trim().ifEmpty { null }
 
 @Composable
@@ -287,7 +316,6 @@ internal fun ProfileNameDialog(title: String, initial: String, onDismiss: () -> 
     )
 }
 
-/** One profile's conditions, on the battle config's support screen without the items only a script uses. */
 @Composable
 fun SupportFilterProfileScreen(prefs: PrefsCore, id: String, supportVm: SupportViewModel) {
     val context = LocalContext.current
@@ -320,13 +348,12 @@ internal fun SupportFilterProfile(
     PreferredSupport(
         config = profile.support,
         vm = supportVm,
-        filter = filter,
+        filter = filter.copy(header = { SupportFilterServerSetting(profile) }),
         captureAvailable = captureAvailable,
         heading = name,
     )
 }
 
-/** Fills a profile from a battle config's support conditions, a copy like every other. */
 @Composable
 internal fun ImportFromBattleConfig(prefs: PrefsCore, profile: SupportFilterProfileCore) {
     val context = LocalContext.current

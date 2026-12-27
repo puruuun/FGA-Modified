@@ -10,6 +10,8 @@ import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import io.github.fate_grand_automata.scripts.modules.FpSellPolicy
 import io.github.lib_automata.Location
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration
@@ -328,13 +330,26 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
 
     private val mainFile = maker.prefs
 
-    fun watchSupportFilterOn(onChange: () -> Unit): () -> Unit {
-        val keys = setOf(supportFilterOn.key)
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key in keys) onChange()
+    private val filters by lazy {
+        SupportFilterServer.entries.associateWith { server ->
+            val file = context.getSharedPreferences("support_list_filter_$server", Context.MODE_PRIVATE)
+            ActiveSupportFilter(server, file)
         }
-        mainFile.registerOnSharedPreferenceChangeListener(listener)
-        return { mainFile.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    fun supportFilter(server: SupportFilterServer) = filters.getValue(server)
+
+    private val filterStatus = MutableStateFlow(SupportFilterStatus.Loading)
+    val supportFilterStatus = filterStatus.asStateFlow()
+
+    fun supportFilterInitFailed() {
+        filterStatus.value = SupportFilterStatus.Unavailable
+    }
+
+    @Synchronized
+    fun prepareSupportFilters() {
+        for (filter in filters.values) filter.seed(this)
+        filterStatus.value = SupportFilterStatus.Ready
     }
 
     fun commitMainFile() = mainFile.edit(commit = true) { }

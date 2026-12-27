@@ -1,10 +1,13 @@
 package io.github.fate_grand_automata.capture
 
+import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.prefs.core.SupportFilterServer
 import io.github.fate_grand_automata.prefs.core.SupportFilterSource
+import io.github.fate_grand_automata.prefs.core.SupportFilterStatus
 import io.github.fate_grand_automata.runner.performScriptExitCaptureAndCleanup
 import io.github.fate_grand_automata.scripts.capture.SupportListCounts
 import io.github.fate_grand_automata.scripts.capture.SupportListCriteria
@@ -12,6 +15,7 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoLottery
 import io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.SupportSelectionModeEnum
+import io.github.fate_grand_automata.util.AutomataApplication
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,26 +28,28 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [32])
+@Config(application = Application::class, sdk = [32])
 class SupportListFilterStateTest {
+    private val result get() = SupportListFilterState[SupportFilterServer.KR].result
+    private val kr get() = SupportListFilterState[SupportFilterServer.KR]
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val criteria = SupportListCriteria(setOf(1L))
     private val key = PrefsCore.LEGACY_SUPPORT_LIST_FILTER_KEY
 
     @Before fun reset() {
-        SupportListFilterState.resetForTesting()
-        SupportListLastResult.resetForTesting()
+        SupportListFilterState.clear()
+        SupportListFilterState.clearResults()
     }
 
     private fun apply(build: SupportFilterBuild, switchesOn: Boolean = true) =
-        SupportListFilterState.offer(SupportListFilterState.request(), build, { switchesOn })
+        kr.offer(kr.request(), build, { switchesOn })
 
     @Test fun onlyABuildOfferedWhileBothSwitchesAreOnGivesTheProxyCriteria() {
         val ready = SupportFilterBuild.Ready(criteria)
         assertFalse(apply(ready, switchesOn = false))
-        assertNull(SupportListFilterState.criteria())
+        assertNull(kr.criteria())
         assertTrue(apply(ready))
-        assertEquals(criteria, SupportListFilterState.criteria())
+        assertEquals(criteria, kr.criteria())
         for (stopped in listOf(
             SupportFilterBuild.Off,
             SupportFilterBuild.NoClassList,
@@ -53,43 +59,43 @@ class SupportListFilterStateTest {
         )) {
             apply(ready)
             apply(stopped)
-            assertNull(SupportListFilterState.criteria(), stopped.toString())
+            assertNull(kr.criteria(), stopped.toString())
         }
     }
 
     @Test fun aNewerBuildWinsOverAnOlderOneThatFinishesLater() {
-        val older = SupportListFilterState.request()
-        val newer = SupportListFilterState.request()
-        assertTrue(SupportListFilterState.offer(newer, SupportFilterBuild.Ready(criteria)) { true })
+        val older = kr.request()
+        val newer = kr.request()
+        assertTrue(kr.offer(newer, SupportFilterBuild.Ready(criteria)) { true })
         assertFalse(
-            SupportListFilterState.offer(older, SupportFilterBuild.Ready(SupportListCriteria(setOf(2L)))) {
+            kr.offer(older, SupportFilterBuild.Ready(SupportListCriteria(setOf(2L)))) {
                 true
             },
         )
-        assertEquals(criteria, SupportListFilterState.criteria())
+        assertEquals(criteria, kr.criteria())
     }
 
     @Test fun aBuildThatFinishesAfterAClearIsDropped() {
-        val token = SupportListFilterState.request()
+        val token = kr.request()
         SupportListFilterState.clear()
-        assertFalse(SupportListFilterState.offer(token, SupportFilterBuild.Ready(criteria)) { true })
-        assertNull(SupportListFilterState.criteria())
+        assertFalse(kr.offer(token, SupportFilterBuild.Ready(criteria)) { true })
+        assertNull(kr.criteria())
     }
 
     @Test fun changingWhatAppliesClearsTheLastResult() {
         apply(SupportFilterBuild.Ready(criteria))
-        SupportListLastResult.filtered(SupportListCounts(20, 3))
+        result.record(result.revision, SupportListLastResult.Result.Filtered(SupportListCounts(20, 3)))
         apply(SupportFilterBuild.Ready(criteria))
-        assertNotNull(SupportListLastResult.last.value)
+        assertNotNull(result.last.value)
         SupportListFilterState.clear()
-        assertNull(SupportListLastResult.last.value)
+        assertNull(result.last.value)
     }
 
     @Test fun scriptStartAndScriptEndChangeNothing() {
         val prefs = prefs()
         apply(SupportFilterBuild.Ready(criteria))
         CaptureAutoStart.onScriptStart(context, prefs, GameServer.Kr, battle = true)
-        assertEquals(criteria, SupportListFilterState.criteria())
+        assertEquals(criteria, kr.criteria())
         performScriptExitCaptureAndCleanup(
             e = AutoLottery.ExitException(
                 AutoLottery.ExitReason.RanOutOfCurrency,
@@ -97,7 +103,7 @@ class SupportListFilterStateTest {
             cleanup = {
             },
         )
-        assertEquals(criteria, SupportListFilterState.criteria())
+        assertEquals(criteria, kr.criteria())
 
         SupportListFilterState.clear()
         CaptureAutoStart.onScriptStart(context, prefs, GameServer.Kr, battle = true)
@@ -108,10 +114,13 @@ class SupportListFilterStateTest {
             cleanup = {
             },
         )
-        assertNull(SupportListFilterState.criteria())
+        assertNull(kr.criteria())
     }
 
     private fun prefs(): PrefsCore {
+        for (server in SupportFilterServer.entries) {
+            context.getSharedPreferences("support_list_filter_$server", Context.MODE_PRIVATE).edit().clear().commit()
+        }
         val store = context.getSharedPreferences("support-filter-state", Context.MODE_PRIVATE)
         store.edit().clear().commit()
         context.getSharedPreferences(PrefsCore.MANUAL_SUPPORT_FILTER_FILE, Context.MODE_PRIVATE).edit().clear().commit()
@@ -287,23 +296,27 @@ class SupportListFilterStateTest {
 
     @Test fun loadingCopiesASnapshotAndNamesTheSource() {
         val prefs = prefs()
+        prefs.prepareSupportFilters()
         val config = prefs.forBattleConfig("cfg").support
         config.preferredServants.set(setOf("Arcueid"))
         config.friendsOnly.set(true)
-        prefs.loadSupportFilter(config, SupportFilterSource.Config, "Daily")
+        prefs.supportFilter(SupportFilterServer.KR).load(config, SupportFilterSource.Config, "Daily")
         config.preferredServants.set(setOf("Other"))
         config.friendsOnly.set(false)
-        assertEquals(setOf("Arcueid"), prefs.activeSupportFilter.preferredServants.get())
-        assertTrue(prefs.activeSupportFilter.friendsOnly.get())
-        assertEquals(SupportFilterSource.Config, prefs.supportFilterSource.get())
-        assertEquals("Daily", prefs.supportFilterSourceName.get())
+        assertEquals(setOf("Arcueid"), prefs.supportFilter(SupportFilterServer.KR).conditions.preferredServants.get())
+        assertTrue(prefs.supportFilter(SupportFilterServer.KR).conditions.friendsOnly.get())
+        assertEquals(SupportFilterSource.Config, prefs.supportFilter(SupportFilterServer.KR).source.get())
+        assertEquals("Daily", prefs.supportFilter(SupportFilterServer.KR).sourceName.get())
 
         val profile = prefs.addSupportFilterProfile("Farming", "snap")
         profile.support.preferredCEs.set(setOf("Black Grail.png"))
-        prefs.loadSupportFilter(profile.support, SupportFilterSource.Profile, "Farming")
+        assertTrue(prefs.loadSupportFilter(profile, SupportFilterServer.KR))
         profile.support.preferredCEs.set(emptySet())
-        assertEquals(setOf("Black Grail.png"), prefs.activeSupportFilter.preferredCEs.get())
-        assertEquals(SupportFilterSource.Profile, prefs.supportFilterSource.get())
+        assertEquals(
+            setOf("Black Grail.png"),
+            prefs.supportFilter(SupportFilterServer.KR).conditions.preferredCEs.get(),
+        )
+        assertEquals(SupportFilterSource.Profile, prefs.supportFilter(SupportFilterServer.KR).source.get())
         prefs.removeSupportFilterProfile("snap")
     }
 
@@ -333,6 +346,34 @@ class SupportListFilterStateTest {
         return count
     }
 
+    @Test
+    @Config(application = AutomataApplication::class)
+    fun applicationStartupAppliesBothFiltersAndDisablingOnePreservesTheOther() {
+        val prefs = ApplicationProvider.getApplicationContext<AutomataApplication>().prefsCore
+        val japan = SupportListFilterState[SupportFilterServer.JP]
+        assertTrue(waitFor(15_000) { prefs.supportFilterStatus.value == SupportFilterStatus.Ready })
+        val koreaFilter = prefs.supportFilter(SupportFilterServer.KR)
+        val japanFilter = prefs.supportFilter(SupportFilterServer.JP)
+        koreaFilter.conditions.friendsOnly.set(true)
+        japanFilter.conditions.minimumNpLevel.set(4)
+        japanFilter.conditions.npLevelCheck.set(true)
+        koreaFilter.enabled.set(true)
+        japanFilter.enabled.set(true)
+        val japanCriteria = SupportListCriteria(minimumNpLevel = 4)
+        assertTrue(
+            waitFor(15_000) {
+                kr.criteria() == SupportListCriteria(friendsOnly = true) &&
+                    japan.criteria() == japanCriteria
+            },
+        )
+        val counts = SupportListLastResult.Result.Filtered(SupportListCounts(10, 4))
+        assertTrue(japan.result.record(japan.result.revision, counts))
+        koreaFilter.enabled.set(false)
+        assertNull(kr.criteria())
+        assertEquals(japanCriteria, japan.criteria())
+        assertEquals(counts, japan.result.last.value)
+    }
+
     @Test fun initTwiceLeavesOneWatcherAndOneChangeRebuildsOnce() {
         val prefs = prefs()
         SupportListFilterController.init(context, prefs)
@@ -342,7 +383,7 @@ class SupportListFilterStateTest {
         assertTrue(first.isCancelled)
         assertTrue(second.isActive)
         val before = settle()
-        prefs.activeSupportFilter.friendsOnly.set(true)
+        prefs.supportFilter(SupportFilterServer.KR).conditions.friendsOnly.set(true)
         val after = settle()
         assertEquals(1, after - before)
         second.cancel()
@@ -357,21 +398,21 @@ class SupportListFilterStateTest {
         SupportListFilterController.init(context, prefs)
         try {
             settle()
-            assertNull(SupportListFilterState.criteria())
-            prefs.supportFilterOn.set(true)
+            assertNull(kr.criteria())
+            prefs.supportFilter(SupportFilterServer.KR).enabled.set(true)
             settle()
-            assertEquals(SupportListCriteria(friendsOnly = true), SupportListFilterState.criteria())
-            prefs.activeSupportFilter.friendsOnly.set(false)
-            prefs.activeSupportFilter.minimumNpLevel.set(4)
-            prefs.activeSupportFilter.npLevelCheck.set(true)
+            assertEquals(SupportListCriteria(friendsOnly = true), kr.criteria())
+            prefs.supportFilter(SupportFilterServer.KR).conditions.friendsOnly.set(false)
+            prefs.supportFilter(SupportFilterServer.KR).conditions.minimumNpLevel.set(4)
+            prefs.supportFilter(SupportFilterServer.KR).conditions.npLevelCheck.set(true)
             settle()
-            assertEquals(SupportListCriteria(minimumNpLevel = 4), SupportListFilterState.criteria())
-            prefs.supportFilterOn.set(false)
+            assertEquals(SupportListCriteria(minimumNpLevel = 4), kr.criteria())
+            prefs.supportFilter(SupportFilterServer.KR).enabled.set(false)
             settle()
-            assertNull(SupportListFilterState.criteria())
-            prefs.supportFilterOn.set(true)
+            assertNull(kr.criteria())
+            prefs.supportFilter(SupportFilterServer.KR).enabled.set(true)
             settle()
-            assertEquals(SupportListCriteria(minimumNpLevel = 4), SupportListFilterState.criteria())
+            assertEquals(SupportListCriteria(minimumNpLevel = 4), kr.criteria())
         } finally {
             SupportListFilterController.watcherForTesting?.cancel()
         }
@@ -395,7 +436,8 @@ class SupportListFilterStateTest {
     private fun prefsSwitchedOn(): PrefsCore = prefs().apply {
         supportFilterToggleMigrated.set(true)
         activeSupportFilter.friendsOnly.set(true)
-        supportFilterOn.set(true)
+        prepareSupportFilters()
+        supportFilter(SupportFilterServer.KR).enabled.set(true)
     }
 
     @Test fun switchingOffDuringABuildClearsAtOnceAndTheLateResultIsDropped() {
@@ -411,16 +453,16 @@ class SupportListFilterStateTest {
             buildSupportFilter(SupportFilterSettings.of(core), lookup)
         }
         SupportListFilterController.init(context, prefs)
-        assertTrue(waitFor(10_000) { SupportListFilterState.criteria() == SupportListCriteria(friendsOnly = true) })
+        assertTrue(waitFor(10_000) { kr.criteria() == SupportListCriteria(friendsOnly = true) })
         slow.set(true)
-        prefs.activeSupportFilter.minimumNpLevel.set(4)
-        prefs.activeSupportFilter.npLevelCheck.set(true)
+        prefs.supportFilter(SupportFilterServer.KR).conditions.minimumNpLevel.set(4)
+        prefs.supportFilter(SupportFilterServer.KR).conditions.npLevelCheck.set(true)
         assertTrue(started.tryAcquire(10, java.util.concurrent.TimeUnit.SECONDS))
-        prefs.supportFilterOn.set(false)
-        assertTrue(waitFor(3_000) { SupportListFilterState.criteria() == null })
+        prefs.supportFilter(SupportFilterServer.KR).enabled.set(false)
+        assertTrue(waitFor(3_000) { kr.criteria() == null })
         release.countDown()
         Thread.sleep(1_500)
-        assertNull(SupportListFilterState.criteria())
+        assertNull(kr.criteria())
     }
 
     @Test fun offThenOnInQuickSuccessionEndsWithTheFilterOn() {
@@ -429,14 +471,14 @@ class SupportListFilterStateTest {
             { core -> buildSupportFilter(SupportFilterSettings.of(core), lookup) }
         SupportListFilterController.init(context, prefs)
         val current = SupportListCriteria(friendsOnly = true)
-        assertTrue(waitFor(10_000) { SupportListFilterState.criteria() == current })
+        assertTrue(waitFor(10_000) { kr.criteria() == current })
         repeat(200) { round ->
-            prefs.supportFilterOn.set(false)
-            prefs.supportFilterOn.set(true)
+            prefs.supportFilter(SupportFilterServer.KR).enabled.set(false)
+            prefs.supportFilter(SupportFilterServer.KR).enabled.set(true)
         }
-        assertTrue(waitFor(10_000) { SupportListFilterState.criteria() == current })
+        assertTrue(waitFor(10_000) { kr.criteria() == current })
         Thread.sleep(500)
-        assertEquals(current, SupportListFilterState.criteria())
+        assertEquals(current, kr.criteria())
     }
 
     @Test fun offThenOnWhileABuildIsBlockedClearsAtOnceAndEndsOn() {
@@ -452,19 +494,19 @@ class SupportListFilterStateTest {
             buildSupportFilter(SupportFilterSettings.of(core), lookup)
         }
         SupportListFilterController.init(context, prefs)
-        assertTrue(waitFor(10_000) { SupportListFilterState.criteria() == SupportListCriteria(friendsOnly = true) })
+        assertTrue(waitFor(10_000) { kr.criteria() == SupportListCriteria(friendsOnly = true) })
         slow.set(true)
-        prefs.activeSupportFilter.minimumNpLevel.set(4)
-        prefs.activeSupportFilter.npLevelCheck.set(true)
+        prefs.supportFilter(SupportFilterServer.KR).conditions.minimumNpLevel.set(4)
+        prefs.supportFilter(SupportFilterServer.KR).conditions.npLevelCheck.set(true)
         assertTrue(started.tryAcquire(10, java.util.concurrent.TimeUnit.SECONDS))
-        prefs.supportFilterOn.set(false)
-        assertTrue(waitFor(3_000) { SupportListFilterState.criteria() == null })
-        prefs.supportFilterOn.set(true)
+        prefs.supportFilter(SupportFilterServer.KR).enabled.set(false)
+        assertTrue(waitFor(3_000) { kr.criteria() == null })
+        prefs.supportFilter(SupportFilterServer.KR).enabled.set(true)
         val current = SupportListCriteria(minimumNpLevel = 4, friendsOnly = true)
-        assertTrue(waitFor(10_000) { SupportListFilterState.criteria() == current })
+        assertTrue(waitFor(10_000) { kr.criteria() == current })
         release.countDown()
         Thread.sleep(1_500)
-        assertEquals(current, SupportListFilterState.criteria())
+        assertEquals(current, kr.criteria())
     }
 
     @Test fun anOffWhileABuildRunsThenAnOnAgainAlwaysRebuilds() {
@@ -480,17 +522,17 @@ class SupportListFilterStateTest {
             buildSupportFilter(SupportFilterSettings.of(core), lookup)
         }
         SupportListFilterController.init(context, prefs)
-        assertTrue(waitFor(10_000) { SupportListFilterState.criteria() == SupportListCriteria(friendsOnly = true) })
+        assertTrue(waitFor(10_000) { kr.criteria() == SupportListCriteria(friendsOnly = true) })
         slow.set(true)
-        prefs.activeSupportFilter.minimumNpLevel.set(4)
-        prefs.activeSupportFilter.npLevelCheck.set(true)
+        prefs.supportFilter(SupportFilterServer.KR).conditions.minimumNpLevel.set(4)
+        prefs.supportFilter(SupportFilterServer.KR).conditions.npLevelCheck.set(true)
         assertTrue(started.tryAcquire(10, java.util.concurrent.TimeUnit.SECONDS))
-        prefs.supportFilterOn.set(false)
+        prefs.supportFilter(SupportFilterServer.KR).enabled.set(false)
         release.countDown()
-        prefs.supportFilterOn.set(true)
+        prefs.supportFilter(SupportFilterServer.KR).enabled.set(true)
         assertTrue(
             waitFor(10_000) {
-                SupportListFilterState.criteria() ==
+                kr.criteria() ==
                     SupportListCriteria(minimumNpLevel = 4, friendsOnly = true)
             },
         )
@@ -519,9 +561,9 @@ class SupportListFilterStateTest {
         SupportListFilterController.init(context, prefs)
         releaseOld.countDown()
         Thread.sleep(1_500)
-        assertNull(SupportListFilterState.criteria())
+        assertNull(kr.criteria())
         releaseNew.countDown()
-        assertTrue(waitFor(10_000) { SupportListFilterState.criteria() == fresh })
+        assertTrue(waitFor(10_000) { kr.criteria() == fresh })
     }
 
     @Test fun aSecondInitDropsTheLateBuildOfTheFirstWatcher() {
@@ -543,10 +585,10 @@ class SupportListFilterStateTest {
         SupportListFilterController.init(context, prefs)
         assertTrue(started.tryAcquire(10, java.util.concurrent.TimeUnit.SECONDS))
         SupportListFilterController.init(context, prefs)
-        assertTrue(waitFor(10_000) { SupportListFilterState.criteria() == fresh })
+        assertTrue(waitFor(10_000) { kr.criteria() == fresh })
         release.countDown()
         Thread.sleep(1_500)
-        assertEquals(fresh, SupportListFilterState.criteria())
+        assertEquals(fresh, kr.criteria())
     }
 
     private fun legacySetup(prefs: PrefsCore) {

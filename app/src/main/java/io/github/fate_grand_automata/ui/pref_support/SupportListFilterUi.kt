@@ -42,11 +42,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
 // #685, #695
-class SupportListFilterUi(
+data class SupportListFilterUi(
     val summary: Int,
     val build: (@Composable (SupportPrefsCore) -> SupportFilterBuild?)? = null,
     val extra: @Composable () -> Unit = {},
     val script: Boolean = true,
+    val header: @Composable () -> Unit = {},
 )
 
 @Composable
@@ -74,6 +75,7 @@ internal fun rememberCaptureAvailable(prefs: PrefsCore): Boolean {
 internal fun SupportListFilterHeader(config: SupportPrefsCore, ui: SupportListFilterUi, captureAvailable: Boolean) {
     val build = ui.build?.invoke(config) ?: rememberSupportFilterBuild(config)
     Column {
+        ui.header()
         Preference(
             title = stringResource(R.string.support_list_filter),
             summary = stringResource(ui.summary),
