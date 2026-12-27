@@ -7,7 +7,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.CaptureTracker
-import io.github.fate_grand_automata.capture.DashboardStateTables
 import io.github.fate_grand_automata.capture.EventMissionLoader
 import io.github.fate_grand_automata.capture.EventMissionOverview
 import io.github.fate_grand_automata.capture.EventMissionRawTables
@@ -15,7 +14,6 @@ import io.github.fate_grand_automata.capture.EventMissionStore
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.GameNames
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
-import io.github.fate_grand_automata.capture.eventMissionRawTables
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.WalkthroughView
 import io.github.fate_grand_automata.prefs.core.key
@@ -131,7 +129,7 @@ class EventWalkthroughViewModel @Inject constructor(
             target,
             CaptureTracker.accounts,
             readAccount = { id ->
-                withContext(Dispatchers.IO) { CaptureTracker.snapshot(id)?.second?.let(::eventMissionRawTables) }
+                withContext(Dispatchers.IO) { CaptureTracker.eventMissions(id) }
             },
             load = { server, raw, m, recalculate, now -> loader.load(server, raw, m, recalculate, now) },
             mode = prefs.walkthroughMode.asFlow().map(::walkthroughModeOf),
@@ -143,7 +141,7 @@ class EventWalkthroughViewModel @Inject constructor(
 
     internal fun names(target: WalkthroughTarget): Flow<GameNameMap> = flow {
         val tables = when (target) {
-            is WalkthroughTarget.Account -> CaptureTracker.snapshot(target.id)?.second?.let(::DashboardStateTables)
+            is WalkthroughTarget.Account -> CaptureTracker.walkthroughNames(target.id)
             is WalkthroughTarget.NoAccount -> null
         }
         emit(names.dashboardTables(listOfNotNull(tables), hasJpAccount = target.server == "JP"))

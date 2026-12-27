@@ -42,7 +42,7 @@ internal interface CaptureCore {
     fun storage(): CaptureAccounts.Storage
     fun load(directory: File)
     fun prefetch()
-    fun snapshot(userId: String?): Pair<String, AccountState>?
+    fun snapshot(userId: String?, query: EventQuery? = null): Pair<String, AccountState>?
     fun loadState(userId: String): AccountState?
     fun setRunning(running: Boolean)
     fun onGameResponse(target: String, payload: ByteArray, contentEncoding: String?)
@@ -354,6 +354,15 @@ object CaptureTracker {
 
     fun snapshot(userId: String? = null): Pair<String, AccountState>? = core.snapshot(userId)
 
+    internal fun eventInfo(userId: String): EventInfoRawTables? =
+        core.snapshot(userId, EventQuery.Info)?.second?.let(::eventInfoRawTables)
+
+    internal fun eventMissions(userId: String): EventMissionRawTables? =
+        core.snapshot(userId, EventQuery.Missions)?.second?.let(::eventMissionRawTables)
+
+    internal fun walkthroughNames(userId: String): DashboardStateTables? =
+        core.snapshot(userId, EventQuery.Names)?.second?.let(::DashboardStateTables)
+
     fun loadState(userId: String): AccountState? = core.loadState(userId)
 
     fun releaseState(userId: String) = clearDashboard(userId)
@@ -363,22 +372,29 @@ object CaptureTracker {
         if (id == null || dashboardCopy?.id == id) dashboardCopy = null
     }
 
-    private fun readState(engine: CaptureEngine, id: String, load: DashboardLoad? = null): AccountState? {
+    private fun readState(
+        engine: CaptureEngine,
+        id: String,
+        load: DashboardLoad? = null,
+        query: EventQuery? = null,
+    ): AccountState? {
         if (!engine.available()) return null
         val held = dashboardCopy?.takeIf {
             it.engine === engine && it.id == id &&
                 (load != null || it.state.serverTime == null || it.state.serverTime is JsonPrimitive)
         }
+        fun fetch(known: Long?): EngineState {
+            val state = engine.readState(id, known, onDisk = false, query = query)
+            return if (state is EngineState.None) engine.readState(id, known, onDisk = true, query = query) else state
+        }
         return try {
-            var read = engine.readState(id, held?.generation, onDisk = false)
-            if (read is EngineState.None) read = engine.readState(id, held?.generation, onDisk = true)
+            var read = fetch(held?.generation)
             if (read is EngineState.Same) {
                 if (held != null && read.generation == held.generation) {
                     if (load != null) return held.state
                     return held.state.withRawTables(LinkedHashMap(held.state.rawTables))
                 }
-                read = engine.readState(id, null, onDisk = false)
-                if (read is EngineState.None) read = engine.readState(id, null, onDisk = true)
+                read = fetch(null)
             }
             when (read) {
                 is EngineState.Read -> {
@@ -666,13 +682,13 @@ object CaptureTracker {
     }
 
     internal class NativeCore(private val engine: CaptureEngine) : CaptureCore {
-        override fun snapshot(userId: String?): Pair<String, AccountState>? {
+        override fun snapshot(userId: String?, query: EventQuery?): Pair<String, AccountState>? {
             val id = synchronized(lock) {
                 val id = userId ?: stored.currentId ?: return null
                 if (id !in stored) return null
                 id
             }
-            return readState(engine, id)?.let { id to it }
+            return readState(engine, id, query = query)?.let { id to it }
         }
 
         override fun loadState(userId: String): AccountState? {

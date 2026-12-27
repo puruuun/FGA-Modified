@@ -520,6 +520,46 @@ class CaptureEngineAdapterTest {
         )
     }
 
+    @Test fun eventRetriesKeepTheirQueryAndNeverReplaceTheDashboard() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        val wrong = r("readState.same").decodeToString()
+            .replace("\"generation\":1", "\"generation\":2").encodeToByteArray()
+        val missions = """{"schema":1,"state":"disk","generation":null,"snapshotTime":12,"lastUpdateTime":23,
+            "serverTime":null,"loginResponse":0,"tables":[["userEventMission",2]]}""".replace("\n", "") + "\n[]"
+        native.queue("readState", r("readState.resident"), r("readState.same"))
+        val dashboard = CaptureTracker.loadState("70001")!!
+        native.calls.clear()
+        native.queue("readEventState", wrong, r("readState.none"), missions.encodeToByteArray())
+        val result = CaptureTracker.eventMissions("70001")!!
+        assertEquals("[]", result.missions)
+        assertEquals(12L, result.snapshotTime)
+        assertEquals(23L, result.lastUpdateTime)
+        assertEquals(listOf(1L, 0L, 0L), native.calls.map { it.args[1] })
+        assertEquals(listOf(false, false, true), native.calls.map { it.onDisk })
+        assertTrue(native.calls.all { it.method == "readEventState" && it.args[3] == 2 })
+        assertSame(dashboard, CaptureTracker.loadState("70001"))
+    }
+
+    @Test fun anEventReadReusesOnlyConfirmedDataAndDoesNotReadADeletedAccount() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        native.queue("readState", r("readState.resident"))
+        val dashboard = CaptureTracker.loadState("70001")!!
+        native.calls.clear()
+        native.queue("readEventState", r("readState.same"), r("readState.none"), r("readState.unreadable"))
+        val tables = CaptureTracker.walkthroughNames("70001")!!
+        assertEquals(listOf("70001", 1L, false, 3), native.calls.single().args)
+        assertSame(dashboard.rawTables.getValue("userItem"), tables.state.rawTables.getValue("userItem"))
+        CaptureTracker.releaseState("70001")
+        assertNull(CaptureTracker.walkthroughNames("70001"))
+        assertEquals(listOf(1L, 0L, 0L), native.calls.map { it.args[1] })
+        CaptureTracker.delete("70001")
+        native.calls.clear()
+        assertNull(CaptureTracker.eventInfo("70001"))
+        assertTrue(native.calls.isEmpty())
+    }
+
     @Test fun snapshotsBorrowOnlyTheMatchingDashboardGenerationAndReleaseIt() {
         tracker()
         CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)

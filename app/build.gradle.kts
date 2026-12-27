@@ -812,6 +812,7 @@ abstract class CheckRustKeepRules : DefaultTask() {
                 "byte[] dropAccount(java.lang.String)",
                 "byte[] clearAccounts()",
                 "byte[] readState(java.lang.String,long,boolean)",
+                "byte[] readEventState(java.lang.String,long,boolean,int)",
                 "byte[] status()",
             ),
         )

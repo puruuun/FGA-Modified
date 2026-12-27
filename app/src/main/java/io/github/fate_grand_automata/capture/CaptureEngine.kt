@@ -106,6 +106,8 @@ internal class EngineIndexed(val summary: AccountSummary, val gameName: String?)
 
 internal enum class FinishPart(val code: Int) { Finished(0), Gains(1) }
 
+internal enum class EventQuery(val code: Int) { Info(1), Missions(2), Names(3) }
+
 private val ABSENT: JsonElement = JsonPrimitive("absent")
 
 @Serializable
@@ -645,19 +647,15 @@ internal class CaptureEngine(
         call(label = "clearAccounts") { native.clearAccounts() }
     }
 
-    fun readState(id: String, known: Long?, onDisk: Boolean): EngineState {
-        val reply = if (onDisk) {
-            disk.run { raw { native.readState(id, known ?: 0, true) } }
-        } else {
-            raw {
-                native.readState(
-                    id,
-                    known ?: 0,
-                    false,
-                )
+    fun readState(id: String, known: Long?, onDisk: Boolean, query: EventQuery? = null): EngineState {
+        fun read() = raw {
+            if (query == null) {
+                native.readState(id, known ?: 0, onDisk)
+            } else {
+                native.readEventState(id, known ?: 0, onDisk, query.code)
             }
         }
-        return decodeState(reply)
+        return decodeState(if (onDisk) disk.run { read() } else read())
     }
 
     private fun decodeState(reply: ByteArray): EngineState {

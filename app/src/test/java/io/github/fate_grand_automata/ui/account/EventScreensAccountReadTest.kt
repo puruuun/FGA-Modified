@@ -93,6 +93,12 @@ class EventScreensAccountReadTest {
 
     private fun readStateCalls() = native.calls.filter { it.method == "readState" }.map { it.args }
 
+    private fun assertEventRead(query: Int) {
+        assertTrue(readStateCalls().isEmpty())
+        val reads = native.calls.filter { it.method == "readEventState" }
+        assertEquals(listOf(listOf("70001", 0L, false, query)), reads.map { it.args })
+    }
+
     private fun heldGenerationOnTheNextDashboardRead(): Any? {
         native.calls.clear()
         native.queue("readState", EngineReplies["readState.resident"])
@@ -108,16 +114,16 @@ class EventScreensAccountReadTest {
             { false },
         )
         val vm = viewModel { EventInfoViewModel(context, prefs(), loader) }
-        native.queue("readState", EngineReplies["readState.resident"])
+        native.queue("readEventState", EngineReplies["readState.resident"])
         val state = runBlocking { vm.event(account, 80520) }
         assertTrue(state is EventInfoState.Ready)
-        assertEquals(listOf(listOf("70001", 0L, false)), readStateCalls())
+        assertEventRead(1)
         assertEquals(0L, heldGenerationOnTheNextDashboardRead())
     }
 
     @Test fun theWalkthroughMissionsReadTheAccountWithoutHoldingTheDashboardCopy() {
         val vm = viewModel { EventWalkthroughViewModel(context, prefs()) }
-        native.queue("readState", EngineReplies["readState.resident"])
+        native.queue("readEventState", EngineReplies["readState.resident"])
         var loaded = false
         vm.viewModelScope.launch {
             vm.source(account).state.first { !it.loading && it.overview != null }
@@ -129,15 +135,15 @@ class EventScreensAccountReadTest {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(10)
         }
-        assertEquals(listOf(listOf("70001", 0L, false)), readStateCalls())
+        assertEventRead(2)
         assertEquals(0L, heldGenerationOnTheNextDashboardRead())
     }
 
     @Test fun theWalkthroughNamesReadTheAccountWithoutHoldingTheDashboardCopy() {
         val vm = viewModel { EventWalkthroughViewModel(context, prefs()) }
-        native.queue("readState", EngineReplies["readState.resident"])
+        native.queue("readEventState", EngineReplies["readState.resident"])
         runBlocking { vm.names(account).first() }
-        assertEquals(listOf(listOf("70001", 0L, false)), readStateCalls())
+        assertEventRead(3)
         assertEquals(0L, heldGenerationOnTheNextDashboardRead())
     }
 }

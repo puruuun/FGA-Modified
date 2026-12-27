@@ -27,6 +27,63 @@ pub const CODE_IO: u8 = 104;
 pub const MAX_HANDLES: usize = 64;
 pub const MAX_WAITING_BYTES: usize = 2 * STATE_CAP;
 
+#[derive(Clone, Copy)]
+pub enum EventQuery {
+    Info,
+    Missions,
+    Names,
+}
+
+impl EventQuery {
+    fn includes(self, key: &[u8]) -> bool {
+        match self {
+            Self::Info => matches!(
+                key,
+                b"userEvent"
+                    | b"userEventPoint"
+                    | b"userEventRaid"
+                    | b"userEventMission"
+                    | b"userQuest"
+                    | b"userItem"
+                    | b"userBoxGacha"
+            ),
+            Self::Missions => matches!(
+                key,
+                b"userEventMission" | b"userEventMissionConditionDetail" | b"userQuest"
+            ),
+            Self::Names => matches!(
+                key,
+                b"userSvtCoin"
+                    | b"userItem"
+                    | b"userSvtCollection"
+                    | b"userEquip"
+                    | b"userSvt"
+                    | b"userCommandCodeCollection"
+                    | b"userPresentBox"
+                    | b"userClassBoardSquare"
+                    | b"userGacha"
+                    | b"userGachaDrawLog"
+            ),
+        }
+    }
+
+    fn select(self, state: &AccountState) -> Result<AccountState, EngineError> {
+        let selected = state.tables().iter().filter(|(key, _)| self.includes(key));
+        let mut tables = Vec::new();
+        tables
+            .try_reserve_exact(selected.clone().count())
+            .map_err(|_| EngineError::OutOfMemory)?;
+        tables.extend(selected.cloned());
+        Ok(AccountState::new(
+            tables,
+            Arc::default(),
+            None,
+            state.snapshot_time(),
+            state.last_update_time(),
+        ))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EngineError {
     Refused(Refusal),
@@ -1525,16 +1582,37 @@ impl Engine {
     }
 
     pub fn read_state(&self, id: &str, known: Option<u64>, disk: bool) -> Reply {
+        self.read_state_for(id, known, disk, None)
+    }
+
+    pub fn read_event_state(
+        &self,
+        id: &str,
+        known: Option<u64>,
+        disk: bool,
+        query: EventQuery,
+    ) -> Reply {
+        self.read_state_for(id, known, disk, Some(query))
+    }
+
+    fn read_state_for(
+        &self,
+        id: &str,
+        known: Option<u64>,
+        disk: bool,
+        query: Option<EventQuery>,
+    ) -> Reply {
         let _mark = self.mark("readState")?;
+        let encode = |state: &AccountState, generation| match query {
+            Some(query) => reply::state(&StateRead::State(&query.select(state)?, generation)),
+            None => reply::state(&StateRead::State(state, generation)),
+        };
         if let Some(resident) = self.resident(id) {
             self.hook("readState");
             if known == Some(resident.generation) {
                 return reply::state(&StateRead::Same(resident.generation));
             }
-            return reply::state(&StateRead::State(
-                &resident.state,
-                Some(resident.generation),
-            ));
+            return encode(&resident.state, Some(resident.generation));
         }
         if !disk {
             return reply::state(&StateRead::None);
@@ -1547,7 +1625,7 @@ impl Engine {
         let read = read_state_file(&accounts.join(id).join(STATE_FILE));
         self.hook("readState");
         match read {
-            ReadState::Loaded(loaded) => reply::state(&StateRead::State(&loaded.state, None)),
+            ReadState::Loaded(loaded) => encode(&loaded.state, None),
             ReadState::Unreadable | ReadState::TooLarge => reply::state(&StateRead::Unreadable),
         }
     }

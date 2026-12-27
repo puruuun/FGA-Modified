@@ -10,7 +10,6 @@ import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.EventInfoLoader
 import io.github.fate_grand_automata.capture.EventInfoLoaders
 import io.github.fate_grand_automata.capture.EventInfoRawTables
-import io.github.fate_grand_automata.capture.eventInfoRawTables
 import io.github.fate_grand_automata.capture.runningEventAccountData
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.event.BasicEvent
@@ -89,7 +88,7 @@ class EventInfoViewModel @Inject constructor(@ApplicationContext context: Contex
         loadEventInfo(loader, target.server, eventId) {
             when (target) {
                 is WalkthroughTarget.Account -> withContext(Dispatchers.IO) {
-                    CaptureTracker.snapshot(target.id)?.second?.let(::eventInfoRawTables)
+                    CaptureTracker.eventInfo(target.id)
                 }
 
                 is WalkthroughTarget.NoAccount -> null

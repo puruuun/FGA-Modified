@@ -163,5 +163,7 @@ internal class FakeEngineNative(private val disk: RecordingDisk? = null) : Captu
     override fun readSummary(id: String, generation: Long) = next("readSummary", "readState.none", id, generation)
     override fun readState(id: String, known: Long, disk: Boolean) =
         next("readState", if (disk) "readState.disk" else "readState.none", id, known, disk)
+    override fun readEventState(id: String, known: Long, disk: Boolean, query: Int) =
+        next("readEventState", if (disk) "readState.disk" else "readState.none", id, known, disk, query)
     override fun status() = next("status", "status.ok")
 }

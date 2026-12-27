@@ -62,7 +62,7 @@ internal class KotlinCaptureCore : CaptureCore {
 
     private fun runState() = runSession.accountId?.let(stored::stateOf) ?: runSession.expectedServer?.let(stored::state)
 
-    override fun snapshot(userId: String?): Pair<String, AccountState>? {
+    override fun snapshot(userId: String?, query: EventQuery?): Pair<String, AccountState>? {
         val (id, resident) = synchronized(lock) {
             val id = userId ?: stored.currentId ?: return null
             if (id !in stored) return null

@@ -1149,6 +1149,120 @@ fn daily_input_excludes_unused_servants_and_limits_the_combined_table_bytes() {
 }
 
 #[test]
+fn event_reads_limit_resident_and_disk_replies_to_the_requested_tables() {
+    let (engine, root) = open_engine("event-reads", Limits::default());
+    let id = "70001";
+    let keys = [
+        "userQuest",
+        "userEventMission",
+        "userSvt",
+        "userEventMissionConditionDetail",
+        "userEventPoint",
+        "userSvtCoin",
+        "userItem",
+        "userSvtCollection",
+        "userEvent",
+        "userBoxGacha",
+        "userEventRaid",
+        "userEquip",
+        "userCommandCodeCollection",
+        "userPresentBox",
+        "userClassBoardSquare",
+        "userGacha",
+        "userGachaDrawLog",
+        "userEventOther",
+    ];
+    let tables = keys
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            (
+                Arc::new(name.as_bytes().to_vec()),
+                Arc::new(format!(r#"[{{"i":{i}}}]"#).into_bytes()),
+            )
+        })
+        .collect();
+    let state = AccountState::new(
+        tables,
+        Arc::new(b"[{}]".to_vec()),
+        Some(Arc::new(b"123".to_vec())),
+        30,
+        47,
+    );
+    let generation = engine.keep(id, Arc::new(state)).unwrap();
+    let before = engine.read_state(id, None, false).unwrap();
+    for disk in [false, true] {
+        if disk {
+            evict(&engine, id);
+        }
+        for (query, expected) in [
+            (EventQuery::Info, &[0, 1, 4, 6, 8, 9, 10][..]),
+            (EventQuery::Missions, &[0, 1, 3]),
+            (EventQuery::Names, &[2, 5, 6, 7, 11, 12, 13, 14, 15, 16]),
+        ] {
+            let bytes = engine.read_event_state(id, None, disk, query).unwrap();
+            let mut parts = bytes.splitn(2, |b| *b == b'\n');
+            let h: Value = serde_json::from_slice(parts.next().unwrap()).unwrap();
+            assert_eq!(h.at("state"), if disk { "disk" } else { "resident" });
+            assert_eq!(
+                h.get("generation").unwrap().as_u64(),
+                (!disk).then_some(generation)
+            );
+            assert_eq!(h.at("snapshotTime"), 30);
+            assert_eq!(h.at("lastUpdateTime"), 47);
+            assert_eq!(h.at("loginResponse"), 0);
+            assert_eq!(h.get("serverTime"), Some(&Value::Null));
+            let mut body = Vec::new();
+            let names: Vec<_> = expected
+                .iter()
+                .map(|&i| {
+                    let value = format!(r#"[{{"i":{i}}}]"#);
+                    body.extend_from_slice(value.as_bytes());
+                    serde_json::json!([keys.get(i).unwrap(), value.len()])
+                })
+                .collect();
+            assert_eq!(h.at("tables"), &Value::Array(names));
+            assert_eq!(parts.next().unwrap(), body);
+        }
+        if !disk {
+            assert_eq!(engine.read_state(id, None, false).unwrap(), before);
+        }
+    }
+    assert!(engine.resident(id).is_none());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn event_reads_check_the_generation_and_do_not_load_files_early() {
+    let (engine, root) = open_engine("event-generation", Limits::default());
+    let id = "70001";
+    let read = |known, disk| engine.read_event_state(id, known, disk, EventQuery::Missions);
+    apply(&engine, "login/top", &login(id, ""), id, 42);
+    let generation = engine.resident(id).unwrap().generation;
+    let (same, work) = counted(|| read(Some(generation), false));
+    assert_eq!(same.at("state"), "same");
+    assert_eq!(same.at("generation"), generation);
+    assert_eq!(work, 0);
+    apply(&engine, "item/use", &item_use(id, 9), id, 51);
+    let changed = json(read(Some(generation), false));
+    assert_eq!(changed.at("state"), "resident");
+    assert_ne!(changed.at("generation").as_u64().unwrap(), generation);
+    assert_eq!(changed.at("tables"), &serde_json::json!([]));
+    evict(&engine, id);
+    let (none, work) = counted(|| read(Some(generation), false));
+    assert_eq!(none.at("state"), "none");
+    assert_eq!(work, 0);
+    let (disk, work) = counted(|| read(Some(generation), true));
+    assert_eq!(disk.at("state"), "disk");
+    assert_eq!(work, 1);
+    let file = root.join("accounts").join(id).join(STATE_FILE);
+    std::fs::write(&file, b"{broken").unwrap();
+    assert_eq!(json(read(None, true)).at("state"), "unreadable");
+    assert_eq!(std::fs::read(file).unwrap(), b"{broken");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn daily_input_matches_only_the_saved_generation() {
     let (engine, root) = open_engine("daily-generation", Limits::default());
     let id = "70001";
