@@ -37,6 +37,56 @@ class WeeklyGeometryTest {
         assertEquals(1234.0, fit.mapX(fit.screenX(1234.0)), .0001)
     }
 
+    @Test fun `equal map fits keep the first sampled view`() {
+        val matches = buildList {
+            repeat(12) { i ->
+                val x = 50.0 + (i % 6) * 100
+                val y = 100.0 + (i / 6) * 160
+                add(ImageFeatureMatch(x, y, x, y))
+                add(ImageFeatureMatch(x, y + 30, x + 5.25, y + 30))
+            }
+            repeat(6) { i ->
+                val y = 80.0 + i * 40
+                add(ImageFeatureMatch(300.0, y, 303.0, y))
+            }
+        }
+
+        val first = assertNotNull(MapLocalizer.fit(matches, 1.0..1.0))
+        assertEquals(18, first.inliers)
+        assertEquals(1.0, first.originX)
+        assertTrue(MapLocalizer.sameView(first))
+
+        val rotated = matches.takeLast(2) + matches.dropLast(2)
+        val second = assertNotNull(MapLocalizer.fit(rotated, 1.0..1.0))
+        assertEquals(18, second.inliers)
+        assertEquals(4.5, second.originX)
+        assertFalse(MapLocalizer.sameView(second))
+    }
+
+    @Test fun `map fit includes the exact radius and excludes diagonal outliers and nonfinite points`() {
+        val matches = buildList {
+            repeat(16) { i ->
+                val x = 100.0 + (i % 4) * 100
+                val y = 40.0 + (i / 4) * 80
+                add(ImageFeatureMatch(x, y, x, y))
+            }
+            add(ImageFeatureMatch(250.0, 120.0, 253.0, 120.0))
+            add(ImageFeatureMatch(250.0, 200.0, 247.0, 200.0))
+            add(ImageFeatureMatch(250.0, 130.0, 252.25, 132.25))
+            add(ImageFeatureMatch(250.0, 140.0, 253.00001, 140.0))
+            add(ImageFeatureMatch(250.0, 160.0, Double.NaN, 160.0))
+            add(ImageFeatureMatch(250.0, Double.POSITIVE_INFINITY, 250.0, 160.0))
+        }
+
+        val fit = assertNotNull(MapLocalizer.fit(matches, 1.0..1.0))
+        assertEquals(18, fit.inliers)
+        assertEquals(0.9, fit.score)
+        assertEquals(1.0, fit.rms)
+        assertEquals(0.0, fit.originX)
+        assertEquals(0.0, fit.originY)
+        assertNull(MapLocalizer.fit(matches.filterNot { it.screenX == 247.0 }, 1.0..1.0))
+    }
+
     @Test fun `no evidence degenerate support low agreement and invalid scales fail closed`() {
         assertNull(MapLocalizer.fit(emptyList()))
         assertNull(MapLocalizer.fit(points().take(10)))
