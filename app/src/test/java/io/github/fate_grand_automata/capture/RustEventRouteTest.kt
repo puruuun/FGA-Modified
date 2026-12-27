@@ -39,6 +39,29 @@ class RustEventRouteTest {
     }
 
     @Test
+    fun eachSearchRetriesFailedLoadsAndReusesOnlySuccess() {
+        repeat(2) {
+            var loads = 0
+            var calls = 0
+            val search = RustEventRoute.forBuild(true, "rust", {
+                when (++loads) {
+                    1 -> "library unavailable"
+                    2 -> throw UnsatisfiedLinkError()
+                    else -> null
+                }
+            }) { request ->
+                calls++
+                intArrayOf(request[0], 0, 3)
+            }
+            repeat(2) { assertEquals(60L, plan(search).totalAp) }
+            assertEquals(0, calls)
+            repeat(3) { assertEquals(60L, plan(search).totalAp) }
+            assertEquals(3, calls)
+            assertEquals(3, loads)
+        }
+    }
+
+    @Test
     fun missingLibraryOrSymbolRetainsThePlan() {
         val expected = plan(null)
         assertEquals(60L, expected.totalAp)
