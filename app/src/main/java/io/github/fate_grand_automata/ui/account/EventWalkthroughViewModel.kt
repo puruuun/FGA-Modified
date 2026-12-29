@@ -116,7 +116,6 @@ class EventWalkthroughViewModel @Inject constructor(
 ) : ViewModel() {
     private val appContext = context
     internal val accounts: StateFlow<List<CaptureAccount>> = CaptureTracker.accounts
-    private val names by lazy { GameNames(File(appContext.filesDir, "capture/names")) }
     private val loader by lazy {
         EventMissionLoader(
             EventMissionStore(File(appContext.cacheDir, "event-missions"), allowDownload = {
@@ -188,6 +187,7 @@ class EventWalkthroughViewModel @Inject constructor(
     )
 
     internal fun names(target: WalkthroughTarget): Flow<GameNameMap> = flow {
+        val names = GameNames(File(appContext.filesDir, "capture/names"))
         val tables = when (target) {
             is WalkthroughTarget.Account -> CaptureTracker.walkthroughNames(target.id, target.server)
             is WalkthroughTarget.NoAccount -> null

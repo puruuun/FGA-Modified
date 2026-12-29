@@ -47,6 +47,7 @@ import io.github.fate_grand_automata.capture.DailyChange
 import io.github.fate_grand_automata.capture.DailyChanges
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.ui.OnResume
+import io.github.fate_grand_automata.ui.WhileScreenVisible
 import io.github.fate_grand_automata.ui.account.TEAPOT_ROW
 import io.github.fate_grand_automata.ui.log.ResourceIcon
 import io.github.fate_grand_automata.ui.log.resourceName
@@ -66,37 +67,38 @@ internal fun changesMarkTag(key: String) = "home-changes-mark:$key"
 private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
 
 @Composable
-internal fun HomeRecentChangesBlock(modifier: Modifier = Modifier, vm: HomeBlocksViewModel = viewModel()) {
-    val accounts by vm.changeAccounts.collectAsStateWithLifecycle()
-    if (accounts.isEmpty()) return
-    val period by vm.period.collectAsStateWithLifecycle()
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    val current = accounts.firstOrNull { it.id == selected } ?: accounts.first()
-    var resumes by rememberSaveable { mutableStateOf(0) }
-    OnResume { resumes++ }
-    val keys by vm.keys.collectAsStateWithLifecycle()
-    val loaded by produceState<Pair<String, DailyChanges>?>(
-        null,
-        current.id,
-        current.updatedAt,
-        period,
-        resumes,
-        keys,
-    ) {
-        value = current.id to vm.changes(current.id, period, keys)
+internal fun HomeRecentChangesBlock(modifier: Modifier = Modifier, vm: HomeBlocksViewModel = viewModel()) =
+    WhileScreenVisible {
+        val accounts by vm.changeAccounts.collectAsStateWithLifecycle()
+        if (accounts.isEmpty()) return@WhileScreenVisible
+        val period by vm.period.collectAsStateWithLifecycle()
+        var selected by rememberSaveable { mutableStateOf<String?>(null) }
+        val current = accounts.firstOrNull { it.id == selected } ?: accounts.first()
+        var resumes by rememberSaveable { mutableStateOf(0) }
+        OnResume { resumes++ }
+        val keys by vm.keys.collectAsStateWithLifecycle()
+        val loaded by produceState<Pair<String, DailyChanges>?>(
+            null,
+            current.id,
+            current.updatedAt,
+            period,
+            resumes,
+            keys,
+        ) {
+            value = current.id to vm.changes(current.id, period, keys)
+        }
+        val names by produceState(GameNameMap()) { value = vm.itemNames() }
+        val changes = loaded?.takeIf { it.first == current.id }?.second
+        RecentChangesBlockContent(
+            accounts = accounts,
+            selectedId = current.id,
+            onSelect = { selected = it },
+            period = period,
+            changes = changes,
+            names = names,
+            modifier = modifier,
+        )
     }
-    val names by produceState(GameNameMap()) { value = vm.itemNames() }
-    val changes = loaded?.takeIf { it.first == current.id }?.second
-    RecentChangesBlockContent(
-        accounts = accounts,
-        selectedId = current.id,
-        onSelect = { selected = it },
-        period = period,
-        changes = changes,
-        names = names,
-        modifier = modifier,
-    )
-}
 
 @Composable
 internal fun RecentChangesBlockContent(

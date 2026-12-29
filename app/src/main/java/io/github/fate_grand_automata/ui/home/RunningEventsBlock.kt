@@ -26,6 +26,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.scripts.event.BasicEvent
 import io.github.fate_grand_automata.ui.OnResume
+import io.github.fate_grand_automata.ui.WhileScreenVisible
 import io.github.fate_grand_automata.util.grouped
 import java.text.DateFormat
 import java.util.Date
@@ -35,7 +36,7 @@ internal fun HomeRunningEventsBlock(
     modifier: Modifier = Modifier,
     onOpenEvent: ((server: String, eventId: Int) -> Unit)? = null,
     vm: HomeBlocksViewModel = viewModel(),
-) {
+) = WhileScreenVisible {
     OnResume(vm::refresh)
     val state by vm.events.collectAsStateWithLifecycle()
     RunningEventsBlockContent(state, onOpenEvent, modifier)

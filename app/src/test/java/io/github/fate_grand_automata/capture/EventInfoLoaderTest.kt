@@ -46,6 +46,7 @@ class EventInfoLoaderTest {
     private class Env(val dir: File, val source: FakeSource, var clock: Long, var allow: Boolean = true) {
         val store = EventMissionStore(dir, source, { allow }) { clock }
         val loader = EventInfoLoader(store)
+        val past = loader.PastSession()
     }
 
     private fun env(nowSeconds: Long, source: FakeSource = FakeSource()) =
@@ -161,9 +162,9 @@ class EventInfoLoaderTest {
     fun pastEventListKeepsReusingAListOneHourOld() {
         val s = source5()
         val e = env(3000, s)
-        runBlocking { e.loader.pastList("JP", raw(), 3000) }
+        runBlocking { e.past.pastList("JP", raw(), 3000) }
         e.clock += 3600 * 1000L
-        runBlocking { e.loader.pastList("JP", raw(), 3000) }
+        runBlocking { e.past.pastList("JP", raw(), 3000) }
         assertEquals(1, s.requests.count { it == listPath })
     }
 
@@ -188,7 +189,7 @@ class EventInfoLoaderTest {
     fun pastListFetchesOnlyTheListAndNoEventOrWarFiles() {
         val s = source5()
         val e = env(3000, s)
-        val r = runBlocking { e.loader.pastList("JP", raw(), 3000) }
+        val r = runBlocking { e.past.pastList("JP", raw(), 3000) }
         assertEquals(listOf(5), r.rows?.map { it.eventId })
         assertNull(r.rows?.single()?.joinedAt)
         assertNull(r.rows?.single()?.kinds)
@@ -200,7 +201,7 @@ class EventInfoLoaderTest {
         val s = source5()
         val e = env(3000, s)
         File(e.dir, EventMissionStore.fileName("nice/JP/event/5")).also { it.parentFile.mkdirs() }.writeText(event5)
-        val r = runBlocking { e.loader.pastList("JP", raw(), 3000) }
+        val r = runBlocking { e.past.pastList("JP", raw(), 3000) }
         assertEquals(listOf(EventKind.Mission), r.rows?.single()?.kinds)
         assertEquals(listOf(listPath, warExportPath), s.requests.toList())
     }
@@ -210,7 +211,7 @@ class EventInfoLoaderTest {
         val s = source5()
         val e = env(3000, s)
         val missions = """[{"missionId":5001,"missionProgressType":5,"updatedAt":9}]"""
-        val r = runBlocking { e.loader.pastDetail("JP", 5, raw(missions = missions)) }
+        val r = runBlocking { e.past.pastDetail("JP", 5, raw(missions = missions)) }
         assertEquals(listOf("nice/JP/event/5", "nice/JP/war/11", "nice/JP/war/12"), s.requests.toList())
         val detail = checkNotNull(r.detail)
         assertEquals(1, detail.missions?.completed)
@@ -223,7 +224,7 @@ class EventInfoLoaderTest {
     fun noQuestPhaseFileIsEverRequested() {
         val s = source5()
         val e = env(3000, s)
-        runBlocking { e.loader.pastDetail("JP", 5, raw()) }
+        runBlocking { e.past.pastDetail("JP", 5, raw()) }
         assertTrue(s.requests.none { it.contains("/quest/") })
     }
 
@@ -231,12 +232,32 @@ class EventInfoLoaderTest {
     fun anOpenedDetailStaysInMemoryAndIsNotFetchedAgain() {
         val s = source5()
         val e = env(3000, s)
-        runBlocking { e.loader.pastDetail("JP", 5, raw()) }
+        runBlocking { e.past.pastDetail("JP", 5, raw()) }
         s.requests.clear()
         File(e.dir, EventMissionStore.fileName("nice/JP/event/5")).delete()
-        val r = runBlocking { e.loader.pastDetail("JP", 5, raw()) }
+        val r = runBlocking { e.past.pastDetail("JP", 5, raw()) }
         assertNotNull(r.detail)
         assertEquals(emptyList(), s.requests.toList())
+    }
+
+    @Test
+    fun openingAnotherDetailReleasesThePreviousMapAndCanReadItFromDisk() = runBlocking {
+        val s = source5()
+        s.bodies["nice/JP/event/6"] = """{"id":6,"name":"six","warIds":[11]}"""
+        val e = env(3000, s)
+        assertNotNull(e.past.pastDetail("JP", 5, raw()).detail)
+        assertNotNull(e.past.pastDetail("JP", 6, raw()).detail)
+        s.requests.clear()
+        e.allow = false
+        val file = File(e.dir, EventMissionStore.fileName("nice/JP/event/5"))
+        val original = file.readBytes()
+        assertTrue(file.delete())
+        val unavailable = e.past.pastDetail("JP", 5, raw())
+        assertNull(unavailable.detail)
+        assertTrue(unavailable.blocked)
+        file.writeBytes(original)
+        assertNotNull(e.past.pastDetail("JP", 5, raw()).detail)
+        assertTrue(s.requests.isEmpty())
     }
 
     @Test
@@ -244,7 +265,7 @@ class EventInfoLoaderTest {
         val s = source5()
         val e = env(3000, s)
         e.allow = false
-        val r = runBlocking { e.loader.pastDetail("JP", 5, raw()) }
+        val r = runBlocking { e.past.pastDetail("JP", 5, raw()) }
         assertNull(r.detail)
         assertTrue(r.blocked)
         assertEquals(emptyList(), s.requests.toList())
@@ -255,11 +276,11 @@ class EventInfoLoaderTest {
         val s = source5()
         s.bodies.remove("nice/JP/war/12")
         val e = env(3000, s)
-        val r = runBlocking { e.loader.pastDetail("JP", 5, raw()) }
+        val r = runBlocking { e.past.pastDetail("JP", 5, raw()) }
         assertNotNull(r.detail)
         assertTrue(r.questsIncomplete)
         s.requests.clear()
-        runBlocking { e.loader.pastDetail("JP", 5, raw()) }
+        runBlocking { e.past.pastDetail("JP", 5, raw()) }
         assertTrue(s.requests.any { it == "nice/JP/war/12" })
     }
 
@@ -268,7 +289,7 @@ class EventInfoLoaderTest {
         val s = source5()
         val e = env(3000, s)
         val quests = """[{"questId":101,"clearNum":42,"questPhase":1},{"questId":999,"clearNum":8}]"""
-        val r = runBlocking { e.loader.pastDetail("JP", 5, raw(quests = quests)) }
+        val r = runBlocking { e.past.pastDetail("JP", 5, raw(quests = quests)) }
         assertEquals(42, r.detail?.quests?.free?.single()?.clears)
     }
 
@@ -278,7 +299,7 @@ class EventInfoLoaderTest {
     fun aQuestClearAddsTheEventThroughTheStoredCompactIndex() {
         val s = source5()
         val e = env(3000, s)
-        val r = runBlocking { e.loader.pastList("JP", raw(events = "[]", quests = clearedIn5), 3000) }
+        val r = runBlocking { e.past.pastList("JP", raw(events = "[]", quests = clearedIn5), 3000) }
         assertEquals(listOf(5), r.rows?.map { it.eventId })
         assertEquals(1500L, r.rows?.single()?.joinedAt)
         assertEquals(false, r.fromCache)
@@ -294,7 +315,7 @@ class EventInfoLoaderTest {
         val s = source5()
         val e = env(3000, s)
         val quests = """[{"questId":101,"clearNum":0,"createdAt":1500,"updatedAt":1600}]"""
-        val r = runBlocking { e.loader.pastList("JP", raw(events = "[]", quests = quests), 3000) }
+        val r = runBlocking { e.past.pastList("JP", raw(events = "[]", quests = quests), 3000) }
         assertEquals(emptyList(), r.rows)
     }
 
@@ -303,11 +324,11 @@ class EventInfoLoaderTest {
         val s = source5()
         s.bodies.remove(warExportPath)
         val e = env(3000, s)
-        val r = runBlocking { e.loader.pastList("JP", raw(events = "[]", quests = clearedIn5), 3000) }
+        val r = runBlocking { e.past.pastList("JP", raw(events = "[]", quests = clearedIn5), 3000) }
         assertEquals(emptyList(), r.rows)
         assertTrue(r.fromCache)
         val points = """[{"eventId":5,"groupId":0,"value":10,"createdAt":1200,"updatedAt":1300}]"""
-        val withPoints = runBlocking { e.loader.pastList("JP", raw(events = "[]", points = points), 3000) }
+        val withPoints = runBlocking { e.past.pastList("JP", raw(events = "[]", points = points), 3000) }
         assertEquals(listOf(5), withPoints.rows?.map { it.eventId })
         assertEquals(1200L, withPoints.rows?.single()?.joinedAt)
         assertTrue(withPoints.fromCache)
@@ -317,11 +338,11 @@ class EventInfoLoaderTest {
     fun aFailedWarExportDownloadFallsBackAndIsMarked() {
         val s = source5()
         val e = env(3000, s)
-        runBlocking { e.loader.pastList("JP", raw(), 3000) }
+        runBlocking { e.past.pastList("JP", raw(), 3000) }
         File(e.dir, indexFile).delete()
         s.failing = true
         s.requests.clear()
-        val r = runBlocking { e.loader.pastList("JP", raw(events = "[]", quests = clearedIn5), 3000) }
+        val r = runBlocking { e.past.pastList("JP", raw(events = "[]", quests = clearedIn5), 3000) }
         assertEquals(emptyList(), r.rows)
         assertTrue(r.fromCache)
         assertEquals(listOf(warExportPath), s.requests.toList())
@@ -332,7 +353,7 @@ class EventInfoLoaderTest {
         val s = source5()
         s.bodies[warExportPath] = warExport5.dropLast(30)
         val e = env(3000, s)
-        val r = runBlocking { e.loader.pastList("JP", raw(events = "[]", quests = clearedIn5), 3000) }
+        val r = runBlocking { e.past.pastList("JP", raw(events = "[]", quests = clearedIn5), 3000) }
         assertEquals(emptyList(), r.rows)
         assertTrue(r.fromCache)
         assertTrue(!File(e.dir, indexFile).exists())
@@ -342,11 +363,11 @@ class EventInfoLoaderTest {
     fun aFreshIndexIsNotDownloadedAgainAndAStaleOneIs() {
         val s = source5()
         val e = env(3000, s)
-        runBlocking { e.loader.pastList("JP", raw(), 3000) }
-        runBlocking { e.loader.pastList("JP", raw(), 3000) }
+        runBlocking { e.past.pastList("JP", raw(), 3000) }
+        runBlocking { e.past.pastList("JP", raw(), 3000) }
         assertEquals(1, s.requests.count { it == warExportPath })
         e.clock += EventMissionLoader.LIST_MAX_AGE_MS + 1000
-        runBlocking { e.loader.pastList("JP", raw(), 3000) }
+        runBlocking { e.past.pastList("JP", raw(), 3000) }
         assertEquals(2, s.requests.count { it == warExportPath })
     }
 
@@ -354,11 +375,11 @@ class EventInfoLoaderTest {
     fun whileAScriptRunsTheStoredIndexIsUsedAndNothingIsDownloaded() {
         val s = source5()
         val e = env(3000, s)
-        runBlocking { e.loader.pastList("JP", raw(), 3000) }
+        runBlocking { e.past.pastList("JP", raw(), 3000) }
         e.clock += EventMissionLoader.LIST_MAX_AGE_MS + 1000
         e.allow = false
         s.requests.clear()
-        val r = runBlocking { e.loader.pastList("JP", raw(events = "[]", quests = clearedIn5), 3000) }
+        val r = runBlocking { e.past.pastList("JP", raw(events = "[]", quests = clearedIn5), 3000) }
         assertEquals(listOf(5), r.rows?.map { it.eventId })
         assertTrue(r.fromCache)
         assertEquals(emptyList(), s.requests.toList())
@@ -371,7 +392,7 @@ class EventInfoLoaderTest {
         runBlocking { e.loader.running("JP", 3000) }
         var reads = 0
         s.onRead = { if (++reads > 3) e.allow = false }
-        val r = runBlocking { e.loader.pastList("JP", raw(events = "[]", quests = clearedIn5), 3000) }
+        val r = runBlocking { e.past.pastList("JP", raw(events = "[]", quests = clearedIn5), 3000) }
         assertEquals(emptyList(), r.rows)
         assertTrue(r.fromCache)
         assertTrue(!File(e.dir, indexFile).exists())

@@ -21,22 +21,25 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
+import io.github.fate_grand_automata.ui.WhileScreenVisible
 import io.github.fate_grand_automata.ui.exit.stringify
 import java.text.DateFormat
 import java.util.Date
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
-internal fun HomeRecentRunsBlock(modifier: Modifier = Modifier, vm: HomeBlocksViewModel = viewModel()) {
-    val state by vm.recent.collectAsStateWithLifecycle()
-    RecentRunsBlockContent(state, modifier)
-}
+internal fun HomeRecentRunsBlock(modifier: Modifier = Modifier, vm: HomeBlocksViewModel = viewModel()) =
+    WhileScreenVisible {
+        val state by vm.recent.collectAsStateWithLifecycle()
+        RecentRunsBlockContent(state, modifier)
+    }
 
 @Composable
-internal fun HomeTopScriptsBlock(modifier: Modifier = Modifier, vm: HomeBlocksViewModel = viewModel()) {
-    val state by vm.recent.collectAsStateWithLifecycle()
-    TopScriptsBlockContent(state, modifier)
-}
+internal fun HomeTopScriptsBlock(modifier: Modifier = Modifier, vm: HomeBlocksViewModel = viewModel()) =
+    WhileScreenVisible {
+        val state by vm.recent.collectAsStateWithLifecycle()
+        TopScriptsBlockContent(state, modifier)
+    }
 
 @Composable
 internal fun RecentRunsBlockContent(state: RecentRunsState?, modifier: Modifier = Modifier) {

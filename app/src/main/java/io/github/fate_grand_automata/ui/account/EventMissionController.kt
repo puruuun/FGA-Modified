@@ -69,7 +69,11 @@ internal class EventMissionController(
                 }
             }
         }
-    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), EventMissionUiState(loading = true))
+    }.stateIn(
+        scope,
+        SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0),
+        EventMissionUiState(loading = true),
+    )
 
     fun recalculate() {
         recalcCount.value++

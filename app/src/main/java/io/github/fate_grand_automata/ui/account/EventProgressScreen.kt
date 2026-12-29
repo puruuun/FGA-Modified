@@ -60,6 +60,7 @@ import io.github.fate_grand_automata.scripts.event.RewardGift
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.LocalNavigateBack
+import io.github.fate_grand_automata.ui.WhileScreenVisible
 import io.github.fate_grand_automata.ui.home.timeLeft
 import io.github.fate_grand_automata.ui.home.timeLeftText
 import kotlinx.coroutines.delay
@@ -92,7 +93,7 @@ fun EventProgressScreen(
     userId: String? = null,
     vm: EventInfoViewModel = hiltViewModel(),
     walkthroughVm: EventWalkthroughViewModel = hiltViewModel(),
-) {
+) = WhileScreenVisible {
     val all by vm.accounts.collectAsStateWithLifecycle()
     val captureEnabled by vm.prefs.captureTrackerEnabled.asFlow()
         .collectAsStateWithLifecycle(initialValue = vm.prefs.captureTrackerEnabled.get())

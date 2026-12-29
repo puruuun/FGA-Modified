@@ -6,12 +6,16 @@ import io.github.fate_grand_automata.scripts.event.WalkthroughMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Test
@@ -36,9 +40,10 @@ class EventMissionControllerTest {
         keys: MutableStateFlow<EventMissionKey?>,
         calls: Calls,
         mode: MutableStateFlow<WalkthroughMode> = MutableStateFlow(WalkthroughMode.TopFirst),
+        owner: CoroutineScope = scope,
         gate: (suspend (Call) -> Unit)? = null,
     ) = EventMissionController(
-        scope,
+        owner,
         keys,
         mode,
         read = { EventMissionRawTables("[]", null, null, 5, 9) },
@@ -60,6 +65,24 @@ class EventMissionControllerTest {
         val s = c.state.first { it.overview != null && !it.loading }
         assertEquals("KR", s.overview!!.server)
         assertEquals(1, calls.list.size)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun missionStopsHoldingTheOverviewAfterTheHandoffWindow() = runTest {
+        val calls = Calls()
+        val keys = MutableStateFlow<EventMissionKey?>(EventMissionKey("JP", 1))
+        val c = controller(keys, calls, owner = backgroundScope)
+        c.state.first { it.overview != null && !it.loading }
+        advanceTimeBy(4_000)
+        assertEquals("JP", c.state.value.overview?.server)
+        advanceTimeBy(1_100)
+        runCurrent()
+        assertNull(c.state.value.overview)
+        keys.value = EventMissionKey("KR", 2)
+        runCurrent()
+        assertEquals(1, calls.list.size)
+        assertEquals("KR", c.state.first { it.overview != null }.overview?.server)
     }
 
     @Test

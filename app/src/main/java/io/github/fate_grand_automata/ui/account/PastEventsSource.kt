@@ -45,6 +45,7 @@ internal fun pastEventsSource(
     readRaw: suspend () -> EventInfoRawTables?,
     now: () -> Long = { System.currentTimeMillis() / 1000 },
 ): PastEventsSource {
+    val past = loader.PastSession()
     val retries = MutableStateFlow(0)
     val list = combine(keys, retries) { key, _ -> key }.flatMapLatest { key ->
         flow {
@@ -53,7 +54,7 @@ internal fun pastEventsSource(
             if (raw == null) {
                 emit(PastEventsListState.Ready(emptyList(), emptyList(), false))
             } else {
-                val result = loader.pastList(key.server, raw, now())
+                val result = past.pastList(key.server, raw, now())
                 val rows = result.rows
                 emit(
                     if (rows == null) {
@@ -72,7 +73,7 @@ internal fun pastEventsSource(
             if (raw == null || server == null) {
                 PastEventDetailState.Failed(false)
             } else {
-                val result = loader.pastDetail(server, eventId, raw)
+                val result = past.pastDetail(server, eventId, raw)
                 val found = result.detail
                 if (found == null) {
                     PastEventDetailState.Failed(result.blocked)

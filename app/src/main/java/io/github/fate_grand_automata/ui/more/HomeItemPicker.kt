@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.fate_grand_automata.R
@@ -48,10 +47,8 @@ import io.github.fate_grand_automata.ui.home.homeItemNames
 import io.github.fate_grand_automata.ui.log.ResourceIcon
 import io.github.fate_grand_automata.ui.log.resourceName
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import java.io.File
 import javax.inject.Inject
 
@@ -81,12 +78,7 @@ internal fun toggleItemKey(selected: List<String>, key: String): List<String> =
 @HiltViewModel
 internal class HomeItemPickerViewModel @Inject constructor(@ApplicationContext private val context: Context) :
     ViewModel() {
-    private val _data = MutableStateFlow(ItemPickerData(pickerGroups(emptyList())))
-    val data: StateFlow<ItemPickerData> = _data
-
-    init {
-        viewModelScope.launch(Dispatchers.IO) { _data.value = load() }
-    }
+    val data = flow { emit(load()) }.flowOn(Dispatchers.IO)
 
     private fun load(): ItemPickerData {
         CaptureTracker.init(context)
@@ -95,14 +87,13 @@ internal class HomeItemPickerViewModel @Inject constructor(@ApplicationContext p
         val inventories = mutableListOf<List<DashboardItem>>()
         var teapotIcon: Long? = null
         CaptureTracker.accounts.value.forEach { account ->
-            val state = CaptureTracker.loadState(account.id) ?: return@forEach
+            val state = CaptureTracker.snapshot(account.id)?.second ?: return@forEach
             val tables = DashboardStateTables(state)
             val items = dashboardItems(tables)
             val held = heldTeapots(items, names)
             val resources = dashboardResources(tables.rows("userGame")?.firstOrNull(), items)
             dashboardUserItems(items, resources, held.keys, names)?.let { inventories += it }
             if (teapotIcon == null) teapotIcon = dashboardTeapots(held, items, names)?.iconId
-            CaptureTracker.releaseState(account.id)
         }
         return ItemPickerData(pickerGroups(inventories), names, teapotIcon)
     }

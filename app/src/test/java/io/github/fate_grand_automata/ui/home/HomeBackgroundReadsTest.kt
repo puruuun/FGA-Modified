@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.home
 
+import io.github.fate_grand_automata.battlelog.battleLogFixture
 import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.DashboardProgressLoader
 import io.github.fate_grand_automata.capture.EventInfoStore
@@ -90,7 +91,7 @@ class HomeBackgroundReadsTest {
             ),
             itemKeys = flowOf(emptyList()),
             nowSeconds = { 1_000L },
-            entries = flowOf(emptyList()),
+            entries = flowOf(listOf(battleLogFixture())),
             changeAccounts = flowOf(emptyList()),
             periodDays = flowOf(7),
             loadChanges = { _, _, _ -> error("not used") },
@@ -169,11 +170,25 @@ class HomeBackgroundReadsTest {
     }
 
     @Test
+    fun hiddenRecentRunsDropTheLastDisplayState() = runTest {
+        val f = fixture()
+        val recent = backgroundScope.launch { f.vm.recent.collect { } }
+        runCurrent()
+        assertTrue(f.vm.recent.value != null)
+        recent.cancel()
+        advanceTimeBy(5_100)
+        runCurrent()
+        assertTrue("hidden recent runs", f.vm.recent.value == null)
+    }
+
+    @Test
     fun heldAccountCopiesAreReleasedWhenCollectionStops() = runTest {
         val f = fixture()
+        f.vm.refresh()
         val first = subscribe(f)
         runCurrent()
         assertTrue(f.released.isEmpty())
+        assertTrue(f.vm.events.value != null)
 
         first.cancel()
         advanceTimeBy(4_000)
@@ -183,6 +198,7 @@ class HomeBackgroundReadsTest {
         advanceTimeBy(1_100)
         runCurrent()
         assertEquals(listOf("7001", "7002"), f.released.sorted())
+        assertTrue("hidden home events", f.vm.events.value == null)
     }
 
     @Test

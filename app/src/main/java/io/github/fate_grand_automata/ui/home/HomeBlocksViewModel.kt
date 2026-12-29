@@ -117,7 +117,7 @@ internal class HomeBlocksViewModel internal constructor(
 
     private val progress: StateFlow<List<AccountEventProgress>> = accountEvents
         .flowOn(worker)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), emptyList())
 
     val events: StateFlow<HomeEventsState?> = combine(
         combine(
@@ -128,16 +128,20 @@ internal class HomeBlocksViewModel internal constructor(
             .mapLatest { (chosen, servers) -> loadHomeEvents(chosen, servers, nowSeconds(), loadRunning) },
         progress,
     ) { state, accounts -> state.copy(progress = accounts) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(HOME_STOP_TIMEOUT_MS), null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(HOME_STOP_TIMEOUT_MS, replayExpirationMillis = 0), null)
 
     val recent: StateFlow<RecentRunsState?> = entries
         .map(::recentRunsState)
         .flowOn(worker)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(HOME_STOP_TIMEOUT_MS), null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(HOME_STOP_TIMEOUT_MS, replayExpirationMillis = 0), null)
 
     val changeAccounts: StateFlow<List<ChangesAccount>> = changeAccounts
         .flowOn(worker)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(HOME_STOP_TIMEOUT_MS), emptyList())
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(HOME_STOP_TIMEOUT_MS, replayExpirationMillis = 0),
+            emptyList(),
+        )
 
     val period: StateFlow<Int> = periodDays
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(HOME_STOP_TIMEOUT_MS), RecentChangePrefsCore.DEFAULT)

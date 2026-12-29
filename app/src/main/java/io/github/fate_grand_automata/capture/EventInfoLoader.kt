@@ -19,7 +19,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 
 internal data class RunningEventsResult(val server: String, val events: RunningEvents?, val fromCache: Boolean)
 
@@ -40,7 +39,7 @@ internal data class PastEventDetailResult(
 
 internal data class ServantBondResult(val table: ServantBondTable?, val degraded: Boolean)
 
-private class PastSource(val detail: EventDetail, val wars: List<EventWar>)
+private class PastSource(val server: String, val id: Int, val detail: EventDetail, val wars: List<EventWar>)
 
 internal class EventInfoLoader(private val store: EventMissionStore) {
     companion object {
@@ -49,7 +48,6 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
 
     private val mutex = Mutex()
     private var started = false
-    private val opened = ConcurrentHashMap<String, PastSource>()
 
     private fun listPath(server: String) = "export/$server/basic_event.json"
     private fun eventPath(server: String, id: Int) = "nice/$server/event/$id"
@@ -162,80 +160,82 @@ internal class EventInfoLoader(private val store: EventMissionStore) {
         EventDetailResult(null, false)
     }
 
-    private fun openedKey(server: String, id: Int) = "$server/$id"
+    inner class PastSession {
+        private var opened: PastSource? = null
 
-    private fun cachedKinds(server: String, id: Int): List<EventKind>? {
-        opened[openedKey(server, id)]?.let { return it.detail.kinds }
-        return store.cached(eventPath(server, id), ::validDetail)?.let { EventDetailParser.parseOrNull(it)?.kinds }
-    }
-
-    suspend fun pastList(server: String, raw: EventInfoRawTables?, nowSeconds: Long): PastEventListResult {
-        if (raw == null || (server != "KR" && server != "JP")) return PastEventListResult(server, null, false)
-        return try {
-            guarded {
-                val list = obtainList(server)
-                val events: List<BasicEvent>? = list.text?.let { EventListing.parse(it) }
-                if (events == null) {
-                    PastEventListResult(server, null, degraded(list))
-                } else {
-                    val records = pastEventRecords(raw)
-                    val joined = records.events.map { it.eventId }.toSet()
-                    val indexFile = obtainIndex(server, events)
-                    val index = indexFile.text?.let { WarQuestIndex.decode(it) }
-                    PastEventListResult(
-                        server,
-                        PastEvents.list(events, records, index, nowSeconds) { cachedKinds(server, it) },
-                        degraded(list) || degraded(indexFile),
-                        EventListing.running(events, nowSeconds).running.filter { it.id in joined },
-                    )
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            PastEventListResult(server, null, false)
+        private fun cachedKinds(server: String, id: Int): List<EventKind>? {
+            opened?.takeIf { it.server == server && it.id == id }?.let { return it.detail.kinds }
+            return store.cached(eventPath(server, id), ::validDetail)?.let { EventDetailParser.parseOrNull(it)?.kinds }
         }
-    }
 
-    suspend fun pastDetail(server: String, eventId: Int, raw: EventInfoRawTables): PastEventDetailResult {
-        if (server != "KR" && server != "JP") return PastEventDetailResult(null, false, false)
-        return try {
-            guarded {
-                var blocked = false
-                var incomplete = false
-                val source = opened[openedKey(server, eventId)] ?: run {
-                    val nowMs = store.nowMs()
-                    val eventFile = store.obtain(
-                        eventPath(server, eventId),
-                        EventMissionStore.EVENT_LIMIT,
-                        ::validDetail,
-                    ) { _, m -> m > nowMs }
-                    if (eventFile.blocked) blocked = true
-                    val detail = eventFile.text?.let { EventDetailParser.parseOrNull(it) }
-                        ?: return@guarded PastEventDetailResult(null, blocked, false)
-                    val wars = mutableListOf<EventWar>()
-                    for (warId in detail.warIds) {
-                        val war = store.obtain(
-                            warPath(server, warId),
-                            EventMissionStore.EVENT_LIMIT,
-                            ::validWar,
-                        ) { _, m -> m > nowMs }
-                        if (war.blocked) blocked = true
-                        val parsed = war.text?.let { runCatching { EventQuestParser.parseWar(it) }.getOrNull() }
-                        if (parsed == null) incomplete = true else wars += parsed
+        suspend fun pastList(server: String, raw: EventInfoRawTables?, nowSeconds: Long): PastEventListResult {
+            if (raw == null || (server != "KR" && server != "JP")) return PastEventListResult(server, null, false)
+            return try {
+                guarded {
+                    val list = obtainList(server)
+                    val events: List<BasicEvent>? = list.text?.let { EventListing.parse(it) }
+                    if (events == null) {
+                        PastEventListResult(server, null, degraded(list))
+                    } else {
+                        val records = pastEventRecords(raw)
+                        val joined = records.events.map { it.eventId }.toSet()
+                        val indexFile = obtainIndex(server, events)
+                        val index = indexFile.text?.let { WarQuestIndex.decode(it) }
+                        PastEventListResult(
+                            server,
+                            PastEvents.list(events, records, index, nowSeconds) { cachedKinds(server, it) },
+                            degraded(list) || degraded(indexFile),
+                            EventListing.running(events, nowSeconds).running.filter { it.id in joined },
+                        )
                     }
-                    PastSource(detail, wars).also { if (!incomplete) opened[openedKey(server, eventId)] = it }
                 }
-                val questIds = source.wars.flatMap { w ->
-                    w.free.map { it.quest.id } + w.highDifficulty.map { it.quest.id } + w.oneTime.map { it.id }
-                }.toSet()
-                val account = eventAccountData(raw, eventId, questIds)
-                PastEventDetailResult(PastEvents.detail(source.detail, source.wars, account), blocked, incomplete)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PastEventListResult(server, null, false)
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            PastEventDetailResult(null, false, false)
+        }
+
+        suspend fun pastDetail(server: String, eventId: Int, raw: EventInfoRawTables): PastEventDetailResult {
+            if (server != "KR" && server != "JP") return PastEventDetailResult(null, false, false)
+            return try {
+                guarded {
+                    var blocked = false
+                    var incomplete = false
+                    val source = opened?.takeIf { it.server == server && it.id == eventId } ?: run {
+                        val nowMs = store.nowMs()
+                        val eventFile = store.obtain(
+                            eventPath(server, eventId),
+                            EventMissionStore.EVENT_LIMIT,
+                            ::validDetail,
+                        ) { _, m -> m > nowMs }
+                        if (eventFile.blocked) blocked = true
+                        val detail = eventFile.text?.let { EventDetailParser.parseOrNull(it) }
+                            ?: return@guarded PastEventDetailResult(null, blocked, false)
+                        val wars = mutableListOf<EventWar>()
+                        for (warId in detail.warIds) {
+                            val war = store.obtain(
+                                warPath(server, warId),
+                                EventMissionStore.EVENT_LIMIT,
+                                ::validWar,
+                            ) { _, m -> m > nowMs }
+                            if (war.blocked) blocked = true
+                            val parsed = war.text?.let { runCatching { EventQuestParser.parseWar(it) }.getOrNull() }
+                            if (parsed == null) incomplete = true else wars += parsed
+                        }
+                        PastSource(server, eventId, detail, wars).also { if (!incomplete) opened = it }
+                    }
+                    val questIds = source.wars.flatMap { w ->
+                        w.free.map { it.quest.id } + w.highDifficulty.map { it.quest.id } + w.oneTime.map { it.id }
+                    }.toSet()
+                    val account = eventAccountData(raw, eventId, questIds)
+                    PastEventDetailResult(PastEvents.detail(source.detail, source.wars, account), blocked, incomplete)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PastEventDetailResult(null, false, false)
+            }
         }
     }
 }
