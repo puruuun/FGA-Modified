@@ -42,7 +42,7 @@
 <g>
 <rect x="50" y="368" width="290" height="58" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1.0"/>
 <text x="195.0" y="386.0" font-size="15" font-weight="600" fill="#712B13" text-anchor="middle" dominant-baseline="central">通常攻撃で次のターンへ</text>
-<text x="195.0" y="409.0" font-size="13" fill="#993C1D" text-anchor="middle" dominant-baseline="central">待機の上限に達すると停止</text>
+<text x="195.0" y="409.0" font-size="13" fill="#993C1D" text-anchor="middle" dominant-baseline="central">待機可能・シャッフルなしの例</text>
 </g>
 <path d="M50 397 L28 397 L28 217 L48 217" fill="none" stroke="#7A7A7A" stroke-width="1.4" marker-end="url(#a)"/>
 </svg>

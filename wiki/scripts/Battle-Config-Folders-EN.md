@@ -6,7 +6,8 @@ When you have many battle configs, you can group them into collapsible folders. 
 
 - **Wide screens** (tab content at least 840 dp wide, for example a tablet in landscape): the config list (320 dp wide) is on the left and the editor of the selected config is on the right. Tap a config in the list to show it in the editor.
   - The editor's header shows the config name with a pencil button and the ⋮ menu (export, copy, delete) at the right end. A small line under the name shows the last run time, its result, and "N of the last 100". With no record it says "No run record yet".
-  - The pencil turns the name into a text field in place. Type the new name and tap ✓ or Done on the keyboard to save it, or ✕ to cancel. A blank name is not saved. There is no notes field.
+  - The pencil turns the name into a text field in place. Type the new name and tap ✓ or Done on the keyboard to save it, or ✕ to cancel. A blank name is not saved.
+  - Choose **Add a note** below the name. The editor previews three lines. Tap to expand or use the pencil to edit, then save or cancel.
   - The other cards (command, card priority, support and so on) are the same as in the narrow editor.
   - The **New config** button under the list creates a config and opens it in the editor.
   - Copying a config selects the copy; deleting selects the next config in the list (the previous one if it was last). With no configs left, an empty state with the new-config button is shown.
@@ -22,7 +23,7 @@ When you have many battle configs, you can group them into collapsible folders. 
   - Recently used: configs run most recently in the battle log first, then configs never run, by name.
   - Most used: configs with the most records among the newest 100 battle log records first (ties go to the larger total of runs), then the rest by name.
   - The sort applies inside folders and among unfiled configs. Folders themselves stay in name order.
-- Rows show only the config name and a small server badge. Pick the sort from the sort button (it shows the current sort) just below the chips.
+- Rows show the name, server and the first line of any note. Change the sort order below the server chips.
 - Configs that are in no folder are listed after the folders, with no header of their own.
 - Battle log records are linked to configs by config ID (recorded from this version on). Records from earlier versions count for a config only when exactly one config has that name; with two or more configs of the same name they count for none. Renaming a config keeps its later records.
 

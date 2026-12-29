@@ -1,6 +1,8 @@
 # Log Collection
 
-**Collects responses exchanged between the game and its servers on the KR and JP servers in read-only mode directly on this device, displaying account summaries (AP, Saint Quartz, fruits, prisms, QP, etc.) and per-run battle gains.**
+See AP, Saint Quartz, fruit, prisms, QP and battle drops by run for KR and official JP accounts.
+
+Log collection stores account summaries and drops on this device. Enabling the [Support list filter](Support-List-Filter-EN.md) filters the support list response before the game receives it. Requests from the game to the server stay unchanged.
 
 Supports the KR server (`com.netmarble.fgok`) and the official JP server (`com.aniplex.fategrandorder`) on rooted devices running Android 10 or later. Menus are hidden on Android 9 and earlier. For step-by-step first-time setup, see [Log Collection Setup](Log-Collection-Setup-EN.md). The main-screen account cards, **Storage → Download log icon data**, **Additional features → Export account data to Chaldea**, and **Friend manager** appear only on Android 10+ with **Enable log collection** turned on, appearing or disappearing immediately as you toggle the switch without leaving the screen. Saved data is not deleted. The **Log collection** settings entry (where the switch lives) and **Main → Log** remain visible regardless of the switch. When a Battle script runs while log collection is active, bond numbers come from server responses, while material counts and bond MAX stops still use screen recognition. See the exact conditions below.
 
@@ -117,7 +119,7 @@ CE drop checks, screenshots, and all other screen detections, taps, and waits fo
 
 ## Tools and Chaldea File Export
 
-Under **Tools**, you will find **Search and save support images**, **Import original FGA data**, **Export account data to Chaldea**, **Log collection**, **Friend manager**, and **Support list filter**. **Game area (experimental)** has moved to **Options → Advanced**.
+Under **Tools**, you will find **Search and save support images**, **FGA script management**, **Export account data to Chaldea**, **Log collection**, **Friend manager**, and **Support list filter**. **Game area (experimental)** has moved to **Options → Advanced**.
 
 **Export account data to Chaldea** appears only on Android 10+ when log collection is enabled and at least one captured account exists. With one account, it exports immediately; with multiple accounts, pick the account to export. You can also export an account from its card in Log collection settings. Check the account card's last-updated timestamp before exporting. The exported file holds only the account tables Chaldea reads, leaving out records Chaldea does not use, such as payment and gacha-time logs.
 

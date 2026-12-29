@@ -8,6 +8,8 @@ Tapping **Options → Storage → Extract Default Support Images** extracts the 
 
 - Image extraction triggered from the Support selection screen (**Preferred** supports) does not download log icons.
 
+If you change storage during extraction, FGA retries once if the new location has no `support` folder. If one exists or the location changes again, check the folder and extract manually. When reading images, FGA skips subfolders and `.nomedia`. If the folder looks empty, check for images directly inside it.
+
 ## Download Log Icon Data
 
 Icons used by logs and the Account dashboard are downloaded **separately from extraction** by tapping **Download log icon data** directly below (shown only on Android 10 and later when **Enable log collection** is turned on). Extracting alone does not download icons; this item shows only progress or the final result with no summary description line (blank while idle). Because the initial download is **about 15 MB**, Wi-Fi is recommended.

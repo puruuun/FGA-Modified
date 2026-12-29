@@ -1,19 +1,53 @@
-# Servant Condition Mode
+# Command start by Servant cards
 
-Starts commands only when the frontline Servants' face cards satisfy your conditions. You can create any number of conditions, run a command before the conditions are judged, and use both "at least" and "at most" card counts.
+FGA selects the **first matching condition from the top** using the frontline’s face cards. Multiple conditions can target one position. The chosen command starts that turn and the selection stays in effect for the battle.
+
+**Auto Skill → config → Command start** → **Read command cards, then branch commands by condition**.
+
+<div class="manual-example" markdown="1">
+
+[![Two conditions for position 1 after the pre-command a,](../img/guide/command-EN.png){ width="350" }](../img/guide/command-EN.png)
+
+<div markdown="1">
+
+**Example · Two conditions for position 1**
+
+1. Enter `a,` in the dashed box. Use skill a and a normal attack on turn 1, then check on turn 2.
+2. Set condition 1 to **at least 2 B** and condition 2 to **at least 1 B AND at least 1 Q**.
+3. Enter a command for each condition. Move the one you prefer to the top.
+
+| Position 1 | Result |
+|---|---|
+| B · B · Q | Both match. **Condition 1** wins. |
+| B · Q | **Condition 2** |
+| B · A | Attack normally. Check next turn. |
+
+B means Buster, A Arts and Q Quick. Other cards belong to other Servants. Shuffle and stun are off, with unlimited waiting.
+
+</div>
+
+</div>
+
+## Decision flow { #decision-flow }
 
 ![Flow of the command start conditions](../img/command-start-flow-EN.svg)
 
+**If commands have not started**
+
+- **Cards** — FGA reads up to twice more for malformed slots or an unknown owner or color on a usable card. If the five slots are still incomplete it stops without attacking. With all slots present, it excludes unknown and stunned cards from counts.
+- **No match** — FGA stops if every target position is empty or no more waits are allowed. Otherwise, the optional first-check shuffle can run once and trigger a recheck. If still unmatched, FGA attacks normally and checks next turn.
+- **Wait limit** — With one skip allowed, the hand after that skip can still start commands. Zero means unlimited.
+
 ## How to configure
 
-Under **Auto Skill → config → Command start**, turn on the **Read command cards, then branch commands by condition** toggle. Turning it off runs **Basic mode**; Basic mode behaves and looks the same as before. With the toggle on you see, in order:
+Turn branching off to use Basic mode. When it is on, the following settings are available.
 
 1. **Before the conditions**: one row for a command to run before any condition is judged. **Edit** opens the Skill Maker. Leave it empty to judge from the first turn of battle (see "Command before the conditions" below).
 2. **Checked from the top; the first met condition starts**: the list of condition cards. There is no upper limit.
-   - A collapsed card is one line, such as "Condition 2 · Position 1 B 1 or more and Q 1 or more". Tap it to expand or collapse.
-   - An expanded card shows the **target** (Position 1/2/3), the card condition rows, **Add card condition**, the **AND / OR** toggle only when there are 2 or more rows, and Move up, Move down, Copy and Delete. Delete is hidden when only one condition exists.
-   - **Add condition** at the bottom creates a new condition: target position 1, Any 2 or more, AND, with an empty command and card priority.
-   - Moving, copying or deleting a condition moves, copies or deletes its command and card priority with it. A copy is added at the bottom.
+    - A collapsed card is one line, such as "Condition 2 · Position 1 B 1 or more and Q 1 or more". Tap it to expand or collapse.
+    - An expanded card shows the **target** (Position 1/2/3), the card condition rows, **Add card condition**, the **AND / OR** toggle only when there are 2 or more rows, and Move up, Move down, Copy and Delete. Delete is hidden when only one condition exists.
+    - **Add condition** at the bottom creates a new condition: target position 1, Any 2 or more, AND, with an empty command and card priority.
+    - Moving, copying or deleting a condition moves, copies or deletes its command and card priority with it. A copy is added at the bottom.
 3. **When no condition is met**: the maximum skipped turns (**0 = Unlimited**) and the stun settings for skipped turns.
 
 Commands and card priorities are edited in their original boxes. In Read command cards, then branch commands by condition those boxes grow with the number of conditions, and each entry title carries the condition number and summary (for example "Condition 2 · Position 1 B 1 or more and Q 1 or more"). **Spam mode** and **Shuffle cards** are shared by all conditions. The basic setting and condition 1 use the same stored values. Turning off the mode toggle keeps the saved conditions.
@@ -23,10 +57,10 @@ Commands and card priorities are edited in their original boxes. In Read command
 When battle starts, the command before the conditions runs on the real wave and turn, with no shifting. When the wave changes, the remaining turn steps are skipped as they are today.
 
 - **The first judgement is made on the card screen of the turn where this command ends.** A **Next Turn** or **Next Wave** written at its end is part of the command.
-  - `a`: skill a on turn 1, then the judgement on that turn's card screen.
-  - `a,` (a, then Next Turn): skill a and a normal attack on turn 1, the judgement on turn 2. With an NP written, as in `a4,`, that NP is used on turn 1.
-  - `a,#,` (a, then Next Wave): skill a on wave 1 turn 1, normal attacks until wave 1 ends, the judgement on wave 2 turn 1.
-  - A command of passes only, such as `,`, also works: a normal attack on turn 1, the judgement on turn 2.
+    - `a`: skill a on turn 1, then the judgement on that turn's card screen.
+    - `a,` (a, then Next Turn): skill a and a normal attack on turn 1, the judgement on turn 2. With an NP written, as in `a4,`, that NP is used on turn 1.
+    - `a,#,` (a, then Next Wave): skill a on wave 1 turn 1, normal attacks until wave 1 ends, the judgement on wave 2 turn 1.
+    - A command of passes only, such as `,`, also works: a normal attack on turn 1, the judgement on turn 2.
 - **The attack part of the judging turn (NP and cards before NP) is not used.** On that turn only its skills are used; the judgement result decides that turn's attack. The edit screen shows the same note.
 - Turns before the judging turn attack as written (written NPs are used; NP Spam is not).
 - If a wave change makes it end after it has already attacked that turn, the first judgement is made on the next turn's card screen, with no actions from this command on that turn.

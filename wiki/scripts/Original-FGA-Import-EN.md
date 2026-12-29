@@ -39,7 +39,7 @@ However, FGA(mod)-only settings **are not applied** in the original FGA:
 |---|---|
 | `&` ([Direct Attack Order](Direct-Cards-EN.md)), `aH{…}` ([Hakuno Shuffle](Hakuno-Shuffle-EN.md)), and `t4`–`t9` / `tR` / `tA`–`tF` ([Enemy Layout Targeting](Enemy-Layout-Targets-EN.md)) in skill commands | **Stops at battle start with a skill command parse error.** Remove those tokens or replace them with standard commands (`t1`–`t3`, etc.) before using in original FGA. |
 | Support [Re-ascension](Ascension-Select-EN.md), [Append Skill Check](Support-Append-Skills-EN.md), +62/+16 score checks, [NP Level Check](Support-NP-Level-EN.md), Send friend request after quest | Ignored. **Supports are picked without those conditions**, so double-check the support selection in original FGA. |
-| Second/third execution configs, [Servant Condition Mode](Card-Count-Start-EN.md) | Ignored; only the first (default) config runs. |
+| Execution profiles after the first · [Command start](Card-Count-Start-EN.md) | Ignored; only the first (default) config runs. |
 | [Card Priority Extensions](Card-Priority-EN.md) (Servant style, Turn mode, entries beyond wave 3, Detect Aoko card change) | Ignored; only the basic card priority and Use Servant Priority setting apply. |
 | [Retreat and Restart](Turn-Limit-Retreat-EN.md), [Bond Tracking](Bond-Tracking-EN.md), [Battle Config Folders](Battle-Config-Folders-EN.md) | Ignored (configs import without folders, and retreat follows original FGA's global withdraw setting). |
 | Shuffle "First-turn command start condition unmet" | Not recognized in original FGA and falls back to **None (no shuffle)**. |

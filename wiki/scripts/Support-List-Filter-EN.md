@@ -1,10 +1,40 @@
 # Support list filter
 
-While log collection is on, this leaves the supports that do not meet your conditions out of the support list the game receives from the server. People without a matching support are left out (followed players never are, see below), and the other servant slots of the people who stay show as empty. The script's support selection (screen reading and taps) does not change; the filter only shortens the list the game shows.
+With log collection on, narrow the support list the game displays. The script still reads the screen and selects supports as usual.
 
-KR and official JP remember the filter switch, copied conditions and source separately. The play menu shows the current server. Each list uses the filter for the server that sent it, even during manual play. Starting or stopping a script leaves both filters unchanged.
+KR and official JP each remember the filter switch, copied conditions and source.
+
+<div class="manual-example" markdown="1">
+
+[![Shared Challenge profile, JP Event and KR Farming profiles](../img/guide/profiles-EN.png){ width="365" }](../img/guide/profiles-EN.png)
+
+<div markdown="1">
+
+**Example · Use Farming on KR only**
+
+1. Open **Tools → Support list filter → Add profile**, name it Farming and select **Korea** at the top of the editor.
+2. Save your criteria and tap **Use as active filter**. Only KR receives the copy. JP keeps its current filter.
+3. Enable log collection. In the play menu, open **Support filter**, check KR and the switch, then refresh any open support list.
+
+</div>
+
+</div>
+
+| Where | Available profiles |
+|---|---|
+| Manage · Show all | Challenge, Event, Farming |
+| Manage · Korea | Farming |
+| Load in KR play menu | Challenge, Farming |
+| Load in JP play menu | Challenge, Event |
+
+**Show all** changes the management view. **All servers** lets either server load that profile. Challenge has no server badge and works on both.
+
+!!! tip "After editing a profile"
+    Save → copy to the target server again → check its filter switch → refresh the list in the game. Editing a profile leaves the previous copy intact.
 
 ## Turning it on
+
+The requesting server’s filter applies during manual play too. Starting or stopping a script leaves it unchanged. Players with no matches are normally omitted, and nonmatching slots appear empty. See the exceptions below for followed players and lists with no matches.
 
 Turn on log collection, open **Support filter** in the play menu and check **Support list filter**. Both filters start off on a new installation. On upgrade, both servers start with your previous switch and active conditions.
 

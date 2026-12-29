@@ -1,0 +1,35 @@
+.md-typeset .manual-example {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: start;
+  gap: 0.5rem 1.2rem;
+  margin: 1.4rem 0;
+}
+
+.md-typeset .manual-example > p {
+  margin: 0;
+  text-align: center;
+}
+
+.md-typeset .manual-example > div > :first-child {
+  margin-top: 0;
+}
+
+.md-typeset .manual-example img {
+  border-radius: 0.5rem;
+  box-shadow: 0 0 0 1px var(--md-default-fg-color--lightest);
+}
+
+.md-typeset .manual-example table:not([class]) {
+  min-width: 0;
+  width: 100%;
+}
+
+.md-typeset .manual-example :is(th, td) {
+  padding: 0.55em 0.7em;
+}
+
+:lang(ko) .md-typeset .manual-example {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
