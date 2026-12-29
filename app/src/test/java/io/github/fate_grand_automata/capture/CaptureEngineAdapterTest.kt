@@ -520,6 +520,98 @@ class CaptureEngineAdapterTest {
         )
     }
 
+    private fun missionReply(vararg tables: Pair<String, ByteArray>): ByteArray {
+        val names = tables.joinToString(",") { (name, data) -> """["$name",${data.size}]""" }
+        val header = """{"schema":1,"state":"resident","generation":2,"snapshotTime":12,"lastUpdateTime":23,""" +
+            """"serverTime":null,"loginResponse":0,"tables":[$names]}"""
+        return tables.fold((header + "\n").encodeToByteArray()) { bytes, table -> bytes + table.second }
+    }
+
+    private fun numbers(rows: Int, vararg values: Long): ByteArray =
+        java.nio.ByteBuffer.allocate(4 + values.size * 8).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply {
+            putInt(rows)
+            values.forEach { putLong(it) }
+        }.array()
+
+    @Test fun missionProgressCombinesPackedAndOriginalTablesWithoutLosingKotlinRules() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        native.calls.clear()
+        val details = """[{"conditionDetailId":"7","progressNum":"9"},""" +
+            """{"conditionDetailId":7,"progressNum":4},{"conditionDetailId":"""
+        val reply = missionReply(
+            "i64le1.userEventMission" to numbers(3, 8, 4, -1, 9, 8, 5),
+            "userEventMissionConditionDetail" to details.encodeToByteArray(),
+            "i64le1.userQuest" to numbers(4, 31, 12, -1, 32, 7, 4, 31, 2, 9, 33, 9000000000, 1),
+        )
+        native.queue("readEventState", reply)
+        val tables = CaptureTracker.eventMissions("70001")
+        assertEquals(23L, tables?.lastUpdateTime)
+        val account = eventMissionAccount(tables, setOf(31, 33))!!
+        assertEquals(12L, account.snapshotTime)
+        assertEquals(mapOf(8 to 5), account.progress.missionStates)
+        assertEquals(mapOf(7 to 9), account.progress.conditionProgress)
+        assertEquals(mapOf(31 to 12, 33 to Int.MAX_VALUE), account.progress.questClears)
+        assertEquals(mapOf(31 to 9, 33 to 1), account.progress.questPhases)
+        assertEquals(mapOf(32 to 7), eventMissionAccount(tables, setOf(32))!!.progress.questClears)
+        assertEquals(listOf("70001", 0L, false, 4), native.calls.single().args)
+    }
+
+    @Test fun malformedMissionProjectionsRetryOnlyTheOriginalQuery() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        val name = "i64le1.userEventMission"
+        val valid = name to numbers(1, 8, 4)
+        val original = missionReply(
+            "userEventMission" to """[{"missionId":8,"missionProgressType":5}]""".encodeToByteArray(),
+        )
+        val packet = missionReply(valid)
+        for (bad in listOf(
+            code(CaptureEngine.CODE_BAD_ARGUMENT),
+            packet.copyOf(packet.size - 1),
+            packet + 0,
+            missionReply(name to numbers(-1, 8, 4)),
+            missionReply(name to numbers(1, 8, 4, 1)),
+            missionReply(name to numbers(Int.MAX_VALUE)),
+            missionReply(name to byteArrayOf(0)),
+            missionReply(valid, valid),
+            missionReply(valid, "userEventMission" to "[]".encodeToByteArray()),
+            missionReply("i64le2.userEventMission" to valid.second),
+            missionReply(valid, "i64le1.userQuest" to numbers(1, 4, 2)),
+            missionReply(valid, "i64le1.userItem" to numbers(1, 1, 2)),
+            missionReply(valid, "userQuest" to "[]".encodeToByteArray()).decodeToString()
+                .replace("""["userQuest",2]""", """["userQuest",4294967298]""").encodeToByteArray(),
+        )) {
+            native.calls.clear()
+            native.queue("readEventState", bad, original)
+            val account = eventMissionAccount(CaptureTracker.eventMissions("70001"), emptySet())
+            assertEquals(mapOf(8 to 5), account?.progress?.missionStates)
+            assertEquals(listOf(4, 2), native.calls.map { it.args[3] })
+        }
+        native.calls.clear()
+        native.queue("readEventState", packet, missionReply("i64le1.userQuest" to numbers(1, 7, 2, 3)))
+        val restored = eventMissionAccount(CaptureTracker.eventMissions("70001"), emptySet())
+        assertEquals(mapOf(8 to 4), restored?.progress?.missionStates)
+        assertNull(CaptureTracker.eventMissions("70001"))
+        assertEquals(listOf(4, 4), native.calls.map { it.args[3] })
+    }
+
+    @Test fun missionProjectionDoesNotRetryEngineFailuresOrKeepPartialReplies() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        val malformed = missionReply("i64le1.userEventMission" to numbers(1, 44))
+        for (bad in listOf(code(CaptureEngine.CODE_IO), r("readState.unreadable"))) {
+            native.calls.clear()
+            native.queue("readEventState", bad)
+            assertNull(CaptureTracker.eventMissions("70001"))
+            assertEquals(4, native.calls.single().args[3])
+        }
+        native.calls.clear()
+        native.queue("readEventState", malformed, r("readState.unreadable"))
+        assertNull(CaptureTracker.eventMissions("70001"))
+        assertEquals(listOf(4, 2), native.calls.map { it.args[3] })
+    }
+
     @Test fun eventRetriesKeepTheirQueryAndNeverReplaceTheDashboard() {
         tracker()
         CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
@@ -537,7 +629,7 @@ class CaptureEngineAdapterTest {
         assertEquals(23L, result.lastUpdateTime)
         assertEquals(listOf(1L, 0L, 0L), native.calls.map { it.args[1] })
         assertEquals(listOf(false, false, true), native.calls.map { it.onDisk })
-        assertTrue(native.calls.all { it.method == "readEventState" && it.args[3] == 2 })
+        assertTrue(native.calls.all { it.method == "readEventState" && it.args[3] == 4 })
         assertSame(dashboard, CaptureTracker.loadState("70001"))
     }
 

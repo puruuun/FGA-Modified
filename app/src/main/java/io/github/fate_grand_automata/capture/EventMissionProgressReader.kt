@@ -29,48 +29,71 @@ internal data class UserEventMissionDetailRow(
 internal data class UserQuestClearRow(val questId: Long = 0, val clearNum: Long = 0, val questPhase: Long = 0)
 
 internal class EventMissionRawTables(
-    val missions: String,
+    val missions: String?,
     val details: String?,
     val quests: String?,
     val snapshotTime: Long,
     val lastUpdateTime: Long = snapshotTime,
+    val rows: MissionRows? = null,
 )
 
 internal data class EventMissionAccount(val progress: EventMissionProgress, val snapshotTime: Long)
 
-internal fun eventMissionRawTables(state: AccountState): EventMissionRawTables? {
-    val missions = state.rawTables["userEventMission"] ?: return null
+internal fun eventMissionRawTables(state: AccountState, rows: MissionRows? = null): EventMissionRawTables? {
+    val missions = state.rawTables["userEventMission"]
+    if (missions == null && rows?.missions == null) return null
     return EventMissionRawTables(
         missions,
         state.rawTables["userEventMissionConditionDetail"],
         state.rawTables["userQuest"],
         state.snapshotTime,
         state.lastUpdateTime,
+        rows,
     )
 }
 
 internal fun eventMissionAccount(raw: EventMissionRawTables?, wantedQuestIds: Set<Int>): EventMissionAccount? {
     if (raw == null) return null
     val states = HashMap<Int, Int>()
-    raw.missions.byteInputStream().use { s ->
+    raw.missions?.byteInputStream()?.use { s ->
         readTable(s, UserEventMissionRow.serializer()) { it.missionId > 0 }.rows.forEach {
             states[it.missionId.toInt()] = it.missionProgressType.toInt()
         }
     }
+    raw.rows?.missions?.let { rows ->
+        for (i in rows.indices step 2) {
+            if (rows[i] > 0) states[rows[i].toInt()] = rows[i + 1].toInt()
+        }
+    }
     val details = HashMap<Int, Int>()
+    fun detail(id: Int, progress: Long) {
+        details[id] = maxOf(details[id] ?: 0, progress.clampedInt())
+    }
     raw.details?.byteInputStream()?.use { s ->
         readTable(s, UserEventMissionDetailRow.serializer()) { it.conditionDetailId > 0 }.rows.forEach {
-            val id = it.conditionDetailId.toInt()
-            details[id] = maxOf(details[id] ?: 0, it.progressNum.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
+            detail(it.conditionDetailId.toInt(), it.progressNum)
+        }
+    }
+    raw.rows?.details?.let { rows ->
+        for (i in rows.indices step 2) {
+            if (rows[i] > 0) detail(rows[i].toInt(), rows[i + 1])
         }
     }
     val clears = HashMap<Int, Int>()
     val phases = HashMap<Int, Int>()
+    fun quest(id: Int, count: Long, phase: Long) {
+        clears[id] = maxOf(clears[id] ?: 0, count.clampedInt())
+        phases[id] = maxOf(phases[id] ?: 0, phase.clampedInt())
+    }
     raw.quests?.byteInputStream()?.use { s ->
         readTable(s, UserQuestClearRow.serializer()) { it.questId.toInt() in wantedQuestIds }.rows.forEach {
-            val id = it.questId.toInt()
-            clears[id] = maxOf(clears[id] ?: 0, it.clearNum.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
-            phases[id] = maxOf(phases[id] ?: 0, it.questPhase.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
+            quest(it.questId.toInt(), it.clearNum, it.questPhase)
+        }
+    }
+    raw.rows?.quests?.let { rows ->
+        for (i in rows.indices step 3) {
+            val id = rows[i].toInt()
+            if (id in wantedQuestIds) quest(id, rows[i + 1], rows[i + 2])
         }
     }
     return EventMissionAccount(EventMissionProgress(states, details, clears, phases), raw.snapshotTime)

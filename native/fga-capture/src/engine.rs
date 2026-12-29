@@ -18,6 +18,8 @@ use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+mod mission_rows;
+
 pub const ENGINE_SCHEMA: u32 = 1;
 pub const CODE_OUT_OF_MEMORY: u8 = Refusal::OutOfMemory.code();
 pub const CODE_BAD_ARGUMENT: u8 = 101;
@@ -32,6 +34,7 @@ pub enum EventQuery {
     Info,
     Missions,
     Names,
+    MissionProgress,
 }
 
 impl EventQuery {
@@ -47,7 +50,7 @@ impl EventQuery {
                     | b"userItem"
                     | b"userBoxGacha"
             ),
-            Self::Missions => matches!(
+            Self::Missions | Self::MissionProgress => matches!(
                 key,
                 b"userEventMission" | b"userEventMissionConditionDetail" | b"userQuest"
             ),
@@ -73,7 +76,14 @@ impl EventQuery {
         tables
             .try_reserve_exact(selected.clone().count())
             .map_err(|_| EngineError::OutOfMemory)?;
-        tables.extend(selected.cloned());
+        tables.extend(selected.map(|(name, data)| {
+            if matches!(self, Self::MissionProgress)
+                && let Some(packed) = mission_rows::project(name, data)
+            {
+                return packed;
+            }
+            (name.clone(), data.clone())
+        }));
         Ok(AccountState::new(
             tables,
             Arc::default(),

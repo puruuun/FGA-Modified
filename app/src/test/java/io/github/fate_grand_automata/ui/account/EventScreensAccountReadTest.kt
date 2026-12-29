@@ -123,7 +123,9 @@ class EventScreensAccountReadTest {
 
     @Test fun theWalkthroughMissionsReadTheAccountWithoutHoldingTheDashboardCopy() {
         val vm = viewModel { EventWalkthroughViewModel(context, prefs()) }
-        native.queue("readEventState", EngineReplies["readState.resident"])
+        val header = """{"schema":1,"state":"resident","generation":1,"snapshotTime":12,"lastUpdateTime":23,""" +
+            """"serverTime":null,"loginResponse":0,"tables":[["userEventMission",2]]}"""
+        native.queue("readEventState", (header + "\n[]").encodeToByteArray())
         var loaded = false
         vm.viewModelScope.launch {
             vm.source(account).state.first { !it.loading && it.overview != null }
@@ -135,7 +137,7 @@ class EventScreensAccountReadTest {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(10)
         }
-        assertEventRead(2)
+        assertEventRead(4)
         assertEquals(0L, heldGenerationOnTheNextDashboardRead())
     }
 

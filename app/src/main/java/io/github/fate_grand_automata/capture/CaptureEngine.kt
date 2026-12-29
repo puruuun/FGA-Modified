@@ -106,7 +106,7 @@ internal class EngineIndexed(val summary: AccountSummary, val gameName: String?)
 
 internal enum class FinishPart(val code: Int) { Finished(0), Gains(1) }
 
-internal enum class EventQuery(val code: Int) { Info(1), Missions(2), Names(3) }
+internal enum class EventQuery(val code: Int) { Info(1), Missions(2), Names(3), MissionProgress(4) }
 
 private val ABSENT: JsonElement = JsonPrimitive("absent")
 
@@ -150,7 +150,7 @@ internal sealed interface EngineState {
     class Same(val generation: Long) : EngineState
     data object None : EngineState
     data object Unreadable : EngineState
-    class Read(val state: AccountState, val generation: Long?) : EngineState
+    class Read(val state: AccountState, val generation: Long?, val missionRows: MissionRows? = null) : EngineState
 }
 
 internal interface EngineTimer {
@@ -648,17 +648,28 @@ internal class CaptureEngine(
     }
 
     fun readState(id: String, known: Long?, onDisk: Boolean, query: EventQuery? = null): EngineState {
-        fun read() = raw {
+        val progress = query == EventQuery.MissionProgress
+        fun read(): ByteArray? = raw {
             if (query == null) {
                 native.readState(id, known ?: 0, onDisk)
             } else {
-                native.readEventState(id, known ?: 0, onDisk, query.code)
+                val reply = native.readEventState(id, known ?: 0, onDisk, query.code)
+                if (progress && reply?.singleOrNull()?.toInt() == CODE_BAD_ARGUMENT) return null
+                reply
             }
         }
-        return decodeState(if (onDisk) disk.run { read() } else read())
+        val reply = if (onDisk) disk.run { read() } else read()
+        if (reply != null) {
+            try {
+                return decodeState(reply, progress)
+            } catch (failure: RustCaptureFailure) {
+                if (!progress) throw failure
+            }
+        }
+        return readState(id, known, onDisk, EventQuery.Missions)
     }
 
-    private fun decodeState(reply: ByteArray): EngineState {
+    private fun decodeState(reply: ByteArray, progress: Boolean = false): EngineState {
         val end = reply.indexOf('\n'.code.toByte()).let { if (it < 0) reply.size else it }
         val header = decode(reply.copyOfRange(0, end))
         return when (text(header, "state")) {
@@ -668,10 +679,14 @@ internal class CaptureEngine(
 
             "unreadable" -> EngineState.Unreadable
 
-            "resident", "disk" -> EngineState.Read(
-                stateOf(header, reply, end + 1),
-                (header["generation"] as? JsonPrimitive)?.longOrNull,
-            )
+            "resident", "disk" -> {
+                val rows = if (progress) MissionRows() else null
+                EngineState.Read(
+                    stateOf(header, reply, end + 1, rows),
+                    (header["generation"] as? JsonPrimitive)?.longOrNull,
+                    rows,
+                )
+            }
 
             else -> bad("state")
         }
@@ -684,19 +699,26 @@ internal class CaptureEngine(
         return EngineIndexed(Json.decodeFromJsonElement(AccountSummary.serializer(), summary), text(reply, "gameName"))
     }
 
-    private fun stateOf(header: JsonObject, reply: ByteArray, start: Int): AccountState {
+    private fun stateOf(header: JsonObject, reply: ByteArray, start: Int, rows: MissionRows?): AccountState {
         var at = start
-        fun take(length: Int): String {
-            if (length < 0 || at + length > reply.size) bad("state bytes")
-            return String(reply, at, length, Charsets.UTF_8).also { at += length }
+        fun size(length: Long): Int {
+            if (length < 0 || length > reply.size - at) bad("state bytes")
+            return length.toInt()
         }
-        val login = take(long(header, "loginResponse").toInt())
+        val loginLength = size(long(header, "loginResponse"))
+        if (rows != null && loginLength != 0) bad("mission login")
+        val login = String(reply, at, loginLength, Charsets.UTF_8)
+        at += loginLength
         val tables = LinkedHashMap<String, String>()
         for (table in array(header, "tables")) {
             val pair = table as? JsonArray ?: bad("tables")
+            if (rows != null && pair.size != 2) bad("mission table")
             val name = (pair.getOrNull(0) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: bad("table name")
-            val length = (pair.getOrNull(1) as? JsonPrimitive)?.longOrNull ?: bad("table length")
-            tables[name] = take(length.toInt())
+            val length = size(long(pair.getOrNull(1), "table length"))
+            if (rows == null || !rows.decode(name, reply, at, length)) {
+                tables[name] = String(reply, at, length, Charsets.UTF_8)
+            }
+            at += length
         }
         if (at != reply.size) bad("state bytes")
         val serverTime = header["serverTime"].takeUnless { it == null || it == JsonNull }

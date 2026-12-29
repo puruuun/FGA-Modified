@@ -1149,6 +1149,74 @@ fn daily_input_excludes_unused_servants_and_limits_the_combined_table_bytes() {
 }
 
 #[test]
+fn mission_progress_projects_only_the_reply_and_preserves_raw_retries() {
+    let (engine, root) = open_engine("mission-progress", Limits::default());
+    let id = "70001";
+    let missions = br#"[{"missionId":8,"missionProgressType":4}]"#;
+    let details = br#"[{"conditionDetailId":11,"progressNum":"20"}]"#;
+    let quests = br#"[{"questId":21,"clearNum":2,"questPhase":8}]"#;
+    let extra = br#"[{"itemId":4,"num":1}]"#;
+    let tables = [
+        ("userEventMission", missions.as_slice()),
+        ("userEventMissionConditionDetail", details.as_slice()),
+        ("userQuest", quests.as_slice()),
+        ("userItem", extra.as_slice()),
+    ]
+    .into_iter()
+    .map(|(key, data)| (Arc::new(key.as_bytes().to_vec()), Arc::new(data.to_vec())))
+    .collect();
+    let state = AccountState::new(tables, Arc::new(b"[{}]".to_vec()), None, 30, 47);
+    let generation = engine.keep(id, Arc::new(state)).unwrap();
+    let query = EventQuery::MissionProgress;
+    assert_eq!(
+        json(engine.read_event_state(id, Some(generation), false, query)).at("state"),
+        "same"
+    );
+    for disk in [false, true] {
+        if disk {
+            evict(&engine, id);
+            assert_eq!(
+                json(engine.read_event_state(id, None, false, query)).at("state"),
+                "none"
+            );
+        }
+        let raw = || {
+            engine
+                .read_event_state(id, None, disk, EventQuery::Missions)
+                .unwrap()
+        };
+        let before = raw();
+        let bytes = engine.read_event_state(id, None, disk, query).unwrap();
+        let mut parts = bytes.splitn(2, |b| *b == b'\n');
+        let h: Value = serde_json::from_slice(parts.next().unwrap()).unwrap();
+        assert_eq!(h.at("state"), if disk { "disk" } else { "resident" });
+        assert_eq!(h.at("loginResponse"), 0);
+        assert_eq!(h.at("snapshotTime"), 30);
+        assert_eq!(h.at("lastUpdateTime"), 47);
+        assert_eq!(
+            h.at("tables"),
+            &serde_json::json!([
+                ["i64le1.userEventMission", 20],
+                ["userEventMissionConditionDetail", details.len()],
+                ["i64le1.userQuest", 28]
+            ])
+        );
+        let mut body = 1u32.to_le_bytes().to_vec();
+        body.extend(8i64.to_le_bytes());
+        body.extend(4i64.to_le_bytes());
+        body.extend(details);
+        body.extend(1u32.to_le_bytes());
+        for n in [21i64, 2, 8] {
+            body.extend(n.to_le_bytes());
+        }
+        assert_eq!(parts.next().unwrap(), body);
+        assert_eq!(before, raw());
+    }
+    assert!(engine.resident(id).is_none());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn event_reads_limit_resident_and_disk_replies_to_the_requested_tables() {
     let (engine, root) = open_engine("event-reads", Limits::default());
     let id = "70001";

@@ -43,6 +43,8 @@ internal interface CaptureCore {
     fun load(directory: File)
     fun prefetch()
     fun snapshot(userId: String?, query: EventQuery? = null): Pair<String, AccountState>?
+    fun eventMissions(userId: String): EventMissionRawTables? =
+        snapshot(userId, EventQuery.Missions)?.second?.let { eventMissionRawTables(it) }
     fun loadState(userId: String): AccountState?
     fun setRunning(running: Boolean)
     fun onGameResponse(target: String, payload: ByteArray, contentEncoding: String?)
@@ -357,8 +359,7 @@ object CaptureTracker {
     internal fun eventInfo(userId: String): EventInfoRawTables? =
         core.snapshot(userId, EventQuery.Info)?.second?.let(::eventInfoRawTables)
 
-    internal fun eventMissions(userId: String): EventMissionRawTables? =
-        core.snapshot(userId, EventQuery.Missions)?.second?.let(::eventMissionRawTables)
+    internal fun eventMissions(userId: String): EventMissionRawTables? = core.eventMissions(userId)
 
     internal fun walkthroughNames(userId: String): DashboardStateTables? =
         core.snapshot(userId, EventQuery.Names)?.second?.let(::DashboardStateTables)
@@ -377,7 +378,7 @@ object CaptureTracker {
         id: String,
         load: DashboardLoad? = null,
         query: EventQuery? = null,
-    ): AccountState? {
+    ): EngineState.Read? {
         if (!engine.available()) return null
         val held = dashboardCopy?.takeIf {
             it.engine === engine && it.id == id &&
@@ -391,19 +392,20 @@ object CaptureTracker {
             var read = fetch(held?.generation)
             if (read is EngineState.Same) {
                 if (held != null && read.generation == held.generation) {
-                    if (load != null) return held.state
-                    return held.state.withRawTables(LinkedHashMap(held.state.rawTables))
+                    if (load != null) return EngineState.Read(held.state, held.generation)
+                    val snapshot = held.state.withRawTables(LinkedHashMap(held.state.rawTables))
+                    return EngineState.Read(snapshot, held.generation)
                 }
                 read = fetch(null)
             }
             when (read) {
                 is EngineState.Read -> {
-                    if (load == null) return read.state
+                    if (load == null) return read
                     val copy = read.generation?.takeIf { it > 0 }?.let { HeldState(engine, id, it, read.state) }
                     synchronized(dashboardLock) {
                         if (latestLoad === load) dashboardCopy = copy
                     }
-                    copy?.state ?: read.state
+                    if (copy == null) read else EngineState.Read(copy.state, copy.generation)
                 }
 
                 is EngineState.Same, EngineState.Unreadable -> {
@@ -682,13 +684,19 @@ object CaptureTracker {
     }
 
     internal class NativeCore(private val engine: CaptureEngine) : CaptureCore {
+        private fun storedId(userId: String?): String? = synchronized(lock) {
+            (userId ?: stored.currentId)?.takeIf { it in stored }
+        }
+
         override fun snapshot(userId: String?, query: EventQuery?): Pair<String, AccountState>? {
-            val id = synchronized(lock) {
-                val id = userId ?: stored.currentId ?: return null
-                if (id !in stored) return null
-                id
-            }
-            return readState(engine, id, query = query)?.let { id to it }
+            val id = storedId(userId) ?: return null
+            return readState(engine, id, query = query)?.let { id to it.state }
+        }
+
+        override fun eventMissions(userId: String): EventMissionRawTables? {
+            val id = storedId(userId) ?: return null
+            val read = readState(engine, id, query = EventQuery.MissionProgress) ?: return null
+            return eventMissionRawTables(read.state, read.missionRows)
         }
 
         override fun loadState(userId: String): AccountState? {
@@ -696,7 +704,7 @@ object CaptureTracker {
             synchronized(dashboardLock) { latestLoad = load }
             try {
                 if (synchronized(lock) { userId !in stored || this !== core }) return null
-                return readState(engine, userId, load)
+                return readState(engine, userId, load)?.state
             } finally {
                 synchronized(dashboardLock) {
                     if (latestLoad === load) latestLoad = null

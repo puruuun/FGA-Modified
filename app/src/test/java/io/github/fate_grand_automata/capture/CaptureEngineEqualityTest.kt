@@ -467,6 +467,53 @@ class CaptureEngineEqualityTest {
         }
     }
 
+    @Test fun missionColumnsKeepRawResultsOnDiskAndInMemory() {
+        assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
+        val engine = CaptureEngine(true, HostEngine.native, RecordingDisk())
+        engine.open(directory)
+        val id = "70001"
+        val state = AccountState(
+            mapOf(
+                "userEventMission" to
+                    """[{"missionId":8,"missionProgressType":4},{"missionId":8,"missionProgressType":5}]""",
+                "userEventMissionConditionDetail" to
+                    """[{"conditionDetailId":3,"missionTargetId":1,"progressNum":9000000000},""" +
+                    """{"conditionDetailId":3,"missionTargetId":2,"progressNum":7}]""",
+                "userQuest" to """[{"questId":7,"clearNum":4,"questPhase":1},{"questId":7,"questPhase":2}]""",
+                "userItem" to """[{"itemId":4,"num":1}]""",
+            ),
+            "[{}]",
+            JsonPrimitive(42),
+            100,
+            200,
+        )
+        val file = File(directory, "accounts/$id/account-state.json")
+        file.parentFile!!.mkdirs()
+        file.outputStream().use { state.writeTo(it) }
+        val raw = eventMissionRawTables(state)
+        engine.dropAccount(id)
+        try {
+            for (disk in listOf(true, false)) {
+                if (!disk) assertEquals(true to false, engine.prefetch(id))
+                val result = engine.readState(id, null, disk, EventQuery.MissionProgress) as EngineState.Read
+                assertTrue(result.state.rawTables.isEmpty())
+                val packed = eventMissionRawTables(result.state, result.missionRows)
+                assertEquals(200L, packed?.lastUpdateTime)
+                for (wanted in listOf(emptySet(), setOf(7), setOf(8))) {
+                    assertEquals(eventMissionAccount(raw, wanted), eventMissionAccount(packed, wanted))
+                }
+                val all = engine.readState(id, null, disk) as EngineState.Read
+                assertEquals(state, all.state)
+                if (!disk) {
+                    val same = engine.readState(id, all.generation, false, EventQuery.MissionProgress)
+                    assertTrue(same is EngineState.Same && same.generation == all.generation)
+                }
+            }
+        } finally {
+            engine.dropAccount(id)
+        }
+    }
+
     @Test fun recordedFlowsGiveTheSameFilesAndStateOnBothCores() = recordedFlows(exact = false)
 
     @Test fun recordedFlowsGiveTheSameFilesAndStateWithTheFastRepliesOff() = recordedFlows(exact = true)
