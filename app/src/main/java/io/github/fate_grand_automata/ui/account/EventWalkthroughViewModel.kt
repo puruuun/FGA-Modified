@@ -141,7 +141,7 @@ class EventWalkthroughViewModel @Inject constructor(
 
     internal fun names(target: WalkthroughTarget): Flow<GameNameMap> = flow {
         val tables = when (target) {
-            is WalkthroughTarget.Account -> CaptureTracker.walkthroughNames(target.id)
+            is WalkthroughTarget.Account -> CaptureTracker.walkthroughNames(target.id, target.server)
             is WalkthroughTarget.NoAccount -> null
         }
         emit(names.dashboardTables(listOfNotNull(tables), hasJpAccount = target.server == "JP"))

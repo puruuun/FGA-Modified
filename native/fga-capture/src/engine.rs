@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 mod mission_rows;
+mod name_ids;
 
 pub const ENGINE_SCHEMA: u32 = 1;
 pub const CODE_OUT_OF_MEMORY: u8 = Refusal::OutOfMemory.code();
@@ -35,6 +36,8 @@ pub enum EventQuery {
     Missions,
     Names,
     MissionProgress,
+    NamesKr,
+    NamesJp,
 }
 
 impl EventQuery {
@@ -54,7 +57,8 @@ impl EventQuery {
                 key,
                 b"userEventMission" | b"userEventMissionConditionDetail" | b"userQuest"
             ),
-            Self::Names => matches!(
+            Self::NamesJp => key != b"userSvt" && Self::Names.includes(key),
+            Self::Names | Self::NamesKr => matches!(
                 key,
                 b"userSvtCoin"
                     | b"userItem"
@@ -81,6 +85,12 @@ impl EventQuery {
                 && let Some(packed) = mission_rows::project(name, data)
             {
                 return packed;
+            }
+            if matches!(self, Self::NamesKr)
+                && name.as_slice() == b"userSvt"
+                && let Some(ids) = name_ids::project(data)
+            {
+                return (name.clone(), ids);
             }
             (name.clone(), data.clone())
         }));

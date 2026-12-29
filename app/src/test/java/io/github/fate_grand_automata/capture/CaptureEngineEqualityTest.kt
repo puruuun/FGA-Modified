@@ -5,6 +5,7 @@ import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
 import io.github.fate_grand_automata.scripts.capture.CapturedBattle
 import io.github.fate_grand_automata.scripts.capture.ChaldeaExport
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -461,6 +462,65 @@ class CaptureEngineEqualityTest {
                     assertEquals(original.lastUpdateTime, read.state.lastUpdateTime)
                 }
                 assertEquals(original, (engine.readState(id, null, disk) as EngineState.Read).state)
+            }
+        } finally {
+            engine.dropAccount(id)
+        }
+    }
+
+    @Test fun walkthroughNameQueriesKeepTheSameListsAndOriginalState() {
+        assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")
+        val engine = CaptureEngine(true, HostEngine.native, RecordingDisk())
+        engine.open(directory)
+        val id = "70001"
+        val owned = """[{"id":6,"svtId":42},{"id":7,"svtId":42},{"id":8,"svtId":87}]"""
+        val original = AccountState(
+            mapOf("userSvt" to owned, "userItem" to """[{"itemId":8}]""", "userQuest" to "[]"),
+            "[{}]",
+            JsonPrimitive(42),
+            100,
+            200,
+        )
+        val file = File(directory, "accounts/$id/account-state.json")
+        file.parentFile!!.mkdirs()
+        file.outputStream().use { original.writeTo(it) }
+        fun resolve(tag: String, state: AccountState, jp: Boolean): Pair<GameNameMap, List<String>> {
+            val urls = mutableListOf<String>()
+            val cache = GameNames(File(directory, tag), { url ->
+                urls += url
+                when {
+                    "/KR/basic_servant" in url -> """[{"id":42,"name":"KR servant"}]"""
+                    "/JP/basic_equip" in url -> """[{"id":87,"name":"JP card"}]"""
+                    else -> """[{"id":8,"name":"Item"}]"""
+                }
+            }, { 1000 }, { false })
+            return runBlocking { cache.dashboard(listOf(state), jp) } to urls
+        }
+        engine.dropAccount(id)
+        try {
+            for (disk in listOf(true, false)) {
+                if (!disk) assertEquals(true to false, engine.prefetch(id))
+                fun read(query: EventQuery?) = engine.readState(id, null, disk, query) as EngineState.Read
+                val legacy = read(EventQuery.Names)
+                assertEquals(original.rawTables - "userQuest", legacy.state.rawTables)
+                for (query in listOf(EventQuery.NamesKr, EventQuery.NamesJp)) {
+                    val jp = query == EventQuery.NamesJp
+                    val result = read(query)
+                    val kept = legacy.state.rawTables - "userSvt"
+                    val expected = if (jp) kept else kept + ("userSvt" to """[{"svtId":42},{"svtId":87}]""")
+                    assertEquals(legacy.state.withRawTables(expected), result.state)
+                    assertEquals(legacy.generation, result.generation)
+                    if (!disk) {
+                        val same = engine.readState(id, legacy.generation, false, query)
+                        assertTrue(same is EngineState.Same && same.generation == legacy.generation)
+                        val resolved = resolve("after-$query", result.state, jp)
+                        assertEquals(resolve("before-$query", legacy.state, jp), resolved)
+                        assertEquals("KR servant", resolved.first.servants[42])
+                        assertEquals("JP card", resolved.first.equips[87])
+                    }
+                }
+                assertEquals(legacy.state, read(EventQuery.Names).state)
+                assertEquals(original, read(null).state)
             }
         } finally {
             engine.dropAccount(id)

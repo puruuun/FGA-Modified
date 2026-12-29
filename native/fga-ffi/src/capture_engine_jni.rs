@@ -460,6 +460,8 @@ pub fn read_event_state_entry_with<F: FnOnce() -> Result<ReadStateArgs, Argument
                 2 => EventQuery::Missions,
                 3 => EventQuery::Names,
                 4 => EventQuery::MissionProgress,
+                5 => EventQuery::NamesKr,
+                6 => EventQuery::NamesJp,
                 _ => return Err(ArgumentError::Bad),
             };
             Ok((fetch()?, query))

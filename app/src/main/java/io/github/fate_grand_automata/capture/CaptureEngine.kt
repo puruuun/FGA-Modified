@@ -106,7 +106,14 @@ internal class EngineIndexed(val summary: AccountSummary, val gameName: String?)
 
 internal enum class FinishPart(val code: Int) { Finished(0), Gains(1) }
 
-internal enum class EventQuery(val code: Int) { Info(1), Missions(2), Names(3), MissionProgress(4) }
+internal enum class EventQuery(val code: Int, val fallback: EventQuery? = null) {
+    Info(1),
+    Missions(2),
+    Names(3),
+    MissionProgress(4, Missions),
+    NamesKr(5, Names),
+    NamesJp(6, Names),
+}
 
 private val ABSENT: JsonElement = JsonPrimitive("absent")
 
@@ -648,25 +655,25 @@ internal class CaptureEngine(
     }
 
     fun readState(id: String, known: Long?, onDisk: Boolean, query: EventQuery? = null): EngineState {
-        val progress = query == EventQuery.MissionProgress
+        val fallback = query?.fallback
         fun read(): ByteArray? = raw {
             if (query == null) {
                 native.readState(id, known ?: 0, onDisk)
             } else {
                 val reply = native.readEventState(id, known ?: 0, onDisk, query.code)
-                if (progress && reply?.singleOrNull()?.toInt() == CODE_BAD_ARGUMENT) return null
+                if (fallback != null && reply?.singleOrNull()?.toInt() == CODE_BAD_ARGUMENT) return null
                 reply
             }
         }
         val reply = if (onDisk) disk.run { read() } else read()
         if (reply != null) {
             try {
-                return decodeState(reply, progress)
+                return decodeState(reply, query == EventQuery.MissionProgress)
             } catch (failure: RustCaptureFailure) {
-                if (!progress) throw failure
+                if (fallback == null) throw failure
             }
         }
-        return readState(id, known, onDisk, EventQuery.Missions)
+        return readState(id, known, onDisk, checkNotNull(fallback))
     }
 
     private fun decodeState(reply: ByteArray, progress: Boolean = false): EngineState {

@@ -1267,6 +1267,8 @@ fn event_reads_limit_resident_and_disk_replies_to_the_requested_tables() {
             (EventQuery::Info, &[0, 1, 4, 6, 8, 9, 10][..]),
             (EventQuery::Missions, &[0, 1, 3]),
             (EventQuery::Names, &[2, 5, 6, 7, 11, 12, 13, 14, 15, 16]),
+            (EventQuery::NamesKr, &[2, 5, 6, 7, 11, 12, 13, 14, 15, 16]),
+            (EventQuery::NamesJp, &[5, 6, 7, 11, 12, 13, 14, 15, 16]),
         ] {
             let bytes = engine.read_event_state(id, None, disk, query).unwrap();
             let mut parts = bytes.splitn(2, |b| *b == b'\n');

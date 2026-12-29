@@ -640,16 +640,72 @@ class CaptureEngineAdapterTest {
         val dashboard = CaptureTracker.loadState("70001")!!
         native.calls.clear()
         native.queue("readEventState", r("readState.same"), r("readState.none"), r("readState.unreadable"))
-        val tables = CaptureTracker.walkthroughNames("70001")!!
-        assertEquals(listOf("70001", 1L, false, 3), native.calls.single().args)
+        val tables = CaptureTracker.walkthroughNames("70001", "KR")!!
+        assertEquals(listOf("70001", 1L, false, 5), native.calls.single().args)
         assertSame(dashboard.rawTables.getValue("userItem"), tables.state.rawTables.getValue("userItem"))
         CaptureTracker.releaseState("70001")
-        assertNull(CaptureTracker.walkthroughNames("70001"))
+        assertNull(CaptureTracker.walkthroughNames("70001", "KR"))
         assertEquals(listOf(1L, 0L, 0L), native.calls.map { it.args[1] })
         CaptureTracker.delete("70001")
         native.calls.clear()
         assertNull(CaptureTracker.eventInfo("70001"))
+        assertNull(CaptureTracker.walkthroughNames("70001", "JP"))
         assertTrue(native.calls.isEmpty())
+    }
+
+    @Test fun walkthroughNamesFilterOnlyTheJapaneseViewOfAHeldGeneration() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        native.queue("readState", r("readState.resident"), r("readState.same"))
+        val dashboard = CaptureTracker.loadState("70001")!!
+        val owned = dashboard.rawTables.getValue("userSvt")
+        native.calls.clear()
+        native.queue("readEventState", r("readState.same"), r("readState.same"))
+        val jp = CaptureTracker.walkthroughNames("70001", "JP")!!
+        val kr = CaptureTracker.walkthroughNames("70001", "KR")!!
+        assertEquals(dashboard.rawTables - "userSvt", jp.state.rawTables)
+        assertSame(owned, kr.state.rawTables["userSvt"])
+        assertEquals(listOf(6, 5), native.calls.map { it.args[3] })
+        assertTrue(native.calls.all { it.args[1] == 1L })
+        assertSame(dashboard, CaptureTracker.loadState("70001"))
+        assertSame(owned, dashboard.rawTables["userSvt"])
+    }
+
+    @Test fun walkthroughNamesRetryOnlyTheLegacyNameQueryAndKeepTheDiskMode() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        val original = r("readState.resident")
+        for ((server, query) in listOf("KR" to 5, "JP" to 6)) {
+            for (bad in listOf(code(CaptureEngine.CODE_BAD_ARGUMENT), original.copyOf(original.size - 1))) {
+                native.calls.clear()
+                native.queue("readEventState", r("readState.none"), bad, original)
+                val result = CaptureTracker.walkthroughNames("70001", server)!!
+                assertEquals(server == "KR", "userSvt" in result.state.rawTables)
+                assertTrue("userItem" in result.state.rawTables)
+                assertEquals(listOf(query, query, 3), native.calls.map { it.args[3] })
+                assertEquals(listOf(false, true, true), native.calls.map { it.onDisk })
+                assertTrue(native.calls.all { it.method == "readEventState" && it.args[0] == "70001" })
+            }
+        }
+        native.calls.clear()
+        native.queue("readEventState", original)
+        assertTrue("userSvt" in CaptureTracker.walkthroughNames("70001", "other")!!.state.rawTables)
+        assertEquals(3, native.calls.single().args[3])
+    }
+
+    @Test fun walkthroughNamesStopAtEngineErrorsOrAFailedLegacyRead() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        for (bad in listOf(code(CaptureEngine.CODE_IO), r("readState.unreadable"))) {
+            native.calls.clear()
+            native.queue("readEventState", bad)
+            assertNull(CaptureTracker.walkthroughNames("70001", "JP"))
+            assertEquals(6, native.calls.single().args[3])
+        }
+        native.calls.clear()
+        native.queue("readEventState", code(CaptureEngine.CODE_BAD_ARGUMENT), byteArrayOf(0, 1))
+        assertNull(CaptureTracker.walkthroughNames("70001", "KR"))
+        assertEquals(listOf(5, 3), native.calls.map { it.args[3] })
     }
 
     @Test fun snapshotsBorrowOnlyTheMatchingDashboardGenerationAndReleaseIt() {

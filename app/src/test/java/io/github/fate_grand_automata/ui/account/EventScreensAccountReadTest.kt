@@ -145,7 +145,17 @@ class EventScreensAccountReadTest {
         val vm = viewModel { EventWalkthroughViewModel(context, prefs()) }
         native.queue("readEventState", EngineReplies["readState.resident"])
         runBlocking { vm.names(account).first() }
-        assertEventRead(3)
+        assertEventRead(5)
         assertEquals(0L, heldGenerationOnTheNextDashboardRead())
+    }
+
+    @Test fun japaneseWalkthroughNamesUseTheTargetServerAndSkipAccountsWhenAbsent() {
+        val vm = viewModel { EventWalkthroughViewModel(context, prefs()) }
+        native.queue("readEventState", EngineReplies["readState.resident"])
+        runBlocking { vm.names(WalkthroughTarget.Account("70001", "JP")).first() }
+        assertEventRead(6)
+        native.calls.clear()
+        runBlocking { vm.names(WalkthroughTarget.NoAccount("JP")).first() }
+        assertTrue(native.calls.none { it.method == "readState" || it.method == "readEventState" })
     }
 }

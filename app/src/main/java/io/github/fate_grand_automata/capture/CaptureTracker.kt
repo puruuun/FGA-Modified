@@ -361,8 +361,20 @@ object CaptureTracker {
 
     internal fun eventMissions(userId: String): EventMissionRawTables? = core.eventMissions(userId)
 
-    internal fun walkthroughNames(userId: String): DashboardStateTables? =
-        core.snapshot(userId, EventQuery.Names)?.second?.let(::DashboardStateTables)
+    internal fun walkthroughNames(userId: String, server: String): DashboardStateTables? {
+        val query = when (server) {
+            "KR" -> EventQuery.NamesKr
+            "JP" -> EventQuery.NamesJp
+            else -> EventQuery.Names
+        }
+        val state = core.snapshot(userId, query)?.second ?: return null
+        val names = if (query == EventQuery.NamesJp && "userSvt" in state.rawTables) {
+            state.withRawTables(state.rawTables - "userSvt")
+        } else {
+            state
+        }
+        return DashboardStateTables(names)
+    }
 
     fun loadState(userId: String): AccountState? = core.loadState(userId)
 
