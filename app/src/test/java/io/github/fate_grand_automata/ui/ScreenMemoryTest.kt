@@ -3,6 +3,8 @@ package io.github.fate_grand_automata.ui
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -99,14 +101,18 @@ class ScreenMemoryTest {
             }
         }
         awaitContent { vm.accounts.value.singleOrNull()?.roster?.friends?.size == 2 }
+        compose.onNodeWithTag("friends-filter").performClick()
+        compose.onNodeWithTag("friends-filter-panel").assertExists()
         moveTo(Lifecycle.State.CREATED)
-        assertTrue("hidden roster", vm.accounts.value.isEmpty())
+        compose.onNodeWithTag("friends-filter-panel").assertDoesNotExist()
+        awaitContent { vm.accounts.value.isEmpty() }
         roster(3)
         compose.waitForIdle()
         assertEquals(3, CaptureTracker.accounts.value.single().friendCount)
         assertTrue("hidden refresh", vm.accounts.value.isEmpty())
         moveTo(Lifecycle.State.STARTED)
         awaitContent { vm.accounts.value.singleOrNull()?.roster?.friends?.size == 3 }
+        compose.onNodeWithTag("friends-filter-panel").assertExists()
     }
 
     @Test fun hiddenLogReleasesEntriesAndReopensLatest() {
@@ -119,7 +125,7 @@ class ScreenMemoryTest {
         }
         awaitContent { vm.entries.value.singleOrNull()?.id == "first" }
         moveTo(Lifecycle.State.CREATED)
-        assertTrue("hidden log", vm.entries.value.isEmpty())
+        awaitContent { vm.entries.value.isEmpty() }
         runBlocking { repo.add(battleLogFixture("second")) }
         compose.waitForIdle()
         assertTrue("hidden entry", vm.entries.value.isEmpty())
@@ -141,7 +147,7 @@ class ScreenMemoryTest {
         }
         awaitContent { account.value.data?.game?.get("qp").toString() == "1000" }
         moveTo(Lifecycle.State.CREATED)
-        assertTrue("hidden projection", account.value.data == null)
+        awaitContent { account.value.data == null }
         assertTrue(account.value.loading)
         login(2000)
         compose.waitForIdle()

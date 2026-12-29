@@ -58,7 +58,6 @@ internal fun friendsText(keep: String, count: Int?): String {
 internal fun JsonObject.number(key: String) = (this[key] as? JsonPrimitive)?.longOrNull
 internal fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 
-// owner 2026-11-22
 enum class InventoryGroup { Grails, Materials, Gems, Pieces, Event, Coins, Other }
 enum class ServantSort(val firstTapDescending: Boolean) {
     Name(false),
@@ -412,9 +411,9 @@ internal fun dashboardServants(
     val owned = svts.orEmpty().groupBy { it.number("svtId") }.mapValues { (_, copies) ->
         copies.maxWith(
             compareBy<JsonObject>(
-                { it.number("lv") ?: -1 },
-                { it.number("treasureDeviceLv1") ?: -1 },
-                { it.number("id") ?: -1 },
+                { it.number("lv") ?: -1L },
+                { it.number("treasureDeviceLv1") ?: -1L },
+                { it.number("id") ?: -1L },
             ),
         )
     }

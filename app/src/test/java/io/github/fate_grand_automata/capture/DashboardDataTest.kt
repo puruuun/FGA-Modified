@@ -44,6 +44,27 @@ internal fun dashboardNames() = GameNameMap(
 )
 
 class DashboardDataTest {
+    private fun assertPartialCopyLoses(other: String) {
+        val full = """{"svtId":10,"id":5000000000,"lv":90,"treasureDeviceLv1":2,"skillLv1":10}"""
+        for (rows in listOf("[$full,$other]", "[$other,$full]")) {
+            val state = dashboardState(
+                "userSvtCollection" to """[{"svtId":10,"status":2}]""",
+                "userSvt" to rows,
+            )
+            val selected = dashboardData(state, dashboardNames()).servants!!.single()
+            assertEquals(10L, selected.skills.first())
+        }
+    }
+
+    @Test fun missingLevelRanksBelowAKnownLevel() =
+        assertPartialCopyLoses("""{"svtId":10,"id":5000000001,"treasureDeviceLv1":5,"skillLv1":1}""")
+
+    @Test fun missingNpRanksBelowAKnownNpAtTheSameLevel() =
+        assertPartialCopyLoses("""{"svtId":10,"id":5000000001,"lv":90,"skillLv1":1}""")
+
+    @Test fun missingIdRanksBelowAKnownIdAtTheSameLevelAndNp() =
+        assertPartialCopyLoses("""{"svtId":10,"lv":90,"treasureDeviceLv1":2,"skillLv1":1}""")
+
     @Test fun servantCopyProvidesLevelSkillsNpAndMatchingAppendInstance() {
         val result = dashboardData(
             dashboardState(
