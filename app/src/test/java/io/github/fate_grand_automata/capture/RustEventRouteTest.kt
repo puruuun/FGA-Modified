@@ -21,14 +21,16 @@ class RustEventRouteTest {
     )
 
     @Test
-    fun onlyNativeDevelopmentAndDeviceTestsUseTheNewSolver() {
-        for (build in listOf("debug", "release", "beta", "ci", "rust", "deviceTest")) {
+    fun onlyNativeBetaDevelopmentAndDeviceTestsUseTheNewSolver() {
+        val enabled = listOf("beta", "rust", "deviceTest")
+        val disabled = listOf("debug", "release", "ci", "unknown")
+        for (build in enabled + disabled) {
             assertNull(RustEventRoute.forBuild(false, build, { error("library absent") }))
-            if (build != "rust" && build != "deviceTest") {
-                assertNull(RustEventRoute.forBuild(true, build, { error("not enabled") }))
-            }
         }
-        for (build in listOf("rust", "deviceTest")) {
+        for (build in disabled) {
+            assertNull(RustEventRoute.forBuild(true, build, { error("not enabled") }))
+        }
+        for (build in enabled) {
             val search = RustEventRoute.forBuild(true, build, { null }) { intArrayOf(0x46524731, 1) }
             assertNotNull(search)
             assertEquals(
@@ -36,6 +38,19 @@ class RustEventRouteTest {
                 assertFailsWith<IllegalStateException> { plan(search) }.message,
             )
         }
+    }
+
+    @Test
+    fun betaUsesNativeSearchAndFallsBackOnInvalidCounts() {
+        var calls = 0
+        val search = RustEventRoute.forBuild(true, "beta", { null }) { input ->
+            calls++
+            intArrayOf(input[0], 0, if (calls == 1) 2 else 3)
+        }
+        val expected = plan(null)
+        assertEquals(60L, expected.totalAp)
+        repeat(2) { assertEquals(expected, plan(search)) }
+        assertEquals(2, calls)
     }
 
     @Test

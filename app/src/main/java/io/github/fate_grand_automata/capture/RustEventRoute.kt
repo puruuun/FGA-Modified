@@ -12,7 +12,7 @@ internal object RustEventRoute {
         load: () -> String?,
         invoke: (IntArray) -> IntArray? = ::solve,
     ): NativeEventRouteSearch? {
-        if (!nativeReader || (buildType != "rust" && buildType != "deviceTest")) return null
+        if (!nativeReader || (buildType != "beta" && buildType != "rust" && buildType != "deviceTest")) return null
         val loaded = AtomicBoolean()
         return NativeEventRouteSearch { input ->
             try {
