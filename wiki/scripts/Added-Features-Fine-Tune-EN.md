@@ -2,6 +2,20 @@
 
 Under **Options → Advanced → Added features fine tune**, you can make small adjustments to fixed wait times and template similarity thresholds for each added feature. At the default values, behavior is completely unchanged. Changed values take effect **from the next script run** and do not affect any currently running script.
 
+<div class="manual-example" markdown="1">
+
+[![Added Features Fine Tune · Example](../img/guide/tune-EN.png){ width="320" }](../img/guide/tune-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+After changing a delay, compare the same step on the next run. Change one value at a time.
+
+</div>
+
+</div>
+
 ## Sections
 
 | Section | Targets |

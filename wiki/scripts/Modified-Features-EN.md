@@ -2,6 +2,8 @@
 
 If you are new here, start with [Installation Guide](Installation-EN.md) and [Log Collection Setup](Log-Collection-Setup-EN.md).
 
+[Start and controls](Home-Controls-EN.md) · [Command start conditions](Card-Count-Start-EN.md) · [Support list filter](Support-List-Filter-EN.md)
+
 **Testing is limited to the KR (Korean) and JP (Japanese) servers. Behavior on other servers has not been verified.**
 
 Check each feature's dedicated page for detailed settings. This page provides an overall overview.
@@ -22,11 +24,11 @@ Turns on auto-select using the game's recommended-selection filters on JP and KR
 
 <a id="card-start"></a>
 
-### Command Start Based on Face-Card Count
+### Command start
 
-Enable **Command card count mode** and choose a target Servant from frontline slots 1–3 along with the required face-card count (1–5). Once the hand contains **at least** the configured number of usable cards, the reserved command starts from the beginning. Unusable cards (such as stunned cards) are excluded.
+Enable **Read command cards, then branch commands by condition** to count usable face cards by frontline position. Leave the pre-command empty to check on the first turn.
 
-If the condition is not met, skills and NPs are held and the turn advances with normal attacks before rechecking next turn. You can also set a maximum number of skipped turns (0 means unlimited). Turning the toggle off restores the original behavior while keeping your settings. An option can also stun an enemy with Mystic Code skill 2 (Gandr) on the Nth skipped turn you choose. [Details](Card-Count-Start-EN.md)
+Combine minimum and maximum counts with AND or OR within a condition. [Command start](Card-Count-Start-EN.md)
 
 <a id="turn-limit-retreat"></a>
 
@@ -36,20 +38,9 @@ Retreats and restarts the quest when the party is wiped out (all servers), and w
 
 <a id="dual-conditions"></a>
 
-### Two Servant Conditions
+### Condition priority
 
-You can add a second target Servant and required card count. Both conditions are evaluated against the same hand.
-
-| First condition | Second condition | Execution |
-|---|---|---|
-| Met | Not met | Setting 1 |
-| Not met | Met | Setting 2 |
-| Met | Met | Setting 1 takes precedence |
-| Not met | Not met | Normal attack and recheck next turn |
-
-Once a setting is chosen, it stays active until that battle ends; the next run rechecks conditions from scratch. Set the second target to **Not used** for single-condition mode. Selecting the same Servant for both conditions prevents starting.
-
-When the second condition is active, you can also add a third condition (checked in `1 → 2 → 3` order, starting the first setting met). The third condition has its own command and card priorities; see [Servant Condition Mode](Card-Count-Start-EN.md) for full details.
+Several conditions can target the same position. The first matching condition in list order stays selected for this battle. FGA checks again on the next run. [Command start](Card-Count-Start-EN.md)
 
 <a id="separate-settings"></a>
 
@@ -71,11 +62,11 @@ The point where the condition is met is treated as command wave 1, turn 1. For i
 
 <a id="first-turn-shuffle"></a>
 
-### Shuffle When First-Turn Start Condition Is Unmet
+### Shuffle on the first check
 
-Choosing **Shuffle cards → When → Start condition not met on first turn** uses the third Master Skill once on wave 1, turn 1 if conditions are unmet, then rechecks the new hand. If satisfied, commands start on the same turn; otherwise, the turn proceeds with normal attacks and waits for the next turn. This shuffle happens at most once on the first turn of battle and is not counted toward skipped turns.
+Choosing **Shuffle cards → When → Start condition not met on first turn** lets FGA use Master Skill 3 once to shuffle and recheck on the same turn if the first check would cause a wait. A pre-command can delay this check.
 
-Used only in card-count mode and requires a Mystic Code whose third skill shuffles cards. If card recognition is unclear, the same hand is checked up to three times before stopping without attacking.
+Requires a Mystic Code with a shuffle skill. See the guide for wait limits and unreadable cards. [Command start](Card-Count-Start-EN.md)
 
 ## Support Selection
 
@@ -120,6 +111,10 @@ Check order is: Servant → ordinary conditions / scores / NP level → Append S
 Distinguishes different ascensions of the same Servant using Servant-name + NP-name images created with Support Image Maker. [Details](Ascension-Select-EN.md)
 
 ## During Battle
+
+### Frontline check { #frontline-check }
+
+On KR and official JP, FGA checks the right end of the HP bar first, then the left end in the same frame if needed. If neither is visible, it retries that position once on a fresh frame after about 0.2 seconds. If both ends are still missing, the position counts as empty. If the frame or Attack button is unavailable, the first result stands.
 
 <a id="direct-cards"></a>
 
@@ -167,11 +162,13 @@ Paste a Chaldea share URL into **Import from link** on the Command line and tap 
 
 ### Import Original FGA Data
 
-Import scripts, support images, or both from the original FGA under **Tools**. [Details](Original-FGA-Import-EN.md)
+Import scripts and support images under **Tools → FGA script management**. [Import original FGA data](Original-FGA-Import-EN.md)
 
 ### Log Collection · Friend Manager · Additional Tools
 
 [Log Collection Setup](Log-Collection-Setup-EN.md) · [Log Collection](Gains-Tracker-EN.md) · [Friend Manager](Friend-Manager-EN.md) · [FP Auto-Sell](FP-Auto-Sell-EN.md) · [Auto Skill / Append Level](Auto-Skill-Level-EN.md) · [Weekly Mission Clear](Weekly-Mission-Route-EN.md) · [Servant Number Images](Servant-Number-Portraits-EN.md)
+
+<a id="app-update"></a>
 
 ### Check for Updates
 
@@ -245,11 +242,11 @@ The app has five tabs: **Home · Battle Configs · Log · Tools · Options**. Be
 
 **Home** shows the app name with the build badge and the control mode status to its right (on a narrow phone the badge and status sit on a line under the name). With log-collection accounts, the account card row follows. The **Start log collection** and **Start Service** buttons float at the bottom right of Home; the list scrolls far enough that the buttons never cover its end, and the buttons work exactly as before. The old Home menu for Battle Configs, Log and More options has moved to the tabs.
 
-The Home chip uses a neutral color when the selected control mode is ready and red when unavailable. Tap **Accessibility service: Disabled** to open Android accessibility settings. Tap **Accessibility service: Enabled** to disable it while the overlay is stopped. Tap **Shizuku mode: Unavailable** or **Root mode: No permission** to recheck the connection or permission. The ready **Shizuku mode** and **Root mode** chips have no tap action.
+Home shows the selected control mode and its availability. [Home and control status](Home-Controls-EN.md)
 
 Below the account cards the blocks are **Running events**, **Recent runs**, **Most run scripts** and **Recent changes**, in that order. Every block title uses the same style and the blocks have the same spacing. When the Home content is 840 dp wide or more (for example a tablet in landscape) the blocks go into two columns: Running events (one box per server, stacked), Recent runs and Most run scripts stacked on the left and Recent changes on the right; the two columns are independent, so a tall block on one side leaves no gap on the other, and when one side has no block the other side spans the full width. Below 840 dp (phones, tablets in portrait) there is one column. **Recent changes** shows only when there is a log-collection account. With two or more accounts you pick one with the account chips, and their values are never merged. It shows the current value and the change for the chosen items (by default Saint Quartz, quartz fragments, summon tickets, QP and the four apples) and the servants (owned, ★5 NP total, all NP total, total bond level: the sum of the bond levels of all owned servants). Items are cells with the in-game icon and, left-aligned right after it, the count and the change mark; four cells per row when the cell area is 400 dp wide or more, otherwise two (left to right, top to bottom). Current values come from the latest captured account state, so a newly chosen item shows at once (the name shows instead when the icon cannot be loaded), and a long press shows the item name. QP and values of 100,000,000 or more are shortened, for example `2.13B` or `12.3M`. A green ▲ is a rise, a red ▼ a fall and "–" no change. When fewer days than the period are recorded the change is counted from the oldest record, and when recording has only just started and there is no earlier day to compare with, only the current values show and every change is "–". Choose the period (1 day, 7 days by default, or 30 days) in **Options → Advanced → Home screen settings**, and pick the items from the dashboard item list under **Recent changes items** (new picks are appended; **Reset to default** restores the default). A newly picked item shows its change once records have built up. Under each config name, **Recent runs** shows the date and the exit reason, then the run result (runs · average turns · time taken, plus the number of apples when any were used). The exit reason of a run the user stopped is not shown. **Running events server** chooses KR, JP or both (KR by default). Each running event takes three lines: its name, the time left, and the progress. The period line and the server label are not shown on event rows (the server appears only on "No running event · KR" lines). When a log-collection account has a record for it, the points and a progress bar show on the third line; with no record, the line is left out. For a roulette event whose log-collection account has a box record, the same **Total progress: box 2, 83 / 300** that the walkthrough's roulette card shows appears below the points line (if any); with no box record the line is left out. With two accounts the most recently updated one that has the record is shown with its name. The line is worked out only while the home screen is visible, from the stored account data and the event information; no new account data is downloaded.
 
-The **Tools** tab lists **Walkthrough → Search and save support images → Import original FGA data → Export account data to Chaldea → Log collection → Friend manager → Support list filter → Clear mission popups before Repeat**, each shown under the same conditions as before. The **Options** tab is the former **More options**. The **Additional features** group is gone, and **Game area (experimental)** has moved to the top of the **Advanced** tab.
+The **Tools** tab lists **Walkthrough → Search and save support images → FGA script management → Export account data to Chaldea → Log collection → Friend manager → Support list filter → Clear mission popups before Repeat**, each shown under the same conditions as before. The **Options** tab is the former **More options**. The **Additional features** group is gone, and **Game area (experimental)** has moved to the top of the **Advanced** tab.
 
 At the top of the **Advanced** tab is **Game area (experimental)**, followed by **Update settings** and beta-only **Save support score diagnostics**, with **Home screen settings** just above License. At the bottom of the **Battle** tab are **Use weekly mission automation**, **Enable bond tracking**, **Enable Teapot/Storm Pod control**, and, last, **Weekly quest tracking settings**.
 

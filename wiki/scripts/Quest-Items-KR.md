@@ -1,5 +1,19 @@
 # 티포트·스톰포드 자동 사용
 
+<div class="manual-example guide-wide" markdown="1">
+
+[![티포트·스톰포드 자동 사용 · 예시](../img/guide/launch-KR.png){ width="720" }](../img/guide/launch-KR.png)
+
+<div markdown="1">
+
+**예시**
+
+자동 설정을 켜고 티포트만 체크하면 해당 아이템이 보일 때 티포트는 켜고 스톰포드는 끕니다.
+
+</div>
+
+</div>
+
 ## 사용하기
 
 1. **옵션 → 배틀 → 티포트·스톰포드 자동 설정 사용**을 켭니다. 새 설정의 기본값은 켜짐입니다.

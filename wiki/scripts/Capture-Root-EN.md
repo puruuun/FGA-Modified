@@ -2,6 +2,20 @@
 
 **Tools → Log collection → Connection mode → Root** uses per-app transparent redirection and a root watchdog on rooted devices to avoid occupying Android's VPN slot, redirecting TCP 443 traffic from the FGO app (UID) into FGA's internal transparent proxy (`127.0.0.1:<port>` and `[::1]:<port>`) **only while reading is turned on**.
 
+<div class="manual-example" markdown="1">
+
+[![Root Capture Mode · Example · Korean UI](../img/guide/root-KR.png){ width="320" }](../img/guide/root-KR.png)
+
+<div markdown="1">
+
+**Example · Korean UI**
+
+Root here collects game traffic. Root touch control has its own setting under Advanced.
+
+</div>
+
+</div>
+
 For initial setup steps, see [Log Collection Setup](Log-Collection-Setup-EN.md). While reading is turned off, there are no kernel rules (`FGA_CAP_<app UID>`) and FGA's proxy does not open a listening port, so FGO communicates directly without passing through FGA at all.
 
 ---

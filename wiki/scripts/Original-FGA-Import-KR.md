@@ -2,6 +2,20 @@
 
 **도구 → FGA 스크립트 관리**([설명](Script-Management-KR.md))의 **가져오기** 구역에서 다음 중 하나를 선택합니다.
 
+<div class="manual-example" markdown="1">
+
+[![원본 FGA 데이터 가져오기 · 예시](../img/guide/files-KR.png){ width="320" }](../img/guide/files-KR.png)
+
+<div markdown="1">
+
+**예시**
+
+설정 하나를 옮길 때는 파일을, 여러 설정을 함께 옮길 때는 폴더를 선택하세요.
+
+</div>
+
+</div>
+
 - 스크립트 폴더 가져오기
 - 서포트 이미지 가져오기
 
@@ -39,7 +53,7 @@
 |---|---|
 | 스킬 명령의 `&`([공격 순서 직접 지정](Direct-Cards-KR.md))·`aH{…}`([하쿠노 셔플](Hakuno-Shuffle-KR.md))·`t4`~`t9`·`tR`·`tA`~`tF`([적 배치별 타겟 지정](Enemy-Layout-Targets-KR.md)) | **전투 시작 시 스킬 명령 해석 오류로 멈춥니다.** 원본에서 쓰려면 해당 토큰을 지우거나 일반 명령(`t1`~`t3` 등)으로 바꾸세요. |
 | 서포트 [재림 구분](Ascension-Select-KR.md)·[어펜드 스킬 조건](Support-Append-Skills-KR.md)·+62/+16 점수 조건·[보구 레벨 조건](Support-NP-Level-KR.md)·퀘스트 후 친구 신청 | 무시됩니다. **해당 조건 없이 서포트를 고르므로** 원본에서 서포트 조건을 다시 확인하세요. |
-| 두 번째·세 번째 실행 설정, [서번트 조건 모드](Card-Count-Start-KR.md) | 무시되고 첫 번째(기본) 설정으로만 동작합니다. |
+| 두 번째 이후 실행 설정 · [커맨드 시작 조건](Card-Count-Start-KR.md) | 무시되고 첫 번째(기본) 설정으로만 동작합니다. |
 | [카드 우선순위 확장](Card-Priority-KR.md)(서번트 방식·턴 기준·항목 4개 이상·아오코 카드 변화 감지) | 무시되고 기본 카드 우선순위와 서번트 우선순위 사용 설정만 적용됩니다. |
 | [퇴각 후 재시작](Turn-Limit-Retreat-KR.md)·[인연포인트 누적·MAX 정지](Bond-Tracking-KR.md)·[오토 스킬 폴더](Battle-Config-Folders-KR.md) | 무시됩니다(폴더 없이 가져오며, 퇴각은 원본 FGA의 전역 설정을 따릅니다). |
 | 셔플 "첫 턴 시작 조건" | 원본에 없는 값이라 **셔플 안 함**으로 바뀝니다. |

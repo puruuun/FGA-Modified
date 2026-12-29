@@ -1,5 +1,19 @@
 # Automatic Teapot / Storm Pod Use
 
+<div class="manual-example guide-wide" markdown="1">
+
+[![Automatic Teapot / Storm Pod Use · Example · Korean UI](../img/guide/launch-KR.png){ width="720" }](../img/guide/launch-KR.png)
+
+<div markdown="1">
+
+**Example · Korean UI**
+
+With automatic setup on and only Teapot checked, visible Teapots are switched on and Storm Pods off.
+
+</div>
+
+</div>
+
 ## How to Use
 
 1. Turn on **Options → Battle → Enable Teapot/Storm Pod control**. It defaults to ON for new configurations.

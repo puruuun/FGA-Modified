@@ -2,6 +2,20 @@
 
 View finished battle records in newest-first order in the **Log** tab. On wide screens (840 dp or wider), the list appears on the left and the details for the selected record appear on the right. Initially, the most recent record is selected; if you delete the selected record, selection moves to the newest remaining record. On narrow screens, tapping a card opens the same summary view shown when a script finishes. If **Changes outside scripts** are currently being recorded, an **In progress** entry appears at the top and updates with each change.
 
+<div class="manual-example guide-tall" markdown="1">
+
+[![Battle Log · Example](../img/guide/history-EN.png){ width="320" }](../img/guide/history-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+On a phone, tap a run for details. On a wide screen, look beside the list.
+
+</div>
+
+</div>
+
 Cards use a two-line layout. The first line shows the config name, a small muted account name, and the end date/time on the right. The second line shows the run count, average turns, **Tracked**, and the stop reason. For an outside-scripts card, the second line lists sources in the order they first appeared during that period (such as **Gift box · Missions**); an active period starts with **In progress ·** and truncates long source lists with an ellipsis at the end of the line. Battle cards use a gray background, while outside-scripts cards keep a distinct color. Both card types share the same selection border when selected.
 
 Battle cards recorded via log collection show a key icon to the left of the title, battle cards recorded by screen recognition alone have no icon, and outside-scripts and in-progress cards keep the two-way arrow icon.

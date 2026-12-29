@@ -53,6 +53,9 @@ plugins:
         - en
       separator: '[\s\-,:!=\[\]()"`/]+|\.(?!\d)'
 
+extra_css:
+  - stylesheets/manual.css
+
 markdown_extensions:
   - admonition
   - attr_list

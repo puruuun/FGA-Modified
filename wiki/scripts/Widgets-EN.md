@@ -2,6 +2,20 @@
 
 You can place two FGA widgets on your home screen: a 1x1 widget to start and stop the FGA service, and an Account info widget that displays AP for your collected accounts. Both widgets follow the system dark mode by default (a white card in light mode, a dark navy card in dark mode), and in [Widget settings](#widget-settings) you can pin the theme to dark or light and choose the background opacity.
 
+<div class="manual-example guide-wide" markdown="1">
+
+[![Home-Screen Widgets · Example · Korean UI](../img/guide/widget-KR.png){ width="720" }](../img/guide/widget-KR.png)
+
+<div markdown="1">
+
+**Example · Korean UI**
+
+Choose the account widget to check AP. A separate widget controls the automation service.
+
+</div>
+
+</div>
+
 **Targets the KR (Korean) and official JP (Japanese) servers.** Account AP data appears on Android 10 and later once you enable [Log collection](Gains-Tracker-EN.md) and capture at least one account. For initial setup, see [Log Collection Setup](Log-Collection-Setup-EN.md).
 
 ## Adding a Widget

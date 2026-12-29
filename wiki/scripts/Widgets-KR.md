@@ -2,6 +2,20 @@
 
 홈 화면에 FGA 위젯 두 개를 둘 수 있습니다. 하나는 FGA 서비스를 시작·중지하는 1x1 위젯이고, 다른 하나는 수집한 계정들의 AP를 보여 주는 계정 정보 위젯입니다. 두 위젯 모두 기본은 시스템의 어두운 모드 설정을 따르며(밝은 모드는 흰색 카드, 어두운 모드는 어두운 남색 카드), [위젯 설정](#widget-settings)에서 테마를 어두운 테마나 밝은 테마로 고정하고 배경 투명도를 고를 수 있습니다.
 
+<div class="manual-example guide-wide" markdown="1">
+
+[![홈 화면 위젯 · 예시](../img/guide/widget-KR.png){ width="720" }](../img/guide/widget-KR.png)
+
+<div markdown="1">
+
+**예시**
+
+AP를 확인하려면 계정 위젯을 선택하세요. 자동화 서비스를 켜고 끄는 위젯은 별도입니다.
+
+</div>
+
+</div>
+
 **KR(한국)·공식 JP(일본) 서버를 대상으로 합니다.** 계정 AP 데이터는 Android 10 이상에서 [로그 수집](Gains-Tracker-KR.md)을 켜고 계정을 한 번 이상 수집하면 표시됩니다. 처음 설정은 [로그 수집 시작 설정](Log-Collection-Setup-KR.md)을 참고하세요.
 
 ## 위젯 추가하기

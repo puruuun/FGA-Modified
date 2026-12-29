@@ -2,9 +2,25 @@
 
 로그 수집을 처음 켜고 KR 또는 JP 서버의 첫 데이터를 받기까지의 설정 순서입니다. 기능의 상세 동작, 계정 대시보드, Chaldea 내보내기, 데이터 삭제는 [로그 수집](Gains-Tracker-KR.md)을 참고하세요.
 
+<div class="manual-example" markdown="1">
+
+[![로그 수집 시작 설정 · 예시](../img/guide/cert-KR.png){ width="320" }](../img/guide/cert-KR.png)
+
+<div markdown="1">
+
+**작동 순서**
+
+<ol class="guide-flow"><li>Android 10 이상</li><li>KR 또는 공식 JP 확인</li><li>서버별 인증서 준비</li><li>연결 방식 선택</li><li>수집 시작 및 첫 기록 확인</li></ol>
+
+KR은 루트 없이 시작할 수 있습니다. 공식 JP는 루트가 필요합니다. 화면처럼 인증서가 없으면 서버에 맞는 준비를 먼저 마치세요.
+
+</div>
+
+</div>
+
 !!! note "지원 조건과 보안"
     - **Android 10 이상**에서 공식 KR 앱(`com.netmarble.fgok`)과 루트 기기의 공식 JP 앱(`com.aniplex.fategrandorder`)을 지원합니다. BetterFGO·듀얼 앱·복제 앱은 지원하지 않습니다.
-    - 모든 통신은 기기 내부의 읽기 전용 프록시에서만 처리되며, 계정 정보나 로그인 토큰은 저장하거나 외부로 전송하지 않습니다.
+    - 로그 수집은 계정 요약과 획득 기록을 기기에 저장합니다. [서포트 목록 필터](Support-List-Filter-KR.md)를 켜면 게임으로 전달되는 서포트 목록 응답만 조건에 맞게 걸러냅니다. 게임에서 서버로 보내는 요청은 바꾸지 않습니다. 로그인 토큰은 기록하지 않습니다.
     - 인증서 파일을 저장할 수 있도록 먼저 **옵션 → 저장소**에서 FGA 폴더를 지정해 두는 것을 권장합니다([설치 안내](Installation-KR.md)).
 
 ## 1. 로그 수집 켜기 및 안내 동의

@@ -1,5 +1,19 @@
 # Class Score +62 and Grand Score +16
 
+<div class="manual-example" markdown="1">
+
+[![Class Score +62 and Grand Score +16 · Example](../img/guide/preferences-EN.png){ width="320" }](../img/guide/preferences-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+Class Score +62 and Grand Score +16 are separate checks. Enable only +62 to check Class Score alone.
+
+</div>
+
+</div>
+
 ## Settings and passing conditions
 
 Turn on **Require Class score +62** and **Require Grand score +16** independently under **Battle Configs → Support → Preferred Servants**. When both toggles are enabled, both conditions must be met. The Class toggle is shown with no Preferred Servant, and the Grand toggle is shown with no Preferred Servant whenever **Grand Servant** is turned on, because the game shows +16 only for Grand servants. With no Preferred Servant, any support that meets the condition is picked, together with any other condition that is set, such as Preferred CEs. Turning **Grand Servant** off hides the Grand toggle and stores it off; when it reappears it is off and the earlier value is not restored. Both toggles are included in copy, export, and import.

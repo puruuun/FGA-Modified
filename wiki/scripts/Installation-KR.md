@@ -1,16 +1,30 @@
 # 설치 안내
 
+<div class="manual-example" markdown="1">
+
+[![설치 안내 · 예시](../img/guide/advanced-KR.png){ width="320" }](../img/guide/advanced-KR.png)
+
+<div markdown="1">
+
+**예시**
+
+루트나 Shizuku 없이 시작하려면 접근성을 사용하세요. 제어 방식은 설치 후 고급 설정에서 확인할 수 있습니다.
+
+</div>
+
+</div>
+
 ## 지원 환경
 
 - **Android 7 이상** ARM 기기(`arm64-v8a` / `armeabi-v7a`)를 지원합니다.
 - **KR(한국)·JP(일본) 서버에 한정해 테스트했습니다.** 다른 서버의 동작은 확인하지 않았습니다.
-- 화면을 읽고 접근성 서비스로 탭만 대신하며, 루트 권한은 필요하지 않습니다.
+- 기본 자동화는 접근성 서비스로 화면을 조작하며 루트 없이 사용할 수 있습니다. 앱 내 업데이트는 Android 9 이상, 로그 수집은 Android 10 이상에서 지원합니다. 공식 JP의 로그 수집에는 루트 권한이 필요합니다.
 
 ## 다운로드 및 업데이트
 
 - **[최신 정규판 APK](https://github.com/puruuun/FGA-Modified/releases/latest)**: GitHub Releases에서 `FGA-mod-<버전>-arm.apk` 파일을 받아 설치합니다.
 - **Obtainium**: 소스 URL `https://github.com/puruuun/FGA-Modified`를 추가하거나 [obtainium.json](../../obtainium.json)을 가져와 등록할 수 있습니다. Obtainium은 정규판만 제공합니다(`사전 릴리스 포함` 해제).
-- **개발 베타 APK**: [전체 릴리스 목록](https://github.com/puruuun/FGA-Modified/releases)에서 `beta` 표시가 붙은 항목으로, 정규판(`io.github.fate_grand_automata.cardcount`)과 별도의 앱(`io.github.fate_grand_automata.beta`, 앱 이름 `FGA(beta)`)으로 설치됩니다.
+- 현재 개발 베타는 비공개 테스트용입니다. 릴리스 목록에 남아 있는 과거 베타는 최신 개발판이 아닙니다. FGA(beta) 앱(`io.github.fate_grand_automata.beta`)은 정규판과 별도로 설치됩니다.
 
 !!! warning "설치 출처 주의"
     GitHub Releases와 Obtainium 외의 곳에서 받은 APK는 설치하지 마세요.
@@ -26,7 +40,7 @@
 
 앱을 처음 실행한 뒤 정상 동작을 위해 아래 항목을 설정합니다.
 
-1. **접근성 서비스**: 앱 메인 화면의 안내 또는 기기 설정에서 FGA(mod)의 접근성 서비스를 켭니다. 접근성 서비스와 화면 캡처 대신 Shizuku를 쓰려면 [Shizuku로 터치·스크린샷](Shizuku-KR.md)을 보세요.
+1. **접근성 서비스**: 앱 메인 화면의 안내 또는 기기 설정에서 FGA(mod)의 접근성 서비스를 켭니다. 접근성 서비스와 화면 캡처 대신 Shizuku 또는 루트 제어를 쓰려면 [Shizuku로 터치·스크린샷](Shizuku-KR.md)을 보세요. [홈 화면과 제어 상태](Home-Controls-KR.md)
 2. **다른 앱 위에 표시(오버레이 권한)**: 게임 화면 위에 시작/일시정지 컨트롤 버튼을 띄우기 위해 오버레이 권한을 허용합니다.
 3. **저장소 폴더 지정**: **옵션 → 저장소 → 폴더**에서 서포트 이미지·드롭 이미지 등을 저장할 폴더를 지정합니다.
 4. **배터리 최적화 제외**: **옵션 → 고급 → 배터리 최적화 비활성화**를 눌러 시스템 설정에서 FGA(mod)를 **최적화 안 함(제한 없음)**으로 설정합니다. 설정하지 않으면 백그라운드에서 서비스가 임의로 종료될 수 있습니다.
@@ -35,7 +49,7 @@
 
 ### 화면 공유 승인
 
-FGA는 게임 화면에서 읽은 위치와 실제로 탭할 위치를 맞추기 위해 Android 14 이상에서 **전체 화면 공유**만 요청합니다. 서비스를 시작하거나 캡처가 끊겨 다시 승인할 때 기기에서 공유 범위를 묻는다면 **전체 화면 공유**를 선택하세요.
+기본 화면 캡처를 쓸 때는 Android 14 이상에서 게임 화면의 판독 위치와 탭 위치를 맞추기 위해 **전체 화면 공유**를 요청합니다. 공유 범위를 묻는다면 **전체 화면 공유**를 선택하세요.
 
 공유 중에는 다른 앱이나 알림도 보일 수 있습니다. 원하지 않으면 **취소**를 누르세요. Shizuku나 루트로 화면을 캡처할 때는 이 창이 나타나지 않습니다.
 

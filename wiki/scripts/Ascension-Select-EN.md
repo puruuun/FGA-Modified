@@ -2,6 +2,20 @@
 
 Use this to distinguish a Support Servant whose Noble Phantasm changes by Ascension using a **Servant + NP name** image. For example, Mélusine (`メリュジーヌ`) switches between `"今は知らず、無垢なる湖光"` (Arts) and `"誰も知らぬ、無垢なる鼓動"` (Buster) depending on Ascension. Because the NP name alone cannot distinguish her from another Servant with the same NP name, the captured image includes **both the Servant name row and the NP name row**.
 
+<div class="manual-example" markdown="1">
+
+[![Re-ascension · Example](../img/guide/preferences-EN.png){ width="320" }](../img/guide/preferences-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+To tell Arts and Buster forms apart, save one image per form with both the name and NP rows.
+
+</div>
+
+</div>
+
 FGA matches the screen image directly. It does not OCR the text, so the text language and NP level (`Lv.`) do not matter.
 
 ## Preparation: Create re-ascension images

@@ -2,6 +2,20 @@
 
 When too many mission-completion popups stack up at the top center of the screen after a quest ends, they can remain visible after the next battle begins and cover the wave and turn display in the top right. Turning this option on makes FGA rapidly tap the popup area at the top center for a configured duration before tapping **Repeat** on the Repeat dialog.
 
+<div class="manual-example" markdown="1">
+
+[![Clear Mission Popups Before Repeat · Example](../img/guide/tools-EN.png){ width="320" }](../img/guide/tools-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+Find mission popups in Tools. Check the tap duration below the switch.
+
+</div>
+
+</div>
+
 ## How to configure
 
 Configure this at the bottom of the **Tools** tab (it used to be under Options → Battle). It is a global setting and applies to all battle configs.

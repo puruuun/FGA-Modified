@@ -1,5 +1,19 @@
 # Taps and screenshots through Shizuku
 
+<div class="manual-example" markdown="1">
+
+[![Taps and screenshots through Shizuku · Example](../img/guide/advanced-EN.png){ width="320" }](../img/guide/advanced-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+Choose the control mode in Advanced, then check the connection on Home.
+
+</div>
+
+</div>
+
 [Shizuku](https://shizuku.rikka.app) lets FGA tap, swipe and take screenshots **without the Accessibility Service or the screen capture permission**. The feature comes from the original FGA (upstream). The setting is off by default; while it is off, FGA keeps using the Accessibility Service and screen capture (or root screenshots) as before.
 
 Use it if:

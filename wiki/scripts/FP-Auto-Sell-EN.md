@@ -2,6 +2,22 @@
 
 **When the Servant inventory is full, this feature selects and sells all unlocked cards on the Sell screen, then returns to the FP banner to continue summoning. Always check the in-game Sell screen filters before starting.**
 
+<div class="manual-example" markdown="1">
+
+[![FP Summon Auto-Sell · Example](../img/guide/fp-EN.png){ width="320" }](../img/guide/fp-EN.png)
+
+<div markdown="1">
+
+**How it works**
+
+<ol class="guide-flow"><li>Check the sale filter yourself</li><li>Inventory full</li><li>Select sale items</li><li>Sell and return to FP summon</li></ol>
+
+This beta example shows dry run, which stops at final confirmation. Normal runs can sell unlocked cards visible through your filter.
+
+</div>
+
+</div>
+
 What gets sold is determined by the in-game Sell screen filters. FGA does not read or change your filters or sort order, and does not restrict targets by card type, rarity, or `NEW!` status. Every visible card matching the filter without a lock icon is a target. **Exclude party, Grand, and temporary Servants using the in-game filters before starting.** FGA does not check those labels. Works on the KR and JP servers only.
 
 Start Friend Point summoning **from the banner screen**. Starting from the summon results screen will not auto-detect Friend Point summoning.

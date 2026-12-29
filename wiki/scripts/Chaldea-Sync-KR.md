@@ -2,6 +2,22 @@
 
 **로그 수집으로 모은 계정 데이터를 Chaldea의 `userdata.json`에 자동으로 써 넣습니다. Chaldea에서 수동으로 "가져오기"를 하지 않아도 됩니다.** 현재 아이템·서번트 코인·개념예장·커맨드 코드·마술예장·클래스 보드·서번트 육성·영의·성별까지 반영합니다.
 
+<div class="manual-example" markdown="1">
+
+[![Chaldea 자동 반영 · 예시](../img/guide/sync-KR.png){ width="320" }](../img/guide/sync-KR.png)
+
+<div markdown="1">
+
+**작동 순서**
+
+<ol class="guide-flow"><li>수집된 계정 확인</li><li>루트 우선, 없으면 Shizuku</li><li>Chaldea 상태 확인</li><li>반영 후 서버별 결과 확인</li></ol>
+
+Chaldea가 화면에 보이는 동안에는 닫지 않고 기다립니다. 분할 화면이나 떠 있는 창도 해당합니다.
+
+</div>
+
+</div>
+
 Shizuku로 Chaldea의 데이터 폴더(`/sdcard/Android/data/cc.narumi.chaldea/files/user/`)를 읽고 씁니다. KR 서버와 공식 JP 서버의 계정을 지원하며, **로그 수집**이 켜져 있어야 합니다. 기본값은 꺼짐입니다. 꺼져 있으면 FGA는 Shizuku 기능을 호출하지 않고(권한 요청, 연결, 서비스 실행 모두 하지 않음) 아무것도 하지 않습니다. Shizuku가 보내는 연결 정보를 받는 구성 요소(Provider)는 앱 설치 때부터 항상 켜져 있으며, 받기만 할 뿐 아무 동작도 하지 않습니다.
 
 ## 준비

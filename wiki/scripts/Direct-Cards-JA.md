@@ -2,6 +2,20 @@
 
 通常カードと宝具を含む3枚の選択順をそのターンだけ固定します。
 
+<div class="manual-example" markdown="1">
+
+[![そのターンの攻撃順の直接指定 · 使用例](../img/guide/direct-JA.png){ width="320" }](../img/guide/direct-JA.png)
+
+<div markdown="1">
+
+**使用例**
+
+Buster → Arts → Quick の中央を 1 番の宝具にすると、Buster → 宝具 1 → Quick になります。
+
+</div>
+
+</div>
+
 ## 設定方法
 
 1. 使用するバトル設定の **コマンド → Attack** を開きます。

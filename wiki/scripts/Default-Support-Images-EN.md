@@ -2,11 +2,27 @@
 
 **Options → Storage** contains both default support image extraction and log/dashboard icon downloading. Both operate independently and display their own status or result below their respective rows.
 
+<div class="manual-example" markdown="1">
+
+[![Extract Default Support Images · Example](../img/guide/tools-EN.png){ width="320" }](../img/guide/tools-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+Use image search and save for support matching. Log icons serve a separate purpose.
+
+</div>
+
+</div>
+
 ## Extract Default Support Images
 
 Tapping **Options → Storage → Extract Default Support Images** extracts the app's built-in default Servant and Craft Essence support images into your selected FGA folder. First set the storage folder using **Change folder used for Support images, drops images, etc.** on the same tab.
 
 - Image extraction triggered from the Support selection screen (**Preferred** supports) does not download log icons.
+
+If you change storage during extraction, FGA retries once if the new location has no `support` folder. If one exists or the location changes again, check the folder and extract manually. When reading images, FGA skips subfolders and `.nomedia`. If the folder looks empty, check for images directly inside it.
 
 ## Download Log Icon Data
 

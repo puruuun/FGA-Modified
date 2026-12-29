@@ -2,6 +2,22 @@
 
 **Options → Battle → Enable bond tracking** defaults to ON. Turning it off hides the **Bond points** block in the battle launcher and skips tracking and MAX stops. Saved per-config values are preserved and restored when turned back on.
 
+<div class="manual-example guide-wide" markdown="1">
+
+[![Bond Point Tracking & MAX Stop · Example · Korean UI](../img/guide/launch-KR.png){ width="720" }](../img/guide/launch-KR.png)
+
+<div markdown="1">
+
+**How it works · Korean UI**
+
+<ol class="guide-flow"><li>Bond results</li><li>Stop on MAX enabled?</li><li>Exclude ignored slots</li><li>Stop on MAX elsewhere</li></ol>
+
+Checking slot 2 ignores its MAX. With only the stop option on, FGA does not read or sum gains.
+
+</div>
+
+</div>
+
 Configure it under **Play button → Battle launcher → Bond points** (below **Item auto-use**). Select a battle config on the left, choose tracking, MAX stop, and any character slots to ignore, then tap **OK** to save to that battle config. Tapping **Cancel** discards changes to bond settings. Supports KR and JP servers, preserving existing storage keys, values, copying, exporting, and importing. Tracking and MAX stop default to OFF.
 
 - **Track bond point gains**: Sums base and bonus gains from left to right for **Character 1, 2, 3, 4, 5** on the post-quest bond result screen. `+4,748(+2,660)` adds `7,408`.

@@ -2,6 +2,8 @@
 
 On the battle config edit screen, to the right of **Command**, tap **Import from link** (link icon) immediately to the left of the text-command editor (terminal icon).
 
+> Shared link → Ignore enemy targets → Convert and insert
+
 1. Copy a Chaldea share link for a battle that has recorded skill and attack actions.
 2. Paste the full URL into the **Chaldea share URL** box in the dialog.
 3. To import without enemy-targeting instructions, check **Ignore enemy targeting information** right below the URL field (unchecked by default).

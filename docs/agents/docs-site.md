@@ -48,3 +48,11 @@ python -m mkdocs build --strict
 ```
 
 `--strict` turns broken links into errors; the workflow uses it too. The output goes to `build/site/`, which is git-ignored.
+
+## Updating illustrated guides
+
+Update the affected example when a control, prerequisite or decision changes. Find every page sharing the image with `git grep -l "preferences-" -- wiki/scripts` (substitute the image prefix). Keep localized examples aligned. Preserve existing section anchors. Use the Hakuno Shuffle page for alternative outcomes and Card Priority for ordered steps.
+
+Use the real Compose screen with synthetic data. Run only its screenshot test with `./gradlew :app:recordRoborazziCi --tests '*CardPriority*ScreenshotTest'` (substitute the matching class). For dialogs without a test, render the composable in the screenshot harness with fixed example settings. Review the rendered example under `app/build/outputs/roborazzi` for readability and private data. Copy only the reviewed illustration to `wiki/img/guide`. Label a shared Korean screen in EN and JA. Keep device captures and working files local.
+
+Verify the affected pages at phone and desktop widths in the strict build. At stable promotion check the changed examples against the release UI and follow the release link checks above. Ordinary beta builds need no extra screenshot suite.

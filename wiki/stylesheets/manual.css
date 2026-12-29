@@ -1,0 +1,86 @@
+.md-typeset .manual-example {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: start;
+  gap: 0.5rem 1.2rem;
+  margin: 1.4rem 0;
+}
+
+.md-typeset .manual-example > p {
+  margin: 0;
+  text-align: center;
+}
+
+.md-typeset .manual-example > div > :first-child {
+  margin-top: 0;
+}
+
+.md-typeset .manual-example img {
+  border-radius: 0.5rem;
+  box-shadow: 0 0 0 1px var(--md-default-fg-color--lightest);
+}
+
+.md-typeset .manual-example table:not([class]) {
+  min-width: 0;
+  width: 100%;
+}
+
+.md-typeset .manual-example :is(th, td) {
+  padding: 0.55em 0.7em;
+}
+
+:lang(ko) .md-typeset .manual-example {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.md-typeset .manual-example.guide-wide {
+  grid-template-columns: 1fr;
+}
+
+.md-typeset .guide-tall img {
+  max-height: 23rem;
+  object-fit: cover;
+  object-position: top;
+}
+
+.md-typeset .manual-example :is(ol.guide-flow, ul.guide-options) {
+  display: grid;
+  gap: 1.2rem;
+  margin: 0.6rem 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+  font-size: 0.74rem;
+}
+
+.md-typeset :is(.guide-flow, .guide-options) > li {
+  position: relative;
+  margin: 0;
+  padding: 0.42rem 0.6rem;
+  background: var(--md-code-bg-color);
+  border-radius: 0.4rem;
+}
+
+.md-typeset .guide-flow > li + li::before {
+  content: "↓";
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  line-height: 1.2rem;
+  color: var(--md-typeset-a-color);
+}
+
+.md-typeset .manual-example ul.guide-options {
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+
+.md-typeset .guide-options li {
+  border-top: 0.14rem solid #00897b;
+}
+
+.md-typeset .guide-options li + li {
+  border-color: #d78918;
+}

@@ -2,6 +2,20 @@
 
 Below the title of the launcher dialog, the notice **Check the in-game filter settings before starting.** is displayed. Before starting, make sure your in-game filter settings select the enhancement materials you intend to use.
 
+<div class="manual-example" markdown="1">
+
+[![CE Auto-Enhance · Example](../img/guide/ce-EN.png){ width="320" }](../img/guide/ce-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+Before starting, open the material filter in the game. Check that CEs you want to keep are absent.
+
+</div>
+
+</div>
+
 On the JP or KR Craft Essence enhancement screen, choose the CE you want to enhance, configure the game's **Recommended Selection** filter first, and then start FGA. Tap **OK** in the **CE enhancement** launcher dialog to begin, or **Cancel** to exit without running.
 
 On JP and KR, you can switch the run mode using **Switch to servant level-up** / **Switch to CE enhancement** at the bottom of the launcher dialog. This changes only the dialog contents without re-detecting the screen, and tapping **OK** runs whichever mode is currently displayed. If auto-detection picked the wrong mode, switch it to match your actual game screen.

@@ -2,6 +2,22 @@
 
 **On the Skill Enhancement / Append Skill Enhancement screen with a Servant already selected, this script repeatedly upgrades each slot up to its configured target level. Enhancing consumes QP and materials irreversibly. For your first test, use one slot with target = current level + 1.**
 
+<div class="manual-example" markdown="1">
+
+[![Auto Skill / Append Skill Upgrade · Example](../img/guide/skill-EN.png){ width="320" }](../img/guide/skill-EN.png)
+
+<div markdown="1">
+
+**How it works**
+
+<ol class="guide-flow"><li>Select a slot</li><li>Read its level</li><li>Enhance below target</li><li>Check the new level</li></ol>
+
+At target or with no reliable reading, skip confirmation and move on. Try one slot and one level first.
+
+</div>
+
+</div>
+
 Supports the KR and JP servers only.
 
 ## How to Start

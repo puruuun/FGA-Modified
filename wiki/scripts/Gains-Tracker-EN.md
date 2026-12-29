@@ -1,6 +1,24 @@
 # Log Collection
 
-**Collects responses exchanged between the game and its servers on the KR and JP servers in read-only mode directly on this device, displaying account summaries (AP, Saint Quartz, fruits, prisms, QP, etc.) and per-run battle gains.**
+See AP, Saint Quartz, fruit, prisms, QP and battle drops by run for KR and official JP accounts.
+
+[KR Server Setup and Certificate File](#log-setup) · [Account Dashboard](#log-dashboard) · [Viewing Gains in the Battle Log](#log-results) · [Deleting Data and Certificates](#log-delete)
+
+<div class="manual-example" markdown="1">
+
+[![Log Collection · Example](../img/guide/dashboard-EN.png){ width="320" }](../img/guide/dashboard-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+If you play multiple accounts, check the server and account at the top of the dashboard first.
+
+</div>
+
+</div>
+
+Log collection stores account summaries and drops on this device. Enabling the [Support list filter](Support-List-Filter-EN.md) filters the support list response before the game receives it. Requests from the game to the server stay unchanged.
 
 Supports the KR server (`com.netmarble.fgok`) and the official JP server (`com.aniplex.fategrandorder`) on rooted devices running Android 10 or later. Menus are hidden on Android 9 and earlier. For step-by-step first-time setup, see [Log Collection Setup](Log-Collection-Setup-EN.md). The main-screen account cards, **Storage → Download log icon data**, **Additional features → Export account data to Chaldea**, and **Friend manager** appear only on Android 10+ with **Enable log collection** turned on, appearing or disappearing immediately as you toggle the switch without leaving the screen. Saved data is not deleted. The **Log collection** settings entry (where the switch lives) and **Main → Log** remain visible regardless of the switch. When a Battle script runs while log collection is active, bond numbers come from server responses, while material counts and bond MAX stops still use screen recognition. See the exact conditions below.
 
@@ -43,6 +61,8 @@ Installing a CA certificate is normally something to be careful with: whoever ho
 - **The game server key stays in FGA's app-private storage only.** It is also left out of cloud backups and device transfers.
 - After installing the certificate, Android may show a notice such as "Network may be monitored". It appears for every CA certificate a user installs.
 - Pressing **Create new certificate** creates a new CA. You can remove the old CA certificate in the Settings app under **Trusted credentials → User**, and do the same when you stop using log collection.
+
+<a id="log-setup"></a>
 
 ## KR Server Setup and Certificate File
 
@@ -117,7 +137,7 @@ CE drop checks, screenshots, and all other screen detections, taps, and waits fo
 
 ## Tools and Chaldea File Export
 
-Under **Tools**, you will find **Search and save support images**, **Import original FGA data**, **Export account data to Chaldea**, **Log collection**, **Friend manager**, and **Support list filter**. **Game area (experimental)** has moved to **Options → Advanced**.
+Under **Tools**, you will find **Search and save support images**, **FGA script management**, **Export account data to Chaldea**, **Log collection**, **Friend manager**, and **Support list filter**. **Game area (experimental)** has moved to **Options → Advanced**.
 
 **Export account data to Chaldea** appears only on Android 10+ when log collection is enabled and at least one captured account exists. With one account, it exports immediately; with multiple accounts, pick the account to export. You can also export an account from its card in Log collection settings. Check the account card's last-updated timestamp before exporting. The exported file holds only the account tables Chaldea reads, leaving out records Chaldea does not use, such as payment and gacha-time logs.
 
@@ -129,6 +149,8 @@ Under **Tools**, you will find **Search and save support images**, **Import orig
 **Only data received while log collection was running is reflected in the file.** After playing without log collection, restart the game with log collection on to refresh the snapshot before exporting. FGA never sends account data externally; you import the file directly inside Chaldea.
 
 To browse friends' support Servants in one view, see [Friend Manager](Friend-Manager-EN.md).
+
+<a id="log-results"></a>
 
 ## Viewing Gains in the Battle Log
 
@@ -150,6 +172,8 @@ Runs that never used log collection and legacy logs show only the standard summa
 Item, Servant, and CE names come from **Atlas Academy's public KR list** first. If the logged account is JP or an ID is missing from KR, names and icons are supplemented from the JP public list in their original Japanese text. When first needed, IDs, names, and item icon URLs are downloaded and cached under `capture/names/` inside the app. Whenever a screen needs a list, FGA checks the Atlas data version at most once per hour and re-downloads only changed server lists, so new Servants, CEs, and items appear even in older logs as soon as Atlas updates. When the version cannot be read, KR retries unknown IDs at most once per day per list, and JP refreshes files older than 7 days at most once per day per file. If downloading fails, placeholder IDs such as `Item #6510`, `Servant #100100`, or `CE #9400010` are shown and logs still save normally.
 
 Gains and uses appear as compact tiles grouped under **Gains (+)** and **Uses (−)**. Items show icon, short name, and count; QP, Mana prisms, Rare prisms, Saint Quartz, fruits, and Saint Quartz Fragments show only icon and count, with Saint Quartz also displaying a small free/paid breakdown. All tiles share a uniform height with the icon on the left and text on the right; ending holdings or free/paid counts sit on the second text line rather than below the icon. Tapping or long-pressing a tile does not open a popup, while screen readers receive the name and count. The icon URL list tracks initial download and failure retries separately from name lists. Missing icons shown on screen are fetched from the public `static.atlasacademy.io` HTTPS server and stored permanently under `capture/icons/<item ID>.png` inside the app without relying on Coil's disk cache or bundling into the APK. If offline or download fails, the item name is shown and retried after at least one hour. Only public lists and images are downloaded; account/game data is never uploaded.
+
+<a id="log-dashboard"></a>
 
 ## Account Dashboard
 
@@ -273,6 +297,8 @@ Deleting an account discards its open period, and **Delete log collection data**
 - While log collection is running, a **Stop** button (**Turn reading off** in external proxy app and root modes) appears in the persistent notification.
 - In all three modes FGA sends and receives FGO's traffic, so the game's data usage is counted under FGA. If mobile data is blocked for FGA in the phone settings, the game connects on Wi-Fi but not on cellular (LTE/5G).
 - Only responses received while log collection was running are reflected. Changes occurring while the game wasn't tracked update via the next login snapshot.
+
+<a id="log-delete"></a>
 
 ## Deleting Data and Certificates
 

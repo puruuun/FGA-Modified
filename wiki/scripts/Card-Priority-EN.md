@@ -2,6 +2,22 @@
 
 The Card Priority screen lets you configure **up to 10 entries**, **Wave/Turn splitting**, **per-entry Style (Affinity/Servant)**, **Chain Priority**, and **Detect Aoko card change**. Existing configs continue to work as before.
 
+<div class="manual-example" markdown="1">
+
+[![Card Priority Extensions · Example](../img/guide/priority-EN.png){ width="320" }](../img/guide/priority-EN.png)
+
+<div markdown="1">
+
+**How it works**
+
+<ol class="guide-flow"><li>Affinity with chain priority</li><li>Brave Chain</li><li>Chain order</li><li>Servant priority</li><li>Card priority</li><li>Rearrange</li></ol>
+
+In Servant mode, follow the list instead. 1B → 2B → 1A means Buster from slot 1, Buster from slot 2, then Arts from slot 1.
+
+</div>
+
+</div>
+
 ## Screen layout
 
 From top to bottom, the screen is arranged as **Split by** → Wave/Turn tabs (select or add) → the page for the selected entry. **Style** and **Use Servant Priority** are no longer a single global option at the top of the screen; instead, they appear **per entry** in the settings card below the priority list. The order inside that card is **Style**, **Use Servant Priority**, **Use Chain Priority**, **Brave Chains**, and **Rearrange Cards**.

@@ -2,6 +2,20 @@
 
 Running the **Gift Box** script on the gift box screen picks ember cards (experience cards). Silver embers are picked without reading a count; for gold embers the count (`×N`) left of the card is read, and only cards with at most **Max Gold ember set size** are picked. It stops once the gold embers picked reach **Max Gold ember total count**.
 
+<div class="manual-example" markdown="1">
+
+[![Gift Box · Example](../img/guide/gift-EN.png){ width="320" }](../img/guide/gift-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+With a stack limit of 3 and a total of 20, skip gold ×4. Collecting ×3 and ×2 adds 5 to the total.
+
+</div>
+
+</div>
+
 ## The count is read by the recognition engine
 
 Gold ember counts are read by the app's OCR recognition engine only. The engine was measured on the KR and official JP servers, so it reads counts on those two servers only.

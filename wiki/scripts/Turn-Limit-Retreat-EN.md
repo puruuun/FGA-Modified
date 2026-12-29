@@ -2,6 +2,8 @@
 
 When the party is wiped out or the battle reaches a set turn, FGA retreats from the quest and restarts it from the beginning. This is toggled per battle config, and one switch handles both behaviors.
 
+> N = 6 → Fight through turn 5 → Retreat before attacking on turn 6 → Restart
+
 | Setting | Party wipe | Turn N reached |
 |---|---|---|
 | Off (default) | Stops (`"All servants have been defeated and auto-withdrawing is disabled."`) | Does nothing |
@@ -38,7 +40,7 @@ The existing tap sequence on the wipe screen (Withdraw → Confirm → Close) is
 ## Behavior when Turn N is reached
 
 1. At the start of each turn, before checking skills, cards, or Command start conditions, FGA checks whether the current turn has reached `N`. Turns are counted continuously across waves matching the in-game `TURN` counter (without reading the screen).
-2. Turns spent waiting under **Command start** (**Command card count mode**) are not counted. If you set `N` to `4` and wait one turn, FGA retreats as soon as the in-game `TURN` becomes `5`.
+2. Turns spent waiting under **Command start** are not counted. If you set `N` to `4` and wait one turn, FGA retreats as soon as the in-game `TURN` becomes `5`.
 3. Retreat proceeds in the following steps:
    1. Taps the battle menu button to open the menu, waits 0.5 seconds, and waits up to 3 seconds for the retreat button (`"후퇴하기"` in KR, `"撤退する"` in JP). If it does not appear, FGA taps the menu button once more, and stops if it still does not appear.
    2. Taps the retreat button, waits 0.5 seconds, and checks up to 3 seconds for the confirmation dialog (`확인` / `決定`). If it does not open, FGA does not tap confirm; instead, it taps the menu's `X` button to close the menu and stops, because tapping the confirm spot while only the menu is open would toggle the game's skill-confirmation setting.

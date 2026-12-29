@@ -2,6 +2,20 @@
 
 Search for Servants and Craft Essences by collection number or name and save their support recognition images named in the language configured for FGA.
 
+<div class="manual-example" markdown="1">
+
+[![Search and Save Support Images · Example](../img/guide/tools-EN.png){ width="320" }](../img/guide/tools-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+After saving an image, confirm the preference list. Cancelling leaves the file but discards the selection.
+
+</div>
+
+</div>
+
 ## How to use
 
 1. Open **Tools → Search and save support images**.

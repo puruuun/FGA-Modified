@@ -93,6 +93,7 @@ LOCALE_META = {
 
 GETTING_STARTED = [
     "scripts/Installation",
+    "scripts/Home-Controls",
     "scripts/Log-Collection-Setup",
     "scripts/Original-FGA-Import",
     "scripts/Script-Management",
@@ -341,6 +342,12 @@ def on_files(files, config):
     if not index_path.exists():
         index_path = HERE / "index.md"
     index_content = index_path.read_text(encoding="utf-8")
+    stable = max(
+        (key for key in _chosen if re.fullmatch(r"releases/\d+\.\d+\.\d+", key)),
+        key=_version_key,
+    )
+    notes = f"[{PurePosixPath(stable).name}]({_chosen[stable]})"
+    index_content = index_content.replace("{{stable_notes}}", notes)
     files.append(File.generated(config, "index.md", content=index_content))
     _pages["index"] = "index.md"
     return files

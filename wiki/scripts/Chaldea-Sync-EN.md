@@ -2,6 +2,22 @@
 
 **Automatically writes account data gathered via Log collection into Chaldea's `userdata.json`. No manual "Import" inside Chaldea is required.** Currently syncs items, Servant Coins, Craft Essences, Command Codes, Mystic Code levels, Class Score boards, Servant progression, Costumes, and Master gender.
 
+<div class="manual-example" markdown="1">
+
+[![Chaldea Auto Sync · Example](../img/guide/sync-EN.png){ width="320" }](../img/guide/sync-EN.png)
+
+<div markdown="1">
+
+**How it works**
+
+<ol class="guide-flow"><li>Captured account</li><li>Root first, otherwise Shizuku</li><li>Check Chaldea</li><li>Sync and check each server</li></ol>
+
+FGA waits while Chaldea is visible, including split screen and floating windows.
+
+</div>
+
+</div>
+
 Uses Shizuku to read and write Chaldea's data directory (`/sdcard/Android/data/cc.narumi.chaldea/files/user/`). Supports both KR and official JP server accounts, and requires **Log collection** to be enabled. Disabled by default; while off, FGA never invokes Shizuku features (no permission prompts, binding, or service launch) and does nothing. The component (Provider) that receives connection tokens from Shizuku stays registered from app install, only receiving tokens without performing any action.
 
 ## Preparation
