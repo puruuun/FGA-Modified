@@ -7,6 +7,7 @@ const MAX_ROWS: usize = 65_536;
 pub(super) fn project(name: &[u8], data: &[u8]) -> Option<(Text, Text)> {
     let (fields, width): (&[&[u8]], usize) = match name {
         b"userEventMission" => (&[b"missionId", b"missionProgressType"], 2),
+        b"userEventMissionStamp" => (&[b"missionId", b"missionProgressType", b"updatedAt"], 3),
         b"userEventMissionConditionDetail" => (
             &[b"conditionDetailId", b"progressNum", b"missionTargetId"],
             2,

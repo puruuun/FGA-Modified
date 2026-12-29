@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.capture.CaptureCore
 import io.github.fate_grand_automata.capture.CaptureEngine
+import io.github.fate_grand_automata.capture.CaptureEngineNative
 import io.github.fate_grand_automata.capture.CaptureScheduler
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.EngineReplies
@@ -20,11 +21,16 @@ import io.github.fate_grand_automata.capture.RecordingDisk
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -35,6 +41,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
 
 // #952
@@ -114,11 +122,142 @@ class EventScreensAccountReadTest {
             { false },
         )
         val vm = viewModel { EventInfoViewModel(context, prefs(), loader) }
-        native.queue("readEventState", EngineReplies["readState.resident"])
+        val detailHeader = """{"schema":1,"state":"resident","generation":1,"snapshotTime":12,"lastUpdateTime":23,""" +
+            """"serverTime":null,"loginResponse":0,"tables":[["userEvent",2]]}"""
+        native.queue("readEventState", (detailHeader + "\n[]").encodeToByteArray())
         val state = runBlocking { vm.event(account, 80520) }
         assertTrue(state is EventInfoState.Ready)
-        assertEventRead(1)
+        assertEventRead(7)
         assertEquals(0L, heldGenerationOnTheNextDashboardRead())
+    }
+
+    private fun runOnViewModel(vm: ViewModel, action: suspend () -> Unit) {
+        val result = vm.viewModelScope.async { action() }
+        val end = System.nanoTime() + 30.seconds.inWholeNanoseconds
+        while (!result.isCompleted) {
+            check(System.nanoTime() < end) { "the event did not load" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        runBlocking { result.await() }
+    }
+
+    @Test fun firstMissionDetailReadsOneFileAndLaterDetailsLeaveTheActiveSourceAlone() {
+        val detail = """{"id":7,"name":"Seven","missions":[{"id":7001}]}"""
+        val loader = EventInfoLoaders.create(
+            tmp.newFolder(),
+            { path -> if (path == "nice/KR/event/7") detail.byteInputStream() else null },
+            { false },
+        )
+        val info = viewModel { EventInfoViewModel(context, prefs(), loader) }
+        val walkthrough = viewModel { EventWalkthroughViewModel(context, prefs()) }
+        val header = """{"schema":1,"state":"disk","generation":null,"snapshotTime":12,"lastUpdateTime":23,""" +
+            """"serverTime":null,"loginResponse":0,"tables":[["userEvent",2],["userEventMission",2]]}"""
+        val both = (header + "\n[][]").encodeToByteArray()
+        repeat(2) { native.queue("readEventState", EngineReplies["readState.none"], both) }
+        val refreshed = CompletableDeferred<Unit>()
+        native.onCall = { if (it.method == "readEventState" && it.args[3] == 4) refreshed.complete(Unit) }
+        runOnViewModel(info) {
+            val first = info.event(account, 7) { walkthrough.firstMissionInfo(it, active = true) }
+            assertTrue((first as EventInfoState.Ready).hasAccount)
+            val source = walkthrough.source(account)
+            source.state.first { !it.loading && it.overview != null }
+            val second = info.event(account, 7) { walkthrough.firstMissionInfo(it, active = true) }
+            assertTrue((second as EventInfoState.Ready).hasAccount)
+            assertTrue(source === walkthrough.source(account))
+            assertEquals(listOf(8, 8, 7, 7), native.calls.filter { it.method == "readEventState" }.map { it.args[3] })
+            native.queue("readEventState", EngineReplies["readState.unreadable"])
+            source.recalculate()
+            refreshed.await()
+            source.state.first { !it.loading }
+        }
+        val reads = native.calls.filter { it.method == "readEventState" }
+        assertEquals(listOf(8, 8, 7, 7, 4), reads.map { it.args[3] })
+        assertEquals(listOf(false, true, false, true, false), reads.map { it.onDisk })
+        assertEquals(0L, heldGenerationOnTheNextDashboardRead())
+    }
+
+    @Test fun inactiveOrDeletedAccountsDoNotStartACombinedRead() {
+        val vm = viewModel { EventWalkthroughViewModel(context, prefs()) }
+        native.queue("readEventState", EngineReplies["readState.unreadable"])
+        runOnViewModel(vm) {
+            assertNull(vm.firstMissionInfo(account, active = false))
+            assertEventRead(7)
+            CaptureTracker.delete(account.id)
+            native.calls.clear()
+            assertNull(vm.firstMissionInfo(account, active = true))
+            assertTrue(native.calls.none { it.method == "readEventState" })
+        }
+    }
+
+    @Test fun cancellationDuringAFileReadDoesNotFeedAnotherRequest() {
+        val vm = viewModel { EventWalkthroughViewModel(context, prefs()) }
+        val started = CompletableDeferred<Unit>()
+        val resume = CountDownLatch(1)
+        val slow = object : CaptureEngineNative by native {
+            override fun readEventState(id: String, known: Long, disk: Boolean, query: Int): ByteArray? {
+                val reply = native.readEventState(id, known, disk, query)
+                if (disk) {
+                    started.complete(Unit)
+                    check(resume.await(10, TimeUnit.SECONDS))
+                }
+                return reply
+            }
+        }
+        CaptureTracker.core = CaptureTracker.NativeCore(CaptureEngine(true, slow, disk))
+        val prior = """{"schema":1,"state":"disk","generation":null,"snapshotTime":12,"lastUpdateTime":23,""" +
+            """"serverTime":null,"loginResponse":0,"tables":[["userEvent",2]]}"""
+        val fresh = """{"schema":1,"state":"resident","generation":2,"snapshotTime":15,"lastUpdateTime":27,""" +
+            """"serverTime":null,"loginResponse":0,"tables":[["userEvent",4]]}"""
+        native.queue(
+            "readEventState",
+            EngineReplies["readState.none"],
+            (prior + "\n[]").encodeToByteArray(),
+            (
+                fresh +
+                    "\n[{}]"
+                ).encodeToByteArray(),
+        )
+        runOnViewModel(vm) {
+            coroutineScope {
+                val pending = launch { vm.firstMissionInfo(account, active = true) }
+                try {
+                    started.await()
+                    pending.cancelAndJoin()
+                } finally {
+                    resume.countDown()
+                }
+            }
+            assertEquals("[{}]", vm.firstMissionInfo(account, active = true)?.events)
+        }
+        val reads = native.calls.filter { it.method == "readEventState" }
+        assertEquals(listOf(8, 8, 8), reads.map { it.args[3] })
+    }
+
+    @Test fun aPlainDetailOrMissingAccountNeverStartsAMissionRead() {
+        val loader = EventInfoLoaders.create(
+            tmp.newFolder(),
+            { path ->
+                when (path) {
+                    "nice/KR/event/7" -> """{"id":7,"missions":[]}""".byteInputStream()
+                    "nice/KR/event/8" -> """{"id":8,"missions":[{"id":8001}]}""".byteInputStream()
+                    else -> null
+                }
+            },
+            { false },
+        )
+        val info = viewModel { EventInfoViewModel(context, prefs(), loader) }
+        native.queue("readEventState", EngineReplies["readState.unreadable"])
+        runBlocking {
+            val noAccount = WalkthroughTarget.NoAccount("KR")
+            val absent = info.event(noAccount, 8) { error("unexpected mission read") }
+            assertTrue(!(absent as EventInfoState.Ready).hasAccount)
+            val failed = info.event(account, 9) { error("unexpected mission read") }
+            assertEquals(EventInfoState.Failed, failed)
+            val plain = info.event(account, 7) { error("unexpected mission read") }
+            assertTrue(!(plain as EventInfoState.Ready).hasAccount)
+        }
+        assertEventRead(7)
     }
 
     @Test fun theWalkthroughMissionsReadTheAccountWithoutHoldingTheDashboardCopy() {

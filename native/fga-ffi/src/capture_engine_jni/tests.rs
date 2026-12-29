@@ -230,12 +230,12 @@ fn the_engine_codes_are_the_ffi_codes() {
 #[test]
 fn event_queries_reject_unknown_codes_without_falling_back_to_full_state() {
     let engine = Engine::new();
-    for code in [i32::MIN, -1, 0, 7, i32::MAX] {
+    for code in [i32::MIN, -1, 0, 9, i32::MAX] {
         let result =
             read_event_state_entry_with(&engine, code, || Ok(("70001".to_owned(), None, false)));
         assert_eq!(result, vec![CODE_BAD_ARGUMENT]);
     }
-    for code in 1..=6 {
+    for code in 1..=8 {
         let result =
             read_event_state_entry_with(&engine, code, || Ok(("70001".to_owned(), None, false)));
         assert_eq!(json(&result)["state"], "none");

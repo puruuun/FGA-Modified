@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 
 // #952, docs/qa/capture-c2.md
 class CaptureEngineAdapterTest {
@@ -520,9 +521,10 @@ class CaptureEngineAdapterTest {
         )
     }
 
-    private fun missionReply(vararg tables: Pair<String, ByteArray>): ByteArray {
+    private fun missionReply(vararg tables: Pair<String, ByteArray>, disk: Boolean = false): ByteArray {
         val names = tables.joinToString(",") { (name, data) -> """["$name",${data.size}]""" }
-        val header = """{"schema":1,"state":"resident","generation":2,"snapshotTime":12,"lastUpdateTime":23,""" +
+        val kind = if (disk) """"disk","generation":null""" else """"resident","generation":2"""
+        val header = """{"schema":1,"state":$kind,"snapshotTime":12,"lastUpdateTime":23,""" +
             """"serverTime":null,"loginResponse":0,"tables":[$names]}"""
         return tables.fold((header + "\n").encodeToByteArray()) { bytes, table -> bytes + table.second }
     }
@@ -532,6 +534,137 @@ class CaptureEngineAdapterTest {
             putInt(rows)
             values.forEach { putLong(it) }
         }.array()
+
+    @Test fun runningDetailAndMissionsShareOneDiskReadIncludingMissionTimestamps() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        native.calls.clear()
+        val events = """[{"eventId":7}]"""
+        val missions = """[{"missionId":7001,"missionProgressType":3,"updatedAt":99}]"""
+        val packet = missionReply(
+            "userEvent" to events.encodeToByteArray(),
+            "userEventMission" to missions.encodeToByteArray(),
+            "i64le1.userEventMissionConditionDetail" to numbers(1, 9, 11),
+            "i64le1.userQuest" to numbers(1, 71, 2, 5),
+            disk = true,
+        )
+        native.queue("readEventState", r("readState.none"), packet, r("readState.none"), r("readState.unreadable"))
+        val read = assertNotNull(CaptureTracker.runningMissions("70001"))
+        assertEquals(events, read.info?.events)
+        assertEquals(missions, read.info?.missions)
+        assertSame(read.info?.missions, read.missions?.missions)
+        assertEquals(99L, eventAccountData(assertNotNull(read.info), 7).missions.single().updatedAt)
+        assertNull(read.info.quests)
+        val progress = assertNotNull(eventMissionAccount(read.missions, setOf(71))).progress
+        assertEquals(mapOf(7001 to 3), progress.missionStates)
+        assertEquals(mapOf(9 to 11), progress.conditionProgress)
+        assertEquals(mapOf(71 to 5), progress.questPhases)
+        assertEquals(listOf(false, true), native.calls.map { it.onDisk })
+        assertNull(CaptureTracker.runningMissions("70001"))
+        assertEquals(listOf(false, true, false, true), native.calls.map { it.onDisk })
+        assertTrue(native.calls.all { it.method == "readEventState" && it.args[3] == 8 && it.args[1] == 0L })
+    }
+
+    @Test fun oneTimestampedTableFeedsBothReadersWithoutDroppingDuplicatesOrWideValues() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        val payload = numbers(
+            5,
+            7001, 5, 99,
+            7001, 3, 9_000_000_000L,
+            -1, 2, 3,
+            7022, Long.MAX_VALUE, Long.MIN_VALUE,
+            8002, 7, 90,
+        )
+        val packed = "i64le1.userEventMissionStamp" to payload
+        native.calls.clear()
+        native.queue(
+            "readEventState",
+            missionReply("userEvent" to "[]".encodeToByteArray(), packed),
+            missionReply(packed),
+        )
+        val read = assertNotNull(CaptureTracker.runningMissions("70001"))
+        val info = assertNotNull(read.info)
+        val missions = assertNotNull(read.missions)
+        assertNull(info.missions)
+        assertNull(missions.missions)
+        assertSame(info.missionStamps, missions.rows?.missions)
+        val entries = eventAccountData(info, 7).missions
+        assertEquals(listOf(7001, 7001, 7022), entries.map { it.missionId })
+        assertEquals(listOf(5, 3, Int.MAX_VALUE), entries.map { it.progressType })
+        assertEquals(listOf(99L, 9_000_000_000L, Long.MIN_VALUE), entries.map { it.updatedAt })
+        val states = mapOf(7001 to 3, 7022 to -1, 8002 to 7)
+        assertEquals(states, assertNotNull(eventMissionAccount(missions, emptySet())).progress.missionStates)
+        val noEvents = assertNotNull(CaptureTracker.runningMissions("70001"))
+        assertNull(noEvents.info)
+        assertEquals(states, assertNotNull(eventMissionAccount(noEvents.missions, emptySet())).progress.missionStates)
+        assertEquals(listOf(8, 8), native.calls.map { it.args[3] })
+    }
+
+    @Test fun runningDetailAndSeparateMissionsRejectUnexpectedTables() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        val unexpected = missionReply("i64le1.userEventMissionStamp" to numbers(1, 7001, 2, 99))
+        val absent = missionReply()
+        native.calls.clear()
+        val quest = missionReply("userQuest" to "[]".encodeToByteArray())
+        native.queue("readEventState", unexpected, absent, quest, absent, unexpected, absent)
+        assertNull(CaptureTracker.eventInfo("70001"))
+        assertNull(CaptureTracker.eventInfo("70001"))
+        assertNull(CaptureTracker.eventMissions("70001"))
+        assertEquals(listOf(7, 1, 7, 1, 4, 2), native.calls.map { it.args[3] })
+    }
+
+    @Test fun anUnsupportedOrMalformedCombinedReadRestartsWithOnlyTheTwoExistingQueries() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        val detail = missionReply("userEvent" to "[]".encodeToByteArray())
+        val progress = missionReply("i64le1.userEventMission" to numbers(1, 7, 3))
+        val event = "userEvent" to "[{}]".encodeToByteArray()
+        val bad = listOf(
+            code(CaptureEngine.CODE_BAD_ARGUMENT),
+            missionReply(event, "i64le1.userQuest" to numbers(4, 1, 2, 3)),
+            missionReply(event, "i64le1.userEventMission" to numbers(1, 9, 2)),
+            missionReply(event, "i64le1.userEventMissionStamp" to numbers(1, 7, 3)),
+            missionReply(event, "userEventMissionStamp" to "[]".encodeToByteArray()),
+            missionReply(
+                event,
+                "i64le1.userEventMissionStamp" to numbers(1, 7, 3, 12),
+                "userEventMission" to "[]".encodeToByteArray(),
+            ),
+            missionReply(event, event),
+            missionReply(event, "userSvt" to "[]".encodeToByteArray()),
+            missionReply(event, "userQuest" to "[]".encodeToByteArray(), "i64le1.userQuest" to numbers(1, 7, 2, 1)),
+        )
+        for (reply in bad) {
+            native.calls.clear()
+            native.queue("readEventState", reply, detail, progress)
+            val result = assertNotNull(CaptureTracker.runningMissions("70001"))
+            assertEquals("[]", result.info?.events)
+            assertEquals(mapOf(7 to 3), eventMissionAccount(result.missions, emptySet())?.progress?.missionStates)
+            assertEquals(listOf(8, 1, 4), native.calls.map { it.args[3] })
+        }
+        native.calls.clear()
+        native.queue("readEventState", code(CaptureEngine.CODE_BAD_ARGUMENT), detail)
+        assertEquals("[]", CaptureTracker.eventInfo("70001")?.events)
+        assertEquals(listOf(7, 1), native.calls.map { it.args[3] })
+    }
+
+    @Test fun aCombinedReadKeepsTheHeldGenerationAndNeverRetriesIoOrMissingAccounts() {
+        tracker()
+        CaptureTracker.onGameResponse(kr("login/top"), byteArrayOf(1), null)
+        native.queue("readState", r("readState.resident"), r("readState.same"))
+        val copy = CaptureTracker.loadState("70001")
+        native.calls.clear()
+        native.queue("readEventState", r("readState.same"), code(CaptureEngine.CODE_IO))
+        val held = assertNotNull(CaptureTracker.runningMissions("70001"))
+        assertEquals(copy?.rawTables?.get("userEvent"), held.info?.events)
+        assertEquals(copy?.rawTables?.get("userEventMission"), held.missions?.missions)
+        assertNull(CaptureTracker.runningMissions("70001"))
+        assertNull(CaptureTracker.runningMissions("70002"))
+        assertEquals(List(2) { listOf("70001", 1L, false, 8) }, native.calls.map { it.args })
+        assertSame(copy, CaptureTracker.loadState("70001"))
+    }
 
     @Test fun missionProgressCombinesPackedAndOriginalTablesWithoutLosingKotlinRules() {
         tracker()

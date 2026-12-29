@@ -534,8 +534,9 @@ class CaptureEngineEqualityTest {
         val id = "70001"
         val state = AccountState(
             mapOf(
+                "userEvent" to """[{"eventId":7}]""",
                 "userEventMission" to
-                    """[{"missionId":8,"missionProgressType":4},{"missionId":8,"missionProgressType":5}]""",
+                    """[{"missionId":7001,"missionProgressType":4,"updatedAt":87},{"missionId":7001,"missionProgressType":5}]""",
                 "userEventMissionConditionDetail" to
                     """[{"conditionDetailId":3,"missionTargetId":1,"progressNum":9000000000},""" +
                     """{"conditionDetailId":3,"missionTargetId":2,"progressNum":7}]""",
@@ -559,8 +560,20 @@ class CaptureEngineEqualityTest {
                 assertTrue(result.state.rawTables.isEmpty())
                 val packed = eventMissionRawTables(result.state, result.missionRows)
                 assertEquals(200L, packed?.lastUpdateTime)
+                val joined = engine.readState(id, null, disk, EventQuery.RunningMissions) as EngineState.Read
+                assertEquals(EventQuery.RunningMissions, joined.query)
+                assertTrue(joined.missionRows?.stamps != null)
+                val info = eventInfoRawTables(joined.state, joined.missionRows)!!
+                val plain = engine.readState(id, null, disk, EventQuery.Running) as EngineState.Read
+                assertEquals(EventQuery.Running, plain.query)
+                assertTrue("userQuest" !in plain.state.rawTables)
+                val expected = eventAccountData(eventInfoRawTables(state)!!, 7)
+                assertEquals(expected, eventAccountData(info, 7))
+                assertEquals(expected, eventAccountData(eventInfoRawTables(plain.state)!!, 7))
+                val combined = eventMissionRawTables(joined.state, joined.missionRows)
                 for (wanted in listOf(emptySet(), setOf(7), setOf(8))) {
                     assertEquals(eventMissionAccount(raw, wanted), eventMissionAccount(packed, wanted))
+                    assertEquals(eventMissionAccount(raw, wanted), eventMissionAccount(combined, wanted))
                 }
                 val all = engine.readState(id, null, disk) as EngineState.Read
                 assertEquals(state, all.state)

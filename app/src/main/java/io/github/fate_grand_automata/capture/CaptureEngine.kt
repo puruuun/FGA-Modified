@@ -113,6 +113,8 @@ internal enum class EventQuery(val code: Int, val fallback: EventQuery? = null) 
     MissionProgress(4, Missions),
     NamesKr(5, Names),
     NamesJp(6, Names),
+    Running(7, Info),
+    RunningMissions(8, Info),
 }
 
 private val ABSENT: JsonElement = JsonPrimitive("absent")
@@ -157,7 +159,12 @@ internal sealed interface EngineState {
     class Same(val generation: Long) : EngineState
     data object None : EngineState
     data object Unreadable : EngineState
-    class Read(val state: AccountState, val generation: Long?, val missionRows: MissionRows? = null) : EngineState
+    class Read(
+        val state: AccountState,
+        val generation: Long?,
+        val missionRows: MissionRows? = null,
+        val query: EventQuery? = null,
+    ) : EngineState
 }
 
 internal interface EngineTimer {
@@ -668,7 +675,7 @@ internal class CaptureEngine(
         val reply = if (onDisk) disk.run { read() } else read()
         if (reply != null) {
             try {
-                return decodeState(reply, query == EventQuery.MissionProgress)
+                return decodeState(reply, query)
             } catch (failure: RustCaptureFailure) {
                 if (fallback == null) throw failure
             }
@@ -676,7 +683,7 @@ internal class CaptureEngine(
         return readState(id, known, onDisk, checkNotNull(fallback))
     }
 
-    private fun decodeState(reply: ByteArray, progress: Boolean = false): EngineState {
+    private fun decodeState(reply: ByteArray, query: EventQuery? = null): EngineState {
         val end = reply.indexOf('\n'.code.toByte()).let { if (it < 0) reply.size else it }
         val header = decode(reply.copyOfRange(0, end))
         return when (text(header, "state")) {
@@ -687,11 +694,15 @@ internal class CaptureEngine(
             "unreadable" -> EngineState.Unreadable
 
             "resident", "disk" -> {
-                val rows = if (progress) MissionRows() else null
+                val rows = when (query) {
+                    EventQuery.MissionProgress, EventQuery.Running, EventQuery.RunningMissions -> MissionRows(query)
+                    else -> null
+                }
                 EngineState.Read(
                     stateOf(header, reply, end + 1, rows),
                     (header["generation"] as? JsonPrimitive)?.longOrNull,
                     rows,
+                    query,
                 )
             }
 

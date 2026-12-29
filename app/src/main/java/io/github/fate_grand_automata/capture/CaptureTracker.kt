@@ -35,6 +35,8 @@ enum class CaptureDropReason {
 
 data class DroppedResponse(val time: Long, val path: String, val size: Long, val reason: CaptureDropReason)
 
+internal class RunningEventRead(val info: EventInfoRawTables?, val missions: EventMissionRawTables?)
+
 // #952
 internal interface CaptureCore {
     val engineUnavailable: StateFlow<CaptureEngineUnavailable?>
@@ -45,6 +47,9 @@ internal interface CaptureCore {
     fun snapshot(userId: String?, query: EventQuery? = null): Pair<String, AccountState>?
     fun eventMissions(userId: String): EventMissionRawTables? =
         snapshot(userId, EventQuery.Missions)?.second?.let { eventMissionRawTables(it) }
+    fun runningMissions(userId: String): RunningEventRead? = snapshot(userId, EventQuery.RunningMissions)?.second?.let {
+        RunningEventRead(eventInfoRawTables(it), eventMissionRawTables(it))
+    }
     fun loadState(userId: String): AccountState?
     fun setRunning(running: Boolean)
     fun onGameResponse(target: String, payload: ByteArray, contentEncoding: String?)
@@ -357,7 +362,9 @@ object CaptureTracker {
     fun snapshot(userId: String? = null): Pair<String, AccountState>? = core.snapshot(userId)
 
     internal fun eventInfo(userId: String): EventInfoRawTables? =
-        core.snapshot(userId, EventQuery.Info)?.second?.let(::eventInfoRawTables)
+        core.snapshot(userId, EventQuery.Running)?.second?.let(::eventInfoRawTables)
+
+    internal fun runningMissions(userId: String): RunningEventRead? = core.runningMissions(userId)
 
     internal fun eventMissions(userId: String): EventMissionRawTables? = core.eventMissions(userId)
 
@@ -709,6 +716,17 @@ object CaptureTracker {
             val id = storedId(userId) ?: return null
             val read = readState(engine, id, query = EventQuery.MissionProgress) ?: return null
             return eventMissionRawTables(read.state, read.missionRows)
+        }
+
+        override fun runningMissions(userId: String): RunningEventRead? {
+            val id = storedId(userId) ?: return null
+            val read = readState(engine, id, query = EventQuery.RunningMissions) ?: return null
+            val missions = if (read.query == EventQuery.Info) {
+                eventMissions(id)
+            } else {
+                eventMissionRawTables(read.state, read.missionRows)
+            }
+            return RunningEventRead(eventInfoRawTables(read.state, read.missionRows), missions)
         }
 
         override fun loadState(userId: String): AccountState? {

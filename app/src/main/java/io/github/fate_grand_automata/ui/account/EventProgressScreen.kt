@@ -42,6 +42,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.CaptureAccount
@@ -109,6 +111,7 @@ fun EventProgressScreen(
     }
     val chosenId = pickedId.takeIf { it > 0 && (pickedServer == null || pickedServer == target.server) } ?: 0
     val activeId = activeEventId(chosenId, running)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val info by produceState<EventInfoState>(
         EventInfoState.Loading,
         target,
@@ -117,7 +120,11 @@ fun EventProgressScreen(
         account?.lastUpdateTime,
     ) {
         value = EventInfoState.Loading
-        value = if (activeId > 0) vm.event(target, activeId) else EventInfoState.Loading
+        if (activeId > 0) {
+            value = vm.event(target, activeId) { accountTarget ->
+                walkthroughVm.firstMissionInfo(accountTarget, lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+            }
+        }
     }
     val names by remember(walkthroughVm, target) { walkthroughVm.names(target) }
         .collectAsStateWithLifecycle(GameNameMap())

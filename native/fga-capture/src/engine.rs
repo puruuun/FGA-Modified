@@ -18,6 +18,7 @@ use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+mod event_query;
 mod mission_rows;
 mod name_ids;
 
@@ -30,79 +31,7 @@ pub const CODE_IO: u8 = 104;
 pub const MAX_HANDLES: usize = 64;
 pub const MAX_WAITING_BYTES: usize = 2 * STATE_CAP;
 
-#[derive(Clone, Copy)]
-pub enum EventQuery {
-    Info,
-    Missions,
-    Names,
-    MissionProgress,
-    NamesKr,
-    NamesJp,
-}
-
-impl EventQuery {
-    fn includes(self, key: &[u8]) -> bool {
-        match self {
-            Self::Info => matches!(
-                key,
-                b"userEvent"
-                    | b"userEventPoint"
-                    | b"userEventRaid"
-                    | b"userEventMission"
-                    | b"userQuest"
-                    | b"userItem"
-                    | b"userBoxGacha"
-            ),
-            Self::Missions | Self::MissionProgress => matches!(
-                key,
-                b"userEventMission" | b"userEventMissionConditionDetail" | b"userQuest"
-            ),
-            Self::NamesJp => key != b"userSvt" && Self::Names.includes(key),
-            Self::Names | Self::NamesKr => matches!(
-                key,
-                b"userSvtCoin"
-                    | b"userItem"
-                    | b"userSvtCollection"
-                    | b"userEquip"
-                    | b"userSvt"
-                    | b"userCommandCodeCollection"
-                    | b"userPresentBox"
-                    | b"userClassBoardSquare"
-                    | b"userGacha"
-                    | b"userGachaDrawLog"
-            ),
-        }
-    }
-
-    fn select(self, state: &AccountState) -> Result<AccountState, EngineError> {
-        let selected = state.tables().iter().filter(|(key, _)| self.includes(key));
-        let mut tables = Vec::new();
-        tables
-            .try_reserve_exact(selected.clone().count())
-            .map_err(|_| EngineError::OutOfMemory)?;
-        tables.extend(selected.map(|(name, data)| {
-            if matches!(self, Self::MissionProgress)
-                && let Some(packed) = mission_rows::project(name, data)
-            {
-                return packed;
-            }
-            if matches!(self, Self::NamesKr)
-                && name.as_slice() == b"userSvt"
-                && let Some(ids) = name_ids::project(data)
-            {
-                return (name.clone(), ids);
-            }
-            (name.clone(), data.clone())
-        }));
-        Ok(AccountState::new(
-            tables,
-            Arc::default(),
-            None,
-            state.snapshot_time(),
-            state.last_update_time(),
-        ))
-    }
-}
+pub use event_query::EventQuery;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EngineError {

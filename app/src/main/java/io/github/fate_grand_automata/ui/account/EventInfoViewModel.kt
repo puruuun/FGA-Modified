@@ -16,6 +16,7 @@ import io.github.fate_grand_automata.scripts.event.BasicEvent
 import io.github.fate_grand_automata.scripts.event.EventDetail
 import io.github.fate_grand_automata.scripts.event.EventInfo
 import io.github.fate_grand_automata.scripts.event.EventInfoProgress
+import io.github.fate_grand_automata.scripts.event.EventKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -56,11 +57,11 @@ internal suspend fun loadEventInfo(
     loader: EventInfoLoader,
     server: String,
     eventId: Int,
-    readAccount: suspend () -> EventInfoRawTables?,
+    readAccount: suspend (EventDetail) -> EventInfoRawTables?,
 ): EventInfoState {
     val result = loader.runningDetail(server, eventId)
     val detail = result.detail ?: return EventInfoState.Failed
-    val raw = readAccount()
+    val raw = readAccount(detail)
     val account = raw?.let { runningEventAccountData(it, detail) }
     return EventInfoState.Ready(detail, EventInfo.progress(detail, account), raw != null, result.fromCache)
 }
@@ -84,14 +85,15 @@ class EventInfoViewModel @Inject constructor(@ApplicationContext context: Contex
     internal suspend fun running(server: String): RunningListState =
         loadRunningList(loader, server, System.currentTimeMillis() / 1000)
 
-    internal suspend fun event(target: WalkthroughTarget, eventId: Int): EventInfoState =
-        loadEventInfo(loader, target.server, eventId) {
-            when (target) {
-                is WalkthroughTarget.Account -> withContext(Dispatchers.IO) {
-                    CaptureTracker.eventInfo(target.id)
-                }
-
-                is WalkthroughTarget.NoAccount -> null
-            }
+    internal suspend fun event(
+        target: WalkthroughTarget,
+        eventId: Int,
+        missionInfo: (suspend (WalkthroughTarget.Account) -> EventInfoRawTables?)? = null,
+    ): EventInfoState = loadEventInfo(loader, target.server, eventId) { detail ->
+        when {
+            target !is WalkthroughTarget.Account -> null
+            missionInfo != null && EventKind.Mission in detail.kinds -> missionInfo(target)
+            else -> withContext(Dispatchers.IO) { CaptureTracker.eventInfo(target.id) }
         }
+    }
 }

@@ -61,7 +61,7 @@ internal fun eventMissionAccount(raw: EventMissionRawTables?, wantedQuestIds: Se
         }
     }
     raw.rows?.missions?.let { rows ->
-        for (i in rows.indices step 2) {
+        for (i in rows.indices step raw.rows.missionWidth) {
             if (rows[i] > 0) states[rows[i].toInt()] = rows[i + 1].toInt()
         }
     }
@@ -135,9 +135,10 @@ internal class EventInfoRawTables(
     val items: String?,
     val snapshotTime: Long,
     val boxGacha: String? = null,
+    val missionStamps: LongArray? = null,
 )
 
-internal fun eventInfoRawTables(state: AccountState): EventInfoRawTables? {
+internal fun eventInfoRawTables(state: AccountState, rows: MissionRows? = null): EventInfoRawTables? {
     val events = state.rawTables["userEvent"] ?: return null
     return EventInfoRawTables(
         events,
@@ -148,6 +149,7 @@ internal fun eventInfoRawTables(state: AccountState): EventInfoRawTables? {
         state.rawTables["userItem"],
         state.snapshotTime,
         state.rawTables["userBoxGacha"],
+        rows?.stamps,
     )
 }
 
@@ -200,7 +202,16 @@ internal fun eventAccountData(
         readTable(s, UserEventRaidRow.serializer()) { it.eventId.toInt() == eventId }.rows
             .map { UserRaidEntry(it.eventId.int(), it.day, it.damage) }
     }.orEmpty()
-    val missions = raw.missions?.byteInputStream()?.use { s ->
+    val missions = raw.missionStamps?.let { rows ->
+        buildList {
+            for (i in rows.indices step 3) {
+                val id = rows[i]
+                if (id > 0 && id / 1000 == eventId.toLong()) {
+                    add(UserMissionEntry(id.int(), rows[i + 1].int(), rows[i + 2]))
+                }
+            }
+        }
+    } ?: raw.missions?.byteInputStream()?.use { s ->
         readTable(s, UserEventMissionStampRow.serializer()) {
             it.missionId > 0 &&
                 it.missionId / 1000 == eventId.toLong()

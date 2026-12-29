@@ -1265,6 +1265,8 @@ fn event_reads_limit_resident_and_disk_replies_to_the_requested_tables() {
         }
         for (query, expected) in [
             (EventQuery::Info, &[0, 1, 4, 6, 8, 9, 10][..]),
+            (EventQuery::Running, &[1, 4, 6, 8, 9, 10]),
+            (EventQuery::RunningMissions, &[0, 1, 3, 4, 6, 8, 9, 10]),
             (EventQuery::Missions, &[0, 1, 3]),
             (EventQuery::Names, &[2, 5, 6, 7, 11, 12, 13, 14, 15, 16]),
             (EventQuery::NamesKr, &[2, 5, 6, 7, 11, 12, 13, 14, 15, 16]),
@@ -1299,6 +1301,52 @@ fn event_reads_limit_resident_and_disk_replies_to_the_requested_tables() {
         }
     }
     assert!(engine.resident(id).is_none());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn combined_progress_reads_one_file_and_never_pins_a_disk_result() {
+    let (engine, root) = open_engine("event-progress-disk", Limits::default());
+    let id = "70001";
+    let read = |known, disk| engine.read_event_state(id, known, disk, EventQuery::RunningMissions);
+    apply(
+        &engine,
+        "login/top",
+        &login(id, r#","userEvent":[{"eventId":7}],"userEventMission":[]"#),
+        id,
+        42,
+    );
+    let generation = engine.resident(id).unwrap().generation;
+    let (same, work) = counted(|| read(Some(generation), false));
+    assert_eq!(same.at("state"), "same");
+    assert_eq!(work, 0);
+    evict(&engine, id);
+    let (none, work) = counted(|| read(Some(generation), false));
+    assert_eq!(none.at("state"), "none");
+    assert_eq!(work, 0);
+    let (from_file, work) = counted(|| read(Some(generation), true));
+    assert_eq!(work, 1);
+    assert_eq!(from_file.at("state"), "disk");
+    let mut keys: Vec<_> = from_file
+        .at("tables")
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row[0].as_str().unwrap())
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["userEvent", "userEventMission", "userItem"]);
+    assert!(engine.resident(id).is_none());
+    let file = root.join("accounts").join(id).join(STATE_FILE);
+    let original = std::fs::read(&file).unwrap();
+    std::fs::write(&file, b"{broken").unwrap();
+    assert_eq!(json(read(None, true)).at("state"), "unreadable");
+    std::fs::write(&file, original).unwrap();
+    apply(&engine, "item/use", &item_use(id, 9), id, 51);
+    let (updated, work) = counted(|| read(Some(generation), true));
+    assert_eq!(updated.at("state"), "resident");
+    assert_ne!(updated.at("generation").as_u64().unwrap(), generation);
+    assert_eq!(work, 0);
     let _ = std::fs::remove_dir_all(root);
 }
 
