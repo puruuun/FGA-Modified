@@ -15,6 +15,7 @@ One planner owns the design, assignments, integration and release decisions for 
 
 - Give each assignment its role, scope, base and head, branch and dedicated folder, relevant decisions, checks, device limits and stopping point. Keep model choices and local execution details private. Check that the assigned role can run its required checks. Do not share private captures or credentials.
 - Use separate contexts for independent verification. Do not share a working tree while another agent changes or tests guards. After two returns for rework, hand the same branch to a stronger available model or reassess the design at the highest tier.
+- When a fork change could affect inherited FGA behaviour, add a compatibility check to the existing review. Check why the behaviour exists, including player reports and device workarounds where available. Compare outcomes before and after the change and limit it to the scope justified by the evidence and expected benefit.
 - Review the net diff against the approved behaviour and the evidence for each requirement. Trace actual calls, inspect the comment-free diff, verify failure paths and check 16:9 and 21:9 for screen work. Resolve missing evidence before merging. Keep evidence in the PR or `docs/qa/`. Prefer a regression test for recurring defects and keep shared guidance concise.
 - Report progress by feature, upstream sync, migration and release. Distinguish direct runs, cached results, code inspection, recorded-frame QA and owner testing. Include the agent and model used in the private handoff.
 
