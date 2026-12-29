@@ -99,6 +99,7 @@ import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.PLAYER_NAME_MARKER
 import io.github.fate_grand_automata.ui.PlayerNameText
+import io.github.fate_grand_automata.ui.WhileScreenVisible
 import io.github.fate_grand_automata.ui.account.dashboardClass
 import io.github.fate_grand_automata.ui.dialog.ChipFlow
 import io.github.fate_grand_automata.ui.dialog.FaceChip
@@ -130,19 +131,20 @@ internal fun friendCodeText(code: String): String = code.filter { it.isDigit() }
 }
 
 @Composable
-fun FriendManagerScreen(vm: FriendManagerViewModel = hiltViewModel(), requestedId: String? = null) {
-    val accounts by vm.accounts.collectAsStateWithLifecycle()
-    val current by vm.currentId.collectAsStateWithLifecycle()
-    val names by vm.names.collectAsStateWithLifecycle()
-    FriendManagerContent(
-        null,
-        names,
-        accounts = accounts,
-        currentId = current,
-        requestedId = requestedId,
-        onSelected = vm::select,
-    )
-}
+fun FriendManagerScreen(vm: FriendManagerViewModel = hiltViewModel(), requestedId: String? = null) =
+    WhileScreenVisible {
+        val accounts by vm.accounts.collectAsStateWithLifecycle()
+        val current by vm.currentId.collectAsStateWithLifecycle()
+        val names by vm.names.collectAsStateWithLifecycle()
+        FriendManagerContent(
+            null,
+            names,
+            accounts = accounts,
+            currentId = current,
+            requestedId = requestedId,
+            onSelected = vm::select,
+        )
+    }
 
 @Composable
 internal fun FriendManagerContent(
@@ -540,7 +542,6 @@ internal fun FriendFilterPanel(
                     onClick = onDismiss,
                 ),
             )
-            // owner 2026-11-10
             AnimatedVisibility(
                 visibleState = entrance,
                 enter = slideInVertically { -it },

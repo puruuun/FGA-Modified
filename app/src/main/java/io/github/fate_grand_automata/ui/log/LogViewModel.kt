@@ -23,12 +23,16 @@ class LogViewModel @Inject constructor(
     private val prefs: PrefsCore,
     @ApplicationContext context: Context,
 ) : ViewModel() {
-    val entries = repository.entries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val entries = repository.entries.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
+        emptyList(),
+    )
     val outsideEntries = OutsideLogRepository.entries
     val openOutsideEntries = CaptureTracker.openOutsideEntries
     val retention = prefs.logRetention.limit.asFlow().stateIn(
         viewModelScope,
-        SharingStarted.WhileSubscribed(5_000),
+        SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
         prefs.logRetention.limit.get(),
     )
 
@@ -40,7 +44,6 @@ class LogViewModel @Inject constructor(
         }
     }
 
-    /** The UI calls this only after any destructive lowering has been confirmed. */
     fun setRetention(limit: Int) {
         viewModelScope.launch(Dispatchers.IO) {
             require(limit in LogRetentionPrefsCore.choices)
@@ -50,7 +53,6 @@ class LogViewModel @Inject constructor(
         }
     }
 
-    /** Read when the user opens "전투별 내역"; the rows are not kept in memory. */
     suspend fun battlesOf(id: String) = repository.battles(id)
 
     fun delete(id: String) {

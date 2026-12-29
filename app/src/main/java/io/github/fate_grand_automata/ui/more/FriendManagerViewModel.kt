@@ -14,8 +14,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -25,10 +27,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
-/**
- * One account of the friend manager. Only [roster] of the selected account is loaded (issue #258); the others carry
- * the friend count and update time from the account index.
- */
+// #258
 data class FriendManagerAccount(
     val account: CaptureAccount,
     val friendCount: Int,
@@ -61,7 +60,6 @@ class FriendManagerViewModel @Inject constructor(@ApplicationContext context: Co
         }
     }
 
-    /** The account the screen shows; its roster is read from disk when it is selected or changes. */
     fun select(id: String?) {
         selected.value = id
     }
@@ -79,30 +77,27 @@ class FriendManagerViewModel @Inject constructor(@ApplicationContext context: Co
                 item
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val names = MutableStateFlow(GameNameMap())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), emptyList())
+
+    val names = flow {
+        val cache = GameNames(File(context.filesDir, "capture/names"))
+        emitAll(
+            accounts.mapLatest { list ->
+                val active = list.filter { it.roster != null }
+                val slots = active.flatMap { it.roster!!.friends.values }
+                    .flatMap { it.slots + it.grandSlots.map { grand -> grand.supportSlot() } }
+                if (slots.isEmpty()) return@mapLatest GameNameMap()
+                cache.friends(
+                    slots.map { it.svtId }.toSet(),
+                    slots.flatMap { listOfNotNull(it.ceId, it.ce2Id) }.filter { it != 0L }.toSet(),
+                    hasJpAccount = active.any { it.account.server == "JP" },
+                )
+            },
+        )
+    }.flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), GameNameMap())
 
     init {
-        viewModelScope.launch(Dispatchers.IO) {
-            CaptureTracker.init(context)
-            val cache = GameNames(File(context.filesDir, "capture/names"))
-            accounts.collectLatest { accounts ->
-                val active = accounts.filter { it.roster != null }
-                val friends = active.flatMap { it.roster!!.friends.values }
-                val slots = friends.flatMap { friend -> friend.slots + friend.grandSlots.map { it.supportSlot() } }
-                if (slots.isEmpty()) return@collectLatest
-                names.value =
-                    cache.friends(
-                        slots.map {
-                            it.svtId
-                        }.toSet(),
-                        slots.flatMap { listOfNotNull(it.ceId, it.ce2Id) }.filter {
-                            it !=
-                                0L
-                        }.toSet(),
-                        hasJpAccount = active.any { it.account.server == "JP" },
-                    )
-            }
-        }
+        viewModelScope.launch(Dispatchers.IO) { CaptureTracker.init(context) }
     }
 }

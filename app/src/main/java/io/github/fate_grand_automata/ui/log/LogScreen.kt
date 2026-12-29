@@ -47,7 +47,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
 import io.github.fate_grand_automata.capture.CaptureLogItem
@@ -79,28 +79,29 @@ import io.github.fate_grand_automata.capture.GameNames
 import io.github.fate_grand_automata.capture.OutsideLogCard
 import io.github.fate_grand_automata.capture.OutsideLogDetail
 import io.github.fate_grand_automata.capture.OutsideLogEntry
+import io.github.fate_grand_automata.capture.captureAccountName
 import io.github.fate_grand_automata.capture.mixedCaptureLogs
 import io.github.fate_grand_automata.capture.outsideLogDetailItems
-import io.github.fate_grand_automata.capture.rememberCaptureLogEntries
 import io.github.fate_grand_automata.prefs.core.LogRetentionPrefsCore
 import io.github.fate_grand_automata.scripts.capture.BattleGains
 import io.github.fate_grand_automata.scripts.capture.PlayerName
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.PlayerNameText
+import io.github.fate_grand_automata.ui.WhileScreenVisible
 import io.github.fate_grand_automata.ui.exit.battleSummaryContent
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun LogScreen(viewModel: LogViewModel = hiltViewModel()) {
-    val entries by viewModel.entries.collectAsState()
-    val outsideEntries by viewModel.outsideEntries.collectAsState()
-    val openEntries by viewModel.openOutsideEntries.collectAsState()
-    val retention by viewModel.retention.collectAsState()
+fun LogScreen(viewModel: LogViewModel = hiltViewModel()) = WhileScreenVisible {
+    val entries by viewModel.entries.collectAsStateWithLifecycle()
+    val outsideEntries by viewModel.outsideEntries.collectAsStateWithLifecycle()
+    val openEntries by viewModel.openOutsideEntries.collectAsStateWithLifecycle()
+    val retention by viewModel.retention.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val accounts by CaptureTracker.accounts.collectAsState()
+    val accounts by CaptureTracker.accounts.collectAsStateWithLifecycle()
     val cache = remember { GameNames(File(context.filesDir, "capture/names")) }
     var names by remember { mutableStateOf(GameNameMap()) }
     LaunchedEffect(entries, outsideEntries, openEntries, accounts) {
@@ -128,7 +129,8 @@ fun LogScreen(viewModel: LogViewModel = hiltViewModel()) {
         }
     }
     LogScreenContent(
-        rememberCaptureLogEntries(entries), viewModel::delete, viewModel::clear, names,
+        remember(entries, accounts) { entries.map { it.copy(accountName = it.captureAccountName(accounts)) } },
+        viewModel::delete, viewModel::clear, names,
         outsideEntries = outsideEntries, openOutsideEntries = openEntries,
         retention = LogRetentionPrefsCore.normalize(retention), onRetention = viewModel::setRetention,
         loadBattles = viewModel::battlesOf, accountServers = accounts.associate { it.id to it.server },

@@ -47,6 +47,7 @@ import io.github.fate_grand_automata.capture.OutsideLogEntry
 import io.github.fate_grand_automata.capture.OutsideLogRepository
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.LocalNavigateBack
+import io.github.fate_grand_automata.ui.WhileScreenVisible
 import io.github.fate_grand_automata.ui.capturedStateUnavailable
 import io.github.fate_grand_automata.ui.rememberChaldeaAccountExport
 import kotlinx.coroutines.delay
@@ -60,28 +61,29 @@ fun AccountDashboardScreen(
     openEventProgress: (userId: String, eventId: Int) -> Unit = { _, _ -> },
     vm: AccountDashboardViewModel = hiltViewModel(),
 ) {
-    val version by remember(vm, userId) { vm.account(userId) }.collectAsStateWithLifecycle()
-    val names by vm.names.collectAsStateWithLifecycle()
-    val battles by vm.battles.collectAsStateWithLifecycle()
-    val outside by OutsideLogRepository.entries.collectAsStateWithLifecycle()
-    val open by CaptureTracker.openOutsideEntries.collectAsStateWithLifecycle()
-    val battle = remember(battles, userId) { battles.filter { it.accountId == userId }.maxByOrNull { it.endedAt } }
-    val recentOutside = remember(outside, open, userId) {
-        (outside + open).filter { it.accountId == userId }.maxByOrNull { it.endedAt }
-    }
     val export = rememberChaldeaAccountExport()
-    val progress by remember(vm, userId) { vm.progress(userId) }.collectAsStateWithLifecycle(DashboardProgress())
-    val questRecords = remember(vm, userId) { QuestRecordsSource({ vm.questRecords(userId) }, vm::retryQuestNames) }
-    val shopRecords = remember(vm, userId) { ShopRecordsSource({ vm.shopRecords(userId) }, vm::retryShopNames) }
-    val engine by CaptureTracker.stateUnavailable.collectAsStateWithLifecycle()
-    val pastEvents = remember(vm, userId) { vm.pastEvents(userId) }
-    AccountDashboardContent(
-        version.data, names, version.displayName, openSettings, openLogs, battle, recentOutside,
-        userId = userId, exportAccount = export, friendCount = version.friendCount, openFriends = openFriends,
-        server = version.server, loading = version.loading, progress = progress, questRecords = questRecords,
-        shopRecords = shopRecords, pastEvents = pastEvents,
-        openEventProgress = { openEventProgress(userId, it) }, engine = engine,
-    )
+    WhileScreenVisible {
+        val version by remember(vm, userId) { vm.account(userId) }.collectAsStateWithLifecycle()
+        val battles by vm.battles.collectAsStateWithLifecycle()
+        val outside by OutsideLogRepository.entries.collectAsStateWithLifecycle()
+        val open by CaptureTracker.openOutsideEntries.collectAsStateWithLifecycle()
+        val battle = remember(battles, userId) { battles.filter { it.accountId == userId }.maxByOrNull { it.endedAt } }
+        val recentOutside = remember(outside, open, userId) {
+            (outside + open).filter { it.accountId == userId }.maxByOrNull { it.endedAt }
+        }
+        val progress by remember(vm, userId) { vm.progress(userId) }.collectAsStateWithLifecycle(DashboardProgress())
+        val questRecords = remember(vm, userId) { QuestRecordsSource({ vm.questRecords(userId) }, vm::retryQuestNames) }
+        val shopRecords = remember(vm, userId) { ShopRecordsSource({ vm.shopRecords(userId) }, vm::retryShopNames) }
+        val engine by CaptureTracker.stateUnavailable.collectAsStateWithLifecycle()
+        val pastEvents = remember(vm, userId) { vm.pastEvents(userId) }
+        AccountDashboardContent(
+            version.data, version.names, version.displayName, openSettings, openLogs, battle, recentOutside,
+            userId = userId, exportAccount = export, friendCount = version.friendCount, openFriends = openFriends,
+            server = version.server, loading = version.loading, progress = progress, questRecords = questRecords,
+            shopRecords = shopRecords, pastEvents = pastEvents,
+            openEventProgress = { openEventProgress(userId, it) }, engine = engine,
+        )
+    }
 }
 
 @Composable

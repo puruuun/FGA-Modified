@@ -28,7 +28,6 @@ import io.github.fate_grand_automata.capture.eventInfoRawTables
 import io.github.fate_grand_automata.capture.readUserQuest
 import io.github.fate_grand_automata.capture.readUserShop
 import io.github.fate_grand_automata.scripts.weekly.AtlasRouteRepository
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -38,12 +37,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -57,6 +58,7 @@ internal data class DashboardVersion(
     val friendCount: Int? = null,
     val server: String = "KR",
     val loading: Boolean = false,
+    val names: GameNameMap = GameNameMap(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -65,16 +67,15 @@ class AccountDashboardViewModel @Inject constructor(
     repository: BattleLogRepository,
     @ApplicationContext context: Context,
 ) : ViewModel() {
-    internal val names = MutableStateFlow(GameNameMap())
     internal val battles = repository.entries.stateIn(
         viewModelScope,
-        SharingStarted.WhileSubscribed(5_000),
+        SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
         emptyList(),
     )
     private val versions = mutableMapOf<String, StateFlow<DashboardVersion>>()
 
     private var customCache: GameNames? = null
-    private val cache by lazy { customCache ?: GameNames(File(context.filesDir, "capture/names")) }
+    private fun nameCache() = customCache ?: GameNames(File(appContext.filesDir, "capture/names"))
     private val appContext = context
     private val progressLoader by lazy {
         DashboardProgressLoader(
@@ -85,10 +86,10 @@ class AccountDashboardViewModel @Inject constructor(
     }
 
     private suspend fun storedTable(userId: String, table: String): String? =
-        withContext(Dispatchers.IO) { CaptureTracker.loadState(userId)?.rawTables?.get(table) }
+        withContext(Dispatchers.IO) { CaptureTracker.snapshot(userId)?.second?.rawTables?.get(table) }
 
     private val questRetries = MutableStateFlow(0)
-    private val questLoader by lazy {
+    private fun questLoader() = nameCache().let { cache ->
         RecordsLoader(
             readTable = { id -> storedTable(id, "userQuest") },
             parse = ::readUserQuest,
@@ -100,7 +101,7 @@ class AccountDashboardViewModel @Inject constructor(
         )
     }
     private val shopRetries = MutableStateFlow(0)
-    private val shopLoader by lazy {
+    private fun shopLoader() = nameCache().let { cache ->
         RecordsLoader(
             readTable = { id -> storedTable(id, "userShop") },
             parse = ::readUserShop,
@@ -112,7 +113,6 @@ class AccountDashboardViewModel @Inject constructor(
         )
     }
     private var customBondTables: (suspend (String) -> ServantBondTable?)? = null
-    private val bondTables = java.util.concurrent.ConcurrentHashMap<String, ServantBondTable>()
     private val loadBondTable: suspend (String) -> ServantBondTable? = { server ->
         val custom = customBondTables
         if (custom != null) {
@@ -138,11 +138,25 @@ class AccountDashboardViewModel @Inject constructor(
 
     // #258
     internal fun account(userId: String): StateFlow<DashboardVersion> = versions.getOrPut(userId) {
+        flow { emitAll(observeAccount(userId)) }
+            .onCompletion { CaptureTracker.releaseState(userId) }
+            .flowOn(Dispatchers.IO)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
+                DashboardVersion(loading = true),
+            )
+    }
+
+    private fun observeAccount(userId: String): Flow<DashboardVersion> {
+        val cache = nameCache()
+        val bondTables = mutableMapOf<String, ServantBondTable>()
+        var names = GameNameMap()
         val projection = DashboardProjectionCache()
         var lastRevision: Long? = null
         var lastServer: String? = null
         var lastData: DashboardData? = null
-        CaptureTracker.accounts
+        return CaptureTracker.accounts
             .onStart { CaptureTracker.init(appContext) }
             .map { accounts -> accounts.find { it.id == userId } }
             .distinctUntilChangedBy { p ->
@@ -157,29 +171,33 @@ class AccountDashboardViewModel @Inject constructor(
                 } else {
                     val state = if (profile == null) null else CaptureTracker.loadState(userId)
                     val tables = state?.let(::DashboardStateTables)
-                    val atlas = if (tables ==
-                        null
-                    ) {
-                        names.value
+                    names = if (tables == null) {
+                        GameNameMap()
                     } else {
                         cache.dashboardTables(listOf(tables), hasJpAccount = server == "JP")
                     }
-                    names.value = atlas
-                    projection.getTables(tables, atlas).also {
+                    projection.getTables(tables, names).also {
                         lastRevision = profile?.revision
                         lastServer = server
                         lastData = it
                     }
                 }
-                DashboardVersion(data, profile?.displayName, profile?.friendCount, server, loading = false)
+                DashboardVersion(
+                    data,
+                    profile?.displayName,
+                    profile?.friendCount,
+                    server,
+                    loading = false,
+                    names = names,
+                )
             }
-            .flatMapLatest { version -> withBondTable(version) }
-            .flowOn(Dispatchers.IO)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardVersion(loading = true))
+            .flatMapLatest { version -> withBondTable(version, bondTables) }
     }
 
-    // owner 2026-12-17
-    private fun withBondTable(version: DashboardVersion): Flow<DashboardVersion> = flow {
+    private fun withBondTable(
+        version: DashboardVersion,
+        bondTables: MutableMap<String, ServantBondTable>,
+    ): Flow<DashboardVersion> = flow {
         val data = version.data
         if (data?.servants.isNullOrEmpty()) {
             emit(version)
@@ -208,7 +226,7 @@ class AccountDashboardViewModel @Inject constructor(
 
     // #730
     internal fun questRecords(userId: String): Flow<QuestRecordsState> =
-        questLoader.load(userId, recordKeys(userId), questRetries)
+        questLoader().load(userId, recordKeys(userId), questRetries)
             .catch { emit(QuestRecordsState(records = emptyList(), names = RecordNameStatus.Missing)) }
             .flowOn(Dispatchers.IO)
 
@@ -217,7 +235,7 @@ class AccountDashboardViewModel @Inject constructor(
     }
 
     internal fun shopRecords(userId: String): Flow<ShopRecordsState> =
-        shopLoader.load(userId, recordKeys(userId), shopRetries)
+        shopLoader().load(userId, recordKeys(userId), shopRetries)
             .catch {
                 emit(
                     ShopRecordsState(
@@ -232,19 +250,11 @@ class AccountDashboardViewModel @Inject constructor(
         shopRetries.value++
     }
 
-    private val pastSources = mutableMapOf<String, PastEventsSource>()
-
-    internal fun pastEvents(userId: String): PastEventsSource = pastSources.getOrPut(userId) {
-        pastEventsSource(
-            loader = EventInfoLoaders.shared(appContext.cacheDir),
-            keys = recordKeys(userId),
-            readRaw = {
-                withContext(Dispatchers.IO) { CaptureTracker.loadState(userId)?.let(::eventInfoRawTables) }
-            },
-        )
-    }
-
-    override fun onCleared() {
-        versions.keys.forEach(CaptureTracker::releaseState)
-    }
+    internal fun pastEvents(userId: String): PastEventsSource = pastEventsSource(
+        loader = EventInfoLoaders.shared(appContext.cacheDir),
+        keys = recordKeys(userId),
+        readRaw = {
+            withContext(Dispatchers.IO) { CaptureTracker.snapshot(userId)?.second?.let(::eventInfoRawTables) }
+        },
+    )
 }
