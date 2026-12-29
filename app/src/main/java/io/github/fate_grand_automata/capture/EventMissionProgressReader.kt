@@ -185,10 +185,12 @@ internal fun eventAccountData(
             .rows.map { UserMissionEntry(it.missionId.int(), it.missionProgressType.int(), it.updatedAt) }
     }.orEmpty()
     val clears = HashMap<Int, Int>()
-    raw.quests?.byteInputStream()?.use { s ->
-        readTable(s, UserQuestClearRow.serializer()) { it.questId.toInt() in questIds }.rows.forEach {
-            val id = it.questId.toInt()
-            clears[id] = maxOf(clears[id] ?: 0, it.clearNum.int())
+    if (questIds.isNotEmpty()) {
+        raw.quests?.byteInputStream()?.use { s ->
+            readTable(s, UserQuestClearRow.serializer()) { it.questId.toInt() in questIds }.rows.forEach {
+                val id = it.questId.toInt()
+                clears[id] = maxOf(clears[id] ?: 0, it.clearNum.int())
+            }
         }
     }
     val items = readUserItems(raw, itemIds)

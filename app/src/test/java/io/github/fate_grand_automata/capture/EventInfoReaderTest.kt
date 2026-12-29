@@ -55,6 +55,32 @@ class EventInfoReaderTest {
     }
 
     @Test
+    fun noQuestIdsSkipsQuestLookupsAndStillReadsLotteryData() {
+        val lookups = mutableListOf<Int>()
+        val noQuests = object : Set<Int> by emptySet<Int>() {
+            override fun contains(element: Int): Boolean {
+                lookups += element
+                return false
+            }
+        }
+        val d = eventAccountData(
+            raw(
+                quests = """[{"questId":1,"clearNum":4},{"questId":2,"clearNum":9}]""",
+                items = """[{"itemId":10,"num":5}]""",
+                boxGacha = realRow,
+            ),
+            80646,
+            noQuests,
+            setOf(10L),
+            setOf(806461),
+        )
+        assertEquals(emptyList(), lookups)
+        assertTrue(d.questClears.isEmpty())
+        assertEquals(mapOf(10L to 5L), d.items)
+        assertEquals(33, d.boxGacha.getValue(806461).drawNum)
+    }
+
+    @Test
     fun missingTablesGiveEmptyData() {
         val d = eventAccountData(raw(null), 7, setOf(1), setOf(1L))
         assertTrue(d.events.isEmpty() && d.points.isEmpty() && d.questClears.isEmpty() && d.items.isEmpty())
