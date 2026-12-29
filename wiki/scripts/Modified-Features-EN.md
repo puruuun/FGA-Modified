@@ -2,6 +2,8 @@
 
 If you are new here, start with [Installation Guide](Installation-EN.md) and [Log Collection Setup](Log-Collection-Setup-EN.md).
 
+[Start and controls](Home-Controls-EN.md) · [Command start conditions](Card-Count-Start-EN.md) · [Support list filter](Support-List-Filter-EN.md)
+
 **Testing is limited to the KR (Korean) and JP (Japanese) servers. Behavior on other servers has not been verified.**
 
 Check each feature's dedicated page for detailed settings. This page provides an overall overview.

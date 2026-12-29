@@ -2,6 +2,8 @@
 
 初めて使う場合は[インストール案内](Installation-JA.md)と[ログ収集の初期設定](Log-Collection-Setup-JA.md)を先にご覧ください。
 
+[開始と操作](Home-Controls-JA.md) · [コマンド開始条件](Card-Count-Start-JA.md) · [サポート一覧フィルター](Support-List-Filter-JA.md)
+
 **KR（韓国）・JP（日本）サーバーに限定してテストしています。他のサーバーでの動作は確認していません。**
 
 各機能の詳細な設定はそれぞれの専用ページをご確認ください。このページは全体の概要です。

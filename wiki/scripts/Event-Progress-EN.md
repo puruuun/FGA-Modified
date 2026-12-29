@@ -2,6 +2,20 @@
 
 **Shows the progress of a running event in the way that fits its type. It never operates the game; it only displays information.** Open it from **Tools → Walkthrough**.
 
+<div class="manual-example guide-tall" markdown="1">
+
+[![Walkthrough · Example](../img/guide/lottery-EN.png){ width="320" }](../img/guide/lottery-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+Check remaining rewards on the lottery tab. For quest suggestions, open the mission route.
+
+</div>
+
+</div>
+
 ## The walkthrough screen
 
 1. **Tools → Walkthrough** lists the events that are running now. Tap an event to open its screen; the ← button at the top or Back returns to the list. When only one event is running, it opens directly without the list. Tapping a running event on the home screen opens the same screen.

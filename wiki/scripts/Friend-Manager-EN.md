@@ -2,6 +2,20 @@
 
 **Browse all support Servants and investment levels from your Regular, Event, and Grand formations in the captured friend list, and filter by friend name, Servant, CE, level, or inactivity period.** It is read-only and never touches the game or changes settings.
 
+<div class="manual-example" markdown="1">
+
+[![Friend Manager · Example](../img/guide/friends-EN.png){ width="320" }](../img/guide/friends-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+Check the count after each filter. If no friends remain, clear the last filter first.
+
+</div>
+
+</div>
+
 Open via **Tools → Friend manager** (directly below **Log collection**). Shown only on Android 10 or later when **Enable log collection** is turned on; turning the switch off hides it without deleting your saved friend list. Complete [Log Collection Setup](Log-Collection-Setup-EN.md) first.
 
 ## Populating the List

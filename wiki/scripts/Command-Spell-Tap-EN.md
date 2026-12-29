@@ -2,6 +2,8 @@
 
 When a Command Spell action runs in a battle command, FGA does not search for the `"영주/令呪"` text image; instead, it directly taps the fixed position of the Command Spell button (diamond icon) to the left of the Master portrait.
 
+> Tap Command Spell → Check dialog → Stop if absent
+
 ## How it works
 
 - **Fixed-position tap:** Uses fixed coordinates relative to the right edge of the game area, tailored separately for 16:9 screens and wide screens (wider than 18:9). There are no extra settings.

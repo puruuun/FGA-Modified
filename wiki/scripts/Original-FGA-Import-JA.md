@@ -2,6 +2,20 @@
 
 **ツール → FGAスクリプト管理**（[ガイド](Script-Management-JA.md)）の **取り込み** 欄から、次のいずれかを選択します。
 
+<div class="manual-example" markdown="1">
+
+[![オリジナルFGAのデータを取り込む · 使用例](../img/guide/files-JA.png){ width="320" }](../img/guide/files-JA.png)
+
+<div markdown="1">
+
+**使用例**
+
+設定一つならファイル、まとめて移すならフォルダーを選びます。
+
+</div>
+
+</div>
+
 - **スクリプトフォルダーを取り込む**
 - **サポート画像を取り込む**
 

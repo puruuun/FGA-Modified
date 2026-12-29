@@ -2,6 +2,20 @@
 
 Android는 한 번에 하나의 VPN만 실행할 수 있어 로컬 VPN 기반 앱(예: AdGuard 등)과 FGA의 기본 VPN 수집 모드를 동시에 켤 수 없습니다. **외부 앱 프록시** 모드를 선택하면 FGA가 VPN을 열지 않고 기기 내부 주소(`127.0.0.1`)에 상주 로컬 프록시를 열어 두고, 외부 프록시·방화벽 앱이 FGO 앱의 트래픽만 이 프록시로 보내도록 연결합니다.
 
+<div class="manual-example" markdown="1">
+
+[![외부 앱 프록시 모드 · 예시](../img/guide/cert-KR.png){ width="320" }](../img/guide/cert-KR.png)
+
+<div markdown="1">
+
+**예시**
+
+AdGuard를 선택하기 전에 인증서 상태를 확인하세요. 인증서가 없으면 먼저 아래 설치 절차를 마치세요.
+
+</div>
+
+</div>
+
 연결 방식의 기본값은 **FGA VPN**이며, 다른 VPN·프록시 앱을 함께 쓰지 않으면 바꿀 필요가 없습니다.
 
 !!! note "기기 내부 처리"

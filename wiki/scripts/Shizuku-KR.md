@@ -1,5 +1,19 @@
 # Shizuku로 터치·스크린샷
 
+<div class="manual-example" markdown="1">
+
+[![Shizuku로 터치·스크린샷 · 예시](../img/guide/advanced-KR.png){ width="320" }](../img/guide/advanced-KR.png)
+
+<div markdown="1">
+
+**예시**
+
+고급 설정에서 제어 방식을 고른 다음 홈에서 연결 상태를 확인하세요.
+
+</div>
+
+</div>
+
 [Shizuku](https://shizuku.rikka.app)를 쓰면 FGA가 **접근성 서비스와 화면 캡처 권한 없이** 탭·스와이프와 스크린샷을 처리합니다. 원본 FGA(upstream)에서 가져온 기능이며, 설정은 기본으로 꺼져 있습니다. 꺼져 있으면 FGA는 지금까지처럼 접근성 서비스와 화면 캡처(또는 루트 스크린샷)를 씁니다.
 
 이럴 때 쓰면 좋습니다.

@@ -2,6 +2,20 @@
 
 Fix the selection order of three cards—including face cards and Noble Phantasms—for a turn.
 
+<div class="manual-example" markdown="1">
+
+[![Direct Attack Order for a Turn · Example](../img/guide/direct-EN.png){ width="320" }](../img/guide/direct-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+The order is Buster → Arts → Quick. Replace the middle attack with NP 1 for Buster → NP 1 → Quick.
+
+</div>
+
+</div>
+
 ## How to configure
 
 1. Open **Command → Attack** in the battle config you want to edit.

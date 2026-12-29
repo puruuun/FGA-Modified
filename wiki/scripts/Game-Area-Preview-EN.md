@@ -1,5 +1,9 @@
 # Game Area
 
+> Edges match → Keep the area
+>
+> Black bars inside or game cut off → Adjust the area
+
 !!! note
     This is an experimental feature. The menu item is **Game area (experimental)** at the top of **Options → Advanced**.
 

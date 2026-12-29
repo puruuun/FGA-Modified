@@ -2,6 +2,22 @@
 
 **ログ収集で集めたアカウントデータを Chaldea の `userdata.json` に自動で書き込みます。Chaldea 側で手動「インポート」を行う必要はありません。** 現在はアイテム・サーヴァントコイン・概念礼装・コマンドコード・魔術礼装・クラスボード・サーヴァント育成・霊衣・性別まで反映します。
 
+<div class="manual-example" markdown="1">
+
+[![Chaldea自動反映 · 使用例](../img/guide/sync-JA.png){ width="320" }](../img/guide/sync-JA.png)
+
+<div markdown="1">
+
+**処理の流れ**
+
+<ol class="guide-flow"><li>収集済みアカウント</li><li>root 優先、なければ Shizuku</li><li>Chaldea の状態確認</li><li>反映後にサーバー別結果を確認</li></ol>
+
+分割画面やフローティング表示を含め、Chaldea が見えている間は閉じずに待ちます。
+
+</div>
+
+</div>
+
 Shizuku を使って Chaldea のデータフォルダ（`/sdcard/Android/data/cc.narumi.chaldea/files/user/`）を読み書きします。KR サーバーと公式 JP サーバーのアカウントに対応しており、**ログ収集**がオンになっている必要があります。初期値はオフです。オフの間は FGA が Shizuku 機能を一切呼び出さず（権限要求・接続・サービス起動をすべて行わない）、何もしません。Shizuku が送信する接続情報を受け取るコンポーネント（Provider）はアプリインストール時から常に有効ですが、受け取るだけで動作はしません。
 
 ## 準備

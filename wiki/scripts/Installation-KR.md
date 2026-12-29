@@ -1,5 +1,19 @@
 # 설치 안내
 
+<div class="manual-example" markdown="1">
+
+[![설치 안내 · 예시](../img/guide/advanced-KR.png){ width="320" }](../img/guide/advanced-KR.png)
+
+<div markdown="1">
+
+**예시**
+
+루트나 Shizuku 없이 시작하려면 접근성을 사용하세요. 제어 방식은 설치 후 고급 설정에서 확인할 수 있습니다.
+
+</div>
+
+</div>
+
 ## 지원 환경
 
 - **Android 7 이상** ARM 기기(`arm64-v8a` / `armeabi-v7a`)를 지원합니다.

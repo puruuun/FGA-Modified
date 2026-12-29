@@ -2,6 +2,20 @@
 
 Because Android allows only one active VPN at a time, local VPN-based apps (such as AdGuard) cannot run alongside FGA's default VPN capture mode. Selecting **External proxy app** keeps FGA from opening a VPN; instead, FGA opens a persistent local proxy on the loopback address (`127.0.0.1`) inside the device, and your external proxy or firewall app forwards only FGO's traffic to that proxy.
 
+<div class="manual-example" markdown="1">
+
+[![External Proxy App Mode · Example · Korean UI](../img/guide/cert-KR.png){ width="320" }](../img/guide/cert-KR.png)
+
+<div markdown="1">
+
+**Example · Korean UI**
+
+Check the certificate status before choosing AdGuard. Complete setup below if it is missing.
+
+</div>
+
+</div>
+
 The default Connection mode is **FGA VPN**; if you do not use another VPN or proxy app alongside FGA, you do not need to change it.
 
 !!! note "On-device processing"

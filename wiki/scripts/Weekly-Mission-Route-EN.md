@@ -2,6 +2,22 @@
 
 **This feature calculates the quests and run counts that clear this week's weekly missions for the least AP, then navigates from the main screen to each chapter and map to run the full route. Check your battle configuration and apple refill settings before starting.**
 
+<div class="manual-example guide-wide" markdown="1">
+
+[![Weekly Mission Clear · Example](../img/guide/weekly-EN.png){ width="720" }](../img/guide/weekly-EN.png)
+
+<div markdown="1">
+
+**How it works**
+
+<ol class="guide-flow"><li>Start at game home</li><li>Review missions and route</li><li>Check scripts and apples</li><li>Navigate and battle</li><li>Review summary</li></ol>
+
+FGA cannot read your current weekly progress. Running this route spends AP and performs battles.
+
+</div>
+
+</div>
+
 Works on the KR and JP servers and requires an internet connection. It does not read your actual in-game mission progress.
 
 ## How to Start

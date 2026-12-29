@@ -2,6 +2,20 @@
 
 Enemy targeting in skill commands originally supported only `t1`, `t2`, and `t3` (the standard 3-enemy layout). In 6-enemy and Raid layouts, enemies sit at different positions, causing `t1`–`t3` to tap the wrong spots. This feature adds fixed target codes for both layouts while keeping `t1`–`t3` positions and behavior unchanged.
 
+<div class="manual-example guide-wide" markdown="1">
+
+[![Enemy Layout Targeting · Example](../img/guide/targets-EN.png){ width="720" }](../img/guide/targets-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+For the middle enemy use t2 in a normal layout, or t5 above and t8 below in a six-enemy layout.
+
+</div>
+
+</div>
+
 ## Target codes
 
 | Layout | Code | Tap location |

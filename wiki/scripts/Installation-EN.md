@@ -1,5 +1,19 @@
 # Installation
 
+<div class="manual-example" markdown="1">
+
+[![Installation · Example](../img/guide/advanced-EN.png){ width="320" }](../img/guide/advanced-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+Start with accessibility if you do not use root or Shizuku. Review the control mode in Advanced after installation.
+
+</div>
+
+</div>
+
 ## Supported Environment
 
 - Supports **Android 7 and later** on ARM devices (`arm64-v8a` / `armeabi-v7a`).

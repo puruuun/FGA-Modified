@@ -2,6 +2,20 @@
 
 **도구 → FGA 스크립트 관리**([설명](Script-Management-KR.md))의 **가져오기** 구역에서 다음 중 하나를 선택합니다.
 
+<div class="manual-example" markdown="1">
+
+[![원본 FGA 데이터 가져오기 · 예시](../img/guide/files-KR.png){ width="320" }](../img/guide/files-KR.png)
+
+<div markdown="1">
+
+**예시**
+
+설정 하나를 옮길 때는 파일을, 여러 설정을 함께 옮길 때는 폴더를 선택하세요.
+
+</div>
+
+</div>
+
 - 스크립트 폴더 가져오기
 - 서포트 이미지 가져오기
 

@@ -2,6 +2,8 @@
 
 When the party is wiped out or the battle reaches a set turn, FGA retreats from the quest and restarts it from the beginning. This is toggled per battle config, and one switch handles both behaviors.
 
+> N = 6 → Fight through turn 5 → Retreat before attacking on turn 6 → Restart
+
 | Setting | Party wipe | Turn N reached |
 |---|---|---|
 | Off (default) | Stops (`"All servants have been defeated and auto-withdrawing is disabled."`) | Does nothing |

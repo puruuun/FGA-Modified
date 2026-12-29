@@ -2,6 +2,22 @@
 
 This guide walks through enabling Log Collection for the first time and capturing your first KR or JP login data. For detailed behavior, the Account dashboard, Chaldea export, and data deletion, see [Log Collection](Gains-Tracker-EN.md).
 
+<div class="manual-example" markdown="1">
+
+[![Log Collection Setup · Example · Korean UI](../img/guide/cert-KR.png){ width="320" }](../img/guide/cert-KR.png)
+
+<div markdown="1">
+
+**How it works · Korean UI**
+
+<ol class="guide-flow"><li>Android 10 or later</li><li>KR or official JP</li><li>Prepare certificates</li><li>Choose connection</li><li>Start and verify first data</li></ol>
+
+KR works without root. Official JP requires root. If the certificate is missing, complete setup for that server first.
+
+</div>
+
+</div>
+
 !!! note "Requirements and privacy"
     - Requires **Android 10 or later** with the official KR app (`com.netmarble.fgok`) or the official JP app on a rooted device (`com.aniplex.fategrandorder`). BetterFGO and dual/cloned apps are not supported.
     - Log collection stores account summaries and drops on this device. Enabling the [Support list filter](Support-List-Filter-EN.md) filters the support list response before the game receives it. Requests from the game to the server stay unchanged. FGA does not log login tokens.

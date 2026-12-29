@@ -1,5 +1,19 @@
 # Shizukuでタップ・スクリーンショット
 
+<div class="manual-example" markdown="1">
+
+[![Shizukuでタップ・スクリーンショット · 使用例](../img/guide/advanced-JA.png){ width="320" }](../img/guide/advanced-JA.png)
+
+<div markdown="1">
+
+**使用例**
+
+詳細設定で操作方法を選び、ホームで接続状態を確認します。
+
+</div>
+
+</div>
+
 [Shizuku](https://shizuku.rikka.app)を使うと、FGAは**ユーザー補助サービスと画面キャプチャの許可なしで**タップ・スワイプとスクリーンショットを行います。オリジナル版FGA（upstream）から取り込んだ機能で、設定は初期状態でオフです。オフの間は、これまでどおりユーザー補助サービスと画面キャプチャ（またはRoot権限のスクリーンショット）を使います。
 
 次のような場合に便利です。

@@ -2,6 +2,20 @@
 
 **Tools → FGA script management** is the only place to import and export auto-skill scripts (battle configs). The auto-skill list has no import or export buttons. To export a single config, use **Export** in the ⋮ menu at the top right of its editor.
 
+<div class="manual-example" markdown="1">
+
+[![FGA Script Management · Example](../img/guide/files-EN.png){ width="320" }](../img/guide/files-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+Export to save a setup to a file. Import to read a saved file back.
+
+</div>
+
+</div>
+
 ## Import
 
 - **Import script files**: pick one or more `.fga` files. Each file is added as a new script. A script with the same name is not renamed or replaced; you simply get another one. A file that cannot be read is only counted as failed and leaves no new script.

@@ -2,6 +2,20 @@
 
 Open the **Import** section of **Tools → FGA script management** ([guide](Script-Management-EN.md)) and choose one of the following:
 
+<div class="manual-example" markdown="1">
+
+[![Import Original FGA Data · Example](../img/guide/files-EN.png){ width="320" }](../img/guide/files-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+Select a file for one setup or a folder for a group of setups.
+
+</div>
+
+</div>
+
 - **Import script folder**
 - **Import support images**
 

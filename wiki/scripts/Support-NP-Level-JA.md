@@ -1,5 +1,21 @@
 # サポートの宝具レベル判読
 
+<div class="manual-example" markdown="1">
+
+[![サポートの宝具レベル判読 · 使用例](../img/guide/preferences-JA.png){ width="320" }](../img/guide/preferences-JA.png)
+
+<div markdown="1">
+
+**処理の流れ**
+
+<ol class="guide-flow"><li>OCR を確認</li><li>通常条件と宝具レベルを確認</li><li>必要ならアペンド確認</li><li>通常表示に戻して選択</li></ol>
+
+条件不一致なら次の候補へ。OCR が使えない場合はクエスト前に停止します。条件を守るには失敗時に手動選択を指定します。
+
+</div>
+
+</div>
+
 ## 設定
 
 1. **バトルの設定 → サポート** で **選択モード** を **優先** に設定し、**選択するサーヴァント** 欄を開きます。

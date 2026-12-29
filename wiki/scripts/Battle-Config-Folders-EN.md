@@ -2,6 +2,20 @@
 
 When you have many battle configs, you can group them into collapsible folders. Folders are only for organizing the list; battle behavior is identical to having no folders.
 
+<div class="manual-example" markdown="1">
+
+[![Battle Config Folders · Example](../img/guide/folders-EN.png){ width="320" }](../img/guide/folders-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+For two setups with the same name, put “3 turns” and “6 turns” on the first line of their notes.
+
+</div>
+
+</div>
+
 ## Screen Layout
 
 - **Wide screens** (tab content at least 840 dp wide, for example a tablet in landscape): the config list (320 dp wide) is on the left and the editor of the selected config is on the right. Tap a config in the list to show it in the editor.

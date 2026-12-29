@@ -2,6 +2,20 @@
 
 Selects supports by checking whether the 5 Append Skill slots of your Preferred Servant are **level 10**. Setting a slot to `10` requires level 10, while `x` skips checking that slot. This does not target specific levels from `1–9`.
 
+<div class="manual-example" markdown="1">
+
+[![Support Append Skill Check · Example](../img/guide/preferences-EN.png){ width="320" }](../img/guide/preferences-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+10 · x · x · x · 10 checks only slots one and five for level 10.
+
+</div>
+
+</div>
+
 ## How to configure
 
 1. Under **Battle Configs → Support → Preferred Servants**, choose your Servant and configure the 3 normal **Max Skills** slots.

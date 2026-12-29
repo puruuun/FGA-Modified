@@ -2,6 +2,20 @@
 
 Under **Battle Configs → Support → Preferred CEs**, configure your preferred CEs along with **Max-limit broken**, **Match both free slot & bonus-up (Bond/FP/QP/EXP) slot**, and **Bond CE effect preference**.
 
+<div class="manual-example" markdown="1">
+
+[![Grand Support Craft Essence Conditions · Example](../img/guide/preferences-EN.png){ width="320" }](../img/guide/preferences-EN.png)
+
+<div markdown="1">
+
+**Example**
+
+When both slots are required, matching the regular slot alone is insufficient.
+
+</div>
+
+</div>
+
 Tapping **Download images** at the bottom left of the **Preferred Servants** or **Preferred CEs** picker opens [Search and Save Support Images](Servant-Number-Portraits-EN.md) directly. Newly saved folders are automatically checked while preserving your existing selections, and tapping **OK** applies them to your config. Even if you tap **Cancel**, the downloaded images remain saved.
 
 On KR, FGA locates each row using the support formation confirmation button image. Existing settings still work.

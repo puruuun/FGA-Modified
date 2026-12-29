@@ -1,5 +1,21 @@
 # Support NP Level Check
 
+<div class="manual-example" markdown="1">
+
+[![Support NP Level Check · Example](../img/guide/preferences-EN.png){ width="320" }](../img/guide/preferences-EN.png)
+
+<div markdown="1">
+
+**How it works**
+
+<ol class="guide-flow"><li>Check OCR</li><li>Check ordinary criteria and NP level</li><li>Check append if requested</li><li>Restore normal display and select</li></ol>
+
+A failed check moves to the next candidate. Missing OCR stops before entry. Choose manual fallback to keep criteria strict.
+
+</div>
+
+</div>
+
 ## How to configure
 
 1. Under **Battle Configs → Support**, set **Selection Mode** to **Preferred** and open the **Preferred Servants** section.

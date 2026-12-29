@@ -2,6 +2,8 @@
 
 처음 사용한다면 [설치 안내](Installation-KR.md)와 [로그 수집 시작 설정](Log-Collection-Setup-KR.md)을 먼저 참고하세요.
 
+[시작과 제어](Home-Controls-KR.md) · [커맨드 시작 조건](Card-Count-Start-KR.md) · [서포트 목록 필터](Support-List-Filter-KR.md)
+
 **KR(한국)·JP(일본) 서버에서만 테스트했습니다. 다른 서버의 동작은 확인하지 않았습니다.**
 
 기능별 자세한 설정은 각 기능 페이지에서 확인하세요. 이 페이지는 전체 개요입니다.

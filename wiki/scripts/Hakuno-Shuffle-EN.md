@@ -2,6 +2,24 @@
 
 **The in-game skill use confirmation must be OFF.** The Servant face-card check turns on automatically whenever Hakuno Shuffle is present in your command, so you do not need to enable it separately. This repeats the NP-costing first skill that shuffles command cards until the configured condition is met.
 
+<div class="manual-example" markdown="1">
+
+[![Hakuno Shuffle · Example](../img/guide/hakuno-EN.png){ width="320" }](../img/guide/hakuno-EN.png)
+
+<div markdown="1">
+
+**How it works**
+
+<ol class="guide-flow"><li>Use minimum shuffles</li><li>Any condition met?</li></ol>
+
+<ul class="guide-options"><li>Yes · finish shuffling</li><li>No · repeat up to the limit</li></ul>
+
+With a minimum of zero, check first. Three usable cards for slot 1 already suffice here. At the limit the stop option decides whether to halt or continue.
+
+</div>
+
+</div>
+
 In the Skill Maker, tap **first skill → Hakuno Shuffle** on frontline Servant 1–3. Set **Min shuffle presses** (default `0`), **Max shuffle presses** (`1–30`, default `10`), the card color per frontline slot (`All / B / A / Q`) and required card count (`1–5` cards), and **Stop the battle if the condition is not met**. Each condition row displays `Slot [1] · [All] · [3] or more cards` with **or more cards** after the count. You can add and remove condition rows. **Counts non-stunned command cards. Stops when any condition is met.** **All** counts every color as before, while selecting a specific color counts only cards of that color. Cards whose color cannot be read are excluded from color-specific conditions.
 
 The raw command syntax is `<skill>H{[min-]max:slot[color]count[|slot[color]count…][!]}`. Only the first skill of each Servant (`a`, `d`, or `g`) is used, followed immediately by an uppercase `H` and `{`. Lowercase `h` is frontline Servant 3's second skill, so `ah` means two skills, and `ah{…}` or `a{…}` is rejected as a syntax error. Colors are `b` (Buster), `a` (Arts), and `q` (Quick); input is case-insensitive and saved in lowercase. **No color = All colors.** Existing `13` and `22|31!` conditions continue to work unchanged.

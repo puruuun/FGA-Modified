@@ -1,5 +1,21 @@
 # 서포트 보구 레벨 판독
 
+<div class="manual-example" markdown="1">
+
+[![서포트 보구 레벨 판독 · 예시](../img/guide/preferences-KR.png){ width="320" }](../img/guide/preferences-KR.png)
+
+<div markdown="1">
+
+**작동 순서**
+
+<ol class="guide-flow"><li>시작 전 OCR 확인</li><li>일반 조건과 보구 레벨 검사</li><li>필요하면 어펜드 검사</li><li>일반 표시로 복원 후 선택</li></ol>
+
+조건에 맞지 않으면 다음 후보를 찾습니다. OCR 엔진을 사용할 수 없으면 퀘스트 입장 전에 멈춥니다. 조건을 꼭 지키려면 실패 시 수동 선택을 사용하세요.
+
+</div>
+
+</div>
+
 ## 설정
 
 1. **오토 스킬 → 사용할 설정 → 서포트**에서 선택 모드를 **선호**로 정하고 **서번트 선호**를 엽니다.

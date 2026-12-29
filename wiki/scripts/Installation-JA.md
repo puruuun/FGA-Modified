@@ -1,5 +1,19 @@
 # インストール案内
 
+<div class="manual-example" markdown="1">
+
+[![インストール案内 · 使用例](../img/guide/advanced-JA.png){ width="320" }](../img/guide/advanced-JA.png)
+
+<div markdown="1">
+
+**使用例**
+
+root や Shizuku を使わない場合はユーザー補助で開始します。操作方法はインストール後に詳細設定で確認できます。
+
+</div>
+
+</div>
+
 ## 対応環境
 
 - **Android 7 以降**の ARM 端末（`arm64-v8a` / `armeabi-v7a`）に対応しています。
