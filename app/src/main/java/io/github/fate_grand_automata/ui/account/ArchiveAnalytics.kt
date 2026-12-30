@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.ui.account
 import io.github.fate_grand_automata.capture.GameDate
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.InventoryGroup
+import io.github.fate_grand_automata.capture.archive.ArchiveBond
 import io.github.fate_grand_automata.capture.archive.ArchiveDay
 import io.github.fate_grand_automata.capture.inventoryGroup
 
@@ -10,6 +11,21 @@ internal enum class ArchivePart { Summary, Items, Bonds }
 internal enum class Interval { Day, Week, Month }
 
 internal data class ArchiveSlot(val first: Long, val last: Long)
+
+private class ClassTotal {
+    var count = 0
+    var points: Long? = 0L
+    var levels: Long? = 0L
+
+    fun add(bond: ArchiveBond) {
+        count++
+        points = points.plusKnown(bond.points)
+        levels = levels.plusKnown(bond.level)
+    }
+
+    private fun Long?.plusKnown(value: Long?): Long? =
+        if (this == null || value == null || value < 0 || value > Long.MAX_VALUE - this) null else this + value
+}
 
 internal class ArchiveWindow(
     days: List<ArchiveDay>,
@@ -42,29 +58,37 @@ internal class ArchiveWindow(
         }, { "i$it" })
         items + (InventoryGroup.Coins to coins.map { "c$it" })
     }
-    val classes by lazy {
+    private val classById by lazy {
         val members = linkedMapOf<Long, String>()
         rows.values.forEach { d ->
             d.bonds?.forEach { (id, b) ->
                 members[id] = b.className ?: names.servantData[id]?.className ?: members[id] ?: "?"
             }
         }
-        members.keys.groupBy { members.getValue(it) }
+        members
     }
+    val classes by lazy { classById.keys.groupBy { classById.getValue(it) } }
+
+    private val classTotals by lazy {
+        val known = mutableSetOf<Long>()
+        val sizes = mutableMapOf<String, Int>()
+        rows.mapValues { (_, day) ->
+            val totals = mutableMapOf<String, ClassTotal>()
+            day.bonds?.forEach { (id, bond) ->
+                val cls = classById.getValue(id)
+                if (known.add(id)) sizes[cls] = (sizes[cls] ?: 0) + 1
+                totals.getOrPut(cls) { ClassTotal() }.add(bond)
+            }
+            totals.filter { (cls, total) -> total.count == sizes[cls] }
+        }
+    }
+
     fun value(day: Long, key: String): Long? {
         val row = rows[day] ?: return null
         row.values[key]?.let { return it }
         if (key.startsWith("b:") || key.startsWith("r:")) {
-            val cls = key.drop(2)
-            val bonds = row.bonds ?: return null
-            var total: Long? = null
-            for (id in classes[cls].orEmpty()) {
-                val bond = bonds[id] ?: continue
-                val n = (if (key.startsWith("b:")) bond.points else bond.level) ?: return null
-                if (n < 0 || n > Long.MAX_VALUE - (total ?: 0L)) return null
-                total = (total ?: 0L) + n
-            }
-            return total
+            val total = classTotals[day]?.get(key.drop(2)) ?: return null
+            return if (key.startsWith("b:")) total.points else total.levels
         }
         val id = key.drop(1).toLongOrNull() ?: return null
         return when (key.first()) {

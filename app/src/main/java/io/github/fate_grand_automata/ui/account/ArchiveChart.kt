@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -305,6 +306,7 @@ private fun compact(value: Double): String {
     chartHeight: Dp,
     onSelect: (Int) -> Unit,
 ) {
+    val selectPoint by rememberUpdatedState(onSelect)
     val colors = lines.indices.map { seriesColor(it) }
     val textStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val grid = MaterialTheme.colorScheme.outlineVariant
@@ -321,10 +323,10 @@ private fun compact(value: Double): String {
         val labels = if (short.distinct().size == short.size) short else ticksY.map { it.toLong().grouped() }
         val left = labels.maxOf { measurer.measure(it, textStyle).size.width }
         Canvas(
-            Modifier.fillMaxWidth().height(chartHeight).pointerInput(slots, left) {
+            Modifier.fillMaxWidth().height(chartHeight).testTag("archive-plot").pointerInput(slots, left) {
                 detectTapGestures { pos ->
                     val x = (pos.x - left - 6.dp.toPx()) / (size.width - left - 22.dp.toPx()).coerceAtLeast(1f)
-                    onSelect((x * slots.size).toInt().coerceIn(slots.indices))
+                    selectPoint((x * slots.size).toInt().coerceIn(slots.indices))
                 }
             },
         ) {

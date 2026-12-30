@@ -3,15 +3,18 @@ package io.github.fate_grand_automata.ui.account
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import io.github.fate_grand_automata.capture.AtlasBasic
 import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.archive.ArchiveBond
@@ -139,6 +142,22 @@ class ArchiveUiTest {
         click("archive-folder-Coins")
         click("archive-metric-c1")
         compose.onNodeWithTag("archive-reading").assertTextContains("41", substring = true)
+    }
+
+    @Test fun plotTapsUpdateTheNewMetricWhenAxisWidthsMatch() {
+        RuntimeEnvironment.setQualifiers("ko-w1024dp-h720dp-mdpi")
+        val fixture = ReportFixture()
+        compose.setContent { FGATheme { fixture.Report() } }
+        click("archive-Wallet")
+        fun tapStart() {
+            compose.onNodeWithTag("archive-plot").performTouchInput { click(Offset(1f, center.y)) }
+            compose.onNodeWithTag("archive-reading").assertTextContains("12.02", substring = true)
+        }
+        tapStart()
+        click("archive-metric-16")
+        compose.onNodeWithTag("archive-metric-16").assertIsSelected()
+        compose.onNodeWithTag("archive-reading").assertTextContains("12.31", substring = true)
+        tapStart()
     }
 
     @Test fun dashboardOpensReport() {

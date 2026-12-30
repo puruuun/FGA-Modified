@@ -61,6 +61,24 @@ class ArchiveAnalyticsTest {
         assertEquals(1L, ArchiveWindow(days.dropLast(1), null, null).delta("i99"))
     }
 
+    @Test fun classTotalsRespectFirstSightingsAndGapsInKnownMembers() {
+        val first = 1L to ArchiveBond(10, 3, "saber")
+        val second = 2L to ArchiveBond(5, 1, "saber")
+        val other = 3L to ArchiveBond(20, 2, "caster")
+        val rows = listOf(
+            days[0].copy(bonds = mapOf(first, other)),
+            days[1].copy(bonds = mapOf(first, second, other)),
+            day("2024-03-01", null).copy(bonds = mapOf(first, other)),
+            days[2].copy(bonds = mapOf(first, second, other)),
+        )
+        val data = ArchiveWindow(rows, null, null)
+        assertEquals(listOf(10L, 15L, null, 15L), data.series("b:saber", Interval.Day, false))
+        assertEquals(listOf(3L, 4L, null, 4L), data.series("r:saber", Interval.Day, false))
+        assertEquals(listOf(null, 5L, null, null), data.series("b:saber", Interval.Day, true))
+        assertEquals(listOf(null, 5L, null, 5L), data.series("s2", Interval.Day, false))
+        assertEquals(List(4) { 20L }, data.series("b:caster", Interval.Day, false))
+    }
+
     @Test fun servantAndCoinUseSeparateIdentities() {
         val d = days.first().copy(
             coins = mapOf(1L to 30L),
