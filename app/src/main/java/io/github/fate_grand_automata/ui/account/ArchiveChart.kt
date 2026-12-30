@@ -1,0 +1,427 @@
+package io.github.fate_grand_automata.ui.account
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.capture.GameDate
+import io.github.fate_grand_automata.capture.GameNameMap
+import io.github.fate_grand_automata.capture.archive.fruitRecovery
+import io.github.fate_grand_automata.ui.log.ResourceIcon
+import io.github.fate_grand_automata.util.grouped
+
+internal fun mark(value: Long?) = when {
+    value == null -> "—"
+    value > 0 -> "▲ " + value.grouped()
+    value < 0 -> "▼ " + (-value).grouped()
+    else -> "±0"
+}
+
+@Composable internal fun ArchiveDelta(value: Long?, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        mark(value),
+        modifier,
+        style = MaterialTheme.typography.labelMedium,
+        textAlign = TextAlign.End,
+        color = when {
+            value == null || value == 0L -> colors.onSurfaceVariant
+            value < 0 -> colors.error
+            colors.surface.luminance() < .5f -> Color(0xff8ce5ac)
+            else -> Color(0xff136234)
+        },
+    )
+}
+
+internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
+
+@Composable internal fun seriesColor(index: Int) = when (index) {
+    0 -> MaterialTheme.colorScheme.primary
+    1 -> MaterialTheme.colorScheme.tertiary
+    else -> if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color(0xffffbb7b) else Color(0xff994200)
+}
+
+private fun md(day: Long) = GameDate.ofEpochDay(day).takeLast(5).replace('-', '.')
+
+@Composable internal fun ArchiveChart(
+    data: ArchiveWindow,
+    names: GameNameMap,
+    keys: List<String>,
+    interval: Interval,
+    changes: Boolean,
+    bond: Boolean,
+    chartHeight: Dp,
+    onChanges: (Boolean) -> Unit,
+) {
+    val metric = keys.first()
+    val multi = keys.size > 1
+    val slots = remember(data, interval) { data.slots(interval) }
+    val lines = remember(data, keys, interval, changes) { keys.map { data.series(it, interval, changes) } }
+    var point by rememberSaveable(keys, interval, data.from, data.to) { mutableStateOf(slots.lastIndex) }
+    val index = point.coerceIn(slots.indices)
+    val slot = slots[index]
+    val balance = when {
+        metric == "rankSum" -> R.string.dashboard_total
+        metric == "level" -> R.string.archive_level
+        metric == "recovery" -> R.string.archive_gain
+        bond || metric == "exp" -> R.string.archive_cumulative
+        else -> R.string.archive_balance
+    }
+    val unit = when {
+        metric == "ap" || metric == "recovery" -> " AP"
+        bond && metric != "rankSum" -> " pt"
+        else -> ""
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                if (multi) stringResource(R.string.archive_trend) else archiveLabel(metric, names),
+                Modifier.weight(1f, false),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleSmall,
+            )
+            if (!multi && metric != "bond" && metric != "rankSum") ArchiveDelta(data.delta(metric))
+        }
+        Row(Modifier.width(116.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            ArchiveButton(stringResource(balance), !changes, "balance") { onChanges(false) }
+            ArchiveButton(stringResource(R.string.archive_changes), changes, "changes") { onChanges(true) }
+        }
+    }
+    HorizontalDivider()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton({ point = index - 1 }, Modifier.testTag("archive-previous").size(36.dp), enabled = index > 0) {
+            Icon(Icons.AutoMirrored.Default.KeyboardArrowLeft, stringResource(R.string.archive_previous))
+        }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            val full = GameDate.ofEpochDay(data.from).take(4) != GameDate.ofEpochDay(data.to).take(4)
+            fun show(day: Long) = if (full) GameDate.ofEpochDay(day).replace('-', '.') else md(day)
+            val date = if (slot.first == slot.last) show(slot.last) else show(slot.first) + " – " + show(slot.last)
+            val value = lines.first()[index]
+            val text = if (multi) {
+                date
+            } else {
+                date + "    " +
+                    if (value == null) "—" else (if (changes) mark(value) else value.grouped()) + unit
+            }
+            Text(text, Modifier.testTag("archive-reading"), style = MaterialTheme.typography.titleSmall)
+            if (multi) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    lines.forEachIndexed { i, line ->
+                        Text(
+                            symbol(i) + " " + if (changes) mark(line[index]) else line[index].formatted(),
+                            Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            color = seriesColor(i),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+            }
+        }
+        IconButton({
+            point = index + 1
+        }, Modifier.testTag("archive-next").size(36.dp), enabled = index < slots.lastIndex) {
+            Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, stringResource(R.string.archive_next))
+        }
+    }
+    Plot(slots, lines, index, changes, chartHeight) { point = it }
+    val count = remember(keys, data) { (data.from..data.to).count { d -> keys.all { data.value(d, it) != null } } }
+    val total = data.to - data.from + 1
+    val extra = when {
+        changes -> stringResource(R.string.archive_before)
+        metric == "recovery" -> stringResource(R.string.archive_rule)
+        bond && metric.startsWith("s") -> rankLine(data, "l" + metric.drop(1))
+        else -> null
+    }
+    ArchiveCaption(
+        listOfNotNull(
+            stringResource(R.string.archive_coverage, count.toLong().grouped(), total.grouped()),
+            if (count < total || lines.any { null in it }) stringResource(R.string.archive_gap) else null,
+            extra,
+        ).joinToString(" · "),
+        Modifier.padding(vertical = 4.dp),
+    )
+    if (!changes && metric == "recovery") AppleDetails(data, slot.last, names)
+    keys.forEachIndexed { i, key ->
+        HorizontalDivider()
+        if (multi) {
+            Text(
+                symbol(i) + " " + archiveLabel(key, names),
+                style = MaterialTheme.typography.labelMedium,
+                color = seriesColor(i),
+            )
+        }
+        ArchiveStats(data, key, bond) { day -> point = slots.indexOfFirst { it.last >= day }.coerceAtLeast(0) }
+    }
+}
+
+@Composable private fun AppleDetails(data: ArchiveWindow, day: Long, names: GameNameMap) {
+    val cap = data.value(day, "maxAp")
+    val apples = data.value(day, "apples")
+    ArchiveCaption(
+        md(day) + " · Lv " + data.value(day, "level").formatted() + " · " +
+            stringResource(R.string.archive_cap, cap.formatted(), apples.formatted()),
+        Modifier.padding(top = 2.dp),
+    )
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        FRUIT_ORDER.forEach { id ->
+            val count = data.value(day, id.toString())
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Box(Modifier.size(18.dp)) { ResourceIcon(2, id, names) }
+                    ArchiveCaption(count.formatted())
+                }
+                Text(fruitRecovery(id, count, cap).formatted() + " AP", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable private fun ArchiveStats(data: ArchiveWindow, key: String, bond: Boolean, onDay: (Long) -> Unit) {
+    val observations = remember(data, key) {
+        (data.from..data.to).mapNotNull { day -> data.value(day, key)?.let { day to it } }
+    }
+    val low = remember(observations) { observations.minByOrNull { it.second } }
+    val high = remember(observations) { observations.maxByOrNull { it.second } }
+    val best = remember(data, key, bond) {
+        if (bond) {
+            (data.from..data.to).mapNotNull { day ->
+                data.change(key, day - 1, day)?.let { day to it }
+            }.maxByOrNull { it.second }
+        } else {
+            null
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Statistic(R.string.archive_baseline, data.start(key), data.baseline.takeLast(5).replace('-', '.'))
+        if (bond) {
+            Statistic(R.string.archive_end_value, data.end(key), md(data.to))
+            Statistic(
+                R.string.archive_daily_gain,
+                best?.second,
+                best?.let {
+                    md(it.first)
+                },
+            ) { best?.let { onDay(it.first) } }
+        } else {
+            Statistic(R.string.archive_minimum, low?.second, low?.let { md(it.first) }) { low?.let { onDay(it.first) } }
+            Statistic(
+                R.string.archive_maximum,
+                high?.second,
+                high?.let {
+                    md(it.first)
+                },
+            ) { high?.let { onDay(it.first) } }
+        }
+    }
+}
+
+@Composable private fun RowScope.Statistic(label: Int, value: Long?, date: String?, onClick: (() -> Unit)? = null) {
+    val active = onClick != null && date != null
+    Column(
+        Modifier.weight(1f).clickable(enabled = active) {
+            onClick?.invoke()
+        },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ArchiveCaption(stringResource(label))
+        Text(value.formatted(), style = MaterialTheme.typography.titleSmall)
+        Text(
+            date.orDash(),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private fun compact(value: Double): String {
+    val n = kotlin.math.abs(value)
+    val (scale, suffix) = when {
+        n >= 1e9 -> 1e9 to "B"
+        n >= 1e6 -> 1e6 to "M"
+        n >= 1e3 -> 1e3 to "K"
+        else -> 1.0 to ""
+    }
+    return String.format("%.2f", value / scale).trimEnd('0').trimEnd('.', ',') + suffix
+}
+
+@Composable private fun Plot(
+    slots: List<ArchiveSlot>,
+    lines: List<List<Long?>>,
+    point: Int,
+    changes: Boolean,
+    chartHeight: Dp,
+    onSelect: (Int) -> Unit,
+) {
+    val colors = lines.indices.map { seriesColor(it) }
+    val textStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    val measurer = rememberTextMeasurer()
+    val values = remember(lines) { lines.flatten().filterNotNull() }
+    val low = (values.minOrNull() ?: 0L).toDouble()
+    val high = (values.maxOrNull() ?: 0L).toDouble()
+    val min = if (changes) minOf(0.0, low) else low
+    val max = maxOf(min + 1.0, if (changes) maxOf(0.0, high) else high)
+    Box(Modifier.fillMaxWidth()) {
+        val steps = minOf(4, (max - min).toInt().coerceAtLeast(1))
+        val ticksY = (0..steps).map { i -> min + i * (max - min) / steps }
+        val short = ticksY.map(::compact)
+        val labels = if (short.distinct().size == short.size) short else ticksY.map { it.toLong().grouped() }
+        val left = labels.maxOf { measurer.measure(it, textStyle).size.width }
+        Canvas(
+            Modifier.fillMaxWidth().height(chartHeight).pointerInput(slots, left) {
+                detectTapGestures { pos ->
+                    val x = (pos.x - left - 6.dp.toPx()) / (size.width - left - 22.dp.toPx()).coerceAtLeast(1f)
+                    onSelect((x * slots.size).toInt().coerceIn(slots.indices))
+                }
+            },
+        ) {
+            val origin = left + 6.dp.toPx()
+            val width = (size.width - origin - 16.dp.toPx()).coerceAtLeast(1f)
+            val dx = width / slots.size
+            val top = 10.dp.toPx()
+            val bottom = size.height - 24.dp.toPx()
+            fun x(i: Int) = origin + (i + .5f) * dx
+            fun y(v: Double) = bottom - ((v - min) / (max - min)).toFloat() * (bottom - top)
+            labels.forEachIndexed { i, v ->
+                val pos = bottom - i * (bottom - top) / steps
+                val l = measurer.measure(v, textStyle)
+                drawText(l, topLeft = Offset(left - l.size.width.toFloat(), pos - l.size.height / 2f))
+                drawLine(grid, Offset(origin, pos), Offset(origin + width, pos), 1f)
+            }
+            val ticks = minOf(slots.size - 1, (width / 58.dp.toPx()).toInt().coerceAtLeast(1))
+            for (i in 0..ticks) {
+                val at = i * (slots.size - 1) / ticks.coerceAtLeast(1)
+                val l = measurer.measure(md(slots[at].last), textStyle)
+                drawText(l, topLeft = Offset(x(at) - l.size.width / 2f, bottom + 3.dp.toPx()))
+            }
+            drawLine(
+                textStyle.color,
+                Offset(x(point), top),
+                Offset(x(point), bottom),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f)),
+            )
+            lines.forEachIndexed { index, values ->
+                val color = colors[index]
+                val bar = dx * .8f / lines.size
+                var previous: Offset? = null
+                val area = Path()
+                val pattern = when (index) {
+                    1 -> PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 3.dp.toPx()))
+                    2 -> PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))
+                    else -> null
+                }
+                values.forEachIndexed { i, v ->
+                    if (v == null) {
+                        previous = null
+                    } else {
+                        val pos = Offset(x(i), y(v.toDouble()))
+                        if (changes) {
+                            val zero = y(0.0)
+                            drawRect(
+                                color.copy(alpha = if (i == point) 1f else .8f),
+                                Offset(pos.x - .4f * dx + bar * index, minOf(zero, pos.y)),
+                                Size(bar, kotlin.math.abs(pos.y - zero).coerceAtLeast(1.dp.toPx())),
+                            )
+                        } else {
+                            previous?.let { p ->
+                                if (lines.size == 1) {
+                                    area.moveTo(p.x, bottom)
+                                    area.lineTo(p.x, p.y)
+                                    area.lineTo(pos.x, pos.y)
+                                    area.lineTo(pos.x, bottom)
+                                    area.close()
+                                }
+                                drawLine(color, p, pos, 2.dp.toPx(), pathEffect = pattern)
+                            }
+                            if (i == point || previous == null || i == values.lastIndex ||
+                                values[i + 1] == null
+                            ) {
+                                val radius = if (i == point) 4.dp.toPx() else 2.dp.toPx()
+                                when (index) {
+                                    0 -> drawCircle(color, radius, pos)
+
+                                    1 -> drawPath(
+                                        Path().apply {
+                                            moveTo(pos.x - radius, pos.y)
+                                            lineTo(pos.x, pos.y - radius)
+                                            lineTo(pos.x + radius, pos.y)
+                                            lineTo(pos.x, pos.y + radius)
+                                            close()
+                                        },
+                                        color,
+                                    )
+
+                                    else -> drawRect(
+                                        color,
+                                        Offset(pos.x - radius, pos.y - radius),
+                                        Size(radius * 2, radius * 2),
+                                    )
+                                }
+                            }
+                            previous = pos
+                        }
+                    }
+                }
+                if (!area.isEmpty) {
+                    drawPath(
+                        area,
+                        Brush.verticalGradient(listOf(color.copy(alpha = .2f), color.copy(alpha = .01f)), top, bottom),
+                    )
+                }
+            }
+        }
+    }
+}

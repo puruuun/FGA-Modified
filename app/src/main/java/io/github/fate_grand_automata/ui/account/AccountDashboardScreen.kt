@@ -59,6 +59,7 @@ fun AccountDashboardScreen(
     openLogs: () -> Unit,
     openFriends: (String) -> Unit = {},
     openEventProgress: (userId: String, eventId: Int) -> Unit = { _, _ -> },
+    openArchive: () -> Unit = {},
     vm: AccountDashboardViewModel = hiltViewModel(),
 ) {
     val export = rememberChaldeaAccountExport()
@@ -81,7 +82,7 @@ fun AccountDashboardScreen(
             userId = userId, exportAccount = export, friendCount = version.friendCount, openFriends = openFriends,
             server = version.server, loading = version.loading, progress = progress, questRecords = questRecords,
             shopRecords = shopRecords, pastEvents = pastEvents,
-            openEventProgress = { openEventProgress(userId, it) }, engine = engine,
+            openEventProgress = { openEventProgress(userId, it) }, engine = engine, openArchive = openArchive,
         )
     }
 }
@@ -108,6 +109,7 @@ internal fun AccountDashboardContent(
     pastEvents: PastEventsSource? = null,
     openEventProgress: (Int) -> Unit = {},
     engine: CaptureEngineUnavailable? = null,
+    openArchive: () -> Unit = {},
 ) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
     LaunchedEffect(Unit) {
@@ -127,7 +129,7 @@ internal fun AccountDashboardContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     back?.let {
-                        IconButton(onClick = it) {
+                        IconButton(onClick = it, modifier = iconModifier) {
                             Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.navigate_back))
                         }
                     }
@@ -165,6 +167,13 @@ internal fun AccountDashboardContent(
                         ) {
                             Icon(Icons.Default.People, stringResource(R.string.friends_title))
                         }
+                    }
+                    IconButton(onClick = openArchive, modifier = iconModifier.testTag("dashboard-archive")) {
+                        Icon(
+                            ArchiveReportIcon,
+                            stringResource(R.string.archive_title),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                     IconButton(onClick = openSettings, modifier = iconModifier.testTag("dashboard-settings")) {
                         Icon(Icons.Default.Settings, stringResource(R.string.capture_title))
