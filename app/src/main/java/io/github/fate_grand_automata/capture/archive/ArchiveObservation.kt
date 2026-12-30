@@ -80,6 +80,12 @@ internal fun archiveDay(observation: DailyObservation): ArchiveDay = with(observ
     fun set(key: String, value: Long?) {
         if (value == null) values.remove(key) else values[key] = value
     }
+    set("np", servants?.map { it.np }?.totalOrNull())
+    set(
+        "star5",
+        servants?.takeIf { list -> list.all { it.atlas?.rarity != null } }
+            ?.filter { it.atlas?.rarity == 5L }?.map { it.np }?.totalOrNull(),
+    )
     set("level", game?.number("lv"))
     set("exp", game?.number("exp"))
     set("fp", tables.rows("tblUserGame")?.firstOrNull()?.number("friendPoint"))

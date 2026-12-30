@@ -41,6 +41,17 @@ class ArchiveObservationTest {
         names,
     )
 
+    @Test fun missingNpLeavesOnlyAffectedTotalsUnknown() {
+        val missing = day(tables - "userSvt")
+        assertEquals(2L, missing.values["owned"])
+        assertEquals(650L, missing.values["bond"])
+        assertNull(missing.values["np"])
+        assertNull(missing.values["star5"])
+        val partial = day(tables + ("userSvt" to """[{"svtId":100,"treasureDeviceLv1":2}]"""))
+        assertNull(partial.values["np"])
+        assertEquals(2L, partial.values["star5"])
+    }
+
     @Test fun observedFieldsPreserveRealZerosClassAndSeparateCurrencies() {
         val result = day()
         assertEquals("2026-12-14", result.date)

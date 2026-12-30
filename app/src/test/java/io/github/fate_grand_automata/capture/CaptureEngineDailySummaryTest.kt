@@ -2,10 +2,14 @@ package io.github.fate_grand_automata.capture
 
 import io.github.fate_grand_automata.battlelog.BattleLogRepository
 import io.github.fate_grand_automata.battlelog.battleLogFixture
+import io.github.fate_grand_automata.capture.archive.ArchiveBook
 import io.github.fate_grand_automata.capture.archive.ArchiveIntake
 import io.github.fate_grand_automata.capture.archive.ArchiveOwner
 import io.github.fate_grand_automata.capture.archive.ArchiveReceiver
 import io.github.fate_grand_automata.capture.archive.ArchiveRecord
+import io.github.fate_grand_automata.capture.archive.ArchiveService
+import io.github.fate_grand_automata.capture.archive.LocalArchiveFolder
+import io.github.fate_grand_automata.capture.archive.retainedHistory
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.BattleGains
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
@@ -113,6 +117,42 @@ class CaptureEngineDailySummaryTest {
                 Op(t + 5, "flush"),
             ),
         )
+    }
+
+    @Test fun damagedDetailReportsPartialImportAndRecoveryRestoresExactlyOneRun() {
+        assumeTrue(HostEngine.path != null)
+        val live = loadArchivePair()
+        val repo = BattleLogRepository(live.root)
+        val profile = CaptureTracker.accounts.value.single { it.id == "7011" }
+        val owner = ArchiveOwner.of("JP", "7011")!!
+        val tree = LocalArchiveFolder(File(directory, "tree"))
+        val service = ArchiveService(ArchiveBook(File(directory, "q")), { true }, { "loc" }, { _, _ -> tree })
+        val time = 1_797_198_400L
+        fun entry(id: String, offset: Long) = battleLogFixture(id).copy(
+            accountId = "7011",
+            endedAt = time * 1000 + offset,
+            totalTime = 1,
+            gains = RunGains(battles = listOf(BattleGains(time, qp = 1337L + offset))),
+        )
+        runBlocking {
+            repo.add(entry("synthetic", 0))
+            repo.add(entry("intact", -10))
+            val detail = File(live.root, "battle-log/details/synthetic.json")
+            val original = detail.readBytes()
+            suspend fun loadHistory() =
+                service.importHistory(owner, retainedHistory(profile, GameNameMap(), null, repo))
+            suspend fun qp() = service.logs(owner, GameDate.of(time)).records.mapNotNull {
+                it.run?.gains?.battles?.singleOrNull()?.qp
+            }
+            detail.writeText("invalid")
+            assertFalse(loadHistory())
+            assertEquals(listOf(1327L), qp())
+            detail.writeText("[]")
+            assertFalse(loadHistory())
+            detail.writeBytes(original)
+            repeat(2) { assertTrue(loadHistory()) }
+            assertEquals(listOf(1337L, 1327L), qp())
+        }
     }
 
     @Test fun archiveObservesEachSavedAccountWithItsOwnServerEvenAcrossRestarts() {

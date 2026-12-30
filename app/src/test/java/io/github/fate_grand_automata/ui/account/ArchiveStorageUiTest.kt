@@ -7,16 +7,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import io.github.fate_grand_automata.battlelog.BattleLogRepository
 import io.github.fate_grand_automata.battlelog.battleLogFixture
 import io.github.fate_grand_automata.capture.CaptureAccount
+import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.GameNameMap
+import io.github.fate_grand_automata.capture.KotlinParserFixture
 import io.github.fate_grand_automata.capture.archive.ArchiveBook
+import io.github.fate_grand_automata.capture.archive.ArchiveDay
 import io.github.fate_grand_automata.capture.archive.ArchiveOwner
 import io.github.fate_grand_automata.capture.archive.ArchiveRecord
 import io.github.fate_grand_automata.capture.archive.ArchiveService
@@ -33,6 +39,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -66,6 +75,87 @@ class ArchiveStorageUiTest {
         compose.onNodeWithText("FGA 폴더 사용").performScrollTo().performClick()
         compose.onNodeWithTag("archive-logs").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("pickrootlogs", actions) }
+    }
+
+    @Test fun logsReturnToFreshReportWithTheSelectedItemAndInterval() {
+        RuntimeEnvironment.setQualifiers("ko-w1024dp-h720dp-mdpi")
+        val fixture = DashboardUiFixture()
+        val context = fixture.context
+        val prefs = fixture.prefs
+        prefs.logRetention.archiveEnabled.set(false)
+        val started = CountDownLatch(1)
+        val released = CountDownLatch(1)
+        val reads = AtomicInteger()
+        val book = ArchiveBook(folder.newFolder())
+        val root = LocalArchiveFolder(folder.newFolder())
+        val slow = LocalArchiveFolder(root.root, onRead = {
+            if (reads.incrementAndGet() == 1) {
+                started.countDown()
+                check(released.await(15, TimeUnit.SECONDS))
+            }
+        })
+        var reading = root
+        val service = ArchiveService(book, { false }, { "disk" }, { _, _ -> reading })
+        KotlinParserFixture.install()
+        CaptureTracker.init(context)
+        try {
+            CaptureTracker.onGameResponse(
+                "https://yfgo-game.netmarble.com/login/top",
+                """{"response":[{"nid":"login","resCode":"00"} ],
+                "cache":{"replaced":{"userGame":[{"userId":7001,"name":"Sample","lv":120}]}}}""".toByteArray(),
+                null,
+            )
+            val owner = ArchiveOwner.of("KR", "7001")!!
+            fun stage(n: Long) {
+                val day = ArchiveDay("2026-12-14", 1_797_192_000L + n, emptyMap(), coins = mapOf(1L to n))
+                assertTrue(book.stage(owner, ArchiveRecord.day(day)))
+            }
+            val old = ArchiveDay("2026-11-14", 1_794_600_000L, emptyMap())
+            assertTrue(book.stage(owner, ArchiveRecord.day(old)))
+            stage(42)
+            assertTrue(book.flush(root))
+            val vm = AccountArchiveViewModel(BattleLogRepository(context))
+            compose.setContent {
+                FGATheme { fixture.Icons { AccountArchiveScreen("7001", prefs, vm, service) } }
+            }
+            fun click(tag: String) {
+                val node = compose.onNodeWithTag(tag)
+                compose.waitUntil(10000) { runCatching { node.fetchSemanticsNode() }.isSuccess }
+                node.performClick()
+            }
+            click("archive-Inventory")
+            click("archive-folder-Coins")
+            click("archive-metric-c1")
+            click("archive-interval")
+            click("archive-interval-Week")
+            compose.onNodeWithTag("archive-reading").assertTextContains("42", substring = true)
+            reading = slow
+            compose.onNodeWithContentDescription("새로고침").performClick()
+            compose.waitUntil(10000) { started.count == 0L }
+            compose.onNodeWithContentDescription("아카이브 설정").performClick()
+            click("archive-logs")
+            compose.onNodeWithTag("archive-reading").assertDoesNotExist()
+            released.countDown()
+            compose.waitUntil(10000) {
+                runCatching { compose.onNodeWithText("이 계정에 보관한 로그가 없습니다.").fetchSemanticsNode() }.isSuccess
+            }
+            assertEquals(1, reads.get())
+            reading = root
+            stage(96)
+            compose.onNodeWithContentDescription(
+                context.getString(io.github.fate_grand_automata.R.string.navigate_back),
+            ).performClick()
+            val value = compose.onNodeWithTag("archive-reading")
+            compose.waitUntil(10000) { runCatching { value.fetchSemanticsNode() }.isSuccess }
+            compose.onNodeWithTag("archive-Inventory").assertIsSelected()
+            compose.onNodeWithTag("archive-metric-c1").assertIsSelected()
+            compose.onNodeWithText("주별").assertExists()
+            value.assertTextContains("96", substring = true)
+        } finally {
+            released.countDown()
+            CaptureTracker.delete()
+            KotlinParserFixture.restore()
+        }
     }
 
     @Test fun historyOpensTheSelectedDatesLogsWhileSavingIsOff() {

@@ -292,7 +292,9 @@ private fun ArchiveReport(
             } else {
                 160.dp
             }
-            ArchiveChart(data, names, selection, interval, changes, showBonds, chartHeight) {
+            ArchiveChart(data, names, selection, interval, changes, showBonds, chartHeight, {
+                interval = Interval.Day
+            }) {
                 changes = it
             }
         }

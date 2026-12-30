@@ -31,7 +31,7 @@ internal class ArchiveBook(
             val existing = files()
             if (target.exists()) {
                 val old = load(target).rows.single()
-                if (old.stamp > record.stamp || old == record || record.day == null || record.legacy) return true
+                if (!record.replaces(old)) return true
             } else if (existing.size >= maxEntries) {
                 return false
             }
@@ -112,6 +112,7 @@ internal class ArchiveBook(
                             (from == null || month >= from.take(7)) && (to == null || month <= to.take(7))
                         ) {
                             val part = if (detail == ArchiveDetail.Bonds) "bonds" else "items"
+                            checkActive()
                             val byDate = reader.all(part).associateBy { it.date }
                             for (row in summaries.sortedByDescending { it.date }) {
                                 if (!includes(row.date)) continue
@@ -136,9 +137,8 @@ internal class ArchiveBook(
             checkActive()
             safely {
                 val record = synchronized(queue) { if (file.exists()) load(file).rows.single() else null }
-                if (record?.legacy == true && found.containsKey(record.date)) return@safely
                 val day = record?.day
-                if (day != null && (found[day.date]?.savedAt ?: -1L) <= day.savedAt) {
+                if (day != null && record.updatesDay(found[day.date]?.savedAt)) {
                     val inRange = includes(day.date)
                     val projected = day.copy(
                         items = day.items.takeIf { inRange && detail == ArchiveDetail.Items },

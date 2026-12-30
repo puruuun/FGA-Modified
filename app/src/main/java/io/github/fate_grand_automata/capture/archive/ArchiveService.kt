@@ -187,17 +187,21 @@ internal class ArchiveService(
         val success = io.withLock {
             try {
                 val previous = book.read(owner, openForRead(key))
-                val days = previous.days.mapTo(mutableSetOf()) { it.date }
-                rows.collect { row ->
+                val days = previous.days.associateTo(mutableMapOf()) { it.date to it.savedAt }
+                var complete = !previous.damaged
+                rows.collect { source ->
                     check(enabled() && location() == key)
-                    if (row.day == null || days.add(row.date)) {
+                    val row = source.forImport()
+                    if (row.missingBattles) complete = false
+                    if (row.day == null || row.updatesDay(days[row.date])) {
+                        if (row.day != null) days[row.date] = row.stamp
                         if (!book.stage(owner, row)) {
                             overflow()
                             error("Archive queue is full")
                         }
                     }
                 }
-                !previous.damaged
+                complete
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

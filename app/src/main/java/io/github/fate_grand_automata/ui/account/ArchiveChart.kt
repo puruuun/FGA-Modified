@@ -90,14 +90,15 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
     changes: Boolean,
     bond: Boolean,
     chartHeight: Dp,
+    onDaily: () -> Unit,
     onChanges: (Boolean) -> Unit,
 ) {
     val metric = keys.first()
     val multi = keys.size > 1
     val slots = remember(data, interval) { data.slots(interval) }
     val lines = remember(data, keys, interval, changes) { keys.map { data.series(it, interval, changes) } }
-    var point by rememberSaveable(keys, interval, data.from, data.to) { mutableStateOf(slots.lastIndex) }
-    val index = point.coerceIn(slots.indices)
+    var day by rememberSaveable(keys, data.from, data.to) { mutableStateOf(data.to) }
+    val index = slots.indexOfFirst { it.last >= day }.takeIf { it >= 0 } ?: slots.lastIndex
     val slot = slots[index]
     val balance = when {
         metric == "rankSum" -> R.string.dashboard_total
@@ -136,7 +137,12 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
     }
     HorizontalDivider()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ point = index - 1 }, Modifier.testTag("archive-previous").size(36.dp), enabled = index > 0) {
+        IconButton(
+            { day = slots[index - 1].last },
+            Modifier.testTag("archive-previous").size(36.dp),
+            enabled =
+            index > 0,
+        ) {
             Icon(Icons.AutoMirrored.Default.KeyboardArrowLeft, stringResource(R.string.archive_previous))
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -170,12 +176,12 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
             }
         }
         IconButton({
-            point = index + 1
+            day = slots[index + 1].last
         }, Modifier.testTag("archive-next").size(36.dp), enabled = index < slots.lastIndex) {
             Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, stringResource(R.string.archive_next))
         }
     }
-    Plot(data, slots, lines, index, changes, chartHeight) { point = it }
+    Plot(data, slots, lines, index, changes, chartHeight) { day = slots[it].last }
     val count = remember(keys, data) { (data.from..data.to).count { d -> keys.all { data.value(d, it) != null } } }
     val total = data.to - data.from + 1
     val extra = when {
@@ -202,7 +208,11 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
                 color = seriesColor(i),
             )
         }
-        ArchiveStats(data, key, bond) { day -> point = slots.indexOfFirst { it.last >= day }.coerceAtLeast(0) }
+        ArchiveStats(data, key, bond) {
+            day = it
+            onDaily()
+            onChanges(bond)
+        }
     }
 }
 

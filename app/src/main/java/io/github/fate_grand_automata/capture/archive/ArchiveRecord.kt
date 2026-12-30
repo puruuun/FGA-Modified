@@ -70,6 +70,7 @@ internal data class ArchiveRecord private constructor(
     val outside: ArchiveOutside? = null,
     val revision: String? = null,
     val legacy: Boolean = false,
+    private val imported: Boolean = false,
 ) {
     init {
         require(GameDate.epochDay(date) != null)
@@ -87,6 +88,25 @@ internal data class ArchiveRecord private constructor(
         else -> "outside-" + date.takeLast(2)
     }
     val stamp: Long get() = day?.savedAt ?: run?.endedAt ?: checkNotNull(outside).endedAt
+
+    val missingBattles: Boolean get() = run?.gains?.let {
+        it.storedBattleCount > 0 && it.battles.size != it.storedBattleCount
+    } == true
+
+    fun forImport() = if (day != null && !legacy) copy(imported = true) else this
+
+    fun updatesDay(previous: Long?) = previous == null ||
+        (!legacy && (stamp > previous || (!imported && stamp == previous)))
+
+    fun replaces(previous: ArchiveRecord): Boolean = when {
+        day != null -> revision != previous.revision && updatesDay(previous.stamp)
+
+        previous.missingBattles ->
+            run?.gains?.battles?.size == previous.run?.gains?.storedBattleCount &&
+                !missingBattles
+
+        else -> false
+    }
 
     fun weight(): Int {
         day?.let {
@@ -106,6 +126,7 @@ internal data class ArchiveRecord private constructor(
     fun project(part: String): ArchiveRecord {
         val row = checkNotNull(day)
         return copy(
+            imported = false,
             day = when (part) {
                 "summary" -> row.copy(items = null, coins = null, bonds = null)
                 "items" -> row.copy(values = emptyMap(), bonds = null)

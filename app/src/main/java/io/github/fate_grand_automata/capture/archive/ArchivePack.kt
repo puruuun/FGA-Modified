@@ -112,7 +112,7 @@ internal class ArchiveMonth(
             check(pack.owner == owner && pack.month == month && pack.part == part)
             pack.rows.forEach { record ->
                 val old = records[record.key]
-                if (old == null || record.stamp >= old.stamp) records[record.key] = record
+                if (old == null || record.replaces(old)) records[record.key] = record
             }
         }
         return records
@@ -132,13 +132,7 @@ internal class ArchiveMonth(
                 var changed = false
                 for (record in add) {
                     val old = previous[record.key]
-                    if (old != null && (
-                            record.day == null || record.legacy || old.stamp > record.stamp ||
-                                old.revision == record.revision
-                            )
-                    ) {
-                        continue
-                    }
+                    if (old != null && !record.replaces(old)) continue
                     previous[record.key] = if (record.day == null) record else record.project(part)
                     changed = true
                 }

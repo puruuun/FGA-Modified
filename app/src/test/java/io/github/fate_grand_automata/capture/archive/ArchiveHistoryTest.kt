@@ -58,6 +58,59 @@ class ArchiveHistoryTest {
         ),
     )
 
+    @Test fun manualImportUpdatesOnlyNewerObservationsInPendingAndStoredDays() = runBlocking {
+        val initial = recent.copy(values = mapOf("fp" to 3L))
+        val newer = recent.copy(savedAt = time + 10, values = mapOf("fp" to 9L))
+        for ((owner, online) in listOf(kr to true, jp to false)) {
+            mounted = online
+            assertTrue(service.importHistory(owner, flowOf(ArchiveRecord.day(initial))))
+            val empty = ArchiveDay(date, time + 10, emptyMap())
+            assertTrue(
+                service.importHistory(
+                    owner,
+                    flowOf(
+                        ArchiveRecord.day(newer),
+                        ArchiveRecord.day(empty),
+                        ArchiveRecord.day(initial),
+                        ArchiveRecord.legacy(empty.copy(savedAt = time + 20)),
+                    ),
+                ),
+            )
+            assertEquals(9L, service.days(owner).days.single().values["fp"])
+            mounted = true
+            service.sync()
+            assertEquals(newer.copy(items = null), service.days(owner, ArchiveDetail.Bonds).days.single())
+            mounted = false
+            assertTrue(service.importHistory(owner, flowOf(ArchiveRecord.day(empty))))
+            mounted = true
+            service.sync()
+            assertEquals(newer.copy(bonds = null), service.days(owner, ArchiveDetail.Items).days.single())
+        }
+    }
+
+    @Test fun repairedBattlesReplaceOnlyIncompleteRunsInPendingAndStoredHistory() = runBlocking {
+        val entry = battleLogFixture("same").copy(endedAt = time * 1000, totalTime = 1)
+        val partial = ArchiveRecord.run(entry.copy(gains = RunGains(storedBattleCount = 1)))
+        fun full(qp: Long) =
+            ArchiveRecord.run(entry.copy(gains = RunGains(battles = listOf(BattleGains(time, qp = qp)))))
+        for ((owner, online) in listOf(kr to true, jp to false)) {
+            mounted = online
+            assertTrue(book.stage(owner, partial))
+            service.sync()
+            assertTrue(service.importHistory(owner, flowOf(full(1337))))
+            assertEquals(listOf(full(1337)), service.logs(owner, date).records)
+            mounted = true
+            service.sync()
+            assertTrue(service.importHistory(owner, flowOf(full(1337), full(4))))
+            mounted = false
+            assertFalse(service.importHistory(owner, flowOf(partial)))
+            mounted = true
+            assertEquals(listOf(full(1337)), service.logs(owner, date).records)
+            service.sync()
+            assertEquals(listOf(full(1337)), service.logs(owner, date).records)
+        }
+    }
+
     @Test fun aBurstOfShortLogsPreservesEveryCommittedEntryAndTheLastSameDayUpdate() = runBlocking {
         mounted = false
         repeat(55) { i ->

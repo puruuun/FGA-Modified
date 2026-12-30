@@ -32,7 +32,7 @@ internal fun retainedHistory(
         val gains = entry.gains
         val full = if (gains != null && gains.storedBattleCount > 0 && gains.battles.isEmpty()) {
             val detail = battles.battles(entry.id)
-            if (detail != null) entry.copy(gains = gains.copy(battles = detail)) else entry
+            if (detail?.size == gains.storedBattleCount) entry.copy(gains = gains.copy(battles = detail)) else entry
         } else {
             entry
         }
@@ -90,7 +90,9 @@ internal class ArchiveLogReader(private val owner: ArchiveOwner, private val dat
 
     private fun add(record: ArchiveRecord) {
         check(record.date == date && record.day == null)
-        records[record.group to record.key] = record
+        val key = record.group to record.key
+        val previous = records[key]
+        if (previous == null || record.replaces(previous)) records[key] = record
     }
 
     fun finish() = ArchiveLogs(dates.toList(), records.values.sortedByDescending { it.stamp }, damaged)

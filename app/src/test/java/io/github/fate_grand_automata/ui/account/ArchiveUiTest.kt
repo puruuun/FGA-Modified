@@ -146,6 +146,23 @@ class ArchiveUiTest {
         compose.onNodeWithTag("archive-reading").assertTextContains("41", substring = true)
     }
 
+    @Test fun groupedStatisticsSelectTheExactDayAndBalance() {
+        RuntimeEnvironment.setQualifiers("ko-w1024dp-h720dp-mdpi")
+        val fixture = ReportFixture()
+        compose.setContent { FGATheme { fixture.Report() } }
+        click("archive-Wallet")
+        for (interval in listOf("Week", "Month")) {
+            click("archive-interval")
+            click("archive-interval-$interval")
+            click("archive-changes")
+            compose.onNodeWithText("최저").performClick()
+            compose.onNodeWithTag("archive-reading").assertTextContains("12.02    7", substring = true)
+            compose.onNodeWithTag("archive-balance").assertIsSelected()
+            click("archive-next")
+            compose.onNodeWithTag("archive-reading").assertTextContains("12.03    8", substring = true)
+        }
+    }
+
     @Test fun plotTapsUpdateTheNewMetricWhenAxisWidthsMatch() {
         RuntimeEnvironment.setQualifiers("ko-w1024dp-h720dp-mdpi")
         val fixture = ReportFixture()

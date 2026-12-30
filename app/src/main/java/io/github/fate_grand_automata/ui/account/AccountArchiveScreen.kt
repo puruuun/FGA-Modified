@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +44,7 @@ import io.github.fate_grand_automata.ui.WhileScreenVisible
 import io.github.fate_grand_automata.util.OpenDocTreePersistable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -51,7 +53,12 @@ import javax.inject.Inject
 internal class AccountArchiveViewModel @Inject constructor(val battles: BattleLogRepository) : ViewModel()
 
 @Composable
-internal fun AccountArchiveScreen(userId: String, prefs: PrefsCore, vm: AccountArchiveViewModel = hiltViewModel()) {
+internal fun AccountArchiveScreen(
+    userId: String,
+    prefs: PrefsCore,
+    vm: AccountArchiveViewModel = hiltViewModel(),
+    service: ArchiveService? = AccountArchive.service,
+) {
     val app = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var invalid by rememberSaveable { mutableStateOf(false) }
@@ -69,7 +76,6 @@ internal fun AccountArchiveScreen(userId: String, prefs: PrefsCore, vm: AccountA
         var id by rememberSaveable(userId) { mutableStateOf(userId) }
         val account = accounts.firstOrNull { it.id == id }
         val owner = remember(account?.server, account?.id) { ArchiveOwner.of(account?.server, account?.id) }
-        val service = AccountArchive.service
         if (owner == null || account == null || service == null) {
             Column(Modifier.fillMaxSize()) {
                 Heading(stringResource(R.string.archive_title))
@@ -94,126 +100,156 @@ internal fun AccountArchiveScreen(userId: String, prefs: PrefsCore, vm: AccountA
             }
             key(locationVersion, enabled) {
                 val visibleScope = rememberCoroutineScope()
-                var profile by remember { mutableStateOf<ArchiveProfile?>(null) }
-                var selection by remember { mutableStateOf(ArchiveSelection()) }
-                var revision by remember { mutableIntStateOf(0) }
-                var read by remember { mutableStateOf(ArchiveRead(emptyList(), false)) }
-                var loading by remember { mutableStateOf(true) }
                 var importing by remember { mutableStateOf(false) }
                 var result by remember { mutableStateOf<Int?>(null) }
-                fun refresh() {
-                    profile = null
-                    revision++
-                }
-                LaunchedEffect(revision, selection) {
-                    loading = true
-                    try {
-                        val current = profile ?: run {
-                            service.sync()
-                            loadArchiveProfile(app, account, enabled).also { profile = it }
-                        }
-                        val archived = service.days(owner, selection.detail, selection.from, selection.to)
-                        val preview =
-                            current.current?.let { live ->
-                                archived.days.none {
-                                    it.date == live.date &&
-                                        it.savedAt >= live.savedAt
-                                }
-                            } ==
-                                true
-                        val view = selection
-                        read = withContext(Dispatchers.Default) {
-                            val merged = view.overlay(archived.days, current.current)
-                            val days = if (view.detail ==
-                                ArchiveDetail.Bonds
-                            ) {
-                                merged.map { it.resolveBonds(current.names) }
-                            } else {
-                                merged
-                            }
-                            archived.copy(days = days, preview = preview)
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        read = ArchiveRead(emptyList(), true)
-                    } finally {
-                        loading = false
-                    }
-                }
-                val names = profile?.names ?: GameNameMap()
-                val message = warning ?: when {
-                    read.damaged -> stringResource(R.string.archive_damaged)
-                    read.limited -> stringResource(R.string.archive_limit)
-                    !enabled -> stringResource(R.string.archive_disabled)
-                    status.pending > 0 -> stringResource(R.string.archive_pending, status.pending)
-                    read.preview -> stringResource(R.string.archive_preview)
-                    else -> null
-                }
+                var revision by remember { mutableIntStateOf(0) }
+                var selection by remember { mutableStateOf(ArchiveSelection()) }
+                val report = rememberSaveableStateHolder()
+                var cachedNames by remember { mutableStateOf<GameNameMap?>(null) }
                 if (logs) {
-                    ArchiveLogScreen(service, owner, account, names, warning) { logs = false }
-                } else {
-                    ArchiveContent(
-                        accounts = accounts, account = account, days = read.days, names = names,
-                        loading = loading || importing, onAccount = { id = it },
-                        onRefresh = { if (!importing) refresh() }, onSettings = { settings = true },
-                        onBack = LocalNavigateBack.current ?: {},
-                        onDetail = { part, from, to ->
-                            selection = when (part) {
-                                ArchivePart.Summary -> ArchiveSelection()
-                                ArchivePart.Bonds -> ArchiveSelection(ArchiveDetail.Bonds, from, to)
-                                ArchivePart.Items -> ArchiveSelection(ArchiveDetail.Items, from, to)
+                    LaunchedEffect(Unit) {
+                        if (cachedNames == null) {
+                            try {
+                                cachedNames = loadArchiveProfile(app, account, false).names
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                cachedNames = GameNameMap()
                             }
-                        },
-                        notice = message,
-                    )
-                }
-                if (settings) {
-                    ArchiveSettings(
-                        enabled, label, config.archiveFolder.get().isNotBlank(), status.pending,
-                        warning, overflow || status.overflow, loading || importing, result,
-                        onEnabled = {
-                            config.archiveEnabled.set(it)
-                            AccountArchive.update(it)
-                            enabled = it
-                        },
-                        onPick = { picker.launch(null) },
-                        onDefault = {
-                            config.archiveFolder.set("")
-                            invalid = false
-                            locationVersion++
-                        },
-                        onAcknowledge = {
-                            config.archiveOverflow.set(false)
-                            overflow = false
-                            service.acknowledgeOverflow()
-                        },
-                        onLogs = {
-                            settings = false
-                            logs = true
-                        },
-                        onImport = {
-                            if (!importing && enabled) {
-                                importing = true
-                                result = null
-                                visibleScope.launch {
-                                    try {
-                                        val existing = retainedHistory(account, names, profile?.current, vm.battles)
-                                        val ok = service.importHistory(owner, existing)
-                                        result =
-                                            if (ok) R.string.archive_import_done else R.string.archive_import_failed
-                                        refresh()
-                                    } finally {
-                                        importing = false
+                        }
+                    }
+                    ArchiveLogScreen(service, owner, account, cachedNames ?: GameNameMap(), warning) { logs = false }
+                } else {
+                    report.SaveableStateProvider("report") {
+                        var profile by remember { mutableStateOf<ArchiveProfile?>(null) }
+                        var read by remember { mutableStateOf(ArchiveRead(emptyList(), false)) }
+                        var loading by remember { mutableStateOf(true) }
+                        fun refresh() {
+                            profile = null
+                            revision++
+                        }
+                        LaunchedEffect(revision, selection) {
+                            loading = true
+                            try {
+                                val current = profile ?: run {
+                                    service.sync()
+                                    loadArchiveProfile(app, account, enabled).also {
+                                        profile = it
+                                        cachedNames = it.names
                                     }
                                 }
+                                val archived = service.days(owner, selection.detail, selection.from, selection.to)
+                                val preview =
+                                    current.current?.let { live ->
+                                        archived.days.none {
+                                            it.date == live.date &&
+                                                it.savedAt >= live.savedAt
+                                        }
+                                    } ==
+                                        true
+                                val view = selection
+                                read = withContext(Dispatchers.Default) {
+                                    val merged = view.overlay(archived.days, current.current)
+                                    val days = if (view.detail ==
+                                        ArchiveDetail.Bonds
+                                    ) {
+                                        merged.map {
+                                            ensureActive()
+                                            it.resolveBonds(current.names)
+                                        }
+                                    } else {
+                                        merged
+                                    }
+                                    archived.copy(days = days, preview = preview)
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                read = ArchiveRead(emptyList(), true)
+                            } finally {
+                                loading = false
                             }
-                        },
-                        dismiss = {
-                            settings = false
-                            result = null
-                        },
-                    )
+                        }
+                        val names = profile?.names ?: GameNameMap()
+                        val message = warning ?: when {
+                            read.damaged -> stringResource(R.string.archive_damaged)
+                            read.limited -> stringResource(R.string.archive_limit)
+                            !enabled -> stringResource(R.string.archive_disabled)
+                            status.pending > 0 -> stringResource(R.string.archive_pending, status.pending)
+                            read.preview -> stringResource(R.string.archive_preview)
+                            else -> null
+                        }
+                        ArchiveContent(
+                            accounts = accounts, account = account, days = read.days, names = names,
+                            loading = loading || importing, onAccount = { id = it },
+                            onRefresh = { if (!importing) refresh() }, onSettings = { settings = true },
+                            onBack = LocalNavigateBack.current ?: {},
+                            onDetail = { part, from, to ->
+                                selection = when (part) {
+                                    ArchivePart.Summary -> ArchiveSelection()
+                                    ArchivePart.Bonds -> ArchiveSelection(ArchiveDetail.Bonds, from, to)
+                                    ArchivePart.Items -> ArchiveSelection(ArchiveDetail.Items, from, to)
+                                }
+                            },
+                            notice = message,
+                        )
+                        if (settings) {
+                            ArchiveSettings(
+                                enabled, label, config.archiveFolder.get().isNotBlank(), status.pending,
+                                warning, overflow || status.overflow, loading || importing, result,
+                                onEnabled = {
+                                    config.archiveEnabled.set(it)
+                                    AccountArchive.update(it)
+                                    enabled = it
+                                },
+                                onPick = { picker.launch(null) },
+                                onDefault = {
+                                    config.archiveFolder.set("")
+                                    invalid = false
+                                    locationVersion++
+                                },
+                                onAcknowledge = {
+                                    config.archiveOverflow.set(false)
+                                    overflow = false
+                                    service.acknowledgeOverflow()
+                                },
+                                onLogs = {
+                                    settings = false
+                                    logs = true
+                                },
+                                onImport = {
+                                    if (!importing && enabled) {
+                                        importing = true
+                                        result = null
+                                        visibleScope.launch {
+                                            try {
+                                                val existing = retainedHistory(
+                                                    account,
+                                                    names,
+                                                    profile?.current,
+                                                    vm.battles,
+                                                )
+                                                val ok = service.importHistory(owner, existing)
+                                                result =
+                                                    if (ok) {
+                                                        R.string.archive_import_done
+                                                    } else {
+                                                        R.string.archive_import_failed
+                                                    }
+                                                refresh()
+                                            } finally {
+                                                importing = false
+                                            }
+                                        }
+                                    }
+                                },
+                                dismiss = {
+                                    settings = false
+                                    result = null
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
