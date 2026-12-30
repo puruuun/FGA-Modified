@@ -11,6 +11,15 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ArchiveAnalyticsTest {
+    @Test fun aCalendarYearBoundaryIncludesTheYearOnBothEndsAndReusesBuckets() {
+        val range = ArchiveWindow(listOf(day("2025-12-31", 2), day("2026-12-31", 4)), null, null)
+        assertEquals("2025.12.31", range.label(range.from))
+        assertEquals("2026.12.31", range.label(range.to))
+        assertEquals(13, range.slots(Interval.Month).size)
+        org.junit.Assert.assertSame(range.slots(Interval.Month), range.slots(Interval.Month))
+        assertEquals("12.31", ArchiveWindow(listOf(day("2026-12-31", 2)), null, null).label(range.to))
+    }
+
     @Test fun appleRatesUseRecordedCapAndRespectUnknowns() {
         assertEquals(286L, fruitRecovery(100, 2, 143))
         assertEquals(144L, fruitRecovery(101, 2, 143))

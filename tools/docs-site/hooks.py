@@ -142,6 +142,7 @@ GUIDE_GROUPS = [
         [
             "scripts/Battle-Log",
             "scripts/Gains-Tracker",
+            "scripts/Account-Archive",
             "scripts/Friend-Manager",
             "scripts/Capture-AdGuard",
             "scripts/Capture-Root",

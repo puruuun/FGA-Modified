@@ -3,6 +3,7 @@ package io.github.fate_grand_automata.capture
 import android.content.Context
 import io.github.fate_grand_automata.BuildConfig
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
+import io.github.fate_grand_automata.capture.archive.AccountArchive
 import io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager
 import io.github.fate_grand_automata.prefs.core.LogRetentionPrefsCore
 import io.github.fate_grand_automata.scripts.capture.AccountState
@@ -586,7 +587,10 @@ object CaptureTracker {
 
                         is EngineEffect.Delete -> engine.effect(k, "effectDelete")
 
-                        is EngineEffect.HandOver -> OutsideLogRepository.add(entryOf(effect.entry))
+                        is EngineEffect.HandOver -> OutsideLogRepository.add(
+                            entryOf(effect.entry),
+                            stored.serverOf(effect.entry.accountId),
+                        )
 
                         is EngineEffect.Publish -> publishOutside(effect.entries.map(::entryOf))
                     }
@@ -688,7 +692,10 @@ object CaptureTracker {
     private fun flush() = synchronized(lock) {
         pendingSaves.values.forEach { it() }
         pendingSaves.clear()
-        scheduler.execute { save() }
+        scheduler.execute {
+            save()
+            diskRunner.post { AccountArchive.afterCapture() }
+        }
     }
 
     private fun save(userId: String? = null) = synchronized(lock) {

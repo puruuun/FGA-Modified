@@ -344,8 +344,12 @@ private fun FgaNavDisplay(
                     openSettings = { backStack.add(Route.GainsTracker) },
                     openLogs = openLogs,
                     openFriends = { backStack.add(Route.FriendManager(key.userId)) },
+                    openArchive = { backStack.add(Route.AccountArchive(key.userId)) },
                     openEventProgress = { userId, eventId -> backStack.add(Route.EventProgress(eventId, userId)) },
                 )
+            }
+            entry<Route.AccountArchive> { key ->
+                io.github.fate_grand_automata.ui.account.AccountArchiveScreen(key.userId, vm.prefsCore)
             }
             entry<Route.FineTune> {
                 FineTuneScreen(

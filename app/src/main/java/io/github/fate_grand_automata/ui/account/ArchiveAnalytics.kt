@@ -39,6 +39,8 @@ internal class ArchiveWindow(
     val from = (start?.let(GameDate::epochDay) ?: earliest).coerceIn(earliest, to)
     private val reference = maxOf(earliest, from - 1)
     val baseline = GameDate.ofEpochDay(reference)
+    val acrossYears = baseline.take(4) != GameDate.ofEpochDay(to).take(4)
+    fun label(day: Long) = GameDate.ofEpochDay(day).takeLast(if (acrossYears) 10 else 5).replace('-', '.')
     private val rows = days.asSequence().filter { it.date >= baseline && (end == null || it.date <= end) }
         .associateBy { checkNotNull(GameDate.epochDay(it.date)) }
 
@@ -106,7 +108,10 @@ internal class ArchiveWindow(
         if (after <= before) return null
         return (value(after, key) ?: return null) - (value(before, key) ?: return null)
     }
-    fun slots(interval: Interval): List<ArchiveSlot> = buildList {
+    private val byInterval = mutableMapOf<Interval, List<ArchiveSlot>>()
+    fun slots(interval: Interval): List<ArchiveSlot> = byInterval.getOrPut(interval) { makeSlots(interval) }
+
+    private fun makeSlots(interval: Interval): List<ArchiveSlot> = buildList {
         var first = from
         for (d in from..to) {
             if (d == to || when (interval) {

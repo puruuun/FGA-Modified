@@ -185,7 +185,15 @@ class AccountState(
 
         private val tableMapDescriptor = MapSerializer(String.serializer(), JsonElement.serializer()).descriptor
 
-        private val summaryTables = setOf("userGame", "userItem", "userSvt", "userSvtCollection")
+        private val summaryTables = setOf(
+            "userGame",
+            "userItem",
+            "userSvt",
+            "userSvtCollection",
+            "tblUserGame",
+            "userSvtCoin",
+            "userLogin",
+        )
 
         private object DiscardRows : KSerializer<Unit> {
             override val descriptor = ListSerializer(JsonElement.serializer()).descriptor

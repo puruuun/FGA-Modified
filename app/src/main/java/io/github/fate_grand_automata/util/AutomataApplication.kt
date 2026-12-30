@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import dagger.hilt.android.HiltAndroidApp
 import io.github.fate_grand_automata.accessibility.TapperService
 import io.github.fate_grand_automata.capture.CaptureController
+import io.github.fate_grand_automata.capture.archive.AccountArchive
 import io.github.fate_grand_automata.capture.deleteLegacyEventCache
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.runner.ScriptRunnerService
@@ -49,6 +50,8 @@ class AutomataApplication : Application() {
         WidgetRefresh.requestUpdate(this)
         io.github.fate_grand_automata.capture.chaldea.ChaldeaSyncManager.init(this, prefsCore)
         WidgetSettingsObserver.start(prefsCore) { WidgetRefresh.requestUpdate(this@AutomataApplication) }
+        runCatching { AccountArchive.start(this, prefsCore) }
+            .onFailure { Timber.w("Account archive unavailable (%s)", it.javaClass.simpleName) }
         CaptureController.ensureProxy(this)
         io.github.fate_grand_automata.capture.SupportListFilterController.init(this, prefsCore)
         registerActivityLifecycleCallbacks(UpdateActivityCallbacks(updateCoordinator))

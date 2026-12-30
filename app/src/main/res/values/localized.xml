@@ -2076,4 +2076,27 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="archive_daily_gain">Best day</string>
     <string name="archive_before">vs. day before interval</string>
     <string name="archive_coin">%1$s coin</string>
+    <string name="archive_auto">Save automatically</string>
+    <string name="archive_auto_help">Keeps the last account values of each game day and completed logs. Turning this off keeps saved files and does not change log collection.</string>
+    <string name="archive_privacy">The files are compressed and unencrypted. Anyone with access to this folder can read them. They may remain after uninstalling the app.</string>
+    <string name="archive_pick_folder">Choose a device folder</string>
+    <string name="archive_default_folder">Use the FGA folder</string>
+    <string name="archive_folder_help">Changing folders does not move saved files. Select the old folder again to view them.</string>
+    <string name="archive_local_required">Choose a folder on this device in archive settings.</string>
+    <string name="archive_unavailable">Cannot access the archive. Check folder access and free space.</string>
+    <string name="archive_pending">Waiting to save · %1$d</string>
+    <string name="archive_overflow">Some entries could not be queued. Import the records still on this device.</string>
+    <string name="archive_damaged">Some records could not be read. Unavailable values are shown as gaps.</string>
+    <string name="archive_import">Import recent records</string>
+    <string name="archive_import_help">Import this account’s existing daily summaries and logs once. Missing days and details cannot be restored.</string>
+    <string name="archive_import_done">Checked the records on this device.</string>
+    <string name="archive_import_failed">Some entries could not be imported. Check the folder and retry.</string>
+    <string name="archive_logs">Archived logs</string>
+    <string name="archive_logs_empty">No archived logs for this account.</string>
+    <string name="archive_no_identity">This account is not available in the archive.</string>
+    <string name="archive_disabled">Automatic saving is off. Showing saved history only.</string>
+    <string name="archive_preview">Showing the latest account data. Import it in settings to keep it.</string>
+    <string name="archive_log_date">Game day · %1$s</string>
+    <string name="archive_dismiss">Got it</string>
+    <string name="archive_limit">A long history may not fit in memory. Select a shorter period for details.</string>
 </resources>

@@ -25,6 +25,8 @@ import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.LocalNavigateBack
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -58,17 +60,17 @@ private class ReportFixture {
                     "100" to gold,
                     "recovery" to gold * 143 + (d + 5) * 122,
                     "apples" to gold + 3 * (d + 5),
-                    "rankSum" to 200 + d,
-                    "bond" to 79650000 + d * 1390,
+                    "rankSum" to 18L,
+                    "bond" to 2115000 + d * 1390,
                     "owned" to 2L,
-                    "mats" to d * 5,
+                    "mats" to 80 + d * 3 + d % 7,
                     "free" to d,
                     "paid" to 5L,
                     "fp" to 1400000 + d * 64,
                     "exp" to 16000000 + d * 2400,
                     "ap" to 87L,
-                    "star5" to 29L,
-                    "np" to 55L,
+                    "star5" to 1L,
+                    "np" to 4L,
                 )
         ArchiveDay(
             "2026-12-" + d.toString().padStart(2, '0'),
@@ -82,7 +84,7 @@ private class ReportFixture {
                 9900L to d,
             ),
             mapOf(1L to d + 10),
-            mapOf(1L to ArchiveBond(650000 + d * 390, 8), 2L to ArchiveBond(79000000 + d * 1000, 10)),
+            mapOf(1L to ArchiveBond(650000 + d * 390, 8), 2L to ArchiveBond(1465000 + d * 1000, 10)),
         )
     }
 
@@ -232,11 +234,36 @@ class ArchiveScreenshotTest {
 
     @Test fun tabletPortrait() = shot(720, 1280, true, "archive-compare", "ja")
 
-    @Test fun smallDashboard() {
+    @Test fun guideDashboardKr() = dashboard("ko", 412, 782)
+
+    @Test fun guideDashboardEn() = dashboard("en", 412, 782)
+
+    @Test fun guideDashboardJa() = dashboard("ja", 412, 782)
+
+    @Test fun smallDashboard() = dashboard("ko", 320, 640)
+
+    private fun dashboard(language: String, width: Int, height: Int) {
         val base = DashboardUiFixture()
-        compose.shoot("archive", "dashboard", 320, 640, locale = "ko", density = "mdpi") {
+        val name = when (language) {
+            "en" -> "Demo"
+            "ja" -> "見本"
+            else -> "예시"
+        }
+        val data = base.data.copy(
+            profile = mapOf("name" to name),
+            game = JsonObject(base.data.game.orEmpty() + ("actRecoverAt" to JsonPrimitive(0))),
+            lastUpdateTime = System.currentTimeMillis() / 1000 - 124,
+        )
+        val labels = when (language) {
+            "en" -> listOf("Summon Ticket", "Storm Pod", "Bronze Sapling")
+            "ja" -> listOf("呼符", "ストーム・ポッド", "青銅の苗木")
+            else -> listOf("호부", "스톰 포드", "청동색 묘목")
+        }
+        val examples = listOf(4001L, 49L, 103L).zip(labels).toMap()
+        val names = base.names.copy(items = base.names.items + examples)
+        compose.shoot("archive", "dashboard", width, height, locale = language, density = "mdpi") {
             CompositionLocalProvider(LocalNavigateBack provides {}) {
-                base.Icons { AccountDashboardContent(base.data, base.names, "은하", {}, {}, friendCount = 3) }
+                base.Icons { AccountDashboardContent(data, names, name, {}, {}, friendCount = 3) }
             }
         }
     }

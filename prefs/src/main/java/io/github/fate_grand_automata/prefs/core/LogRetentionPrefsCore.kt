@@ -4,6 +4,9 @@ import android.content.Context
 
 class LogRetentionPrefsCore(maker: PrefMaker) {
     val limit = maker.int("log_retention", DEFAULT)
+    val archiveEnabled = maker.bool("account_archive_enabled", true)
+    val archiveFolder = maker.string("account_archive_folder")
+    val archiveOverflow = maker.bool("account_archive_overflow")
 
     companion object {
         const val DEFAULT = 200

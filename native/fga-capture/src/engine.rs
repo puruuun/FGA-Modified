@@ -1504,13 +1504,18 @@ impl Engine {
         let collection = state.table(b"userSvtCollection").is_some();
         let mut tables = Vec::new();
         tables
-            .try_reserve_exact(4)
+            .try_reserve_exact(7)
             .map_err(|_| EngineError::OutOfMemory)?;
         let mut remaining = 8 * 1024 * 1024usize;
         for (name, data) in state.tables() {
             if matches!(
                 name.as_slice(),
-                b"userGame" | b"userItem" | b"userSvtCollection"
+                b"userGame"
+                    | b"userItem"
+                    | b"userSvtCollection"
+                    | b"userLogin"
+                    | b"tblUserGame"
+                    | b"userSvtCoin"
             ) || (collection && name.as_slice() == b"userSvt")
             {
                 let Some(left) = remaining.checked_sub(data.len()) else {

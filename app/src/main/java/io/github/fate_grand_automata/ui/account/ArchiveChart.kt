@@ -46,7 +46,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.capture.GameDate
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.archive.fruitRecovery
 import io.github.fate_grand_automata.ui.log.ResourceIcon
@@ -82,8 +81,6 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
     1 -> MaterialTheme.colorScheme.tertiary
     else -> if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color(0xffffbb7b) else Color(0xff994200)
 }
-
-private fun md(day: Long) = GameDate.ofEpochDay(day).takeLast(5).replace('-', '.')
 
 @Composable internal fun ArchiveChart(
     data: ArchiveWindow,
@@ -143,9 +140,13 @@ private fun md(day: Long) = GameDate.ofEpochDay(day).takeLast(5).replace('-', '.
             Icon(Icons.AutoMirrored.Default.KeyboardArrowLeft, stringResource(R.string.archive_previous))
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            val full = GameDate.ofEpochDay(data.from).take(4) != GameDate.ofEpochDay(data.to).take(4)
-            fun show(day: Long) = if (full) GameDate.ofEpochDay(day).replace('-', '.') else md(day)
-            val date = if (slot.first == slot.last) show(slot.last) else show(slot.first) + " – " + show(slot.last)
+            val date = if (slot.first ==
+                slot.last
+            ) {
+                data.label(slot.last)
+            } else {
+                data.label(slot.first) + " – " + data.label(slot.last)
+            }
             val value = lines.first()[index]
             val text = if (multi) {
                 date
@@ -174,7 +175,7 @@ private fun md(day: Long) = GameDate.ofEpochDay(day).takeLast(5).replace('-', '.
             Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, stringResource(R.string.archive_next))
         }
     }
-    Plot(slots, lines, index, changes, chartHeight) { point = it }
+    Plot(data, slots, lines, index, changes, chartHeight) { point = it }
     val count = remember(keys, data) { (data.from..data.to).count { d -> keys.all { data.value(d, it) != null } } }
     val total = data.to - data.from + 1
     val extra = when {
@@ -209,7 +210,7 @@ private fun md(day: Long) = GameDate.ofEpochDay(day).takeLast(5).replace('-', '.
     val cap = data.value(day, "maxAp")
     val apples = data.value(day, "apples")
     ArchiveCaption(
-        md(day) + " · Lv " + data.value(day, "level").formatted() + " · " +
+        data.label(day) + " · Lv " + data.value(day, "level").formatted() + " · " +
             stringResource(R.string.archive_cap, cap.formatted(), apples.formatted()),
         Modifier.padding(top = 2.dp),
     )
@@ -224,6 +225,7 @@ private fun md(day: Long) = GameDate.ofEpochDay(day).takeLast(5).replace('-', '.
                     Box(Modifier.size(18.dp)) { ResourceIcon(2, id, names) }
                     ArchiveCaption(count.formatted())
                 }
+                Text(archiveLabel(id.toString(), names), style = MaterialTheme.typography.labelSmall, maxLines = 2)
                 Text(fruitRecovery(id, count, cap).formatted() + " AP", style = MaterialTheme.typography.labelMedium)
             }
         }
@@ -246,23 +248,33 @@ private fun md(day: Long) = GameDate.ofEpochDay(day).takeLast(5).replace('-', '.
         }
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Statistic(R.string.archive_baseline, data.start(key), data.baseline.takeLast(5).replace('-', '.'))
+        Statistic(
+            R.string.archive_baseline,
+            data.start(key),
+            data.baseline.takeLast(if (data.acrossYears) 10 else 5).replace('-', '.'),
+        )
         if (bond) {
-            Statistic(R.string.archive_end_value, data.end(key), md(data.to))
+            Statistic(R.string.archive_end_value, data.end(key), data.label(data.to))
             Statistic(
                 R.string.archive_daily_gain,
                 best?.second,
                 best?.let {
-                    md(it.first)
+                    data.label(it.first)
                 },
             ) { best?.let { onDay(it.first) } }
         } else {
-            Statistic(R.string.archive_minimum, low?.second, low?.let { md(it.first) }) { low?.let { onDay(it.first) } }
+            Statistic(
+                R.string.archive_minimum,
+                low?.second,
+                low?.let {
+                    data.label(it.first)
+                },
+            ) { low?.let { onDay(it.first) } }
             Statistic(
                 R.string.archive_maximum,
                 high?.second,
                 high?.let {
-                    md(it.first)
+                    data.label(it.first)
                 },
             ) { high?.let { onDay(it.first) } }
         }
@@ -299,6 +311,7 @@ private fun compact(value: Double): String {
 }
 
 @Composable private fun Plot(
+    data: ArchiveWindow,
     slots: List<ArchiveSlot>,
     lines: List<List<Long?>>,
     point: Int,
@@ -311,9 +324,10 @@ private fun compact(value: Double): String {
     val textStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val grid = MaterialTheme.colorScheme.outlineVariant
     val measurer = rememberTextMeasurer()
-    val values = remember(lines) { lines.flatten().filterNotNull() }
-    val low = (values.minOrNull() ?: 0L).toDouble()
-    val high = (values.maxOrNull() ?: 0L).toDouble()
+    val (low, high) = remember(lines) {
+        val values = lines.flatten().filterNotNull()
+        (values.minOrNull() ?: 0L).toDouble() to (values.maxOrNull() ?: 0L).toDouble()
+    }
     val min = if (changes) minOf(0.0, low) else low
     val max = maxOf(min + 1.0, if (changes) maxOf(0.0, high) else high)
     Box(Modifier.fillMaxWidth()) {
@@ -343,10 +357,11 @@ private fun compact(value: Double): String {
                 drawText(l, topLeft = Offset(left - l.size.width.toFloat(), pos - l.size.height / 2f))
                 drawLine(grid, Offset(origin, pos), Offset(origin + width, pos), 1f)
             }
-            val ticks = minOf(slots.size - 1, (width / 58.dp.toPx()).toInt().coerceAtLeast(1))
+            val labelWidth = if (data.acrossYears) 90.dp else 58.dp
+            val ticks = minOf(slots.size - 1, (width / labelWidth.toPx()).toInt().coerceAtLeast(1))
             for (i in 0..ticks) {
                 val at = i * (slots.size - 1) / ticks.coerceAtLeast(1)
-                val l = measurer.measure(md(slots[at].last), textStyle)
+                val l = measurer.measure(data.label(slots[at].last), textStyle)
                 drawText(l, topLeft = Offset(x(at) - l.size.width / 2f, bottom + 3.dp.toPx()))
             }
             drawLine(

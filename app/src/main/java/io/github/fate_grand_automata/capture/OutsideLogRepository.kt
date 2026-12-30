@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.capture.archive.ArchiveIntake
 import io.github.fate_grand_automata.prefs.core.LogRetentionPrefsCore
 import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
 import io.github.fate_grand_automata.scripts.util.replaceFile
@@ -33,8 +34,10 @@ object OutsideLogRepository {
     }
 
     @Synchronized
-    internal fun add(entry: OutsideLogEntry) {
-        runCatching { checkNotNull(store).add(entry) }.onFailure { warn(it) }
+    internal fun add(entry: OutsideLogEntry, server: String? = null) {
+        runCatching { checkNotNull(store).add(entry) }
+            .onSuccess { ArchiveIntake.outside(entry, server) }
+            .onFailure { warn(it) }
     }
 
     @Synchronized

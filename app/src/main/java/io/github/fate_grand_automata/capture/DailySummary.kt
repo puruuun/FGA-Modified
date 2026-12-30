@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.capture.archive.ArchiveIntake
 import io.github.fate_grand_automata.prefs.core.RecentChangePrefsCore
 import io.github.fate_grand_automata.scripts.capture.AccountState
 import io.github.fate_grand_automata.scripts.capture.GameDay
@@ -75,17 +76,30 @@ internal fun dailySummaryValues(
 internal fun dailySummaryValues(data: DashboardData): DailySummaryValues =
     dailySummaryValues(overviewResources(data), data.servants, data.userItems)
 
-internal fun dailySummaryValues(state: AccountState, names: GameNameMap): DailySummaryValues {
+internal class DailyObservation(val state: AccountState, val names: GameNameMap) {
     val tables = DashboardStateTables(state)
     val items = dashboardItems(tables)
-    val teapots = dashboardTeapots(heldTeapots(items, names), items, names)
-    val resources = dashboardResources(tables.rows("userGame")?.firstOrNull(), items)
-    return dailySummaryValues(
+    private val teapots = dashboardTeapots(heldTeapots(items, names), items, names)
+    private val resources = dashboardResources(tables.rows("userGame")?.firstOrNull(), items)
+    val servants = dashboardServants(tables, names, details = false)
+    val values = dailySummaryValues(
         overviewResources(resources, teapots, itemsCaptured = items != null),
-        dashboardServants(tables, names, details = false),
+        servants,
         items.orEmpty(),
     )
+
+    fun row() = DailySummaryRow(
+        GameDate.of(state.lastUpdateTime),
+        state.lastUpdateTime,
+        values.resources,
+        values.fruits,
+        values.servants,
+        values.items,
+        values.teapotIcon,
+    )
 }
+
+internal fun dailySummaryValues(state: AccountState, names: GameNameMap) = DailyObservation(state, names).values
 
 internal class DailySummaryNames(private val rows: (list: String, server: String) -> Map<Long, AtlasBasic>) {
     private var sources: List<Map<Long, AtlasBasic>>? = null
@@ -108,8 +122,17 @@ internal class DailySummaryNames(private val rows: (list: String, server: String
     }
 }
 
-internal fun dailySummaryWriter(names: () -> GameNameMap) = DailySummaryWriter { file, state ->
-    if (state.lastUpdateTime > 0) DailySummaryStore.write(file, DailySummaryStore.row(state, names()))
+internal fun dailySummaryWriter(names: () -> GameNameMap): DailySummaryWriter = object : DailySummaryWriter {
+    override fun write(file: File, state: AccountState) {
+        if (state.lastUpdateTime > 0) DailySummaryStore.write(file, DailySummaryStore.row(state, names()))
+    }
+
+    override fun writeFor(file: File, state: AccountState, id: String, server: String?) {
+        if (state.lastUpdateTime <= 0) return
+        val observation = DailyObservation(state, names())
+        DailySummaryStore.write(file, observation.row())
+        ArchiveIntake.day(id, server, observation)
+    }
 }
 
 internal object GameDate {
@@ -212,18 +235,7 @@ internal object DailySummaryStore {
         return true
     }
 
-    fun row(state: AccountState, names: GameNameMap): DailySummaryRow {
-        val values = dailySummaryValues(state, names)
-        return DailySummaryRow(
-            GameDate.of(state.lastUpdateTime),
-            state.lastUpdateTime,
-            values.resources,
-            values.fruits,
-            values.servants,
-            values.items,
-            values.teapotIcon,
-        )
-    }
+    fun row(state: AccountState, names: GameNameMap) = DailyObservation(state, names).row()
 }
 
 data class DailyChange(val key: String, val current: Long?, val change: Long?)

@@ -1,0 +1,37 @@
+# Account archive
+
+In the account dashboard, tap the document with a bar chart just to the left of the settings gear. The report opens for the selected account. Tap the name at the top to switch if you have multiple accounts. Refresh reads the latest data on this device.
+
+[![Korean example of the daily apple AP chart](../img/guide/account-archive-KR.png){ width="320" }](../img/guide/account-archive-KR.png)
+
+## Getting started
+
+1. Open an account that uses [log collection](Gains-Tracker-EN.md#log-setup) on KR or official JP. **Save automatically** is on by default. Collection remains a separate setting.
+2. Check the folder in **Archive settings**. If the FGA folder is unavailable or outside local storage, use **Choose a device folder**. This changes where the archive is saved and leaves the other FGA files in place.
+3. To include days and logs still on this device from before the update, tap **Import recent records**. This adds missing daily summaries and logs for the selected account without duplicating existing records. Logs without a known owner, deleted data and fields that were never collected cannot be recovered.
+
+## Reading the report
+
+- In **Account history**, select an account metric, currency, bond or inventory entry. Landscape mode places the list beside the chart.
+- The account section shows **Apple AP total**. Each golden fruit restores the recorded AP cap. Each silver fruit restores half the cap rounded up. Bronzed cobalt and bronze fruits add 40 and 10 AP respectively. See the currency list for individual counts.
+- Bond points and bond levels have separate totals. Expand a class to see individual servants. A historical level alone cannot tell you how many bond points you had.
+- In **Compare items**, search or filter and select up to three items. Tap a minimum or maximum date to jump to it.
+
+[![Korean example comparing three items in landscape](../img/guide/account-archive-compare-KR.png)](../img/guide/account-archive-compare-KR.png)
+
+Choose the last 7, 30 or 90 days ending at the latest record, all dates or a custom range. Daily, weekly and monthly points show the value on the last day of each interval. **Change** compares that value with the day before the interval. At the beginning of the history, the first recorded day is the baseline. A gap is an unknown value and is never counted as zero.
+
+## Storage and privacy
+
+The last observation for each game day is kept. A new game day starts at 04:00 on both supported servers. In **Archive settings → Archived logs**, select a start date to review completed battle and out-of-script logs. A run can contain several battles.
+
+Completed records first go to a bounded queue in the app. Files are then written under `capture/archive/KR/<account code>/<year-month>/` or the corresponding `JP` folder. The collector can supply records while the dashboard is closed. There is no periodic wake-up. No history can be inferred for time spent with collection off.
+
+Files are compressed and unencrypted. A code is used instead of the game ID, but anyone with folder access can read the history. Player names, friend codes, credentials, raw responses and images are excluded. Switching off automatic saving or clearing recent in-app logs keeps exported files. They may survive uninstalling the app. Changing folders does not move existing files. Select the previous folder again to read them.
+
+## Troubleshooting
+
+- If records remain pending, check folder permissions and free space, then refresh. The archive also retries on app startup, on subsequent collection and when it opens. The queue holds at most 2,048 records or 16 MiB. Exceeding a limit or clearing app data before export can lose pending records.
+- On an incomplete import or a missed entry, check the folder and retry **Import recent records**. Preserve damaged files and look for a working copy.
+- If the details exceed available memory, select a shorter period. This leaves the archive intact.
+- When changing accounts on one server, start collection before logging in. The archive follows existing collection rules for responses with no account ID. A later login does not repair earlier history automatically.

@@ -1381,6 +1381,32 @@ fn event_reads_check_the_generation_and_do_not_load_files_early() {
 }
 
 #[test]
+fn daily_state_carries_the_three_additional_archive_inputs_but_not_quests() {
+    let (engine, root) = open_engine("daily-archive-input", Limits::default());
+    let id = "70001";
+    let extra = r#","userLogin":[{"totalLoginCount":55}],"userSvtCoin":[{"svtId":100100,"num":7}],"userQuest":[{"questId":71}]"#;
+    apply(&engine, "login/top", &login(id, extra), id, 42);
+    let generation = json(engine.save_state(id))
+        .at("generation")
+        .as_u64()
+        .unwrap();
+    let projected = json(engine.read_summary(id, generation));
+    let names: Vec<_> = projected
+        .at("tables")
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry.nth(0).as_str().unwrap())
+        .collect();
+    for name in ["userLogin", "tblUserGame", "userSvtCoin"] {
+        assert!(names.contains(&name), "missing {name}");
+    }
+    assert!(!names.contains(&"userQuest"));
+    assert_eq!(projected.at("loginResponse"), 0);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn daily_input_matches_only_the_saved_generation() {
     let (engine, root) = open_engine("daily-generation", Limits::default());
     let id = "70001";
@@ -1405,8 +1431,14 @@ fn daily_input_matches_only_the_saved_generation() {
         .iter()
         .map(|entry| entry.nth(0).as_str().unwrap())
         .collect();
-    assert_eq!(names.len(), 4);
-    for name in ["userGame", "userItem", "userSvt", "userSvtCollection"] {
+    assert_eq!(names.len(), 5);
+    for name in [
+        "userGame",
+        "userItem",
+        "userSvt",
+        "userSvtCollection",
+        "tblUserGame",
+    ] {
         assert!(names.contains(&name));
     }
     apply(&engine, "item/use", &item_use(id, 9), id, 42);

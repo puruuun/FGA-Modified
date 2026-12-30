@@ -49,6 +49,7 @@ internal interface DiskRunner {
 
 internal fun interface DailySummaryWriter {
     fun write(file: File, state: AccountState)
+    fun writeFor(file: File, state: AccountState, id: String, server: String?) = write(file, state)
 }
 
 internal class CaptureAccounts(
@@ -600,6 +601,7 @@ internal class CaptureAccounts(
         if (time <= 0) return
         val file = DailySummaryStore.file(root, id)
         val date = GameDate.of(time)
+        val server = serverOf(id)
         val released = AtomicBoolean()
         val release = { if (released.compareAndSet(false, true)) countSummaryRead(id, date, -1) }
         countSummaryRead(id, date, 1)
@@ -617,7 +619,7 @@ internal class CaptureAccounts(
                     } finally {
                         release()
                     }
-                    writer.write(file, state)
+                    writer.writeFor(file, state, id, server)
                 }.onFailure { warn("writing the daily summary failed") }
             }
         } catch (failure: Throwable) {

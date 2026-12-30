@@ -135,7 +135,7 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
         val icon = when (key) {
             "level", "exp" -> Icons.Default.KeyboardDoubleArrowUp
             "ap" -> Icons.Default.Schedule
-            "owned" -> Icons.Default.Inventory2
+            "owned", "mats" -> Icons.Default.Inventory2
             "star5", "np" -> Icons.Default.Layers
             TEAPOT_ROW -> Icons.Default.LocalCafe
             else -> Icons.Default.FavoriteBorder

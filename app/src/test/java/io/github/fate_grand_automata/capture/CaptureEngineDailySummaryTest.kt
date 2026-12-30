@@ -1,7 +1,18 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.battlelog.BattleLogRepository
+import io.github.fate_grand_automata.battlelog.battleLogFixture
+import io.github.fate_grand_automata.capture.archive.ArchiveIntake
+import io.github.fate_grand_automata.capture.archive.ArchiveOwner
+import io.github.fate_grand_automata.capture.archive.ArchiveReceiver
+import io.github.fate_grand_automata.capture.archive.ArchiveRecord
 import io.github.fate_grand_automata.scripts.capture.AccountState
+import io.github.fate_grand_automata.scripts.capture.BattleGains
 import io.github.fate_grand_automata.scripts.capture.CaptureNames
+import io.github.fate_grand_automata.scripts.capture.OutsidePeriod
+import io.github.fate_grand_automata.scripts.capture.RunGains
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
@@ -20,8 +31,10 @@ class CaptureEngineDailySummaryTest {
     private val previousPeriodId = CaptureTracker.periodId
     private val previousParser = CaptureTracker.parser
     private val previousCore = CaptureTracker.core
+    private val previousArchive = ArchiveIntake.receiver
 
     @AfterEach fun restore() {
+        ArchiveIntake.receiver = previousArchive
         if (HostEngine.path == null) return
         OutsideLogRepository.resetForTest()
         CaptureTracker.restartForTest()
@@ -81,6 +94,97 @@ class CaptureEngineDailySummaryTest {
 
     private fun respond(t: Long, json: String) =
         Respond(t, "https://${CaptureNames.GAME_HOST}/login/top", json.toByteArray(Charsets.UTF_8), null)
+
+    private fun loadArchivePair(): Ran {
+        val t = 1_797_188_400L
+        val jp = login("7011", 4, 2).replace(
+            """"userSvt":""",
+            """"userLogin":[{"totalLoginCount":21}],"userSvtCoin":[{"svtId":100100,"num":33}],"userSvt":""",
+        )
+        return run(
+            "pair",
+            true,
+            listOf(
+                Op(t, "appStart"),
+                Op(t + 1, "captureOn"),
+                respond(t + 2, login("7001", 2, 5)),
+                Op(t + 3, "flush"),
+                Respond(t + 4, "https://${CaptureNames.JP_HOST}/login/top", jp.toByteArray(), null),
+                Op(t + 5, "flush"),
+            ),
+        )
+    }
+
+    @Test fun archiveObservesEachSavedAccountWithItsOwnServerEvenAcrossRestarts() {
+        assumeTrue(HostEngine.path != null)
+        val days = mutableMapOf<ArchiveOwner, ArchiveRecord>()
+        ArchiveIntake.receiver = ArchiveReceiver { owner, record -> if (record.day != null) days[owner] = record }
+        val result = loadArchivePair()
+        assertTrue(result.summaryWarnings().isEmpty())
+        assertEquals(2, days.size)
+        val kr = days.getValue(ArchiveOwner.of("KR", "7001")!!).day!!
+        val jp = days.getValue(ArchiveOwner.of("JP", "7011")!!).day!!
+        assertEquals(5L, kr.values["100"])
+        assertEquals(2L, jp.values["100"])
+        assertEquals(21L, jp.values["login"])
+        assertEquals(5000L, jp.values["fp"])
+        assertEquals(33L, jp.coins?.get(100100))
+        assertEquals(560L, jp.values["recovery"])
+        val before = result.summaries()
+        ArchiveIntake.receiver = null
+        result.driver.run(
+            listOf(
+                Op(1_797_188_500L, "appStart"),
+                Op(1_797_188_501L, "captureOn"),
+                respond(1_797_188_502L, login("7001", 3, 9)),
+                Op(1_797_188_504L, "flush"),
+            ),
+        )
+        result.disk.drainPosted()
+        assertEquals(kr, days.getValue(ArchiveOwner.of("KR", "7001")!!).day)
+        assertFalse(
+            before.getValue(
+                "7001.daily-summary.json",
+            ).contentEquals(result.summaries().getValue("7001.daily-summary.json")),
+        )
+    }
+
+    @Test fun collectorForwardsSuccessfulRunsWithDetailAndOutsideRecordsBeforeTheSourceLimitEvictsThem() {
+        assumeTrue(HostEngine.path != null)
+        val result = loadArchivePair()
+        val received = mutableListOf<Pair<ArchiveOwner, ArchiveRecord>>()
+        ArchiveIntake.receiver = ArchiveReceiver { owner, record -> received += owner to record }
+        val repo = BattleLogRepository(result.root) { 50 }
+        val end = 1_797_188_400_000L
+        runBlocking {
+            for (i in 1..51) {
+                repo.add(
+                    battleLogFixture("run-$i").copy(
+                        accountId = "7011",
+                        endedAt = end + i,
+                        gains = RunGains(battles = listOf(BattleGains(end, qp = i.toLong()))),
+                    ),
+                )
+                OutsideLogRepository.add(
+                    OutsideLogEntry("out-$i", "7001", "A", end, end + i, OutsidePeriod("7001", end, end + i)),
+                )
+            }
+            repo.add(battleLogFixture("uncaptured").copy(endedAt = end, accountId = null))
+            assertEquals(50, repo.entries.first().size)
+            assertTrue(repo.battles("run-1").isNullOrEmpty())
+            assertEquals(51, received.count { it.first == ArchiveOwner.of("KR", "7001") && it.second.outside != null })
+            val battles = received.filter { it.first == ArchiveOwner.of("JP", "7011") }.mapNotNull { it.second.run }
+            assertEquals((1L..51L).toList(), battles.map { it.gains?.battles?.single()?.qp })
+            val before = received.size
+            val blocked = File(result.root, "bad").also { it.writeText("unchanged") }
+            BattleLogRepository(blocked).add(battleLogFixture("failed").copy(accountId = "7011"))
+            assertEquals(before, received.size)
+            assertEquals("unchanged", blocked.readText())
+            ArchiveIntake.receiver = ArchiveReceiver { _, _ -> throw java.io.IOException("archive unavailable") }
+            repo.add(battleLogFixture("after").copy(accountId = "7011", endedAt = end + 100))
+            assertEquals("after", repo.entries.first().first().id)
+        }
+    }
 
     @Test fun everySyntheticFlowWritesTheSameDailySummaryBytesOnBothCores() {
         assumeTrue(HostEngine.path != null, "FGA_C2_ENGINE_LIB is not set")

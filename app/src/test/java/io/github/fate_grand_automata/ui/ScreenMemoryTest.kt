@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.ui
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -15,8 +17,11 @@ import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.GameNames
 import io.github.fate_grand_automata.capture.JpNamesFixture
 import io.github.fate_grand_automata.capture.KotlinParserFixture
+import io.github.fate_grand_automata.capture.archive.AccountArchive
 import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
+import io.github.fate_grand_automata.ui.account.AccountArchiveScreen
+import io.github.fate_grand_automata.ui.account.AccountArchiveViewModel
 import io.github.fate_grand_automata.ui.account.AccountDashboardScreen
 import io.github.fate_grand_automata.ui.account.AccountDashboardViewModel
 import io.github.fate_grand_automata.ui.account.DashboardUiFixture
@@ -88,6 +93,38 @@ class ScreenMemoryTest {
               "updated":{"otherUserGame":[$names]},"serverTime":${1800000000 + count}}}
         """.trimIndent()
         CaptureTracker.onGameResponse("https://yfgo-game.netmarble.com/friend/top", body.toByteArray(), null)
+    }
+
+    @Test fun hiddenArchiveReleasesTheReportAndReopensTheSameMetricWithCurrentValues() {
+        val fixture = DashboardUiFixture()
+        val vm = AccountArchiveViewModel(BattleLogRepository(context))
+        val prefs = fixture.prefs
+        AccountArchive.start(context, prefs)
+        try {
+            login(1000)
+            compose.setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalNavigateBack provides {}) {
+                    FGATheme { fixture.Icons { AccountArchiveScreen("7001", prefs, vm) } }
+                }
+            }
+            fun present(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+            fun amount(text: String) = compose.onAllNodes(
+                hasTestTag("archive-reading") and hasText(text, substring = true),
+            ).fetchSemanticsNodes().isNotEmpty()
+            awaitContent { present("archive-Wallet") }
+            compose.onNodeWithTag("archive-Wallet").performClick()
+            compose.onNodeWithTag("archive-metric-1").performClick()
+            awaitContent { amount("1,000") }
+            moveTo(Lifecycle.State.CREATED)
+            compose.onNodeWithTag("archive-plot").assertDoesNotExist()
+            login(2000)
+            compose.waitForIdle()
+            compose.onNodeWithTag("archive-reading").assertDoesNotExist()
+            moveTo(Lifecycle.State.STARTED)
+            awaitContent { amount("2,000") }
+        } finally {
+            AccountArchive.update(false)
+        }
     }
 
     @Test fun hiddenFriendsReleaseRosterUntilRestart() {

@@ -177,6 +177,8 @@ Gains and uses appear as compact tiles grouped under **Gains (+)** and **Uses (�
 
 ## Account Dashboard
 
+Tap the report icon next to the settings gear to open the [account archive](Account-Archive-EN.md). Here you can manage local history, compare balances over time and review older battles.
+
 Tapping an account card on the main screen opens the Account dashboard **for that account**. The top-right **Settings icon** opens Log collection settings. The **Export icon** to its left exports a Chaldea file for the viewed account and shows the save dialog above (Android 10+). For accounts that have received a friend list, a **Friends icon** appears to the left of Settings (right of Export), opening Friend manager pre-selected to that account. You can also reach settings via **Tools → Log collection**.
 
 The dashboard only reads stored capture state on the device and refreshes when new responses arrive. Missing items are hidden; only the resource rows of an account whose item list was captured show 0 when absent. The content is split into **sections**, and one section is shown at a time. Sections are listed as **Overview → Event missions → Servants → Items → Formations → Collection and records → Present box and shop**; a section with no data is left out of the list (Formations always appears because the support formation card always did). Section names carry no counts.
