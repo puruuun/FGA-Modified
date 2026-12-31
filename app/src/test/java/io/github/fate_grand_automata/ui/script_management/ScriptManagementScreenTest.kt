@@ -9,16 +9,21 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isLessThan
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.capture.archive.ArchiveOwner
+import io.github.fate_grand_automata.capture.archive.GrowthReport
 import io.github.fate_grand_automata.prefs.PreferencesImpl
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
 import io.github.fate_grand_automata.prefs.core.CompletedRunsHolder
@@ -26,8 +31,11 @@ import io.github.fate_grand_automata.prefs.core.PrefMaker
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.ui.FGATheme
+import io.github.fate_grand_automata.ui.account.GrowthAccount
 import io.github.fate_grand_automata.ui.more.AdditionalToolsContent
 import io.github.fate_grand_automata.ui.screenshotRules
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -96,7 +104,7 @@ class ScriptManagementScreenTest {
 
     @Test
     @Config(qualifiers = "ko-w360dp-h800dp-hdpi")
-    fun `the tools row is named FGA script management and opens the screen`() {
+    fun `the tools row is named FGA data management and opens the screen`() {
         var opened = 0
         composeRule.setContent {
             FGATheme(darkTheme = false) {
@@ -104,13 +112,13 @@ class ScriptManagementScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("FGA 스크립트 관리").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("FGA 데이터 관리").assertIsDisplayed().performClick()
 
         assertThat(opened).isEqualTo(1)
     }
 
     @Test
-    fun `the screen has three import rows and two export rows in two sections`() {
+    fun `script actions stay above separate account history actions`() {
         val calls = mutableListOf<String>()
         composeRule.setContent {
             FGATheme(darkTheme = false) {
@@ -123,6 +131,8 @@ class ScriptManagementScreenTest {
                     onOverwrite = {},
                     onExportAll = { calls += "all" },
                     onExportPicked = { calls += "picked" },
+                    onImportGrowth = { calls += "restore" },
+                    onExportGrowth = { calls += "save" },
                 )
             }
         }
@@ -146,6 +156,52 @@ class ScriptManagementScreenTest {
             composeRule.onNodeWithTag(SCRIPT_EXPORT_PICKED_TAG).getBoundsInRoot().top,
         )
         composeRule.onNodeWithText(context.getString(R.string.script_management_import_footer)).assertIsDisplayed()
+        val header = composeRule.onNodeWithText(context.getString(R.string.growth_data))
+        header.performScrollTo().assertIsDisplayed()
+        assertThat(composeRule.onNodeWithTag(SCRIPT_EXPORT_PICKED_TAG).getBoundsInRoot().top)
+            .isLessThan(header.getBoundsInRoot().top)
+        composeRule.onNodeWithTag(GROWTH_IMPORT_TAG).performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag(GROWTH_EXPORT_TAG).performScrollTo().assertIsDisplayed().performClick()
+        assertThat(calls).isEqualTo(listOf("files", "folder", "images", "all", "picked", "restore", "save"))
+    }
+
+    @Test
+    @Config(qualifiers = "ko-w640dp-h360dp-mdpi")
+    fun importConfirmationShowsTheSourceAndWaitsForConsent() {
+        val owner = checkNotNull(ArchiveOwner.of("KR", "synthetic-01"))
+        val proof = GrowthReport(1, owner, "이전 기기", "2025-01-01", "2026-12-31", 730, 65, 19, "a".repeat(64))
+        val pending = CompletableDeferred<Boolean>()
+        composeRule.setContent {
+            FGATheme { GrowthDialog(GrowthPrompt.Confirm(proof, pending)) { pending.complete(false) } }
+        }
+        composeRule.onNodeWithText("이전 기기 · KR · " + owner.code.takeLast(6), substring = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("일별 기록 730일 · 주회 65건 · 주회 외 19건", substring = true).assertExists()
+        assertThat(pending.isCompleted).isEqualTo(false)
+        composeRule.onNode(hasClickAction() and hasText("성장 기록 불러오기")).assertIsDisplayed().performClick()
+        assertThat(pending.isCompleted).isEqualTo(true)
+        assertThat(runBlocking { pending.await() }).isEqualTo(true)
+    }
+
+    @Test
+    @Config(qualifiers = "ja-w840dp-h360dp-mdpi")
+    fun accountsWithTheSameNameCanBeChosenByTheirServerAndCode() {
+        val rows = listOf("JP", "KR", "JP").mapIndexed { index, server ->
+            GrowthAccount(checkNotNull(ArchiveOwner.of(server, "synthetic-$index")), "マスター", 123, 42)
+        }
+        val pending = CompletableDeferred<GrowthAccount?>()
+        composeRule.setContent {
+            FGATheme { GrowthDialog(GrowthPrompt.Choose(rows, pending)) { pending.complete(null) } }
+        }
+        composeRule.onNodeWithText("暗号化されていない", substring = true).performScrollTo().assertIsDisplayed()
+        for (item in rows) {
+            composeRule.onNodeWithText("マスター · ${item.server} · ${item.owner.code.takeLast(6)}")
+                .performScrollTo().assertIsDisplayed()
+        }
+        val last = rows.last()
+        composeRule.onNodeWithText("マスター · JP · ${last.owner.code.takeLast(6)}").performClick()
+        assertThat(pending.isCompleted).isEqualTo(true)
+        assertThat(runBlocking { pending.await() }).isEqualTo(last)
     }
 
     @Test
@@ -161,6 +217,8 @@ class ScriptManagementScreenTest {
                     onOverwrite = {},
                     onExportAll = {},
                     onExportPicked = {},
+                    onImportGrowth = {},
+                    onExportGrowth = {},
                 )
             }
         }

@@ -16,6 +16,10 @@ internal class ArchiveBook(
 
     fun pendingCount() = synchronized(queue) { files().size }
 
+    fun hasPending(owner: ArchiveOwner) = synchronized(queue) {
+        files().any { it.name.startsWith("${owner.server}.${owner.code}.") }
+    }
+
     private fun file(owner: ArchiveOwner, record: ArchiveRecord): File = with(record) {
         File(pending, "${owner.server}.${owner.code}.${date.take(7)}.$group.$key.pending")
     }
@@ -100,12 +104,11 @@ internal class ArchiveBook(
         fun includes(date: String) = (from == null || date >= from) && (to == null || date <= to)
         if (root != null) {
             safely {
-                val dir = account(root, owner, false) ?: return@safely
-                val months = dir.names().filter { MONTH.matches(it) }.sortedDescending()
-                for (month in months) {
+                val sources = GrowthSources(root, owner) { damaged = true }
+                for (month in sources.months.asReversed()) {
                     checkActive()
                     safely {
-                        val reader = ArchiveMonth(checkNotNull(dir.folder(month, false)), owner, month)
+                        val reader = GrowthMonth(sources.folders(month), owner, month) { damaged = true }
                         val summaries = reader.all("summary")
                         for (row in summaries) found[row.date] = checkNotNull(row.day)
                         if (!budget.limited && detail != ArchiveDetail.Summary &&
@@ -173,11 +176,13 @@ internal class ArchiveBook(
         val reader = ArchiveLogReader(owner, date)
         if (root != null) {
             reader.safely {
-                val dir = account(root, owner, false) ?: return@safely
-                for (month in dir.names()) {
-                    if (!MONTH.matches(month) || (date != null && !date.startsWith(month))) continue
+                val sources = GrowthSources(root, owner, reader::markDamaged)
+                for (month in sources.months) {
+                    if (date != null && !date.startsWith(month)) continue
                     checkActive()
-                    reader.safely { reader.month(checkNotNull(dir.folder(month, false)), month) }
+                    reader.safely {
+                        for (folder in sources.folders(month)) reader.month(folder, month)
+                    }
                 }
             }
         }
@@ -190,9 +195,5 @@ internal class ArchiveBook(
             }
         }
         return reader.finish()
-    }
-
-    companion object {
-        private val MONTH = Regex("[0-9]{4}-(0[1-9]|1[0-2])")
     }
 }

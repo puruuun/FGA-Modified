@@ -36,7 +36,7 @@ internal fun ArchiveSettings(
     onDefault: () -> Unit,
     onAcknowledge: () -> Unit,
     onLogs: () -> Unit,
-    onImport: () -> Unit,
+    onImport: (() -> Unit)?,
     dismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -68,16 +68,18 @@ internal fun ArchiveSettings(
                     TextButton(onClick = onDefault) { Text(stringResource(R.string.archive_default_folder)) }
                 }
                 ArchiveInfo(R.string.archive_folder_help)
-                HorizontalDivider()
-                ArchiveInfo(R.string.archive_import_help)
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                result?.let { Text(stringResource(it)) }
-                TextButton(
-                    onClick = onImport,
-                    enabled = enabled && !busy,
-                    modifier = Modifier.testTag("archive-import"),
-                ) {
-                    Text(stringResource(R.string.archive_import))
+                if (onImport != null) {
+                    HorizontalDivider()
+                    ArchiveInfo(R.string.archive_import_help)
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    result?.let { Text(stringResource(it)) }
+                    TextButton(
+                        onClick = onImport,
+                        enabled = enabled && !busy,
+                        modifier = Modifier.testTag("archive-import"),
+                    ) {
+                        Text(stringResource(R.string.archive_import))
+                    }
                 }
             }
         },

@@ -1,6 +1,6 @@
 # 원본 FGA 데이터 가져오기
 
-**도구 → FGA 스크립트 관리**([설명](Script-Management-KR.md))의 **가져오기** 구역에서 다음 중 하나를 선택합니다.
+**도구 → FGA 데이터 관리**([설명](Script-Management-KR.md))의 **스크립트 가져오기** 구역에서 다음 중 하나를 선택합니다.
 
 <div class="manual-example" markdown="1">
 

@@ -28,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.BattleLogEntry
-import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.OutsideLogDetail
 import io.github.fate_grand_automata.capture.OutsideLogEntry
@@ -47,7 +46,7 @@ import java.util.Date
 internal fun ArchiveLogScreen(
     service: ArchiveService,
     owner: ArchiveOwner,
-    account: CaptureAccount,
+    account: GrowthAccount,
     names: GameNameMap,
     warning: String?,
     close: () -> Unit,
@@ -114,7 +113,7 @@ internal fun ArchiveLogScreen(
 }
 
 @Composable
-private fun ArchiveLogDetail(record: ArchiveRecord, account: CaptureAccount, names: GameNameMap, back: () -> Unit) {
+private fun ArchiveLogDetail(record: ArchiveRecord, account: GrowthAccount, names: GameNameMap, back: () -> Unit) {
     record.run?.let { run ->
         val entry = BattleLogEntry(
             id = record.key,

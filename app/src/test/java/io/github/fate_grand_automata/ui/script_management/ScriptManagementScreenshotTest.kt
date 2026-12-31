@@ -53,12 +53,12 @@ class ScriptManagementScreenshotTest {
         return ScriptManagementViewModel(prefsCore, ScriptTransfer(prefs))
     }
 
-    private fun screen(widthDp: Int, heightDp: Int) = composeRule.shoot(
+    private fun screen(widthDp: Int, heightDp: Int, language: String = "ko") = composeRule.shoot(
         "script_management",
         "screen",
         widthDp,
         heightDp,
-        locale = "ko",
+        locale = language,
     ) {
         ScriptManagementContent(
             destinationName = "FGA",
@@ -69,6 +69,8 @@ class ScriptManagementScreenshotTest {
             onOverwrite = {},
             onExportAll = {},
             onExportPicked = {},
+            onImportGrowth = {},
+            onExportGrowth = {},
         )
     }
 
@@ -95,6 +97,12 @@ class ScriptManagementScreenshotTest {
 
     @Test
     fun screenPhone() = screen(360, 800)
+
+    @Test fun transferKo() = screen(390, 970, "ko")
+
+    @Test fun transferJa() = screen(390, 990, "ja")
+
+    @Test fun transferEn() = screen(390, 970, "en")
 
     @Test
     fun screenTablet1020() = screen(1020, 700)

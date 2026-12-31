@@ -123,8 +123,8 @@ private class ReportFixture {
     @Composable fun Report(multi: Boolean = true, many: Boolean = false, missingBondTotal: Boolean = false) {
         base.Icons {
             ArchiveContent(
-                if (multi) listOf(account, other) else listOf(account),
-                selected.value,
+                (if (multi) listOf(account, other) else listOf(account)).mapNotNull(GrowthAccount::live),
+                checkNotNull(GrowthAccount.live(selected.value)),
                 if (selected.value ==
                     account
                 ) {
@@ -134,7 +134,7 @@ private class ReportFixture {
                 },
                 names, false,
                 {
-                    selected.value = if (it == "b") other else account
+                    selected.value = if (it == GrowthAccount.live(other)?.key) other else account
                 }, {}, {}, {}, { part, a, b -> details.add(Triple(part, a, b)) },
                 needsBondDetails = missingBondTotal,
             )

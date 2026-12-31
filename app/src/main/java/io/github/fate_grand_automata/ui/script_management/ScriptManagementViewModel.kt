@@ -24,6 +24,8 @@ class ScriptManagementViewModel @Inject constructor(
     private val prefsCore: PrefsCore,
     private val transfer: ScriptTransfer,
 ) : ViewModel() {
+    internal val growth = GrowthController(prefsCore, viewModelScope)
+
     val configs: Flow<List<BattleConfigCore>> = prefsCore
         .battleConfigList
         .asFlow()
