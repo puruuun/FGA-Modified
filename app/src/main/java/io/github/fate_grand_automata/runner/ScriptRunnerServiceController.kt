@@ -55,6 +55,15 @@ class ScriptRunnerServiceController @Inject constructor(
         null
     }
 
+    /**
+     * Releases the screen capture while the service is still in the foreground: leaving it stops
+     * the MediaProjection before [onDestroy], which on Android 10-13 leaks the capture's display.
+     */
+    fun onStopRequested() {
+        scriptManager.stopScript()
+        screenshotServiceHolder.close()
+    }
+
     fun onDestroy() {
         Timber.i("Script runner service destroyed")
 

@@ -112,9 +112,8 @@ class Caster @Inject constructor(
         } else {
             val isBattleScreenBack = battleScreenBack()
 
-            // A skill with a choice can change the NP type (e.g. Emiya's or BB Dubai's); only Chain Priority reads it.
-            // The details dialog can only be opened once the battle screen is back.
-            if (servantTracker.readsNpCardTypes && skill is Skill.Servant && targets.any { it.isChoice() }) {
+            // The details dialog can only be opened once the battle screen is back
+            if (servantTracker.readsNpCardTypes && skill is Skill.Servant && targets.any { it.changesNpType }) {
                 if (isBattleScreenBack) {
                     servantTracker.refreshNpCardType(skill.fieldSlot())
                 } else {
@@ -122,11 +121,6 @@ class Caster @Inject constructor(
                 }
             }
         }
-    }
-
-    private fun ServantTarget.isChoice() = when (this) {
-        ServantTarget.A, ServantTarget.B, ServantTarget.C, ServantTarget.Transform -> false
-        else -> true
     }
 
     private fun Skill.Servant.fieldSlot() = when (this) {

@@ -208,8 +208,8 @@ class ServantTracker(
     }
 
     /**
-     * Reads the NP type of the Servant in [fieldSlot] again from their details dialog, after a skill that lets
-     * the player choose an option, such as Emiya's or BB Dubai's, which can change the NP type without changing the portrait.
+     * Reads the NP type of the Servant in [fieldSlot] again from their details dialog, after a skill whose target
+     * [changes the NP type][io.github.fate_grand_automata.scripts.models.ServantTarget.changesNpType].
      *
      * A type that differs from the form's is kept in [changedNpCardTypes] and checked next turn.
      * If the banner hides the type, its turn counter schedules the next read. An unreadable
@@ -328,7 +328,7 @@ class ServantTracker(
                 _deployed[slot] = newTeamSlot
                 init(newTeamSlot, slot)
             } else {
-                // Something has gone wrong with matching servants, a servant is present but we don't know which one
+                // Something has gone wrong with matching servants, a servant is present, but we don't know which one
                 _deployed[slot] = TeamSlot.Unknown
 
                 messages.log(
