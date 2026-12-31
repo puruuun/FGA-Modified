@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture.archive
 
+import io.github.fate_grand_automata.capture.DailySummaryStore
 import io.github.fate_grand_automata.capture.GachaSummary
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.dailySummaryWriter
@@ -78,6 +79,43 @@ class ArchiveCountersTest {
         assertEquals(emptyMap(), jp.read(light.withRawTables(emptyMap(), stamp + 1), path))
         path.writeText("{")
         assertEquals(emptyMap(), jp.read(light, path))
+    }
+
+    @Test fun savedSummariesUseTheSameRegionalNamesAsTheDashboard() {
+        val accounts = File(root, "accounts").also { it.mkdirs() }
+        val names = File(root, "names").also { it.mkdirs() }
+        val seen = mutableListOf<ArchiveRecord>()
+        val initial = ArchiveIntake.receiver
+        try {
+            ArchiveIntake.receiver = ArchiveReceiver { _, record -> seen.add(record) }
+            val writer = dailySummaryWriter { GameNameMap() }
+            for ((region, friendId) in listOf("KR" to 21, "JP" to 22)) {
+                val prefix = if (region == "JP") "jp_" else ""
+                File(names, "${prefix}nice_war_summary.json").writeText(
+                    """[{"id":44,"parentWarId":8395,"quests":[{"id":5,"name":"A"},{"id":6,"name":"A"}]}]""",
+                )
+                File(names, "${prefix}nice_gacha_summary.json").writeText(
+                    """[{"id":$friendId,"name":"FP","type":"friendPoint"}]""",
+                )
+                val data = AccountState(
+                    mapOf(
+                        "userQuest" to """[{"questId":5,"clearNum":7},{"questId":6,"clearNum":5}]""",
+                        "userGacha" to """[{"gachaId":$friendId,"num":81},{"gachaId":2,"num":3}]""",
+                    ),
+                    "[]",
+                    snapshotTime = stamp,
+                    lastUpdateTime = stamp,
+                )
+                val id = "qa-$region"
+                val saved = File(accounts, "$id.json")
+                saved.bufferedWriter().use { data.writeTo(it) }
+                writer.writeFor(DailySummaryStore.file(accounts, id), data.withRawTables(emptyMap()), id, region, saved)
+            }
+        } finally {
+            ArchiveIntake.receiver = initial
+        }
+        assertEquals(listOf(3L, 3L), seen.map { it.day?.values?.get("otherSummons") })
+        assertEquals(listOf(7L, 7L), seen.map { it.day?.values?.get("questClears") })
     }
 
     @Test fun dailyWriterReadsCountersOnlyForActiveArchive() {

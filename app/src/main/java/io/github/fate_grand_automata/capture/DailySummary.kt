@@ -135,7 +135,9 @@ internal fun dailySummaryWriter(names: () -> GameNameMap): DailySummaryWriter = 
         val observation = DailyObservation(state, names())
         DailySummaryStore.write(file, observation.row())
         ArchiveIntake.day(id, server, observation) { region ->
-            val catalog = counters ?: ArchiveCounterCatalog(File(file.parentFile, "names")).also { counters = it }
+            val namesDir = File(checkNotNull(file.parentFile?.parentFile), "names")
+            val catalog = counters?.takeIf { it.directory == namesDir }
+                ?: ArchiveCounterCatalog(namesDir).also { counters = it }
             catalog.get(region).read(state, saved)
         }
     }

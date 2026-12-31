@@ -126,7 +126,7 @@ internal class ArchiveCounterIndex(
     }
 }
 
-internal class ArchiveCounterCatalog(private val directory: File) {
+internal class ArchiveCounterCatalog(val directory: File) {
     private data class Entry(val stamp: List<Long>, val index: ArchiveCounterIndex)
     private val regions = mutableMapOf<String, Entry>()
 
