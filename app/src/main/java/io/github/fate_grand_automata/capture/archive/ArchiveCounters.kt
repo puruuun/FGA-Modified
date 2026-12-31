@@ -32,25 +32,27 @@ internal class ArchiveCounterIndex(
             val result = mutableMapOf<String, Long>()
             var updated: Long? = null
             var snapshot: Long? = null
-            JsonReader(saved.bufferedReader()).use { reader ->
-                reader.beginObject()
-                while (reader.hasNext()) {
-                    when (reader.nextName()) {
-                        "lastUpdateTime" -> updated = reader.nextString().toLong()
+            saved.bufferedReader().use { source ->
+                JsonReader(source).use { reader ->
+                    reader.beginObject()
+                    while (reader.hasNext()) {
+                        when (reader.nextName()) {
+                            "lastUpdateTime" -> updated = reader.nextString().toLong()
 
-                        "snapshotTime" -> snapshot = reader.nextString().toLong()
+                            "snapshotTime" -> snapshot = reader.nextString().toLong()
 
-                        "tables" -> {
-                            reader.beginObject()
-                            while (reader.hasNext()) result.table(reader, reader.nextName())
-                            reader.endObject()
+                            "tables" -> {
+                                reader.beginObject()
+                                while (reader.hasNext()) result.table(reader, reader.nextName())
+                                reader.endObject()
+                            }
+
+                            else -> reader.skipValue()
                         }
-
-                        else -> reader.skipValue()
                     }
+                    reader.endObject()
+                    check(reader.peek() == JsonToken.END_DOCUMENT)
                 }
-                reader.endObject()
-                check(reader.peek() == JsonToken.END_DOCUMENT)
             }
             check(updated == state.lastUpdateTime && snapshot == state.snapshotTime)
             result.toMap()
