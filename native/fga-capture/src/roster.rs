@@ -1081,13 +1081,22 @@ pub(crate) fn friend_top(m: &mut Meter, tape: &[u8], cache: Option<usize>) -> Me
     })
 }
 
-fn group(m: &mut Meter, tape: &[u8], objects: &[usize], listed: &[i64]) -> Metered<Option<Group>> {
+fn group(
+    m: &mut Meter,
+    tape: &[u8],
+    objects: &[usize],
+    listed: &[i64],
+    main_fresh: &[FriendSlot],
+) -> Metered<Option<Group>> {
     if objects.is_empty() {
         return Ok(None);
     }
     let mut replaced: HashSet<i64> = HashSet::new();
     for &id in listed {
         m.set_insert(&mut replaced, id)?;
+    }
+    for slot in main_fresh {
+        replaced.remove(&slot.deck_id);
     }
     for &o in objects {
         if !has_leader_class(tape, field(tape, o, b"classId"))
@@ -1163,6 +1172,9 @@ pub(crate) fn followers(
                 .map(|&s| long(tape, field(tape, s, b"updatedAt")).unwrap_or(0))
                 .max()
                 .unwrap_or(0);
+            let main_group = group(m, tape, &main_objects, &main_ids, &[])?;
+            let main_fresh = main_group.as_ref().map_or(&[][..], |g| g.fresh.as_slice());
+            let event_group = group(m, tape, &event_objects, &event_ids, main_fresh)?;
             let info = FollowerInfo {
                 user_id: optional_copy(m, string(tape, user))?,
                 name: optional_copy(m, string(tape, name))?,
@@ -1171,10 +1183,7 @@ pub(crate) fn followers(
                 grand: grand.map(|_| grand_slots),
                 grand_known,
                 board_scores: board_scores(tape, boards),
-                groups: [
-                    group(m, tape, &main_objects, &main_ids)?,
-                    group(m, tape, &event_objects, &event_ids)?,
-                ],
+                groups: [main_group, event_group],
                 main_ids,
                 event_ids,
                 last_login,
@@ -2158,6 +2167,48 @@ mod tests {
             );
             assert_eq!(ids(&fixed), [9, 10]);
         }
+    }
+
+    #[test]
+    fn only_explicit_event_rows_override_shared_main_deck_updates() {
+        let old = metadata(
+            None,
+            r#""userSvtLeaderHash":[{"supportDeckId":1,"classId":8,"svtId":300}]"#,
+        );
+        let shared = r#",{"supportDeckId":1,"classId":8,"svtId":301}"#;
+        let ids = |main: &str, event: &str| {
+            let patch = metadata(
+                Some(&old),
+                &format!(
+                    r#""mainSupportDeckIds":[1,2,3],"eventSupportDeckIds":[1,4,5],
+                "userSvtLeaderHash":[{{"supportDeckId":2,"classId":8,"svtId":302}},{{"supportDeckId":3,"classId":8,"svtId":303}}{main}],
+                "eventUserSvtLeaderHash":[{{"supportDeckId":4,"classId":8,"svtId":304}},{{"supportDeckId":5,"classId":8,"svtId":305}}{event}]"#
+                ),
+            );
+            let mut ids = patch
+                .get(b"1")
+                .unwrap()
+                .slots
+                .iter()
+                .map(|slot| slot.svt_id)
+                .collect::<Vec<_>>();
+            ids.sort_unstable();
+            ids
+        };
+        let all = [301, 302, 303, 304, 305];
+        let unshared = [302, 303, 304, 305];
+        assert_eq!(ids(shared, ""), all);
+        assert_eq!(ids("", shared), all);
+        assert_eq!(ids("", ""), unshared);
+        assert_eq!(ids(shared, r#",{"supportDeckId":1,"svtId":310}"#), all);
+        assert_eq!(
+            ids(shared, r#",{"supportDeckId":1,"classId":8,"svtId":310}"#),
+            [302, 303, 304, 305, 310]
+        );
+        assert_eq!(
+            ids(shared, r#",{"supportDeckId":1,"classId":8,"svtId":0}"#),
+            unshared
+        );
     }
 
     struct Spaces(usize);

@@ -97,9 +97,11 @@ fun FriendRoster.Companion.mergeFollowers(
         if (mainIds.isNotEmpty()) friend = friend.copy(mainDeckIds = mainIds)
         if (eventIds.isNotEmpty()) friend = friend.copy(eventDeckIds = eventIds)
         var slots = friend.slots
+        var mainFresh = emptyList<FriendSlot>()
         for ((objects, listed) in listOf(mainObjects to mainIds, eventObjects to eventIds)) {
             if (objects.isEmpty()) continue
             val replaced = listed.toMutableSet()
+            for (slot in mainFresh) replaced.remove(slot.deckId)
             for (row in objects) {
                 if (!row.hasLeaderClass()) row.long("supportDeckId")?.let { replaced.remove(it) }
             }
@@ -109,6 +111,7 @@ fun FriendRoster.Companion.mergeFollowers(
                 slot(row)
             }
             slots = slots.filterNot { it.deckId in replaced } + fresh
+            mainFresh = fresh
         }
         friends[id] = friend.copy(
             slots = slots.distinctBy { it.deckId to it.classId },

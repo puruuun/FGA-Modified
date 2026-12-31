@@ -262,6 +262,24 @@ class FriendRosterTest {
         assertSame(roster, merged)
     }
 
+    @Test fun onlyExplicitEventRowsOverrideSharedMainDeckUpdates() {
+        val old = FriendRoster.fromFriendTop(top(listOf(friendRow("11", null, listOf(slot(6, 8, 306, 1))))))!!
+        val shared = slot(1, 8, 301, 2)
+        val main = listOf(slot(2, 8, 302, 2), slot(3, 8, 303, 2))
+        val event = listOf(slot(4, 8, 304, 2), slot(5, 8, 305, 2))
+        fun ids(normal: List<String>, special: List<String>): List<Long> {
+            val patch = info(1, "11", normal, special, mainIds = "[1,2,3]", eventIds = "[1,4,5,6]")
+            val friend = FriendRoster.mergeFollowers(old, followers(patch)).friends.getValue("11")
+            return friend.slots.map { it.svtId }.sorted()
+        }
+        val all = listOf(301L, 302L, 303L, 304L, 305L)
+        assertEquals(all, ids(main + shared, event))
+        assertEquals(all, ids(main, event + shared))
+        assertEquals(all, ids(main + shared, event + """{"supportDeckId":1,"svtId":5}"""))
+        assertEquals(listOf(302L, 303L, 304L, 305L, 310L), ids(main + shared, event + slot(1, 8, 310, 3)))
+        assertEquals(listOf(302L, 303L, 304L, 305L), ids(main + shared, event + slot(1, 8, 0, 3)))
+    }
+
     @Test fun malformedClassAloneCannotClearListedOrUnlistedFollowerDecks() {
         val row = friendRow(
             "11",
