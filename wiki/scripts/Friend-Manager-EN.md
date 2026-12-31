@@ -44,9 +44,27 @@ In Regular and Event formations, support slots marked as Grand Servants display 
 
 **Grand formation** is a separate formation fetched for Grand battles and special quests, selected independently from the Grand badge on Regular/Event decks. It displays CE1 and CE3 names, MLB tags, and levels on two lines, followed below by **Bond: NP charge / Bond: Base effect / Bond: None**: **NP charge** when a bond CE is equipped with the NP-charge effect enabled, **Base effect** when a bond CE is equipped without that setting, and **None** when no bond CE is equipped. Grand formation is also ordered by recent login, with one friend's Grand slots ordered by seat number. Stored Grand formations update only when a support list response includes Grand formation data.
 
-Tapping a row expands **Friend code** with a copy button and **Friend Lv N · Class slot · Deck N · M/d HH:mm** (last login in the device's local time) directly underneath. Class slot shows the support slot (`All`, `Saber` … `Berserker`, `Extra`), and Deck indicates which Regular or Event deck of that friend holds it. The copy button copies digits only. If the friend code is not known yet, it is hidden. Tap the row again to collapse.
+Tap a Servant row to see the friend code, the copy icon and **All lineups**. Copy keeps all digits, including leading zeros. If you see **Code unavailable**, you can still open the lineups. The next line shows the friend’s level, support class, deck number and last login time.
 
-Servant names and classes come from Atlas public lists; JP entries absent from KR are supplemented from the JP list, and unknown IDs appear as `#ID`. Servant portraits are not displayed.
+## All lineups for one friend
+
+Open **All lineups** and scroll down to see the normal and event lineups, Grand lineup, Class Score and Grand Score. Each column represents a class. The rows follow the order in the game. Scroll horizontally on a narrow screen.
+
+- Shared decks appear in both tables. Each slot shows the Servant portrait, name, level, NP level, three skills and five Append Skills, followed by the Craft Essence image, name, level and limit break status. Grand slots also show the second CE and bond effect.
+- KR has nine Grand slots and official JP has eleven. The score tables show nine boards on either server, with up to 62 Class Score squares and 16 Grand Score squares per board.
+- If the data is unavailable, open the game’s friends list again with Log Collection enabled. FGA uses public Atlas Academy data for names and images and reuses cached files. Friend names and codes stay on your device. Unknown IDs appear as `#ID`.
+
+## Checking lineups
+
+Open **Filters** and choose a formation and a check. Each matching friend appears once. You can copy their code or open **All lineups** from the results.
+
+| Check | Matching friends |
+| --- | --- |
+| **Fewer than 6 distinct lineups** | Fewer than six different decks across normal and event lineups. Shared decks count once. Grand slots are excluded. |
+| **Missing class slots** | At least one of the three slots for the selected class in the normal or event lineups is empty. The results identify the missing deck numbers. |
+| **Missing Grand slots** | Select all classes to find friends with any vacancy, or select a class such as Saber to check that slot. The count of friends with unverified data appears separately. |
+
+You can still search by friend name. Slot filters are paused during a check. Tap the active check again to return to the slot list. On narrow screens, tap **Show friends** to apply.
 
 ## Filters
 

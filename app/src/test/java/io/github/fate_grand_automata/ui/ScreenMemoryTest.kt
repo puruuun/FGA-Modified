@@ -2,11 +2,15 @@ package io.github.fate_grand_automata.ui
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -85,12 +89,12 @@ class ScreenMemoryTest {
         CaptureTracker.onGameResponse("https://yfgo-game.netmarble.com/login/top", body.toByteArray(), null)
     }
 
-    private fun roster(count: Int) {
+    private fun roster(count: Int, revision: Int = count) {
         val friends = (1..count).joinToString(",") { """{"userId":7001,"friendId":${5500 + it}}""" }
         val names = (1..count).joinToString(",") { """{"userId":${5500 + it},"userName":"Test $it","lv":120}""" }
         val body = """
             {"response":[{"nid":"friend","resCode":"00"}],"cache":{"replaced":{"tblFriend":[$friends]},
-              "updated":{"otherUserGame":[$names]},"serverTime":${1800000000 + count}}}
+              "updated":{"otherUserGame":[$names]},"serverTime":${1800000000 + revision}}}
         """.trimIndent()
         CaptureTracker.onGameResponse("https://yfgo-game.netmarble.com/friend/top", body.toByteArray(), null)
     }
@@ -150,6 +154,35 @@ class ScreenMemoryTest {
         moveTo(Lifecycle.State.STARTED)
         awaitContent { vm.accounts.value.singleOrNull()?.roster?.friends?.size == 3 }
         compose.onNodeWithTag("friends-filter-panel").assertExists()
+    }
+
+    @Test fun hiddenFriendsOverviewReleasesTheRosterAndDropsRemovedFriends() {
+        login(1000)
+        roster(3)
+        val vm = FriendManagerViewModel(context)
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                FGATheme { FriendManagerScreen(vm, "7001") }
+            }
+        }
+        awaitContent { vm.accounts.value.singleOrNull()?.roster?.friends?.size == 3 }
+        compose.onNodeWithTag("friends-filter").performClick()
+        compose.onNodeWithTag("check-UniqueDecks").performClick()
+        compose.onNodeWithTag("friends-close").performClick()
+        compose.onNodeWithTag("people").performScrollToIndex(2)
+        compose.onNodeWithText("Test 3").performClick()
+        compose.onNodeWithTag("all-formations").assertExists()
+        moveTo(Lifecycle.State.CREATED)
+        compose.onNodeWithTag("all-formations").assertDoesNotExist()
+        awaitContent { vm.accounts.value.isEmpty() }
+        roster(2, revision = 4)
+        assertEquals(2, CaptureTracker.accounts.value.single().friendCount)
+        assertTrue(vm.accounts.value.isEmpty())
+        moveTo(Lifecycle.State.STARTED)
+        awaitContent { vm.accounts.value.singleOrNull()?.roster?.friends?.size == 2 }
+        compose.onNodeWithTag("all-formations").assertDoesNotExist()
+        compose.onAllNodesWithTag("friends-overview-button").assertCountEquals(2)
+        compose.onNodeWithText("Test 3").assertDoesNotExist()
     }
 
     @Test fun hiddenLogReleasesEntriesAndReopensLatest() {

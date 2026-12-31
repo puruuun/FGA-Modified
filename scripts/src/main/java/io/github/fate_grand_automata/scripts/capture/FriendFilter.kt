@@ -71,7 +71,21 @@ data class FriendFilter(
     val levelAtMost: Boolean = false,
     val skillLevels: List<FriendSkillLevel> = List(3) { FriendSkillLevel.All },
     val appendLevels: List<FriendSkillLevel> = List(5) { FriendSkillLevel.All },
+    val check: FriendCheck = FriendCheck.None,
+    val position: Int = 0,
 ) {
+    fun forFormation(next: FriendFormation): FriendFilter {
+        if (next == formation) return this
+        val sameGroup = next != FriendFormation.Grand && formation != FriendFormation.Grand
+        return copy(
+            formation = next,
+            servantIds = emptySet(),
+            ceIds = emptySet(),
+            check = if (sameGroup) check else FriendCheck.None,
+            position = if (sameGroup) position else 0,
+        )
+    }
+
     val inactiveAmount get() = loginAmount.coerceIn(FRIEND_INACTIVE_MIN, FRIEND_INACTIVE_MAX)
 }
 

@@ -37,7 +37,7 @@ class FriendSlotFilterScreenshotTest {
         density = "mdpi",
         beforeCapture = {
             compose.onNodeWithTag("friends-filter").performClick()
-            compose.onNodeWithTag("friends-servant").performClick()
+            compose.onNodeWithTag("friends-servant").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithTag("friends-pick-1").performClick()
             compose.onNodeWithTag("friends-pick-2").performClick()
             compose.onNodeWithTag("friends-picker-done").performClick()

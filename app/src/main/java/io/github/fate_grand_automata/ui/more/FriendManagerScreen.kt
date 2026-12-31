@@ -27,7 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AssistChip
@@ -52,23 +51,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,8 +78,10 @@ import io.github.fate_grand_automata.scripts.capture.FRIEND_INACTIVE_DEFAULT
 import io.github.fate_grand_automata.scripts.capture.FRIEND_INACTIVE_MAX
 import io.github.fate_grand_automata.scripts.capture.FRIEND_INACTIVE_MIN
 import io.github.fate_grand_automata.scripts.capture.FRIEND_TEATIME_CE_ID
+import io.github.fate_grand_automata.scripts.capture.Friend
 import io.github.fate_grand_automata.scripts.capture.FriendBondEffect
 import io.github.fate_grand_automata.scripts.capture.FriendCeLimit
+import io.github.fate_grand_automata.scripts.capture.FriendCheck
 import io.github.fate_grand_automata.scripts.capture.FriendFilter
 import io.github.fate_grand_automata.scripts.capture.FriendFormation
 import io.github.fate_grand_automata.scripts.capture.FriendList
@@ -95,6 +93,8 @@ import io.github.fate_grand_automata.scripts.capture.FriendSkillLevel
 import io.github.fate_grand_automata.scripts.capture.LoginUnit
 import io.github.fate_grand_automata.scripts.capture.friendCeOptions
 import io.github.fate_grand_automata.scripts.capture.friendServantOptions
+import io.github.fate_grand_automata.scripts.capture.grandSeatCount
+import io.github.fate_grand_automata.scripts.capture.inspectFormations
 import io.github.fate_grand_automata.ui.CappedWidth
 import io.github.fate_grand_automata.ui.Heading
 import io.github.fate_grand_automata.ui.PLAYER_NAME_MARKER
@@ -106,7 +106,6 @@ import io.github.fate_grand_automata.ui.dialog.FaceChip
 import io.github.fate_grand_automata.ui.playerNameInFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -180,7 +179,7 @@ internal fun FriendManagerContent(
                 Text(stringResource(R.string.friends_empty), Modifier.padding(16.dp).testTag("friends-empty"))
             } else {
                 key(selectedId) {
-                    FriendListBody(activeRoster, names, now) {
+                    FriendListBody(activeRoster, names, now, jp = selected?.account?.server == "JP") {
                         if (selected != null) AccountPicker(accounts, selected, now) { chosen = it }
                     }
                 }
@@ -266,7 +265,16 @@ internal val FriendServantIdsSaver = Saver<Set<Long>?, Any>(
 )
 
 @Composable
-private fun FriendListBody(roster: FriendRoster, names: GameNameMap, now: Long, accountPicker: @Composable () -> Unit) {
+private fun FriendListBody(
+    roster: FriendRoster,
+    names: GameNameMap,
+    now: Long,
+    jp: Boolean,
+    accountPicker: @Composable () -> Unit,
+) {
+    var check by rememberSaveable { mutableStateOf(FriendCheck.None) }
+    var position by rememberSaveable { mutableIntStateOf(0) }
+    var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     var formation by rememberSaveable { mutableStateOf(FriendFormation.Main) }
     var savedServants by rememberSaveable(stateSaver = FriendServantIdsSaver) { mutableStateOf<Set<Long>?>(emptySet()) }
     val servants: Set<Long> = savedServants ?: emptySet()
@@ -292,9 +300,11 @@ private fun FriendListBody(roster: FriendRoster, names: GameNameMap, now: Long, 
         friendName,
         minLevel,
         levelAtMost,
-        skillLevels, appendLevels,
+        skillLevels, appendLevels, check, position,
     )
     val change: (FriendFilter) -> Unit = {
+        check = it.check
+        position = it.position
         formation = it.formation
         savedServants = it.servantIds
         ces = ArrayList(it.ceIds)
@@ -309,107 +319,150 @@ private fun FriendListBody(roster: FriendRoster, names: GameNameMap, now: Long, 
         appendLevels = ArrayList(it.appendLevels)
     }
     var draft by remember { mutableStateOf(filter) }
-    val shown = remember(roster, filter, now) { FriendList.select(roster, filter, now) }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= FriendFilterWideBreakpoint
-        LaunchedEffect(wide) { draft = filter }
-        val openPanel = {
-            draft = filter
-            panel = true
-        }
-        val panelFilter = if (wide) filter else draft
-        val panelRows by remember(roster, panelFilter.formation) {
-            derivedStateOf { FriendList.rows(roster, panelFilter.formation) }
-        }
-        val servantCounts by remember { derivedStateOf { FriendList.servantCounts(panelRows) } }
-        val ceCounts by remember { derivedStateOf { FriendList.ceCounts(panelRows) } }
-        val panelShown by remember(roster, panelFilter, now) {
-            derivedStateOf { if (wide) shown.size else FriendList.select(roster, panelFilter, now).size }
-        }
-        Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                CappedWidth {
-                    Column(Modifier.fillMaxSize()) {
-                        Heading(stringResource(R.string.friends_title))
-                        accountPicker()
-                        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-                            FlowRow(
-                                Modifier.padding(horizontal = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                AssistChip(
-                                    onClick = openPanel,
-                                    modifier = Modifier.testTag("friends-filter"),
-                                    leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(18.dp)) },
-                                    label = { Text(stringResource(R.string.friends2_filters)) },
-                                )
-                                AssistChip(onClick = openPanel, label = { Text(stringResource(formation.label())) })
-                                servants.forEach { id ->
-                                    RemovableFilter(names.servants[id] ?: "#$id") { savedServants = servants - id }
-                                }
-                                SkillFilterChips(filter, change)
-                                ces.forEach { id ->
-                                    RemovableFilter(names.equips[id] ?: "#$id") { ces = ArrayList(ces - id) }
-                                }
-                                if (ceLimit != FriendCeLimit.All) {
-                                    RemovableFilter(stringResource(ceLimit.label())) {
-                                        ceLimit = FriendCeLimit.All
+    val detail = detailId?.let(roster.friends::get)
+    val listState = rememberSaveableStateHolder()
+    if (detail != null) {
+        FriendOverview(detail, names, filter, jp) { detailId = null }
+        return
+    }
+    if (detailId != null) LaunchedEffect(detailId) { detailId = null }
+    val open: (Friend) -> Unit = { detailId = it.userId }
+    val gaps = remember(roster, filter, jp) {
+        if (check == FriendCheck.None) null else roster.inspectFormations(filter, jp)
+    }
+    val shown = remember(roster, filter, now) {
+        if (check == FriendCheck.None) FriendList.select(roster, filter, now) else emptyList()
+    }
+    val count = gaps?.matches?.size ?: shown.size
+    val grandSeats = grandSeatCount(jp)
+    listState.SaveableStateProvider("roster") {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= FriendFilterWideBreakpoint
+            LaunchedEffect(wide) { draft = filter }
+            val openPanel = {
+                draft = filter
+                panel = true
+            }
+            val panelFilter = if (wide) filter else draft
+
+            @Composable
+            fun Panel() {
+                val panelRows = remember(roster, panelFilter.formation, panelFilter.check) {
+                    if (panelFilter.check ==
+                        FriendCheck.None
+                    ) {
+                        FriendList.rows(roster, panelFilter.formation)
+                    } else {
+                        emptyList()
+                    }
+                }
+                val panelShown = when {
+                    wide || panelFilter == filter -> count
+
+                    panelFilter.check == FriendCheck.None -> remember(roster, panelFilter, now) {
+                        FriendList.select(roster, panelFilter, now).size
+                    }
+
+                    else -> remember(roster, panelFilter, jp) { roster.inspectFormations(panelFilter, jp).matches.size }
+                }
+                FriendFilterPanel(
+                    panelFilter, remember(panelRows) { FriendList.servantCounts(panelRows) },
+                    remember(panelRows) {
+                        FriendList.ceCounts(panelRows)
+                    },
+                    names, panelShown, wide = wide, grandSeats = grandSeats,
+                    onChange = { if (wide) change(it) else draft = it },
+                    onReset = { if (wide) change(FriendFilter()) else draft = FriendFilter() },
+                    onDismiss = { panel = false },
+                    onApply = {
+                        change(draft)
+                        panel = false
+                    },
+                )
+            }
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    CappedWidth {
+                        Column(Modifier.fillMaxSize()) {
+                            Heading(stringResource(R.string.friends_title))
+                            accountPicker()
+                            Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                                FlowRow(
+                                    Modifier.padding(horizontal = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    AssistChip(
+                                        onClick = openPanel,
+                                        modifier = Modifier.testTag("friends-filter"),
+                                        leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(18.dp)) },
+                                        label = { Text(stringResource(R.string.friends2_filters)) },
+                                    )
+                                    FormationChoice(formation) { change(filter.forFormation(it)) }
+                                    if (gaps == null) {
+                                        servants.forEach { id ->
+                                            RemovableFilter(names.servants[id] ?: "#$id") {
+                                                savedServants = servants - id
+                                            }
+                                        }
+                                        SkillFilterChips(filter, change)
+                                        ces.forEach { id ->
+                                            RemovableFilter(names.equips[id] ?: "#$id") { ces = ArrayList(ces - id) }
+                                        }
+                                        if (ceLimit != FriendCeLimit.All) {
+                                            RemovableFilter(stringResource(ceLimit.label())) {
+                                                ceLimit = FriendCeLimit.All
+                                            }
+                                        }
+                                        if (minLevel > 0) {
+                                            RemovableFilter(
+                                                stringResource(
+                                                    if (levelAtMost) {
+                                                        R.string.friends_level_max
+                                                    } else {
+                                                        R.string.friends_level_min
+                                                    },
+                                                    minLevel,
+                                                ),
+                                            ) { minLevel = 0 }
+                                        }
+                                        if (login == FriendLogin.Inactive) {
+                                            RemovableFilter(
+                                                stringResource(
+                                                    R.string.friends2_login_chip,
+                                                    filter.inactiveAmount,
+                                                    stringResource(loginUnit.label()),
+                                                ),
+                                            ) { login = FriendLogin.All }
+                                        }
                                     }
+                                    if (friendName.isNotEmpty()) RemovableFilter(friendName) { friendName = "" }
                                 }
-                                if (friendName.isNotEmpty()) RemovableFilter(friendName) { friendName = "" }
-                                if (minLevel > 0) {
-                                    RemovableFilter(
-                                        stringResource(
-                                            if (levelAtMost) R.string.friends_level_max else R.string.friends_level_min,
-                                            minLevel,
-                                        ),
-                                    ) { minLevel = 0 }
-                                }
-                                if (login == FriendLogin.Inactive) {
-                                    RemovableFilter(
-                                        stringResource(
-                                            R.string.friends2_login_chip,
-                                            filter.inactiveAmount,
-                                            stringResource(loginUnit.label()),
-                                        ),
-                                    ) { login = FriendLogin.All }
-                                }
-                            }
-                            if (shown.isEmpty()) {
-                                Text(
-                                    stringResource(R.string.friends_no_match),
-                                    Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                                )
-                            }
-                            LazyColumn(
-                                Modifier.fillMaxWidth().weight(1f).testTag("friends-list"),
-                                contentPadding = PaddingValues(bottom = 16.dp),
-                            ) {
-                                stickyHeader { TableHeader() }
-                                items(shown, key = { "${it.friend.userId}:${it.slot.deckId}:${it.slot.classId}" }) {
-                                    FriendTableRow(it, names, now)
+                                if (gaps != null) {
+                                    FormationMatches(filter, grandSeats, gaps, open)
+                                } else {
+                                    if (shown.isEmpty()) {
+                                        Text(stringResource(R.string.friends_no_match), Modifier.padding(8.dp))
+                                    }
+                                    LazyColumn(
+                                        Modifier.fillMaxWidth().weight(1f).testTag("friends-list"),
+                                        contentPadding = PaddingValues(bottom = 16.dp),
+                                    ) {
+                                        stickyHeader { TableHeader() }
+                                        items(
+                                            shown,
+                                            key = { "${it.friend.userId}:${it.slot.deckId}:${it.slot.classId}" },
+                                        ) {
+                                            FriendTableRow(it, names, now, open)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                if (wide && panel) Panel()
             }
-            if (wide && panel) {
-                FriendFilterPanel(
-                    filter, servantCounts, ceCounts, names, panelShown, wide = true,
-                    onChange = change, onReset = { change(FriendFilter()) }, onDismiss = { panel = false },
-                )
-            }
-        }
-        if (!wide && panel) {
-            FriendFilterPanel(
-                draft, servantCounts, ceCounts, names, panelShown, wide = false,
-                onChange = { draft = it }, onReset = { draft = FriendFilter() }, onDismiss = { panel = false },
-                onApply = {
-                    change(draft)
-                    panel = false
-                },
-            )
+            if (!wide && panel) Panel()
         }
     }
 }
@@ -432,7 +485,7 @@ private fun LoginUnit.label() = when (this) {
     LoginUnit.Days -> R.string.friends2_unit_days
 }
 
-private fun FriendFormation.label() = when (this) {
+internal fun FriendFormation.label() = when (this) {
     FriendFormation.Main -> R.string.friends_deck_main
     FriendFormation.Event -> R.string.friends_deck_event
     FriendFormation.Grand -> R.string.friends_deck_grand
@@ -454,6 +507,7 @@ internal fun FriendFilterPanel(
     names: GameNameMap,
     shown: Int,
     wide: Boolean = false,
+    grandSeats: Int = grandSeatCount(false),
     onChange: (FriendFilter) -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit,
@@ -489,7 +543,7 @@ internal fun FriendFilterPanel(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    FilterSections(filter, names, wide, onChange) { picker = it }
+                    FilterSections(filter, names, wide, onChange, grandSeats) { picker = it }
                 }
                 if (wide) {
                     Row(
@@ -501,7 +555,14 @@ internal fun FriendFilterPanel(
                             Text(stringResource(R.string.friends2_reset))
                         }
                         Text(
-                            stringResource(R.string.friends2_result_count, shown),
+                            stringResource(
+                                if (filter.check == FriendCheck.None) {
+                                    R.string.friends2_result_count
+                                } else {
+                                    R.string.friends_view_count
+                                },
+                                shown,
+                            ),
                             Modifier.weight(1f).testTag("friends-result-count"),
                             style = MaterialTheme.typography.titleSmall,
                             maxLines = 1,
@@ -518,7 +579,12 @@ internal fun FriendFilterPanel(
                     ) {
                         OutlinedButton(onClick = onReset) { Text(stringResource(R.string.friends2_reset)) }
                         Button(onClick = onApply, modifier = Modifier.weight(1f).testTag("friends-apply")) {
-                            Text(stringResource(R.string.friends2_show_slots, shown))
+                            val applyLabel = if (filter.check == FriendCheck.None) {
+                                R.string.friends2_show_slots
+                            } else {
+                                R.string.friends_view_apply
+                            }
+                            Text(stringResource(applyLabel, shown))
                         }
                     }
                 }
@@ -573,31 +639,30 @@ private fun FilterSections(
     names: GameNameMap,
     wide: Boolean,
     onChange: (FriendFilter) -> Unit,
+    grandSeats: Int,
     openPicker: (String) -> Unit,
 ) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         FriendFormation.entries.forEachIndexed { index, deck ->
             SegmentedButton(
                 selected = filter.formation == deck,
-                onClick = {
-                    if (filter.formation != deck) {
-                        onChange(
-                            filter.copy(formation = deck, servantIds = emptySet(), ceIds = emptySet()),
-                        )
-                    }
-                },
+                onClick = { onChange(filter.forFormation(deck)) },
                 shape = SegmentedButtonDefaults.itemShape(index, 3),
                 modifier = Modifier.testTag("friends-deck-" + deck.name.lowercase()),
             ) {
-                Text(stringResource(deck.label()))
+                Text(stringResource(deck.shortLabel()), maxLines = 1)
             }
         }
     }
+    SectionDivider()
+    SectionTitle(stringResource(R.string.friends_view_review))
+    FormationChecks(filter, grandSeats, onChange)
     SectionDivider()
     FriendNameField(filter.friendName, if (wide) FRIEND_NAME_DEBOUNCE_MS else 0L) {
         onChange(filter.copy(friendName = it))
     }
     SectionDivider()
+    if (filter.check != FriendCheck.None) return
     SectionTitle(stringResource(R.string.friends2_servant))
     OutlinedButton(onClick = { openPicker("servant") }, modifier = Modifier.fillMaxWidth().testTag("friends-servant")) {
         Text(
@@ -913,7 +978,7 @@ private fun TableHeader() {
 }
 
 @Composable
-private fun FriendTableRow(row: FriendRow, names: GameNameMap, now: Long) {
+private fun FriendTableRow(row: FriendRow, names: GameNameMap, now: Long, open: (Friend) -> Unit) {
     val friend = row.friend
     val slot = row.slot
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -1029,40 +1094,7 @@ private fun FriendTableRow(row: FriendRow, names: GameNameMap, now: Long) {
                     "friends-expanded",
                 ),
             ) {
-                friend.friendCode?.let { code ->
-                    val clipboard = LocalClipboard.current
-                    val scope = rememberCoroutineScope()
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            stringResource(R.string.friends_code, friendCodeText(code)),
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        IconButton(
-                            onClick = {
-                                scope.launch {
-                                    clipboard.setClipEntry(
-                                        ClipEntry(
-                                            android.content.ClipData.newPlainText(
-                                                "",
-                                                code.filter {
-                                                    it.isDigit()
-                                                },
-                                            ),
-                                        ),
-                                    )
-                                }
-                            },
-                            modifier = Modifier.size(40.dp).testTag("friends-copy"),
-                        ) {
-                            Icon(
-                                Icons.Default.ContentCopy,
-                                stringResource(R.string.dashboard_copy),
-                                Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                }
+                FriendActions(friend, open)
                 Text(
                     stringResource(
                         R.string.friends2_expanded,

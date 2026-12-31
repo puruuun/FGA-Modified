@@ -41,10 +41,6 @@ data class GameNameMap(
     val commandCodeData: Map<Long, AtlasBasic> = emptyMap(),
     val classBoards: Map<Long, ClassBoardSummary> = emptyMap(),
     val gachas: Map<Long, GachaSummary> = emptyMap(),
-    /**
-     * The `basic_servant` list of the account's own server alone (KR or JP), never merged with the other one;
-     * [servantData] is merged, so it cannot give a per-server total. Empty when that list is not available.
-     */
     val accountServants: Map<Long, AtlasBasic> = emptyMap(),
 ) {
     fun item(id: Long) = items[id] ?: "Item #$id"
@@ -58,7 +54,6 @@ data class GameNameMap(
     }
 }
 
-/** Downloads public lists and missing JP item names; only public item ids enter requests. */
 class GameNames(
     private val directory: File,
     private val download: (String) -> String = DEFAULT_DOWNLOAD,
@@ -92,7 +87,6 @@ class GameNames(
     private var hasMysticNames = false
     private val metadataCache = ConcurrentHashMap<String, CachedMetadata>()
 
-    /** Cache-only servant, CE, and command-code collection numbers from KR and JP details files; never downloads or throws. */
     fun collectionNumbers(): ChaldeaCollectionNumbers = runCatching {
         fun readCachedMap(list: String): Map<Long, Long> {
             val out = LinkedHashMap<Long, Long>()
@@ -111,11 +105,9 @@ class GameNames(
         )
     }.getOrDefault(ChaldeaCollectionNumbers.EMPTY)
 
-    /** Cache-only rows of one Atlas list (for example `basic_servant`) of [server] (KR or JP); never downloads or throws. */
     fun cachedRows(list: String, server: String): Map<Long, AtlasBasic> =
         runCatching { cachedMetadata(list, server) }.getOrDefault(emptyMap())
 
-    /** Ensures KR and JP servant, CE, and command-code lists are cached (respecting daily attempt limits). */
     suspend fun ensureChaldeaCollectionLists(shouldStop: () -> Boolean = { false }): Boolean =
         withContext(Dispatchers.IO) {
             mutex.withLock {
@@ -147,12 +139,10 @@ class GameNames(
                     commandCodeData = metadata("basic_command_code"),
                 )
             } else if (includeSvtData) {
-                // Only the names and icons of embers and Fou in battle drops; unlike the card path it never downloads while a script runs.
                 kr.copy(svtData = metadata("basic_svt", allowDownload = !isScriptRunning()))
             } else {
                 kr
             }
-            // Servant faces come from servantData; only the callers that show faces (the login breakdown) ask for it.
             val names = if (extraServantIds.isEmpty()) {
                 withCards
             } else {
@@ -184,7 +174,6 @@ class GameNames(
     private val jpFallback = JpItemFallback(directory, download, now)
     private val versions = AtlasVersions(directory, download, now)
 
-    // Keep this cache KR-only, so JP results cannot suppress the existing KR refresh attempts.
     private fun resolveKr(
         runs: List<RunGains>,
         outsideItemIds: List<Long> = emptyList(),
@@ -206,7 +195,6 @@ class GameNames(
         ) {
             icons = it
         }
-        // Older installs can have today's names/attempt without an icon map. Its retry budget is independent.
         if (!File(directory, "item_icons.json").isFile) {
             if (allowDownload) {
                 runCatching {
@@ -241,7 +229,6 @@ class GameNames(
         return GameNameMap(items, servants, equips, icons).also { loaded = it }
     }
 
-    /** Servant and CE names for the friend manager; ids missing from the cache follow the usual daily refresh. */
     suspend fun friends(
         servantIds: Collection<Long>,
         equipIds: Collection<Long>,
@@ -249,7 +236,10 @@ class GameNames(
     ): GameNameMap = withContext(Dispatchers.IO) {
         mutex.withLock {
             val kr = resolveKr(emptyList(), servantIds = servantIds, equipIds = equipIds)
-                .copy(servantData = metadata("basic_servant"))
+                .copy(
+                    servantData = metadata("basic_servant"),
+                    equipData = if (equipIds.isEmpty()) emptyMap() else metadata("basic_equip"),
+                )
             val need = if (hasJpAccount) {
                 JpNeed.All
             } else {
@@ -262,7 +252,6 @@ class GameNames(
         }
     }
 
-    /** Metadata has an independent migration budget when a legacy name-only cache exists. */
     suspend fun dashboard(states: Collection<AccountState> = emptyList(), hasJpAccount: Boolean = false): GameNameMap =
         dashboardTables(states.map(::DashboardStateTables), hasJpAccount)
 
@@ -411,11 +400,6 @@ class GameNames(
         }
     }
 
-    /**
-     * The `nice_war` summary of the account's own [server] (KR or JP), never the other server's (owner, #730). Read from
-     * the cache, and refreshed by the Atlas hash only when [allowDownload] and no script runs. [force] (the block's
-     * retry) skips the wait between failed attempts. Empty when there is no usable list.
-     */
     suspend fun questWars(server: String, allowDownload: Boolean, force: Boolean = false): List<QuestWarSummary> =
         withContext(Dispatchers.IO) {
             if (server != "KR" && server != "JP") return@withContext emptyList()
@@ -429,16 +413,11 @@ class GameNames(
                     parseStream = ::summarizeWars,
                     allowDownload = allowDownload && !isScriptRunning(),
                     ignoreCooldown = force,
-                    // A summary cached before parentWarId existed reads every war as parentless: drop it so it is rebuilt.
                     usable = { wars -> wars.all { it.parentWarId != null } },
                 ).values.toList()
             }
         }
 
-    /**
-     * The `nice_shop` and `nice_event` shop summaries of the account's own [server], with the same rules as [questWars]:
-     * own server only, cache first, refreshed by the Atlas hash only when [allowDownload] and no script runs.
-     */
     suspend fun shopNames(server: String, allowDownload: Boolean, force: Boolean = false): ShopNames =
         withContext(Dispatchers.IO) {
             if (server != "KR" && server != "JP") return@withContext ShopNames()
@@ -468,7 +447,6 @@ class GameNames(
             }
         }
 
-    /** JP exports have their own files and budgets. Never feed the merged result back into loaded. */
     private fun withJpLists(
         kr: GameNameMap,
         need: JpNeed,
@@ -560,7 +538,6 @@ class GameNames(
             cached = cached,
             allowDownload = allowDownload,
             currentWithoutHash = {
-                // Card exports refresh by age, including when an unknown id is absent from Atlas.
                 if (server == "KR" && list == "nice_item") required.all { it in cached } else !isStale(stem)
             },
             parseStream = { stream -> parseBasic(stream.bufferedReader(Charsets.UTF_8).readText()) },
@@ -572,7 +549,6 @@ class GameNames(
         )
     }
 
-    /** Reads and refreshes a compact Atlas summary file without putting it in [metadataCache]. */
     private fun <T> fetchSummary(
         list: String,
         server: String,
@@ -592,8 +568,6 @@ class GameNames(
             check(!rejected)
             rows.associateBy(idOf)
         }.getOrDefault(emptyMap())
-        // A cache the current version cannot use is replaced at once, not after the wait that follows a download. Only
-        // when the last attempt is the one that saved that cache: a failed attempt since then keeps the wait.
         val freshAfterUpdate = rejected && run {
             fun stamp(suffix: String) =
                 runCatching { File(directory, "$stem.$suffix").readText().trim().toLong() }.getOrNull()
@@ -738,7 +712,6 @@ class GameNames(
         return runCatching {
             if (!canAttempt(list, cooldownMs)) return cache
             File(directory, "${list}_details.attempt").writeText(now().toString())
-            // A names fetch also satisfies the icon attempt, even if that fetch fails.
             if (list == "nice_item") {
                 File(directory, "item_icons.attempt").writeText(now().toString())
             }
@@ -801,7 +774,6 @@ class GameNames(
                 id to name
             }.toMap()
 
-        /** Restrict image requests to Atlas's public HTTPS asset host. */
         internal fun parseIcons(body: String): Map<Long, String> =
             (Json.parseToJsonElement(body) as? JsonArray).orEmpty().mapNotNull { element ->
                 val row = element as? JsonObject ?: return@mapNotNull null
@@ -865,10 +837,6 @@ class GameNames(
 
         internal fun summarizeWars(body: String): List<QuestWarSummary> = body.byteInputStream().use(::summarizeWars)
 
-        /**
-         * The export is over 20 MB of text (KR 21 MiB, JP 24 MiB), so one war at a time is decoded and only the fields of
-         * [QuestWarSummary] are kept; phases, gifts, scripts and the rest are skipped by the decoder without a tree.
-         */
         @OptIn(ExperimentalSerializationApi::class)
         internal fun summarizeWars(stream: InputStream): List<QuestWarSummary> {
             val wars = streamJson.decodeToSequence<RawWar>(stream, DecodeSequenceMode.ARRAY_WRAPPED)
@@ -900,12 +868,10 @@ class GameNames(
                     )
                 }
                 .toList()
-            // A list without a single quest is not a usable export; the old summary stays.
             check(wars.any { it.quests.isNotEmpty() })
             return wars
         }
 
-        /** Atlas event names put their subtitle on a second line, often with a space before the break. */
         private val LINE_BREAK = Regex("""\s*\n\s*""")
 
         private fun RawShop.summary(): ShopSummary? {
@@ -925,7 +891,6 @@ class GameNames(
 
         internal fun summarizeShops(body: String): List<ShopSummary> = body.byteInputStream().use(::summarizeShops)
 
-        /** `nice_shop` is 4.5-6.5 MiB of text; decoded one shop at a time, keeping only [ShopSummary]'s fields. */
         @OptIn(ExperimentalSerializationApi::class)
         internal fun summarizeShops(stream: InputStream): List<ShopSummary> =
             streamJson.decodeToSequence<RawShop>(stream, DecodeSequenceMode.ARRAY_WRAPPED).mapNotNull {
@@ -936,10 +901,6 @@ class GameNames(
         internal fun summarizeEventShops(body: String): List<EventShopSummary> =
             body.byteInputStream().use(::summarizeEventShops)
 
-        /**
-         * `nice_event` is 35-41 MiB of text (missions, rewards, lotteries and more); decoded one event at a time, keeping
-         * only the events that have a shop and only [EventShopSummary]'s fields.
-         */
         @OptIn(ExperimentalSerializationApi::class)
         internal fun summarizeEventShops(stream: InputStream): List<EventShopSummary> =
             streamJson.decodeToSequence<RawEvent>(stream, DecodeSequenceMode.ARRAY_WRAPPED).mapNotNull { raw ->
@@ -1043,7 +1004,6 @@ private fun <T> downloadPublicStream(address: String, parse: (InputStream) -> T)
         connection.connectTimeout = 10_000
         connection.readTimeout = 15_000
         connection.instanceFollowRedirects = false
-        // Asked for explicitly, as the weekly route and event downloads do: nice_war is 21-24 MiB plain and 1.3-1.5 MB gzip.
         connection.setRequestProperty("Accept-Encoding", "gzip")
         check(connection.responseCode == 200)
         decodedBody(connection.inputStream, connection.contentEncoding).buffered().use(parse)
@@ -1052,6 +1012,5 @@ private fun <T> downloadPublicStream(address: String, parse: (InputStream) -> T)
     }
 }
 
-/** Once a request sets Accept-Encoding itself, HttpURLConnection no longer unzips the body, so a gzip body is unzipped here. */
 internal fun decodedBody(stream: InputStream, contentEncoding: String?): InputStream =
     if (contentEncoding.equals("gzip", ignoreCase = true)) GZIPInputStream(stream) else stream
