@@ -153,6 +153,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="home_scripts_title">"FGO에서 다음 화면 중 하나를 연 다음 재생 버튼을 탭하세요"</string>
     <string name="inventory_full">"인벤토리 꽉 참"</string>
     <string name="lottery_currency_depleted">"룰렛 재화가 모두 소진됨"</string>
+    <string name="mat_amber_of_dark_seas">"여명호박"</string>
     <string name="mat_amnesty_bell">"사면의 작은 종"</string>
     <string name="mat_arrow">"재난의 화살촉"</string>
     <string name="mat_ashes">"잊을 수 없는 재"</string>
@@ -202,6 +203,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="mat_octuplet">"팔연쌍정"</string>
     <string name="mat_page">"금단의 페이지"</string>
     <string name="mat_particle">"신맥영자"</string>
+    <string name="mat_pearl_of_genesis">"창생의 진주"</string>
     <string name="mat_piece_archer">"아쳐 피스"</string>
     <string name="mat_piece_asssassin">"어쌔신 피스"</string>
     <string name="mat_piece_berserker">"버서커 피스"</string>
