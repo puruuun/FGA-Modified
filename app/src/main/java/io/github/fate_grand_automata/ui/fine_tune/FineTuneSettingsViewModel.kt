@@ -229,9 +229,6 @@ class FineTuneSettingsViewModel @Inject constructor(val prefs: PrefsCore) : View
     }
 }
 
-/**
- * Upstream's four Chain Priority settings (#654) follow ChainPriorityAvailability. The two waits still apply while
- * hidden, at their defaults, which are the fixed values they replace.
- */
+// #654
 private fun chainPriorityItems(vararg items: FineTuneItem): List<FineTuneItem> =
     if (ChainPriorityAvailability.SHOWN) items.toList() else emptyList()

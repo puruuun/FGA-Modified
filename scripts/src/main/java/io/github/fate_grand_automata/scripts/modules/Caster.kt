@@ -218,7 +218,7 @@ class Caster @Inject constructor(
 
         waitForAnimationToFinish(15.seconds)
 
-        // Extra wait for the lag introduced by Order change. Upstream's fine-tune setting, default 1000 ms.
+        // Extra wait for the lag introduced by Order change
         prefs.waitAfterOrderChange.wait()
 
         servantTracker.orderChanged(action.starting, action.sub)
