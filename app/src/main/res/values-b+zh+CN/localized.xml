@@ -69,6 +69,7 @@
     <string name="ce_name_the_chaldean">"迦勒底之人"</string>
     <string name="ce_name_wings_of_manuscript">"手稿之翼"</string>
     <string name="ces_dropped">"已掉落 %d 张礼装"</string>
+    <string name="chain_priority_hint">"点击以开启或关闭连携，长按并拖动以重新排序"</string>
     <string name="clear">"清除"</string>
     <string name="config_state_off">"关闭"</string>
     <string name="config_state_on">"开启"</string>
@@ -256,6 +257,10 @@
     <string name="p_fine_tune_default_value">"默认：%1$s"</string>
     <string name="p_fine_tune_min_similarity_hint">"所有图像比对使用的识别阈值。非必要请勿更改。"</string>
     <string name="p_fine_tune_mlb_similarity_hint">"识别满破星时使用的识别阈值。若无法检测到满破礼装，请稍微调低此数值。"</string>
+    <string name="p_fine_tune_np_card_detection_similarity_hint">"在宝具卡上识别从者头像并将该宝具视为可用所需的最低相似度。目前指令卡连携优先级会据此决定规划连携时纳入哪些设为“能放就放”的宝具。需要启用从者头像检查。"</string>
+    <string name="p_fine_tune_np_card_type_similarity_hint">"检测宝具类型（力击、技击、迅击）时使用的识别阈值。仅在开启指令卡连携优先级时使用。"</string>
+    <string name="p_fine_tune_servant_details_wait">"从者详情等待时间（ms）"</string>
+    <string name="p_fine_tune_servant_details_wait_hint">"点击INFO标签后，读取从者详情前的延迟。"</string>
     <string name="p_fine_tune_skill_delay_hint">"点击技能与点击目标从者之间的延迟。"</string>
     <string name="p_fine_tune_stage_counter_similarity_hint">"检测战斗场次变化时使用的识别阈值。若技能指令在错误的战斗场次中施放，调整此数值可能会有帮助。"</string>
     <string name="p_fine_tune_support_max_updates_hint">"在助战界面刷新的最大次数，超过后将使用设定的备用选取方式。"</string>
@@ -263,6 +268,7 @@
     <string name="p_fine_tune_swipe_duration_hint">"每次滑动所用的时间。滑动越快，滚动距离越长；越慢则越短。"</string>
     <string name="p_fine_tune_swipe_multiplier_hint">"每次滑动的距离将按此比例缩放。可配合滑动时间一起调整，以满足您的需求。"</string>
     <string name="p_fine_tune_wait_after_clicking_hint">"每次点击后的延迟（连续点击时除外）。游戏动画需要一些时间才能播放完毕。"</string>
+    <string name="p_fine_tune_wait_after_order_change_hint">"使用换人（Order Change）后，开始执行技能顺序前的延迟。较慢的设备可能需要更长的延迟。"</string>
     <string name="p_fine_tune_wait_after_swiping_hint">"每次滑动后的等待时间。游戏动画需要一些时间才能播放完毕。"</string>
     <string name="p_fine_tune_wait_before_cards_hint">"点击Attack按钮与点击指令卡/宝具之间的延迟。较慢的设备可能需要更长的延迟。"</string>
     <string name="p_fine_tune_wait_before_turn_hint">"检测到战斗界面后，开始执行技能顺序前的延迟。较慢的设备可能需要更长的延迟。"</string>
@@ -270,8 +276,14 @@
     <string name="p_chain_priority">"指令卡连携优先级"</string>
     <string name="p_brave_chains">"追击连携"</string>
     <string name="p_brave_chains_avoid">"避免追击连携"</string>
+    <string name="p_chain_type_quick">"迅击"</string>
+    <string name="p_chain_type_arts">"技击"</string>
+    <string name="p_chain_type_buster">"力击"</string>
+    <string name="p_chain_type_mighty">"Mighty"</string>
+    <string name="p_chain_type_avoid">"避免"</string>
     <string name="p_brave_chains_don_t_care">"无偏好"</string>
     <string name="p_brave_chains_with_np">"宝具施放后"</string>
+    <string name="p_brave_chains_always">"始终追求链接"</string>
     <string name="p_ces">"礼装"</string>
     <string name="p_choose_app_language">"选择语言"</string>
     <string name="p_choose_folder_action">"选择"</string>
@@ -295,6 +307,8 @@
     <string name="p_fine_tune_similarity">"图像比对"</string>
     <string name="p_fine_tune_skill_delay">"施放技能后等待时间（ms）"</string>
     <string name="p_fine_tune_stage_counter_similarity">"战斗场次识别阈值（%）"</string>
+    <string name="p_fine_tune_np_card_type_similarity">"宝具类型识别阈值（%）"</string>
+    <string name="p_fine_tune_np_card_detection_similarity">"宝具卡识别阈值（%）"</string>
     <string name="p_fine_tune_support">"助战从者列表"</string>
     <string name="p_fine_tune_support_max_updates">"助战列表更新次数限制"</string>
     <string name="p_fine_tune_support_swipes_per_update">"助战列表更新后滑动次数"</string>
@@ -306,6 +320,7 @@
     <string name="p_fine_tune_wait_after_swiping">"滑动后暂停（ms）"</string>
     <string name="p_fine_tune_wait_before_cards">"选择指令卡前等待时间（ms）"</string>
     <string name="p_fine_tune_wait_before_turn">"回合间等待时间（ms）"</string>
+    <string name="p_fine_tune_wait_after_order_change">"换人（Order Change）后等待时间（ms）"</string>
     <string name="p_fine_tune_wait_multiplier">"等待时间加乘（%）"</string>
     <string name="p_folder">"更改存放助战图片、掉落截图等的文件夹位置"</string>
     <string name="p_game_area_custom">"自定义"</string>

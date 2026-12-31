@@ -6,6 +6,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.fate_grand_automata.ui.prefs.LanguagePref
+import io.github.fate_grand_automata.ui.prefs.systemApplicationLanguage
 import org.robolectric.RuntimeEnvironment
 
 internal val ScreenshotWidths = listOf(360, 600, 840, 1280, 1600)
@@ -28,6 +30,8 @@ internal fun ComposeContentTestRule.shoot(
             "$it-"
         } ?: ""}w${widthDp}dp-h${heightDp}dp-${if (dark) "night" else "notnight"}-$density",
     )
+
+    if (locale != null) LanguagePref().set(systemApplicationLanguage())
 
     setContent {
         FGATheme(darkTheme = dark) {

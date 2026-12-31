@@ -7,12 +7,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.fate_grand_automata.capture.CaptureController
 import io.github.fate_grand_automata.ui.pref_support.SupportViewModel
 import io.github.fate_grand_automata.ui.prefs.AppLanguageStore
-import io.github.fate_grand_automata.ui.prefs.initializeApplicationLanguage
 import io.github.fate_grand_automata.util.CutoutManager
+import io.github.fate_grand_automata.widget.WidgetRefresh
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -24,12 +27,17 @@ class MainActivity : AppCompatActivity() {
     val supportVm: SupportViewModel by viewModels()
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(AppLanguageStore.wrap(newBase))
+        super.attachBaseContext(AppLanguageStore.forActivity(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        initializeApplicationLanguage()
+        val language = AppLanguageStore.language.value
+        lifecycleScope.launch {
+            AppLanguageStore.language.first { it != language }
+            WidgetRefresh.requestUpdate(applicationContext)
+            recreate()
+        }
         vm.onActivityIntent(intent, restored = savedInstanceState != null)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 

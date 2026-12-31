@@ -49,7 +49,7 @@ In the **Preferred Servants** and **Preferred CEs** pickers a **long press** on 
 
 ## Naming language and search
 
-Saved names use the **App Language selected in FGA**. When set to follow the system default, Android's effective locale is used. Korean uses KR data, Japanese uses JP, English uses NA, and Simplified/Traditional Chinese use CN/TW; if an entry has no localized name or uses an unsupported language, it falls back to the JP Japanese name.
+Saved names use the **App Language selected in FGA**. Korean uses KR data, Japanese uses JP, English uses NA, and Simplified and Traditional Chinese use CN and TW respectively. If no localized name is available, FGA uses the Japanese name from JP.
 
 For example, in Korean mode `No.90` is saved as `No.90 네로 클라우디우스(브라이드)`, while `No.444` (not yet in KR data) is saved as `No.444 Ｕ－オルガマリー`. Whether a translation exists depends on Atlas data at the time of lookup.
 

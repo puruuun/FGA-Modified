@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 // #613
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "ko")
 class LauncherDialog613ScreenshotTest(private val dark: Boolean) {
     @Test
     fun launcherDialog() {

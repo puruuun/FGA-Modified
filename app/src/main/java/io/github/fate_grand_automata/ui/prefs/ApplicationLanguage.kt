@@ -1,8 +1,6 @@
 package io.github.fate_grand_automata.ui.prefs
 
 import android.content.res.Resources
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import java.util.Locale
 
 fun resolveApplicationLanguage(locale: Locale): String = when (locale.language) {
@@ -23,11 +21,5 @@ fun resolveApplicationLanguage(locale: Locale): String = when (locale.language) 
     else -> "en"
 }
 
-fun systemApplicationLanguage(): String = resolveApplicationLanguage(Resources.getSystem().configuration.locales[0])
-
-fun initializeApplicationLanguage() {
-    if (AppCompatDelegate.getApplicationLocales().isEmpty) {
-        val language = AppLanguageStore.stored() ?: systemApplicationLanguage()
-        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language))
-    }
-}
+fun systemApplicationLanguage(): String =
+    Resources.getSystem().configuration.locales[0]?.let(::resolveApplicationLanguage) ?: "en"

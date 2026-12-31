@@ -1,14 +1,12 @@
 package io.github.fate_grand_automata.ui.prefs
 
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import androidx.core.os.LocaleListCompat
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.Pref
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlin.reflect.KProperty
 
 class LanguagePref : Pref<String> {
@@ -37,9 +35,7 @@ class LanguagePref : Pref<String> {
         TODO("Not yet implemented")
     }
 
-    override fun asFlow(): Flow<String> = flow {
-        get()
-    }
+    override fun asFlow(): Flow<String> = AppLanguageStore.language.map { it.toLanguageTag() }
 
     override fun asSyncCollector(throwOnFailure: Boolean): FlowCollector<String> {
         TODO("Not yet implemented")
@@ -53,9 +49,7 @@ class LanguagePref : Pref<String> {
         TODO("Not yet implemented")
     }
 
-    override fun get(): String = AppLanguageStore.stored()
-        ?: AppCompatDelegate.getApplicationLocales().get(0)?.let(::resolveApplicationLanguage)
-        ?: systemApplicationLanguage()
+    override fun get(): String = AppLanguageStore.language.value.toLanguageTag()
 
     override fun isNotSet(): Boolean = false
 
@@ -68,9 +62,6 @@ class LanguagePref : Pref<String> {
 
     override fun set(value: String) {
         AppLanguageStore.save(value)
-        AppCompatDelegate.setApplicationLocales(
-            LocaleListCompat.forLanguageTags(value),
-        )
     }
 
     override fun setValue(thisRef: Any, property: KProperty<*>, value: String) {

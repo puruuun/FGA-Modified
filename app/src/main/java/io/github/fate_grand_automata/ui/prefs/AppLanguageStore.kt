@@ -1,12 +1,14 @@
 package io.github.fate_grand_automata.ui.prefs
 
-import android.app.LocaleManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.content.res.AssetManager
 import android.content.res.Configuration
-import android.os.Build
+import android.content.res.Resources
 import android.os.LocaleList
-import androidx.appcompat.app.AppCompatDelegate
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
 // #1062
@@ -14,54 +16,46 @@ object AppLanguageStore {
     private const val FILE = "fga_app_language"
     private const val KEY = "language"
 
-    @Volatile
-    private var prefs: SharedPreferences? = null
-
-    private fun prefs(context: Context): SharedPreferences {
-        prefs?.let { return it }
-        val base = context.applicationContext ?: context
-        return base.getSharedPreferences(FILE, Context.MODE_PRIVATE).also { prefs = it }
-    }
+    private lateinit var prefs: SharedPreferences
+    private val selected = MutableStateFlow(Locale.ENGLISH)
+    val language = selected.asStateFlow()
 
     fun attach(context: Context) {
-        prefs = (context.applicationContext ?: context).getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val saved = stored()
+        if (saved == null) save(systemApplicationLanguage()) else selected.value = Locale.forLanguageTag(saved)
     }
 
-    fun stored(): String? = prefs?.getString(KEY, null)
+    fun stored(): String? = prefs.getString(KEY, null)
 
     fun save(language: String) {
-        prefs?.edit()?.putString(KEY, language)?.apply()
+        prefs.edit().putString(KEY, language).apply()
+        selected.value = Locale.forLanguageTag(language)
     }
 
-    private fun systemPerAppLanguage(context: Context): String? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-        val locale = context.getSystemService(LocaleManager::class.java)?.applicationLocales?.takeIf { !it.isEmpty }
-            ?.get(0) ?: return null
-        val language = resolveApplicationLanguage(locale)
-        return language.takeIf { it != "en" || locale.language == "en" }
+    fun forActivity(base: Context): Context = localized(base, language.value)
+
+    private fun localized(base: Context, locale: Locale): Context {
+        val config = Configuration().apply { setLocale(locale) }
+        val context = base.createConfigurationContext(config)
+        if (context.resources.configuration.locales[0] == locale) return context
+        config.setLocales(LocaleList(locale, Locale.US))
+        return base.createConfigurationContext(config)
     }
 
-    fun resolve(context: Context): String? {
-        val store = prefs(context)
-        systemPerAppLanguage(context)?.let {
-            store.edit().putString(KEY, it).apply()
-            return it
+    fun wrap(base: Context): Context = object : ContextWrapper(base) {
+        @Volatile
+        private var cached = localized(base, language.value)
+
+        private fun current(): Context {
+            val locale = language.value
+            val context = cached
+            if (context.resources.configuration.locales[0] == locale) return context
+            return localized(baseContext, locale).also { cached = it }
         }
-        store.getString(KEY, null)?.let { return it }
-        val fromAppCompat = AppCompatDelegate.getApplicationLocales().get(0)?.let(::resolveApplicationLanguage)
-        if (fromAppCompat != null) {
-            store.edit().putString(KEY, fromAppCompat).apply()
-        }
-        return fromAppCompat
-    }
 
-    fun localeFor(language: String): Locale = Locale.forLanguageTag(language)
+        override fun getResources(): Resources = current().resources
 
-    fun wrap(base: Context): Context {
-        val language = resolve(base) ?: return base
-        val locale = localeFor(language)
-        val configuration = Configuration()
-        configuration.setLocales(LocaleList(locale))
-        return base.createConfigurationContext(configuration)
+        override fun getAssets(): AssetManager = current().assets
     }
 }

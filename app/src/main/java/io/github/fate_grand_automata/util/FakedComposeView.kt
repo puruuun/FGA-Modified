@@ -5,8 +5,15 @@ package io.github.fate_grand_automata.util
 // gist needed is gone.
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -18,6 +25,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import io.github.fate_grand_automata.ui.prefs.AppLanguageStore
 
 /**
  * Hosts Compose content in a window with no Activity behind it - the script overlay and the
@@ -53,7 +61,18 @@ class FakedComposeView(context: Context, content: @Composable () -> Unit) :
             setViewTreeLifecycleOwner(this@FakedComposeView)
             setViewTreeViewModelStoreOwner(this@FakedComposeView)
             setViewTreeSavedStateRegistryOwner(this@FakedComposeView)
-            setContent(content)
+            setContent {
+                val language by AppLanguageStore.language.collectAsState()
+                val configuration = LocalConfiguration.current
+                val localized = remember(configuration, language) {
+                    Configuration(configuration).apply { setLocale(language) }
+                }
+                CompositionLocalProvider(
+                    LocalConfiguration provides localized,
+                    LocalResources provides context.resources,
+                    content = content,
+                )
+            }
         }
     }
 
