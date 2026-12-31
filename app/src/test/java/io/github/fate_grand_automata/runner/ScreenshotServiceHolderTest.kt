@@ -92,6 +92,19 @@ class ScreenshotServiceHolderTest {
         assertThat(holder.needsNewConsent()).isFalse()
     }
 
+    @Test
+    fun stopService_closesScreenshotServiceBeforeOnDestroy() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val fake = FakeStoppableScreenshotService(stopped = false)
+        holder.setScreenshotServiceForTest(fake)
+
+        ScriptRunnerService.stopService(app)
+
+        assertThat(fake.closed).isTrue()
+        assertThat(holder.screenshotService).isNull()
+        assertThat(holder.needsNewConsent()).isTrue()
+    }
+
     private class FakeStoppableScreenshotService(private val stopped: Boolean) : StoppableScreenshotService {
         var closed = false
             private set

@@ -183,8 +183,9 @@ class Caster @Inject constructor(
     private fun openMasterSkillMenu() {
         locations.battle.master.masterSkillOpenClick.click()
 
-        // Slow devices need longer than the 1.5 s default before the menu is tappable, hence the setting.
-        prefs.masterSkillMenuDelay.wait()
+        (prefs.masterSkillDelay - prefs.gestures.clickWaitTime)
+            .coerceAtLeast(Duration.ZERO)
+            .wait()
     }
 
     fun castMasterSkill(skill: Skill.Master, target: ServantTarget? = null) {

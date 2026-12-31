@@ -156,7 +156,7 @@ class ChainPriorityOffStateTraceTest {
 
     private fun prefs() = mockk<IPreferences>(relaxed = true).also {
         every { it.skillDelay } returns 500.milliseconds
-        every { it.masterSkillMenuDelay } returns 1500.milliseconds
+        every { it.masterSkillDelay } returns 1500.milliseconds
         stubAddedPrefs(it)
     }
 

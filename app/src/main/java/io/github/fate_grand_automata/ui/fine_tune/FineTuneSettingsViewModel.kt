@@ -5,8 +5,8 @@ import androidx.compose.material.icons.filled.Star
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.prefs.core.MASTER_SKILL_MENU_DELAY_MAX_MS
-import io.github.fate_grand_automata.prefs.core.MASTER_SKILL_MENU_DELAY_MIN_MS
+import io.github.fate_grand_automata.prefs.core.MASTER_SKILL_DELAY_MAX_MS
+import io.github.fate_grand_automata.prefs.core.MASTER_SKILL_DELAY_MIN_MS
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.scripts.modules.ChainPriorityAvailability
 import io.github.fate_grand_automata.ui.icon
@@ -157,13 +157,13 @@ class FineTuneSettingsViewModel @Inject constructor(val prefs: PrefsCore) : View
                     hint = R.string.p_fine_tune_skill_delay_hint,
                 ),
                 FineTuneItem(
-                    pref = prefs.masterSkillMenuDelay,
-                    name = R.string.p_fine_tune_master_skill_menu_delay,
+                    pref = prefs.masterSkillDelay,
+                    name = R.string.p_fine_tune_master_skill_delay,
                     icon = icon(R.drawable.ic_wand),
-                    valueRange = MASTER_SKILL_MENU_DELAY_MIN_MS..MASTER_SKILL_MENU_DELAY_MAX_MS,
-                    step = 100,
+                    valueRange = MASTER_SKILL_DELAY_MIN_MS..MASTER_SKILL_DELAY_MAX_MS,
+                    step = 50,
                     valueRepresentation = { "${it}ms" },
-                    hint = R.string.p_fine_tune_master_skill_menu_delay_hint,
+                    hint = R.string.p_fine_tune_master_skill_delay_hint,
                 ),
                 FineTuneItem(
                     pref = prefs.waitBeforeTurn,

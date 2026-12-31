@@ -3,7 +3,7 @@ package io.github.fate_grand_automata.prefs
 import io.github.fate_grand_automata.prefs.core.CompletedRunsHolder
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.map
-import io.github.fate_grand_automata.prefs.core.masterSkillMenuDelayOf
+import io.github.fate_grand_automata.prefs.core.masterSkillDelayOf
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
 import io.github.fate_grand_automata.scripts.modules.MissionPopupClear
@@ -88,7 +88,7 @@ class PreferencesImpl @Inject constructor(
 
     override val skillDelay by prefs.skillDelay.map { it.milliseconds }
 
-    override val masterSkillMenuDelay by prefs.masterSkillMenuDelay.map { masterSkillMenuDelayOf(it) }
+    override val masterSkillDelay by prefs.masterSkillDelay.map { masterSkillDelayOf(it) }
 
     override val screenshotDrops by prefs.screenshotDrops
 

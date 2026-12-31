@@ -21,7 +21,7 @@ interface IPreferences {
     val useRootControl: Boolean
     val recordScreen: Boolean
     val skillDelay: Duration
-    val masterSkillMenuDelay: Duration
+    val masterSkillDelay: Duration
     val screenshotDrops: Boolean
     val screenshotDropsUnmodified: Boolean
     val screenshotBond: Boolean

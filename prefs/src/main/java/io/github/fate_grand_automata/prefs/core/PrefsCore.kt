@@ -17,12 +17,12 @@ import javax.inject.Singleton
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
-const val MASTER_SKILL_MENU_DELAY_DEFAULT_MS = 1500
-const val MASTER_SKILL_MENU_DELAY_MIN_MS = 300
-const val MASTER_SKILL_MENU_DELAY_MAX_MS = 3000
+const val MASTER_SKILL_DELAY_DEFAULT_MS = 1000
+const val MASTER_SKILL_DELAY_MIN_MS = 300
+const val MASTER_SKILL_DELAY_MAX_MS = 3000
 
-fun masterSkillMenuDelayOf(storedMs: Int): Duration =
-    storedMs.coerceIn(MASTER_SKILL_MENU_DELAY_MIN_MS, MASTER_SKILL_MENU_DELAY_MAX_MS).milliseconds
+fun masterSkillDelayOf(storedMs: Int): Duration =
+    storedMs.coerceIn(MASTER_SKILL_DELAY_MIN_MS, MASTER_SKILL_DELAY_MAX_MS).milliseconds
 
 enum class WalkthroughView { Chart, Current }
 
@@ -199,7 +199,9 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     val stageCounterNew = maker.bool("stage_counter_new")
 
     val skillDelay = maker.int("skill_delay", 500)
-    val masterSkillMenuDelay = maker.int("master_skill_menu_delay", MASTER_SKILL_MENU_DELAY_DEFAULT_MS)
+    val legacyMasterSkillMenuDelay = maker.int("master_skill_menu_delay", MASTER_SKILL_DELAY_DEFAULT_MS)
+    val masterSkillDelayMigrated = maker.bool("master_skill_delay_migrated")
+    val masterSkillDelay = maker.int("master_skill_delay", MASTER_SKILL_DELAY_DEFAULT_MS)
     val waitMultiplier = maker.int("wait_multiplier", 100)
     val waitBeforeTurn = maker.int("wait_before_turn", 500)
     val waitBeforeCards = maker.int("wait_before_cards", 2000)
@@ -362,6 +364,11 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
                 val config = forBattleConfig(it)
                 RetreatMergeMigration.Target(config.turnLimitRetreatEnabled, config.turnLimitRetreatTurns)
             },
+        )
+        MasterSkillDelayMigration.run(
+            done = masterSkillDelayMigrated,
+            legacyDelay = legacyMasterSkillMenuDelay,
+            currentDelay = masterSkillDelay,
         )
     }
 }
