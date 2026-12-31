@@ -142,9 +142,9 @@ Configured under **Battle launcher → Bond points**. Sums bond gains for result
 
 When using a Command Spell in battle, instead of template-matching the `"Command Spell"` text, FGA taps the fixed coordinates of the Command Spell diamond to the left of the Master portrait for 16:9 and wide screens. Subsequent steps behave as before, and if no confirmation dialog appears, FGA treats Command Spells as depleted and stops the battle. [Details](Command-Spell-Tap-EN.md)
 
-### Master Skill Menu Delay
+### Master Skill Delay
 
-When a master skill (or Order Change) is used, the wait after pressing the Master Skill button, before the menu is used, can be changed under **Fine tune → Wait → Master Skill Menu Delay**. The range is 300–3000ms in 100ms steps, and the default is 1500ms, which behaves exactly as before. Setting it too low can make master skills fail on slow devices. The **Wait Multiplier** setting also scales this wait, as it did for the fixed 1.5 s; for example, 300 ms at 50% waits 150 ms.
+When a master skill (or Order Change) is used, the total time between opening the Master Skill menu and pressing a Master Skill (including the wait after clicking) can be adjusted under **Fine tune → Wait → Master Skill Delay** from 300 to 3000ms in 50ms steps. With upstream FGA (v3105) adopting this setting, the fork uses upstream's `master_skill_delay` key and click-wait subtraction while lowering the default to **1000ms** (instead of upstream's 1500ms). Existing customized values saved under the old `master_skill_menu_delay` key are migrated once on upgrade. Setting it too low can make master skills fail on slow devices, and the **Wait Multiplier** setting scales the remaining wait.
 
 ## Other Features
 
