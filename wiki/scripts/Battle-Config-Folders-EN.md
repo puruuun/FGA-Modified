@@ -27,7 +27,7 @@ For two setups with the same name, put “3 turns” and “6 turns” on the fi
   - Copying a config selects the copy; deleting selects the next config in the list (the previous one if it was last). With no configs left, an empty state with the new-config button is shown.
   - The selection is kept when you switch tabs or rotate the screen.
 - **Narrow screens** (below 840 dp): only the list is shown. Tapping a config opens the editor full screen, where the name card at the top is renamed the same way with its pencil. New configs are created with the button at the bottom right.
-- **Export / Import**: the list has no import or export buttons; use [FGA Script Management](Script-Management-EN.md). In selection mode the header shows **Move to folder** and **Delete**.
+- **Export / Import**: the list has no import or export buttons; use [FGA data management](Script-Management-EN.md). In selection mode the header shows **Move to folder** and **Delete**.
 
 ## Top of the List: Server Chips and Sort
 

@@ -137,7 +137,7 @@ CE drop checks, screenshots, and all other screen detections, taps, and waits fo
 
 ## Tools and Chaldea File Export
 
-Under **Tools**, you will find **Search and save support images**, **FGA script management**, **Export account data to Chaldea**, **Log collection**, **Friend manager**, and **Support list filter**. **Game area (experimental)** has moved to **Options → Advanced**.
+Under **Tools**, you will find **Account growth history**, **Search and save support images**, **FGA data management**, **Export account data to Chaldea**, **Log collection**, **Friend manager**, and **Support list filter**. **Game area (experimental)** has moved to **Options → Advanced**.
 
 **Export account data to Chaldea** appears only on Android 10+ when log collection is enabled and at least one captured account exists. With one account, it exports immediately; with multiple accounts, pick the account to export. You can also export an account from its card in Log collection settings. Check the account card's last-updated timestamp before exporting. The exported file holds only the account tables Chaldea reads, leaving out records Chaldea does not use, such as payment and gacha-time logs.
 

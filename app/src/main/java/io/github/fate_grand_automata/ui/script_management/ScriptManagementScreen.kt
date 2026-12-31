@@ -85,6 +85,8 @@ import io.github.fate_grand_automata.util.migration.ImportProblem
 import io.github.fate_grand_automata.util.migration.ImportSelection
 import io.github.fate_grand_automata.util.stringRes
 
+internal const val GROWTH_IMPORT_TAG = "growth:import"
+internal const val GROWTH_EXPORT_TAG = "growth:export"
 internal const val SCRIPT_IMPORT_FILES_TAG = "script-mgmt:import-files"
 internal const val SCRIPT_IMPORT_FOLDER_TAG = "script-mgmt:import-folder"
 internal const val SCRIPT_IMPORT_IMAGES_TAG = "script-mgmt:import-images"
@@ -130,6 +132,7 @@ fun ScriptManagementScreen(vm: ScriptManagementViewModel, settings: SettingsView
         vm.exportChecked(context, it)
     }
 
+    GrowthDialogs(vm.growth)
     BackHandler(enabled = picking) { picking = false }
 
     val showResult = original.busy || original.report != null || original.error
@@ -156,7 +159,9 @@ fun ScriptManagementScreen(vm: ScriptManagementViewModel, settings: SettingsView
             ScriptManagementContent(
                 destinationName = settings.storageProvider.rootDirName,
                 overwriteImages = original.overwriteImages,
-                busy = original.busy,
+                busy = original.busy || vm.growth.prompt != null,
+                onImportGrowth = { vm.growth.start(context, export = false) },
+                onExportGrowth = { vm.growth.start(context, export = true) },
                 onImportFiles = { importFiles.launch(arrayOf("application/json", "application/octet-stream")) },
                 onImportFolder = { importFolder.launch(Uri.EMPTY) },
                 onImportImages = { importImages.launch(Uri.EMPTY) },
@@ -196,6 +201,8 @@ internal fun ScriptManagementContent(
     onOverwrite: (Boolean) -> Unit,
     onExportAll: () -> Unit,
     onExportPicked: () -> Unit,
+    onImportGrowth: () -> Unit,
+    onExportGrowth: () -> Unit,
 ) {
     CappedWidth {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -266,6 +273,24 @@ internal fun ScriptManagementContent(
                     icon = icon(Icons.Default.Checklist),
                     onClick = onExportPicked,
                     modifier = Modifier.testTag(SCRIPT_EXPORT_PICKED_TAG),
+                )
+
+                PreferenceGroupHeader(stringResource(R.string.growth_data))
+                Preference(
+                    title = stringResource(R.string.growth_import),
+                    summary = stringResource(R.string.growth_import_help),
+                    icon = icon(Icons.Default.FileDownload),
+                    enabled = !busy,
+                    onClick = onImportGrowth,
+                    modifier = Modifier.testTag(GROWTH_IMPORT_TAG),
+                )
+                Preference(
+                    title = stringResource(R.string.growth_export),
+                    summary = stringResource(R.string.growth_export_help),
+                    icon = icon(Icons.Default.FileUpload),
+                    enabled = !busy,
+                    onClick = onExportGrowth,
+                    modifier = Modifier.testTag(GROWTH_EXPORT_TAG),
                 )
             }
         }

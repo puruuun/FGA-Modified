@@ -1,6 +1,6 @@
 # Import Original FGA Data
 
-Open the **Import** section of **Tools → FGA script management** ([guide](Script-Management-EN.md)) and choose one of the following:
+Open the **Import scripts** section of **Tools → FGA data management** ([guide](Script-Management-EN.md)) and choose one of the following:
 
 <div class="manual-example" markdown="1">
 

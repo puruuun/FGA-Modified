@@ -40,7 +40,7 @@ internal data class ArchiveSelection(
 
 internal data class ArchiveProfile(val names: GameNameMap, val current: ArchiveDay?)
 
-internal suspend fun loadArchiveProfile(context: Context, account: CaptureAccount, live: Boolean) =
+internal suspend fun loadArchiveProfile(context: Context, account: CaptureAccount?, live: Boolean) =
     withContext(Dispatchers.IO) {
         val directory = File(context.filesDir, "capture/names")
         val cache = GameNames(directory)
@@ -54,7 +54,7 @@ internal suspend fun loadArchiveProfile(context: Context, account: CaptureAccoun
             servantData = servants,
             itemData = items,
         )
-        val latest = if (!live) {
+        val latest = if (!live || account == null) {
             null
         } else {
             runCatching {

@@ -6,6 +6,8 @@ Open **Tools → Account growth history** for the most recently updated account.
 
 ## Getting started
 
+To read records saved on another device, import the file in [FGA data management](Script-Management-EN.md). You can view the history before login. The same server and account code link future records automatically.
+
 1. Open an account that uses [log collection](Gains-Tracker-EN.md#log-setup) on KR or official JP. **Save automatically** is on by default. Collection remains a separate setting.
 2. Check the folder in **Growth history settings**. If the FGA folder is unavailable or outside local storage, use **Choose a device folder**. This changes where the archive is saved and leaves the other FGA files in place.
 3. To include days and logs still on this device from before the update, tap **Import recent records**. This adds missing daily summaries and logs for the selected account without duplicating existing records. Logs without a known owner, deleted data and fields that were never collected cannot be recovered.
@@ -31,7 +33,7 @@ The last observation for each game day is kept. A new game day starts at 04:00 o
 
 Completed records first go to a bounded queue in the app. Files are then written under `capture/archive/KR/<account code>/<year-month>/` or the corresponding `JP` folder. The collector can supply records while the dashboard is closed. There is no periodic wake-up. No history can be inferred for time spent with collection off.
 
-Files are compressed and unencrypted. A code is used instead of the game ID, but anyone with folder access can read the history. Player names, friend codes, credentials, raw responses and images are excluded. Switching off automatic saving or clearing recent in-app logs keeps exported files. They may survive uninstalling the app. Changing folders does not move existing files. Select the previous folder again to read them.
+Files are compressed and unencrypted. A code is used instead of the game ID, but anyone with folder access can read the history. Automatic saves omit player names. Transfer ZIPs and imported profiles include the display name. Friend codes, credentials, raw responses and images are excluded. Switching off automatic saving or clearing recent in-app logs keeps exported files. They may survive uninstalling the app. Changing folders does not move existing files. Select the previous folder again to read them.
 
 ## Troubleshooting
 

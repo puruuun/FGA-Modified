@@ -37,7 +37,7 @@ class CaptureToolsUiTest {
             }
         }
         compose.onNodeWithText("Search and save support images").performClick()
-        compose.onNodeWithText("FGA script management").performClick()
+        compose.onNodeWithText("FGA data management").performClick()
         assertEquals(1, portraits)
         assertEquals(1, original)
         compose.onNodeWithText("Export account data to Chaldea").performClick()

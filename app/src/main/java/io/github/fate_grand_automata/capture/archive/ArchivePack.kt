@@ -75,8 +75,10 @@ internal data class ArchivePack(
         const val MAX_BYTES = 2 * 1024 * 1024
         private const val MAX_TEXT = 8 * 1024 * 1024
 
+        fun readRaw(source: InputStream) = source.use { it.bounded(MAX_BYTES) }
+
         fun decode(source: InputStream): ArchivePack {
-            val raw = source.use { it.bounded(MAX_BYTES) }
+            val raw = readRaw(source)
             val bytes = GZIPInputStream(raw.inputStream()).use { it.bounded(MAX_TEXT) }
             return Json.decodeFromString(serializer(), bytes.decodeToString(throwOnInvalidSequence = true))
         }

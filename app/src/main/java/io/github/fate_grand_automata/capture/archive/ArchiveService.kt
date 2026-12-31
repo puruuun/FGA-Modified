@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Semaphore
@@ -144,6 +145,49 @@ internal class ArchiveService(
             drain()
         }
     }
+
+    suspend fun imported(): List<GrowthReport> = withContext(Dispatchers.IO) {
+        val job = currentCoroutineContext()
+        io.withLock {
+            val key = location()
+            val root = openForRead(key) ?: return@withLock emptyList()
+            try {
+                val profiles = GrowthTransfer.imported(root) { job.ensureActive() }
+                if (key == location()) profiles else emptyList()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                state.update { it.copy(unavailable = true) }
+                emptyList()
+            }
+        }
+    }
+
+    suspend fun exportGrowth(owner: ArchiveOwner, name: String, destination: File, key: String): GrowthReport {
+        check(key == location())
+        sync()
+        return transfer(key, create = false) { root, active ->
+            check(!book.hasPending(owner))
+            destination.outputStream().use { GrowthTransfer.export(root, owner, name, it, active) }
+        }
+    }
+
+    suspend fun restoreGrowth(source: File, report: GrowthReport, key: String): Boolean =
+        transfer(key, create = true) { root, active -> GrowthTransfer.restore(source, report, root, active) }
+
+    private suspend fun <T> transfer(key: String, create: Boolean, action: (ArchiveFolder, () -> Unit) -> T): T =
+        withContext(Dispatchers.IO) {
+            val job = currentCoroutineContext()
+            val active = {
+                job.ensureActive()
+                check(key == location())
+            }
+            io.withLock {
+                active()
+                val root = checkNotNull(open(key, create))
+                action(root, active)
+            }
+        }
 
     suspend fun days(
         owner: ArchiveOwner,

@@ -1,6 +1,6 @@
 # オリジナルFGAのデータを取り込む
 
-**ツール → FGAスクリプト管理**（[ガイド](Script-Management-JA.md)）の **取り込み** 欄から、次のいずれかを選択します。
+**ツール → FGAデータ管理**（[ガイド](Script-Management-JA.md)）の **スクリプトの取り込み** 欄から、次のいずれかを選択します。
 
 <div class="manual-example" markdown="1">
 

@@ -125,6 +125,8 @@ internal class ArchiveDocuments private constructor(
             return root
         }
 
+        fun available(context: Context, key: String) = runCatching { tree(context, key, true) }.isSuccess
+
         fun open(context: Context, key: String, create: Boolean) =
             tree(context, key, create).folder(CaptureFolders.DIRECTORY, create)?.folder("archive", create)
     }

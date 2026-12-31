@@ -26,11 +26,13 @@ import io.github.fate_grand_automata.capture.archive.ArchiveDay
 import io.github.fate_grand_automata.capture.archive.ArchiveOwner
 import io.github.fate_grand_automata.capture.archive.ArchiveRecord
 import io.github.fate_grand_automata.capture.archive.ArchiveService
+import io.github.fate_grand_automata.capture.archive.GrowthTransfer
 import io.github.fate_grand_automata.capture.archive.LocalArchiveFolder
 import io.github.fate_grand_automata.scripts.capture.AccountSummary
 import io.github.fate_grand_automata.scripts.capture.from
 import io.github.fate_grand_automata.ui.FGATheme
 import io.github.fate_grand_automata.ui.screenshotRules
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -158,6 +160,104 @@ class ArchiveStorageUiTest {
         }
     }
 
+    @Test fun offlineImportOpensFromToolsAndLaterLoginAdoptsTheSameReport() {
+        RuntimeEnvironment.setQualifiers("ko-w1024dp-h720dp-mdpi")
+        val fixture = DashboardUiFixture()
+        val context = fixture.context
+        val prefs = fixture.prefs
+        prefs.logRetention.archiveEnabled.set(false)
+        val owner = ArchiveOwner.of("KR", "7001")!!
+        val other = ArchiveOwner.of("JP", "7001")!!
+        val book = ArchiveBook(folder.newFolder())
+        val source = LocalArchiveFolder(folder.newFolder())
+        val target = LocalArchiveFolder(folder.newFolder())
+        val service = ArchiveService(book, { false }, { "disk" }, { _, _ -> target })
+        val record = ArchiveRecord.run(battleLogFixture("saved").copy(endedAt = 1_797_192_000_000L, totalTime = 8000))
+        val data = ArchiveDay(
+            "2026-12-14",
+            1_797_192_000L,
+            mapOf("level" to 144L, "bond" to 77889L),
+            coins = mapOf(1L to 19L),
+        )
+        assertTrue(book.stage(owner, record))
+        assertTrue(book.stage(owner, ArchiveRecord.day(data)))
+        assertTrue(book.flush(source))
+        val file = folder.newFile("history.zip")
+        val report = file.outputStream().use { GrowthTransfer.export(source, owner, "기존 이름", it) }
+        runBlocking { assertTrue(service.restoreGrowth(file, report, "disk")) }
+        val vm = AccountArchiveViewModel(BattleLogRepository(context))
+        KotlinParserFixture.install()
+        CaptureTracker.init(context)
+        try {
+            assertTrue(CaptureTracker.accounts.value.isEmpty())
+            compose.setContent {
+                FGATheme { fixture.Icons { AccountArchiveScreen(null, prefs, vm, service) } }
+            }
+            fun visible(label: String) {
+                compose.waitUntil(10000) {
+                    runCatching { compose.onNodeWithText(label).fetchSemanticsNode() }.isSuccess
+                }
+            }
+            fun ready() {
+                val value = compose.onNodeWithTag("archive-reading")
+                compose.waitUntil(10000) {
+                    runCatching { value.assertTextContains("77,889", substring = true) }.isSuccess
+                }
+            }
+            visible("기존 이름")
+            ready()
+            assertTrue(CaptureTracker.accounts.value.isEmpty())
+            compose.onNodeWithTag("archive-account").assertDoesNotExist()
+            compose.onNodeWithContentDescription("성장 기록 설정").performClick()
+            compose.onNodeWithTag("archive-import").assertDoesNotExist()
+            compose.onNodeWithTag("archive-logs").performClick()
+            visible(record.date)
+            compose.onNodeWithText(record.date).performClick()
+            visible("전투 기록")
+            val back = compose.onNodeWithContentDescription(
+                context.getString(io.github.fate_grand_automata.R.string.navigate_back),
+            )
+            back.performClick()
+            visible(record.date)
+            back.performClick()
+            ready()
+            CaptureTracker.onGameResponse(
+                "https://yfgo-game.netmarble.com/login/top",
+                """{"response":[{"nid":"login","resCode":"00"}],
+                "cache":{"replaced":{"userGame":[{"userId":7001,"name":"새 이름","lv":151}]}}}""".toByteArray(),
+                null,
+            )
+            visible("새 이름")
+            ready()
+            compose.onNodeWithTag("archive-account").assertDoesNotExist()
+            val updated = data.copy(savedAt = data.savedAt + 1, values = mapOf("bond" to 88123L))
+            assertTrue(book.stage(owner, ArchiveRecord.day(updated)))
+            assertTrue(book.flush(target))
+            compose.onNodeWithContentDescription("새로고침").performClick()
+            compose.waitUntil(10000) {
+                runCatching {
+                    compose.onNodeWithTag("archive-reading").assertTextContains("88,123", substring = true)
+                }.isSuccess
+            }
+            val actual = CaptureTracker.accounts.value.single()
+            for (fallback in listOf("7001", "#7001")) {
+                val unnamed = checkNotNull(GrowthAccount.live(actual.copy(displayName = fallback)))
+                assertEquals("KR · " + owner.code.takeLast(6), unnamed.exportName)
+            }
+            assertEquals("새 이름", GrowthAccount.live(actual)?.exportName)
+            val combined = GrowthAccount.list(
+                listOf(actual),
+                listOf(report, report.copy(owner = other, name = actual.displayName)),
+            )
+            assertEquals(2, combined.size)
+            assertEquals("7001", combined.single { it.owner == owner }.live?.id)
+            assertEquals(null, combined.single { it.owner == other }.live)
+        } finally {
+            CaptureTracker.delete()
+            KotlinParserFixture.restore()
+        }
+    }
+
     @Test fun historyOpensTheSelectedDatesLogsWhileSavingIsOff() {
         RuntimeEnvironment.setQualifiers("ko-w390dp-h840dp-mdpi")
         val root = LocalArchiveFolder(folder.newFolder())
@@ -171,7 +271,7 @@ class ArchiveStorageUiTest {
         val account = CaptureAccount("a", "은하", AccountSummary.from(fixture.state, 100), 200)
         compose.setContent {
             FGATheme {
-                ArchiveLogScreen(service, owner, account, GameNameMap(), null) {}
+                ArchiveLogScreen(service, owner, checkNotNull(GrowthAccount.live(account)), GameNameMap(), null) {}
             }
         }
         fun item(label: String) = compose.onNodeWithText(label).also { node ->

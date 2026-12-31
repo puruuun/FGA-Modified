@@ -26,15 +26,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.battlelog.BattleLogRepository
-import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.archive.AccountArchive
 import io.github.fate_grand_automata.capture.archive.ArchiveDetail
 import io.github.fate_grand_automata.capture.archive.ArchiveDocuments
-import io.github.fate_grand_automata.capture.archive.ArchiveOwner
 import io.github.fate_grand_automata.capture.archive.ArchiveRead
 import io.github.fate_grand_automata.capture.archive.ArchiveService
+import io.github.fate_grand_automata.capture.archive.GrowthReport
 import io.github.fate_grand_automata.capture.archive.resolveBonds
 import io.github.fate_grand_automata.capture.archive.retainedHistory
 import io.github.fate_grand_automata.prefs.core.PrefsCore
@@ -72,26 +71,33 @@ internal fun AccountArchiveScreen(
         }
     }
     WhileScreenVisible {
-        LaunchedEffect(app) { withContext(Dispatchers.IO) { CaptureTracker.initSummaries(app) } }
-        val accounts by CaptureTracker.accounts.collectAsStateWithLifecycle()
-        var id by rememberSaveable(userId) { mutableStateOf(userId) }
-        val account = if (id != null) {
-            accounts.firstOrNull { it.id == id }
-        } else {
-            accounts.filter { ArchiveOwner.of(it.server, it.id) != null }.maxByOrNull { it.lastUpdateTime }
+        var profiles by remember(service, locationVersion) { mutableStateOf<List<GrowthReport>?>(null) }
+        LaunchedEffect(app, service, locationVersion) {
+            withContext(Dispatchers.IO) { CaptureTracker.initSummaries(app) }
+            profiles = service?.imported().orEmpty()
         }
-        LaunchedEffect(account?.id) {
-            if (id == null && account != null) id = account.id
+        val liveAccounts by CaptureTracker.accounts.collectAsStateWithLifecycle()
+        val accounts = remember(liveAccounts, profiles) { GrowthAccount.list(liveAccounts, profiles.orEmpty()) }
+        var selected by rememberSaveable(userId) { mutableStateOf<String?>(null) }
+        if (profiles == null) {
+            Heading(stringResource(R.string.archive_title))
+            return@WhileScreenVisible
         }
-        val owner = remember(account?.server, account?.id) { ArchiveOwner.of(account?.server, account?.id) }
-        if (owner == null || account == null || service == null) {
+        val account = accounts.firstOrNull { it.key == selected }
+            ?: if (userId == null) accounts.firstOrNull() else accounts.firstOrNull { it.live?.id == userId }
+        LaunchedEffect(account?.key) {
+            if (account != null) selected = account.key
+        }
+        if (account == null || service == null) {
             Column(Modifier.fillMaxSize()) {
                 Heading(stringResource(R.string.archive_title))
                 Text(stringResource(R.string.archive_no_identity), Modifier.padding(16.dp))
             }
             return@WhileScreenVisible
         }
-        key(owner) {
+        val owner = account.owner
+        val liveAccount = account.live
+        key(owner, liveAccount != null) {
             var settings by rememberSaveable { mutableStateOf(false) }
             var logs by rememberSaveable { mutableStateOf(false) }
             val config = prefs.logRetention
@@ -118,7 +124,7 @@ internal fun AccountArchiveScreen(
                     LaunchedEffect(Unit) {
                         if (cachedNames == null) {
                             try {
-                                cachedNames = loadArchiveProfile(app, account, false).names
+                                cachedNames = loadArchiveProfile(app, liveAccount, false).names
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (_: Exception) {
@@ -142,7 +148,7 @@ internal fun AccountArchiveScreen(
                             try {
                                 val current = profile ?: run {
                                     service.sync()
-                                    loadArchiveProfile(app, account, enabled).also {
+                                    loadArchiveProfile(app, liveAccount, enabled).also {
                                         profile = it
                                         cachedNames = it.names
                                     }
@@ -190,7 +196,7 @@ internal fun AccountArchiveScreen(
                         }
                         ArchiveContent(
                             accounts = accounts, account = account, days = read.days, names = names,
-                            loading = loading || importing, onAccount = { id = it },
+                            loading = loading || importing, onAccount = { selected = it },
                             onRefresh = { if (!importing) refresh() }, onSettings = { settings = true },
                             onBack = LocalNavigateBack.current ?: {},
                             onDetail = { part, from, to ->
@@ -207,6 +213,24 @@ internal fun AccountArchiveScreen(
                             needsBondDetails = needsBondDetails,
                         )
                         if (settings) {
+                            fun importRecent() {
+                                if (importing || !enabled || liveAccount == null) return
+                                importing = true
+                                result = null
+                                visibleScope.launch {
+                                    try {
+                                        val existing = retainedHistory(liveAccount, names, profile?.current, vm.battles)
+                                        result = if (service.importHistory(owner, existing)) {
+                                            R.string.archive_import_done
+                                        } else {
+                                            R.string.archive_import_failed
+                                        }
+                                        refresh()
+                                    } finally {
+                                        importing = false
+                                    }
+                                }
+                            }
                             ArchiveSettings(
                                 enabled, label, config.archiveFolder.get().isNotBlank(), status.pending,
                                 warning, overflow || status.overflow, loading || importing, result,
@@ -230,32 +254,7 @@ internal fun AccountArchiveScreen(
                                     settings = false
                                     logs = true
                                 },
-                                onImport = {
-                                    if (!importing && enabled) {
-                                        importing = true
-                                        result = null
-                                        visibleScope.launch {
-                                            try {
-                                                val existing = retainedHistory(
-                                                    account,
-                                                    names,
-                                                    profile?.current,
-                                                    vm.battles,
-                                                )
-                                                val ok = service.importHistory(owner, existing)
-                                                result =
-                                                    if (ok) {
-                                                        R.string.archive_import_done
-                                                    } else {
-                                                        R.string.archive_import_failed
-                                                    }
-                                                refresh()
-                                            } finally {
-                                                importing = false
-                                            }
-                                        }
-                                    }
-                                },
+                                onImport = if (liveAccount == null) null else ::importRecent,
                                 dismiss = {
                                     settings = false
                                     result = null

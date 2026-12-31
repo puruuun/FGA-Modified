@@ -48,6 +48,10 @@ internal class ArchiveLogReader(private val owner: ArchiveOwner, private val dat
     private val records = linkedMapOf<Pair<String, String>, ArchiveRecord>()
     private var damaged = false
 
+    fun markDamaged() {
+        damaged = true
+    }
+
     fun safely(block: () -> Unit) {
         try {
             block()

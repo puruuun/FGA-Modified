@@ -76,7 +76,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.fate_grand_automata.R
-import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.GameDate
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.InventoryGroup
@@ -95,8 +94,8 @@ internal enum class ArchiveBand(val label: Int, val initial: String) {
 
 @Composable
 internal fun ArchiveContent(
-    accounts: List<CaptureAccount>,
-    account: CaptureAccount,
+    accounts: List<GrowthAccount>,
+    account: GrowthAccount,
     days: List<ArchiveDay>,
     names: GameNameMap,
     loading: Boolean,
@@ -108,7 +107,7 @@ internal fun ArchiveContent(
     notice: String? = null,
     needsBondDetails: Boolean = false,
 ) {
-    key(account.server, account.id) {
+    key(account.key) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 640.dp && maxWidth > maxHeight
             Column(Modifier.fillMaxSize()) {
@@ -139,8 +138,8 @@ internal fun ArchiveContent(
 @Composable
 private fun ArchiveHeader(
     wide: Boolean,
-    accounts: List<CaptureAccount>,
-    account: CaptureAccount,
+    accounts: List<GrowthAccount>,
+    account: GrowthAccount,
     days: List<ArchiveDay>,
     onAccount: (String) -> Unit,
     onRefresh: () -> Unit,
@@ -150,7 +149,7 @@ private fun ArchiveHeader(
     val profile: @Composable RowScope.() -> Unit = {
         var expanded by remember { mutableStateOf(false) }
         val multi = accounts.size > 1
-        val level = "Lv " + (days.lastOrNull()?.values?.get("level") ?: account.summary.level)
+        val level = "Lv " + (days.lastOrNull()?.values?.get("level") ?: account.level ?: "—")
         val identity: @Composable RowScope.() -> Unit = {
             Text(
                 account.displayName,
@@ -184,11 +183,16 @@ private fun ArchiveHeader(
                     DropdownMenuItem(text = {
                         Column {
                             Text(a.displayName)
-                            ArchiveCaption("Lv " + a.summary.level + " · " + a.server)
+                            val duplicate = accounts.any {
+                                it.owner != a.owner && it.server == a.server &&
+                                    it.displayName == a.displayName
+                            }
+                            val suffix = if (duplicate) " · " + a.owner.code.takeLast(6) else ""
+                            ArchiveCaption("Lv " + (a.level ?: "—") + " · " + a.server + suffix)
                         }
                     }, onClick = {
                         expanded = false
-                        onAccount(a.id)
+                        onAccount(a.key)
                     })
                 }
             }
