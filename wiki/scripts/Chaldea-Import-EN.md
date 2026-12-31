@@ -123,6 +123,7 @@ Chaldea links do not record which attacks trigger a wave change—each attack is
 - An NP that sacrifices another Servant (such as Chen Gong's) removes the leftmost Servant other than the user, and Nyobo leaves when she uses her NP the second time.
 - When a triggered skill cannot be loaded, the import fails (network error or data error) instead of producing a command that could be wrong. Check the connection and try again.
 - Skills that choose the NP type (Space Ishtar, Emiya, BB Dubai, etc.) are decided from skill data: the selection button follows the choice, and the enemy selection follows whether the changed NP is single-target or all-target. The changed NP returns to the original when its duration in turns ends.
+- Space Ishtar's NP choices import as Quick `[Np3A]`, Arts `[Np3B]` and Buster `[Np3C]`. The buttons stay in place even with one or two Servants on the front line. Saved numeric commands stay unchanged. To use the new commands, import again or reselect the NP type in the command editor.
 - Limitations of the original converter—such as Guts, some Servants whose NP switches between single and all target through transformation or a skill choice, and special stage gimmicks—apply here too. A matching conversion does not guarantee every team clears reliably in live gameplay.
 
 ## NP Level and Ascension Conditions

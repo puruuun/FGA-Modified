@@ -9212,7 +9212,7 @@
         ]
       }
     },
-    "expected": "b24"
+    "expected": "b[Np3B]4"
   },
   {
     "name": "np-change-1100900-2",
@@ -9745,7 +9745,7 @@
         ]
       }
     },
-    "expected": "b34"
+    "expected": "b[Np3C]4"
   },
   {
     "name": "np-change-1100900-3",
@@ -10278,7 +10278,7 @@
         ]
       }
     },
-    "expected": "b14"
+    "expected": "b[Np3A]4"
   },
   {
     "name": "np-change-200100-1",

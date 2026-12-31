@@ -14,6 +14,10 @@ the UI and the usage counter; a metadata key that is missing answers like a fail
 The first 35 cases were first evaluated with `fncConvert` of
 [1c95510bea01c49313f4b17ebcd9e196b385542f](https://github.com/Unic31/fgo-converter/blob/1c95510bea01c49313f4b17ebcd9e196b385542f/src/routes/converter/%2Bpage.svelte).
 
+For Space Ishtar's three choices (`np-change-1100900-1` through `-3`), the reference
+outputs were `b24`, `b34` and `b14`. The fixtures use FGA v3107's dedicated NP buttons
+`b[Np3B]4`, `b[Np3C]4` and `b[Np3A]4` so the buttons stay fixed with a smaller front line.
+
 Metadata keys are `svt-<id>`, `MC-<id>` and `skill-<id>`. Real skill and NP data was read
 from the public Atlas Academy JP `nice/svt` and `nice/skill` endpoints on 2026-12-07 for the
 servants 404200, 1102200, 403900, 1101600, 1100100, 1002200, 605200, 1100900, 200100,

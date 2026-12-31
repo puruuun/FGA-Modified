@@ -137,7 +137,7 @@ class ChaldeaWaveBoundaryTest {
         assertEquals(emptyList(), requests)
     }
 
-    @Test fun `all wave output is byte identical to the reference output for every fixture`() = runBlocking {
+    @Test fun `all wave output matches the expected command for every fixture`() = runBlocking {
         for (entry in fixtures) {
             val f = entry.jsonObject
             val link = encode(f.getValue("data").toString())

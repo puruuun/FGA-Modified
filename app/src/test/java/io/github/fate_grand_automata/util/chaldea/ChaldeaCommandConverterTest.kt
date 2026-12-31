@@ -40,7 +40,7 @@ class ChaldeaCommandConverterTest {
     })
 
     @TestFactory
-    fun `matches reference converter and remains editable by the FGA skill maker`() = fixtures.map { entry ->
+    fun `matches expected commands and remains editable by the FGA skill maker`() = fixtures.map { entry ->
         val fixture = entry.jsonObject
         dynamicTest(fixture.text("name")!!) {
             runBlocking {

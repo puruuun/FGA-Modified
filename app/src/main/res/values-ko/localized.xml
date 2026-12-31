@@ -691,6 +691,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="spam_preset_spam_all_danger">"모두 위험 모드"</string>
     <string name="spam_presets">"프리셋"</string>
     <string name="spam_servant">"서번트:"</string>
+    <string name="spam_skill">"S%1$d:"</string>
     <string name="spam_target">"대상"</string>
     <string name="spam_target_left">"왼쪽"</string>
     <string name="spam_target_none">"없음"</string>

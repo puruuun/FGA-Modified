@@ -360,9 +360,9 @@ private fun npChangeDuration(skill: JsonObject) = skill.functions()
 
 private fun npTypeButton(type: Int, withQuick: Boolean) = if (withQuick) {
     when (type) {
-        1 -> "2"
-        2 -> "3"
-        3 -> "1"
+        1 -> "[Np3B]"
+        2 -> "[Np3C]"
+        3 -> "[Np3A]"
         else -> null
     }
 } else {
