@@ -210,6 +210,7 @@ class DashboardRound4UiTest {
 
     @Test fun toolsListsTheWalkthroughThenTheFormerAdditionalFeaturesInOrder() {
         var gains = 0
+        var archive = 0
         var walkthrough = 0
         var friends = 0
         var filter = 0
@@ -217,6 +218,7 @@ class DashboardRound4UiTest {
             fixture.Tools(
                 gains = { gains++ },
                 walkthrough = { walkthrough++ },
+                archive = { archive++ },
                 friends = { friends++ },
                 supportFilter = { filter++ },
             )
@@ -225,6 +227,7 @@ class DashboardRound4UiTest {
         val titles =
             listOf(
                 R.string.tools_event_walkthrough,
+                R.string.archive_title,
                 R.string.portrait_import_title,
                 R.string.script_management_title,
                 R.string.tools_chaldea_export,
@@ -241,6 +244,7 @@ class DashboardRound4UiTest {
         compose.onNodeWithText(fixture.context.getString(R.string.p_game_area)).assertDoesNotExist()
         listOf(
             R.string.tools_event_walkthrough to { walkthrough },
+            R.string.archive_title to { archive },
             R.string.capture_title to { gains },
             R.string.friends_title to { friends },
             R.string.support_list_filter to { filter },
@@ -270,6 +274,13 @@ class DashboardRound4UiTest {
         content { fixture.Tools() }
         compose.onNodeWithText(fixture.context.getString(R.string.tools_event_walkthrough)).assertExists()
         compose.onNodeWithText(fixture.context.getString(R.string.capture_title)).assertDoesNotExist()
+    }
+
+    @Test fun growthHistoryRemainsAvailableWithCaptureOff() {
+        var opened = 0
+        content { fixture.Tools(captureOn = false, archive = { opened++ }) }
+        compose.onNodeWithTag("tools:archive").assertTextEquals("Account growth history").performClick()
+        compose.runOnIdle { assertEquals(1, opened) }
     }
 
     @Test fun theToolsWalkthroughRowShowsOnlyItsTitle() {

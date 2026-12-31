@@ -29,6 +29,7 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.captureFeaturesAvailable
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.ui.CappedWidth
+import io.github.fate_grand_automata.ui.account.ArchiveReportIcon
 import io.github.fate_grand_automata.ui.icon
 import io.github.fate_grand_automata.ui.prefs.InlineSubStepperRow
 import io.github.fate_grand_automata.ui.prefs.Preference
@@ -47,6 +48,7 @@ fun ToolsScreen(
     navigateToFriendManager: () -> Unit,
     navigateToSupportListFilter: () -> Unit,
     navigateToScriptManagement: () -> Unit,
+    navigateToArchive: () -> Unit,
 ) {
     ToolsContent(
         prefs = vm.prefsCore,
@@ -54,6 +56,7 @@ fun ToolsScreen(
         goToGainsTracker = navigateToGainsTracker,
         goToFriendManager = navigateToFriendManager,
         goToSupportListFilter = navigateToSupportListFilter,
+        goToArchive = navigateToArchive,
         additionalTools = { AdditionalTools(vm, navigateToScriptManagement) },
     )
 }
@@ -65,6 +68,7 @@ internal fun ToolsContent(
     goToGainsTracker: () -> Unit = {},
     goToFriendManager: () -> Unit = {},
     goToSupportListFilter: () -> Unit = {},
+    goToArchive: () -> Unit = {},
     additionalTools: @Composable () -> Unit = {},
 ) {
     val captureEnabled by prefs.captureTrackerEnabled.asFlow()
@@ -92,6 +96,14 @@ internal fun ToolsContent(
                             icon = icon(Icons.Default.Flag),
                             onClick = openWalkthrough,
                             modifier = Modifier.testTag(TOOLS_WALKTHROUGH_TAG),
+                        )
+                    }
+                    item {
+                        Preference(
+                            title = stringResource(R.string.archive_title),
+                            icon = icon(ArchiveReportIcon),
+                            onClick = goToArchive,
+                            modifier = Modifier.testTag("tools:archive"),
                         )
                     }
                     item { additionalTools() }

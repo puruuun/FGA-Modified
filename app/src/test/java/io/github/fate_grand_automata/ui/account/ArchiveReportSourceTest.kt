@@ -37,6 +37,15 @@ class ArchiveReportSourceTest {
         assertNull(bonds.last().coins)
     }
 
+    @Test fun theLiveDaySupportsSimultaneousItemCoinAndBondComparisons() {
+        val selection = ArchiveSelection(ArchiveDetail.Both, previous.date, day.date)
+        assertEquals(day, selection.overlay(emptyList(), day).single())
+        val missing = day.copy(items = null, coins = null)
+        assertEquals(day, selection.overlay(listOf(day), missing).single())
+        val newer = missing.copy(savedAt = 101)
+        assertEquals(newer, selection.overlay(listOf(day), newer).single())
+    }
+
     @Test fun staleLiveValuesAndAbsentMeasurementsDoNotReplaceRecordedDetails() {
         val selection = ArchiveSelection(ArchiveDetail.Items, null, null)
         val original = listOf(day)

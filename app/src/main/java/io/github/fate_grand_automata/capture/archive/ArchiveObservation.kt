@@ -49,7 +49,11 @@ internal fun archiveLegacyDay(row: DailySummaryRow, names: GameNameMap): Archive
     return ArchiveDay(row.date, row.savedAt, row.base(names), inventory(items, names))
 }
 
-internal fun archiveDay(state: AccountState, names: GameNameMap) = archiveDay(DailyObservation(state, names))
+internal fun archiveDay(
+    state: AccountState,
+    names: GameNameMap,
+    counters: ArchiveCounterIndex = ArchiveCounterIndex.from(names.gachas.values),
+) = archiveDay(DailyObservation(state, names), counters.read(state))
 
 internal fun ArchiveDay.resolveBonds(names: GameNameMap): ArchiveDay {
     val raw = bonds ?: return this
@@ -73,65 +77,66 @@ internal fun ArchiveDay.resolveBonds(names: GameNameMap): ArchiveDay {
     return copy(bonds = selected, values = totals)
 }
 
-internal fun archiveDay(observation: DailyObservation): ArchiveDay = with(observation) {
-    val row = row()
-    val values = row.base(names)
-    val game = tables.rows("userGame")?.firstOrNull()
-    fun set(key: String, value: Long?) {
-        if (value == null) values.remove(key) else values[key] = value
-    }
-    set("np", servants?.map { it.np }?.totalOrNull())
-    set(
-        "star5",
-        servants?.takeIf { list -> list.all { it.atlas?.rarity != null } }
-            ?.filter { it.atlas?.rarity == 5L }?.map { it.np }?.totalOrNull(),
-    )
-    set("level", game?.number("lv"))
-    set("exp", game?.number("exp"))
-    set("fp", tables.rows("tblUserGame")?.firstOrNull()?.number("friendPoint"))
-    set("login", tables.rows("userLogin")?.firstOrNull()?.number("totalLoginCount"))
-    set("ap", dashboardAp(game, row.savedAt)?.current)
-    val max = game?.number("actMax")?.takeIf { it > 0 }
-    set("maxAp", max)
-    set("1", game?.number("qp"))
-    set("2", game?.number("stone"))
-    set("3", game?.number("mana"))
-    set("18", game?.number("rarePri"))
-    set("free", game?.number("freeStone"))
-    set("paid", game?.number("chargeStone"))
-    if (items != null) {
-        val fruit = FRUIT_ORDER.map { id ->
-            val count = items[id] ?: 0L
-            set(id.toString(), count)
-            count
+internal fun archiveDay(observation: DailyObservation, counters: Map<String, Long> = emptyMap()): ArchiveDay =
+    with(observation) {
+        val row = row()
+        val values = row.base(names).apply { putAll(counters) }
+        val game = tables.rows("userGame")?.firstOrNull()
+        fun set(key: String, value: Long?) {
+            if (value == null) values.remove(key) else values[key] = value
         }
-        set("apples", fruit.totalOrNull())
-        set("recovery", FRUIT_ORDER.map { fruitRecovery(it, items[it] ?: 0L, max) }.totalOrNull())
-        if (items.isEmpty() && names.itemData.isNotEmpty()) set("mats", 0)
-    }
-    val coins = tables.rows("userSvtCoin")?.mapNotNull { coin ->
-        val id = coin.number("svtId") ?: return@mapNotNull null
-        coin.number("num")?.let { id to it }
-    }?.toMap()
-    var unknown = false
-    val bonds = tables.rows("userSvtCollection")?.let { rows ->
-        buildMap {
-            for (row in rows) {
-                if (row.number("status") != 2L) continue
-                val id = row.number("svtId") ?: continue
-                val atlas = names.servantData[id]
-                if (atlas != null && atlas.type !in PLAYABLE_SERVANT_TYPES) continue
-                val points = row.number("friendship")
-                val level = row.number("friendshipRank")
-                if (atlas == null) {
-                    if (points == null && level == null) continue
-                    unknown = true
+        set("np", servants?.map { it.np }?.totalOrNull())
+        set(
+            "star5",
+            servants?.takeIf { list -> list.all { it.atlas?.rarity != null } }
+                ?.filter { it.atlas?.rarity == 5L }?.map { it.np }?.totalOrNull(),
+        )
+        set("level", game?.number("lv"))
+        set("exp", game?.number("exp"))
+        set("fp", tables.rows("tblUserGame")?.firstOrNull()?.number("friendPoint"))
+        set("login", tables.rows("userLogin")?.firstOrNull()?.number("totalLoginCount"))
+        set("ap", dashboardAp(game, row.savedAt)?.current)
+        val max = game?.number("actMax")?.takeIf { it > 0 }
+        set("maxAp", max)
+        set("1", game?.number("qp"))
+        set("2", game?.number("stone"))
+        set("3", game?.number("mana"))
+        set("18", game?.number("rarePri"))
+        set("free", game?.number("freeStone"))
+        set("paid", game?.number("chargeStone"))
+        if (items != null) {
+            val fruit = FRUIT_ORDER.map { id ->
+                val count = items[id] ?: 0L
+                set(id.toString(), count)
+                count
+            }
+            set("apples", fruit.totalOrNull())
+            set("recovery", FRUIT_ORDER.map { fruitRecovery(it, items[it] ?: 0L, max) }.totalOrNull())
+            if (items.isEmpty() && names.itemData.isNotEmpty()) set("mats", 0)
+        }
+        val coins = tables.rows("userSvtCoin")?.mapNotNull { coin ->
+            val id = coin.number("svtId") ?: return@mapNotNull null
+            coin.number("num")?.let { id to it }
+        }?.toMap()
+        var unknown = false
+        val bonds = tables.rows("userSvtCollection")?.let { rows ->
+            buildMap {
+                for (row in rows) {
+                    if (row.number("status") != 2L) continue
+                    val id = row.number("svtId") ?: continue
+                    val atlas = names.servantData[id]
+                    if (atlas != null && atlas.type !in PLAYABLE_SERVANT_TYPES) continue
+                    val points = row.number("friendship")
+                    val level = row.number("friendshipRank")
+                    if (atlas == null) {
+                        if (points == null && level == null) continue
+                        unknown = true
+                    }
+                    put(id, ArchiveBond(points, level, atlas?.className))
                 }
-                put(id, ArchiveBond(points, level, atlas?.className))
             }
         }
+        set("bond", bonds?.takeUnless { unknown }?.values?.map { it.points }?.totalOrNull())
+        set("rankSum", bonds?.takeUnless { unknown }?.values?.map { it.level }?.totalOrNull())
+        return ArchiveDay(row.date, row.savedAt, values, inventory(items, names), coins, bonds)
     }
-    set("bond", bonds?.takeUnless { unknown }?.values?.map { it.points }?.totalOrNull())
-    set("rankSum", bonds?.takeUnless { unknown }?.values?.map { it.level }?.totalOrNull())
-    return ArchiveDay(row.date, row.savedAt, values, inventory(items, names), coins, bonds)
-}

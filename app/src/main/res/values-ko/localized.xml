@@ -1988,12 +1988,14 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="command_start_priority_title">조건 %1$d 카드 우선</string>
     <string name="command_start_label_target">대상 서번트</string>
     <string name="command_start_label_cards">카드</string>
-    <string name="archive_title">계정 아카이브</string>
-    <string name="archive_storage">아카이브 설정</string>
+    <string name="archive_title">계정 성장 기록</string>
+    <string name="archive_storage">성장 기록 설정</string>
     <string name="archive_refresh">새로고침</string>
     <string name="archive_recorded">기록한 날</string>
-    <string name="archive_overview">계정 변동</string>
-    <string name="archive_compare">아이템 비교</string>
+    <string name="archive_start_comparison">길게 눌러 비교</string>
+    <string name="archive_compare_count">비교 중 %1$d개</string>
+    <string name="archive_extra_one">엑스트라 I</string>
+    <string name="archive_extra_two">엑스트라 II</string>
     <string name="archive_bond">인연 포인트</string>
     <string name="archive_custom">기간 지정</string>
     <string name="archive_day">일별</string>
@@ -2001,7 +2003,10 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="archive_month">월별</string>
     <string name="archive_start">시작일</string>
     <string name="archive_end">종료일</string>
-    <string name="archive_empty">아직 이 계정의 아카이브 기록이 없습니다.</string>
+    <string name="archive_empty">아직 이 계정의 성장 기록이 없습니다.</string>
+    <string name="archive_quartz_spent">소환 성정석 소모량</string>
+    <string name="archive_quartz_estimate">소환 기록에서 유료·무료 성정석을 구분할 수 없어 소환 1회당 성정석 %1$d개로 계산한 추정치입니다.</string>
+    <string name="archive_quest_clears">퀘스트 클리어 횟수</string>
     <string name="archive_exp">마스터 EXP</string>
     <string name="archive_ap">기록 시점 AP</string>
     <string name="archive_recovery">사과 AP 총합</string>
@@ -2012,10 +2017,11 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="archive_paid">유료 성정석</string>
     <string name="archive_apples">사과 수량 합계</string>
     <string name="archive_mats">재료 수량 합계</string>
+    <string name="archive_bond_overall">전체 인연 합계</string>
     <string name="archive_total_points">인연 포인트 합계</string>
     <string name="archive_total_rank">인연 레벨 합계</string>
     <string name="archive_all_servants">전체 서번트 %1$s기</string>
-    <string name="archive_all_classes">전체 클래스</string>
+    <string name="archive_exit_comparison">비교 종료</string>
     <string name="archive_level">레벨</string>
     <string name="archive_balance">보유량</string>
     <string name="archive_gain">회복량</string>
@@ -2032,9 +2038,10 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="archive_gap">— 미기록</string>
     <string name="archive_rule" formatted="false">금 100% · 은 50% 올림 · 청 40 · 동 10 AP</string>
     <string name="archive_cap">최대 %1$s AP · 사과 %2$s개</string>
-    <string name="archive_pick">아이템 선택 (%1$d/3)</string>
-    <string name="archive_clear">모두 해제</string>
-    <string name="archive_trend">아이템 추이</string>
+    <string name="archive_show_chart">차트 보기</string>
+    <string name="archive_remove_metric">%1$s 비교에서 빼기</string>
+    <string name="archive_trend">선택 항목 비교</string>
+    <string name="archive_value">수치</string>
     <string name="archive_daily_gain">하루 최대 증가</string>
     <string name="archive_before">구간 전날 대비 증감</string>
     <string name="archive_coin">%1$s 코인</string>
@@ -2044,7 +2051,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="archive_pick_folder">기기 폴더 선택</string>
     <string name="archive_default_folder">FGA 폴더 사용</string>
     <string name="archive_folder_help">폴더를 바꾸면 기존 파일은 원래 위치에 남습니다. 이전 기록을 보려면 원래 폴더를 다시 선택하세요.</string>
-    <string name="archive_local_required">아카이브 설정에서 이 기기의 폴더를 선택하세요.</string>
+    <string name="archive_local_required">성장 기록 설정에서 이 기기의 폴더를 선택하세요.</string>
     <string name="archive_unavailable">보관 폴더 권한과 남은 저장 공간을 확인하세요.</string>
     <string name="archive_pending">저장 대기 %1$d건</string>
     <string name="archive_overflow">일부 기록을 대기 공간에 저장하지 못했습니다. 기기에 남은 기록을 가져오세요.</string>
@@ -2055,7 +2062,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="archive_import_failed">일부 기록을 가져오지 못했습니다. 폴더를 확인한 뒤 다시 시도하세요.</string>
     <string name="archive_logs">보관한 로그</string>
     <string name="archive_logs_empty">이 계정에 보관한 로그가 없습니다.</string>
-    <string name="archive_no_identity">아카이브에서 이 계정을 확인할 수 없습니다.</string>
+    <string name="archive_no_identity">성장 기록을 표시할 계정을 찾을 수 없습니다.</string>
     <string name="archive_disabled">자동 보관이 꺼져 있습니다. 보관된 기록만 표시합니다.</string>
     <string name="archive_preview">최신 계정 자료를 함께 표시합니다. 보관하려면 설정에서 기록을 가져오세요.</string>
     <string name="archive_log_date">게임 날짜 %1$s</string>

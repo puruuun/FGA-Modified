@@ -1,10 +1,12 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -13,15 +15,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,15 +48,19 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.archive.fruitRecovery
-import io.github.fate_grand_automata.ui.log.ResourceIcon
 import io.github.fate_grand_automata.util.grouped
 
 internal fun mark(value: Long?) = when {
@@ -63,6 +75,11 @@ internal fun mark(value: Long?) = when {
     Text(
         mark(value),
         modifier,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = 8.sp,
+            maxFontSize = MaterialTheme.typography.labelMedium.fontSize,
+        ),
         style = MaterialTheme.typography.labelMedium,
         textAlign = TextAlign.End,
         color = when {
@@ -74,12 +91,22 @@ internal fun mark(value: Long?) = when {
     )
 }
 
-internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
+private val seriesSymbols = listOf("●", "◆", "■")
+
+internal fun symbol(index: Int) = seriesSymbols[index % seriesSymbols.size]
 
 @Composable internal fun seriesColor(index: Int) = when (index) {
     0 -> MaterialTheme.colorScheme.primary
+
     1 -> MaterialTheme.colorScheme.tertiary
-    else -> if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color(0xffffbb7b) else Color(0xff994200)
+
+    2 -> if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color(0xff76d6c9) else Color(0xff00695c)
+
+    else -> Color.hsl(
+        hue = (334f + (index - 3) * 137.508f) % 360f,
+        saturation = .67f,
+        lightness = if (MaterialTheme.colorScheme.surface.luminance() < .5f) .73f else .37f,
+    )
 }
 
 @Composable internal fun ArchiveChart(
@@ -88,23 +115,27 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
     keys: List<String>,
     interval: Interval,
     changes: Boolean,
-    bond: Boolean,
     chartHeight: Dp,
+    showBondLedger: Boolean,
+    onRemove: ((String) -> Unit)?,
     onDaily: () -> Unit,
     onChanges: (Boolean) -> Unit,
 ) {
     val metric = keys.first()
     val multi = keys.size > 1
+    val comparing = onRemove != null
+    val bond = isBondMetric(metric)
     val slots = remember(data, interval) { data.slots(interval) }
     val lines = remember(data, keys, interval, changes) { keys.map { data.series(it, interval, changes) } }
     var day by rememberSaveable(keys, data.from, data.to) { mutableStateOf(data.to) }
     val index = slots.indexOfFirst { it.last >= day }.takeIf { it >= 0 } ?: slots.lastIndex
     val slot = slots[index]
     val balance = when {
+        multi -> R.string.archive_value
         metric == "rankSum" -> R.string.dashboard_total
         metric == "level" -> R.string.archive_level
         metric == "recovery" -> R.string.archive_gain
-        bond || metric == "exp" -> R.string.archive_cumulative
+        bond || metric == "exp" || metric == "questClears" || metric == "quartzSpent" -> R.string.archive_cumulative
         else -> R.string.archive_balance
     }
     val unit = when {
@@ -123,12 +154,14 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Text(
-                if (multi) stringResource(R.string.archive_trend) else archiveLabel(metric, names),
+                if (comparing) stringResource(R.string.archive_trend) else archiveLabel(metric, names),
                 Modifier.weight(1f, false),
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleSmall,
             )
-            if (!multi && metric != "bond" && metric != "rankSum") ArchiveDelta(data.delta(metric))
+            if (!comparing && (!showBondLedger || (metric != "bond" && metric != "rankSum"))) {
+                ArchiveDelta(data.delta(metric))
+            }
         }
         Row(Modifier.width(116.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             ArchiveButton(stringResource(balance), !changes, "balance") { onChanges(false) }
@@ -154,26 +187,29 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
                 data.label(slot.first) + " – " + data.label(slot.last)
             }
             val value = lines.first()[index]
-            val text = if (multi) {
-                date
-            } else {
-                date + "    " +
-                    if (value == null) "—" else (if (changes) mark(value) else value.grouped()) + unit
+            val loss = MaterialTheme.colorScheme.error
+            val amount = when {
+                value == null -> "—"
+                changes -> mark(value)
+                else -> value.grouped()
             }
-            Text(text, Modifier.testTag("archive-reading"), style = MaterialTheme.typography.titleSmall)
-            if (multi) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    lines.forEachIndexed { i, line ->
-                        Text(
-                            symbol(i) + " " + if (changes) mark(line[index]) else line[index].formatted(),
-                            Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            color = seriesColor(i),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
+            val reading = when {
+                value == null -> amount
+                metric == "questClears" -> stringResource(R.string.dashboard_quest_clears, amount)
+                else -> amount + unit
+            }
+            val text = buildAnnotatedString {
+                append(date)
+                if (!comparing) {
+                    append("    ")
+                    if (changes && value != null && value < 0) {
+                        withStyle(SpanStyle(color = loss)) { append(reading) }
+                    } else {
+                        append(reading)
                     }
                 }
             }
+            Text(text, Modifier.testTag("archive-reading"), style = MaterialTheme.typography.titleSmall)
         }
         IconButton({
             day = slots[index + 1].last
@@ -181,11 +217,68 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
             Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, stringResource(R.string.archive_next))
         }
     }
+    if (onRemove != null) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+            val spacing = 6.dp
+            val chipWidth = ((maxWidth + spacing) / keys.size - spacing).coerceAtLeast(146.dp).coerceAtMost(maxWidth)
+            val state = rememberLazyListState()
+            LaunchedEffect(keys.size) {
+                if (keys.size > 1) state.scrollToItem(keys.lastIndex)
+            }
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().testTag("archive-legend"),
+                state = state,
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+            ) {
+                itemsIndexed(keys, key = { _, key -> key }) { i, key ->
+                    val name = archiveLabel(key, names)
+                    val value = lines[i][index]
+                    Row(
+                        Modifier.width(
+                            chipWidth,
+                        ).background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.small)
+                            .testTag("archive-picked-$key")
+                            .clickable(onClickLabel = stringResource(R.string.archive_remove_metric, name)) {
+                                onRemove(key)
+                            }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                symbol(i) + " " + name,
+                                color = seriesColor(i),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                if (changes) mark(value) else value.formatted(),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                autoSize = TextAutoSize.StepBased(
+                                    minFontSize = 8.sp,
+                                    maxFontSize = MaterialTheme.typography.bodySmall.fontSize,
+                                ),
+                                color = if (changes && value != null && value < 0) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        }
+                        Icon(Icons.Default.Close, null, Modifier.size(14.dp))
+                    }
+                }
+            }
+        }
+    }
     Plot(data, slots, lines, index, changes, chartHeight) { day = slots[it].last }
     val count = remember(keys, data) { (data.from..data.to).count { d -> keys.all { data.value(d, it) != null } } }
     val total = data.to - data.from + 1
     val extra = when {
         changes -> stringResource(R.string.archive_before)
+        multi -> null
         metric == "recovery" -> stringResource(R.string.archive_rule)
         bond && metric.startsWith("s") -> rankLine(data, "l" + metric.drop(1))
         else -> null
@@ -198,7 +291,13 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
         ).joinToString(" · "),
         Modifier.padding(vertical = 4.dp),
     )
-    if (!changes && metric == "recovery") AppleDetails(data, slot.last, names)
+    if ("quartzSpent" in keys) {
+        ArchiveCaption(
+            stringResource(R.string.archive_quartz_estimate, QUARTZ_PER_SUMMON),
+            Modifier.padding(bottom = 4.dp).testTag("archive-quartz-estimate"),
+        )
+    }
+    if (!changes && !multi && metric == "recovery") AppleDetails(data, slot.last, names)
     keys.forEachIndexed { i, key ->
         HorizontalDivider()
         if (multi) {
@@ -208,10 +307,11 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
                 color = seriesColor(i),
             )
         }
-        ArchiveStats(data, key, bond) {
+        val showDailyGain = isBondMetric(key) || key == "questClears" || key == "quartzSpent"
+        ArchiveStats(data, key, showDailyGain) {
             day = it
             onDaily()
-            onChanges(bond)
+            onChanges(showDailyGain)
         }
     }
 }
@@ -228,13 +328,7 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
         FRUIT_ORDER.forEach { id ->
             val count = data.value(day, id.toString())
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Box(Modifier.size(18.dp)) { ResourceIcon(2, id, names) }
-                    ArchiveCaption(count.formatted())
-                }
+                ArchiveCaption(count.formatted())
                 Text(archiveLabel(id.toString(), names), style = MaterialTheme.typography.labelSmall, maxLines = 2)
                 Text(fruitRecovery(id, count, cap).formatted() + " AP", style = MaterialTheme.typography.labelMedium)
             }
@@ -242,14 +336,14 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
     }
 }
 
-@Composable private fun ArchiveStats(data: ArchiveWindow, key: String, bond: Boolean, onDay: (Long) -> Unit) {
+@Composable private fun ArchiveStats(data: ArchiveWindow, key: String, showDailyGain: Boolean, onDay: (Long) -> Unit) {
     val observations = remember(data, key) {
         (data.from..data.to).mapNotNull { day -> data.value(day, key)?.let { day to it } }
     }
     val low = remember(observations) { observations.minByOrNull { it.second } }
     val high = remember(observations) { observations.maxByOrNull { it.second } }
-    val best = remember(data, key, bond) {
-        if (bond) {
+    val best = remember(data, key, showDailyGain) {
+        if (showDailyGain) {
             (data.from..data.to).mapNotNull { day ->
                 data.change(key, day - 1, day)?.let { day to it }
             }.maxByOrNull { it.second }
@@ -263,7 +357,7 @@ internal fun symbol(index: Int) = listOf("●", "◆", "■")[index]
             data.start(key),
             data.baseline.takeLast(if (data.acrossYears) 10 else 5).replace('-', '.'),
         )
-        if (bond) {
+        if (showDailyGain) {
             Statistic(R.string.archive_end_value, data.end(key), data.label(data.to))
             Statistic(
                 R.string.archive_daily_gain,
@@ -333,10 +427,19 @@ private fun compact(value: Double): String {
     val colors = lines.indices.map { seriesColor(it) }
     val textStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val grid = MaterialTheme.colorScheme.outlineVariant
+    val loss = MaterialTheme.colorScheme.error
     val measurer = rememberTextMeasurer()
     val (low, high) = remember(lines) {
-        val values = lines.flatten().filterNotNull()
-        (values.minOrNull() ?: 0L).toDouble() to (values.maxOrNull() ?: 0L).toDouble()
+        var low = Long.MAX_VALUE
+        var high = Long.MIN_VALUE
+        for (series in lines) {
+            for (value in series) {
+                if (value == null) continue
+                low = minOf(low, value)
+                high = maxOf(high, value)
+            }
+        }
+        if (low > high) 0.0 to 0.0 else low.toDouble() to high.toDouble()
     }
     val min = if (changes) minOf(0.0, low) else low
     val max = maxOf(min + 1.0, if (changes) maxOf(0.0, high) else high)
@@ -382,10 +485,10 @@ private fun compact(value: Double): String {
             )
             lines.forEachIndexed { index, values ->
                 val color = colors[index]
-                val bar = dx * .8f / lines.size
+                val bar = minOf(dx * .8f / lines.size, 36.dp.toPx())
                 var previous: Offset? = null
                 val area = Path()
-                val pattern = when (index) {
+                val pattern = when (index % seriesSymbols.size) {
                     1 -> PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 3.dp.toPx()))
                     2 -> PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))
                     else -> null
@@ -398,9 +501,12 @@ private fun compact(value: Double): String {
                         if (changes) {
                             val zero = y(0.0)
                             drawRect(
-                                color.copy(alpha = if (i == point) 1f else .8f),
-                                Offset(pos.x - .4f * dx + bar * index, minOf(zero, pos.y)),
-                                Size(bar, kotlin.math.abs(pos.y - zero).coerceAtLeast(1.dp.toPx())),
+                                (if (v < 0) loss else color).copy(alpha = if (i == point) 1f else .8f),
+                                Offset(pos.x + bar * (index - lines.size / 2f), minOf(zero, pos.y)),
+                                Size(
+                                    bar - minOf(1.dp.toPx(), .1f * bar),
+                                    kotlin.math.abs(pos.y - zero).coerceAtLeast(1.dp.toPx()),
+                                ),
                             )
                         } else {
                             previous?.let { p ->
@@ -417,7 +523,7 @@ private fun compact(value: Double): String {
                                 values[i + 1] == null
                             ) {
                                 val radius = if (i == point) 4.dp.toPx() else 2.dp.toPx()
-                                when (index) {
+                                when (index % seriesSymbols.size) {
                                     0 -> drawCircle(color, radius, pos)
 
                                     1 -> drawPath(

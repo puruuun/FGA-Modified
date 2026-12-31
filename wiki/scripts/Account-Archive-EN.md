@@ -1,21 +1,25 @@
-# Account archive
+# Account growth history
 
-In the account dashboard, tap the document with a bar chart just to the left of the settings gear. The report opens for the selected account. Tap the name at the top to switch if you have multiple accounts. Refresh reads the latest data on this device.
+Open **Tools → Account growth history** for the most recently updated account. In the account dashboard, tap the document with a bar chart just to the left of the settings gear. The report opens for the selected account. Tap the name at the top to switch if you have multiple accounts. Refresh reads the latest data on this device.
 
-[![Korean example of the daily apple AP chart](../img/guide/account-archive-KR.png){ width="320" }](../img/guide/account-archive-KR.png)
+[![Korean example of the daily total bond chart](../img/guide/account-archive-KR.png){ width="320" }](../img/guide/account-archive-KR.png)
 
 ## Getting started
 
 1. Open an account that uses [log collection](Gains-Tracker-EN.md#log-setup) on KR or official JP. **Save automatically** is on by default. Collection remains a separate setting.
-2. Check the folder in **Archive settings**. If the FGA folder is unavailable or outside local storage, use **Choose a device folder**. This changes where the archive is saved and leaves the other FGA files in place.
+2. Check the folder in **Growth history settings**. If the FGA folder is unavailable or outside local storage, use **Choose a device folder**. This changes where the archive is saved and leaves the other FGA files in place.
 3. To include days and logs still on this device from before the update, tap **Import recent records**. This adds missing daily summaries and logs for the selected account without duplicating existing records. Logs without a known owner, deleted data and fields that were never collected cannot be recovered.
 
 ## Reading the report
 
-- In **Account history**, select an account metric, currency, bond or inventory entry. Landscape mode places the list beside the chart.
+- Choose **Account**, **Resources**, **Bond points** or **Items** and tap a row to see its chart. If the categories don’t all fit, swipe left or right along the row. In landscape, the list sits beside the chart.
+- **Account → Total bond** opens first. In the bond list, tap **Extra I** or **Extra II** to see the group total and expand its classes.
+- **Quest clears** adds up recorded clears across quests. **Quartz spent on summons** estimates three Saint Quartz per recorded summon, excluding Friend Point summons. Tickets and discounted paid summons can make actual spending lower. Earlier dates without counters stay blank.
 - The account section shows **Apple AP total**. Each golden fruit restores the recorded AP cap. Each silver fruit restores half the cap rounded up. Bronzed cobalt and bronze fruits add 40 and 10 AP respectively. See the currency list for individual counts.
-- Bond points and bond levels have separate totals. Expand a class to see individual servants. A historical level alone cannot tell you how many bond points you had.
-- In **Compare items**, search or filter and select up to three items. Tap a minimum or maximum date to jump to it.
+- Bond levels and points have separate totals. Tap a class and scroll through its servants. If an old record contains only levels, the chart leaves points blank for that day.
+- Under **Items**, open a group or tap the magnifying glass to search by name. Searching inside a group limits results to that group.
+- **Long press the first metric to compare.** Tap other rows to add or remove them. Selections carry across categories. Scroll the labels above the chart to see all selected metrics. In portrait, tap **View chart** to return to the chart.
+- Tap a name above the chart to remove it. Remove the last metric or tap **End comparison** to return to a single metric. Red bars in **Change** show decreases. Tap a minimum or maximum date to jump to that day.
 
 [![Korean example comparing three items in landscape](../img/guide/account-archive-compare-KR.png)](../img/guide/account-archive-compare-KR.png)
 
@@ -23,7 +27,7 @@ Choose the last 7, 30 or 90 days ending at the latest record, all dates or a cus
 
 ## Storage and privacy
 
-The last observation for each game day is kept. A new game day starts at 04:00 on both supported servers. In **Archive settings → Archived logs**, select a start date to review completed battle and out-of-script logs. A run can contain several battles.
+The last observation for each game day is kept. A new game day starts at 04:00 on both supported servers. In **Growth history settings → Archived logs**, select a start date to review completed battle and out-of-script logs. A run can contain several battles.
 
 Completed records first go to a bounded queue in the app. Files are then written under `capture/archive/KR/<account code>/<year-month>/` or the corresponding `JP` folder. The collector can supply records while the dashboard is closed. There is no periodic wake-up. No history can be inferred for time spent with collection off.
 

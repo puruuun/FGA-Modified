@@ -107,6 +107,7 @@ internal class DashboardUiFixture {
         friends: () -> Unit = {},
         supportFilter: () -> Unit = {},
         captureOn: Boolean = true,
+        archive: () -> Unit = {},
     ) {
         prefs.captureTrackerEnabled.set(captureOn)
         ToolsContent(
@@ -115,6 +116,7 @@ internal class DashboardUiFixture {
             gains,
             friends,
             supportFilter,
+            goToArchive = archive,
             additionalTools = {
                 AdditionalToolsContent(
                     listOf(

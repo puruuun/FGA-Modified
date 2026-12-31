@@ -90,6 +90,51 @@ class ArchiveBookTest {
         GZIPInputStream(it.inputStream()).bufferedReader().use { it.readText() }
     }
 
+    @Test fun combinedComparisonKeepsDetailsWithinOneWindowOneOwnerAndOneBudget() {
+        val b = book()
+        val first = day(0, 2)
+        val second = day(1, 17)
+        b.stage(kr, ArchiveRecord.day(first))
+        b.stage(kr, ArchiveRecord.day(second))
+        b.stage(jp, ArchiveRecord.day(day(1, 92)))
+        val mixed = ArchiveDetail.Both
+        fun checkRows() {
+            val report = b.read(kr, disk, mixed, second.date, second.date)
+            assertFalse(report.damaged)
+            assertEquals(first.copy(items = null, coins = null, bonds = null), report.days.first())
+            assertEquals(second, report.days.last())
+            assertEquals(92L, b.read(jp, disk, mixed).days.single().bonds?.get(101L)?.points)
+            val limited = ArchiveBook(pending, detailBudget = 220).read(kr, disk, mixed)
+            assertTrue(limited.limited)
+            assertEquals(listOf(first.values, second.values), limited.days.map { it.values })
+            assertTrue(limited.days.all { it.items == null && it.bonds == null && it.coins == null })
+        }
+        checkRows()
+        assertTrue(b.flush(disk))
+        checkRows()
+    }
+
+    @Test fun aMixedReportKeepsTheMatchingHalfWhenOneDetailRevisionIsStale() {
+        val b = book()
+        val a = day(0, 41)
+        val newer = day(0, 42)
+        b.stage(kr, ArchiveRecord.day(a))
+        assertTrue(b.flush(disk))
+        fun items() = packs().single { it.name.startsWith("items-") }
+        val oldItems = items().readBytes()
+        b.stage(kr, ArchiveRecord.day(newer))
+        assertTrue(b.flush(disk))
+        val current = items().readBytes()
+        items().writeBytes(oldItems)
+        val partial = b.read(kr, disk, ArchiveDetail.Both)
+        assertTrue(partial.damaged)
+        assertEquals(newer.copy(items = null, coins = null), partial.days.single())
+        items().writeBytes(current)
+        val complete = b.read(kr, disk, ArchiveDetail.Both)
+        assertFalse(complete.damaged)
+        assertEquals(newer, complete.days.single())
+    }
+
     @Test fun priorDaysSurviveRestartsRolloverAndRepeatedWritesAtTheSameTimestamp() {
         val first = book()
         for (i in 0..42) first.stage(kr, ArchiveRecord.day(day(i, i.toLong())))

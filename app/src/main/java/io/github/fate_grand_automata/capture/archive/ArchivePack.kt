@@ -16,7 +16,12 @@ internal interface ArchiveFolder {
     fun remove(name: String)
 }
 
-internal enum class ArchiveDetail { Summary, Items, Bonds }
+internal enum class ArchiveDetail(val hasItems: Boolean, val hasBonds: Boolean) {
+    Summary(false, false),
+    Items(true, false),
+    Bonds(false, true),
+    Both(true, true),
+}
 
 internal data class ArchiveRead(
     val days: List<ArchiveDay>,

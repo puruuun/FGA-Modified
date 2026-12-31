@@ -13,9 +13,11 @@ internal fun interface ArchiveReceiver {
 internal object ArchiveIntake {
     @Volatile var receiver: ArchiveReceiver? = null
 
-    fun day(id: String, server: String?, data: DailyObservation) = submit(id, server) {
-        ArchiveRecord.day(archiveDay(data))
-    }
+    fun day(id: String, server: String?, data: DailyObservation, counters: (String) -> Map<String, Long>) =
+        submit(id, server) { owner ->
+            val totals = runCatching { counters(owner.server) }.getOrDefault(emptyMap())
+            ArchiveRecord.day(archiveDay(data, totals))
+        }
 
     fun battle(entry: BattleLogEntry) = submit(entry.accountId) { ArchiveRecord.run(entry) }
 
@@ -23,13 +25,13 @@ internal object ArchiveIntake {
         ArchiveRecord.outside(entry)
     }
 
-    private inline fun submit(id: String?, server: String? = null, make: () -> ArchiveRecord) {
+    private inline fun submit(id: String?, server: String? = null, make: (ArchiveOwner) -> ArchiveRecord) {
         val sink = receiver ?: return
         if (id.isNullOrBlank()) return
         runCatching {
             val known = server ?: CaptureTracker.accounts.value.firstOrNull { it.id == id }?.server
             val owner = ArchiveOwner.of(known, id) ?: return
-            sink.offer(owner, make())
+            sink.offer(owner, make(owner))
         }.onFailure { Timber.w("Account archive skipped one record (%s)", it.javaClass.simpleName) }
     }
 }

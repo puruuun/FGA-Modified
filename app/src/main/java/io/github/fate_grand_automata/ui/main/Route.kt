@@ -54,7 +54,7 @@ sealed interface Route : NavKey {
     data class AccountDashboard(val userId: String) : Route
 
     @Serializable
-    data class AccountArchive(val userId: String) : Route
+    data class AccountArchive(val userId: String? = null) : Route
 
     @Serializable
     data object WeeklyRouteSettings : Route

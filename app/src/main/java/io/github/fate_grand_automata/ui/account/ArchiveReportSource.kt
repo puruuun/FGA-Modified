@@ -5,6 +5,7 @@ import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.GameNames
+import io.github.fate_grand_automata.capture.archive.ArchiveCounterCatalog
 import io.github.fate_grand_automata.capture.archive.ArchiveDay
 import io.github.fate_grand_automata.capture.archive.ArchiveDetail
 import io.github.fate_grand_automata.capture.archive.archiveDay
@@ -24,12 +25,12 @@ internal data class ArchiveSelection(
         if (old != null && old.savedAt > live.savedAt) return archive
         val same = old?.takeIf { it.savedAt == live.savedAt }
         val inside = (from == null || live.date >= from) && (to == null || live.date <= to)
-        val item = inside && detail == ArchiveDetail.Items
+        val item = inside && detail.hasItems
         val row = live.copy(
             values = if (same == null) live.values else same.values + live.values,
             items = if (item) live.items ?: same?.items else null,
             coins = if (item) live.coins ?: same?.coins else null,
-            bonds = if (inside && detail == ArchiveDetail.Bonds) live.bonds ?: same?.bonds else null,
+            bonds = if (inside && detail.hasBonds) live.bonds ?: same?.bonds else null,
         )
         return archive.toMutableList().apply {
             if (at < 0) add(-at - 1, row) else set(at, row)
@@ -41,7 +42,8 @@ internal data class ArchiveProfile(val names: GameNameMap, val current: ArchiveD
 
 internal suspend fun loadArchiveProfile(context: Context, account: CaptureAccount, live: Boolean) =
     withContext(Dispatchers.IO) {
-        val cache = GameNames(File(context.filesDir, "capture/names"))
+        val directory = File(context.filesDir, "capture/names")
+        val cache = GameNames(directory)
         fun rows(table: String) = cache.cachedRows(table, "JP") + cache.cachedRows(table, "KR")
         val items = rows("nice_item")
         val servants = rows("basic_servant")
@@ -58,7 +60,9 @@ internal suspend fun loadArchiveProfile(context: Context, account: CaptureAccoun
             runCatching {
                 CaptureTracker.snapshot(account.id)
                     ?.takeIf { (id, state) -> id == account.id && state.lastUpdateTime > 0 }
-                    ?.let { (_, state) -> archiveDay(state, names) }
+                    ?.let { (_, state) ->
+                        archiveDay(state, names, ArchiveCounterCatalog(directory).get(account.server))
+                    }
             }.getOrNull()
         }
         ArchiveProfile(names, latest)
