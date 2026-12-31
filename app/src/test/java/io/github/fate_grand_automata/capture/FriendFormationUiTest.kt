@@ -185,6 +185,19 @@ class FriendFormationUiTest {
         inside("formation-person", "관위 8/9").assertIsDisplayed()
     }
 
+    @Test fun swappedKeysOpenTheSelectedFriendByUserId() {
+        val roster = formationRoster()
+        val swapped = roster.copy(
+            friends = mapOf("12" to roster.friends.getValue("11"), "11" to roster.friends.getValue("12")),
+        )
+        ui.setContent { FGATheme { FriendManagerContent(swapped, friendTestNames(), FRIEND_NOW) } }
+        ui.onAllNodesWithTag("friends-row")[0].performClick()
+        ui.onNodeWithText("친구 코드 001,234,567").assertIsDisplayed()
+        tap("friends-overview-button")
+        inside("all-formations", "첫 프렌드").assertIsDisplayed()
+        inside("all-formations", "친구 코드 001,234,567").assertIsDisplayed()
+    }
+
     @Test fun expandedRowOpensOneScrollableOverviewWithImagesSkillsAndBothBoards() {
         start(1280, 720, jp = true)
         ui.onAllNodesWithTag("friends-row")[0].performClick()

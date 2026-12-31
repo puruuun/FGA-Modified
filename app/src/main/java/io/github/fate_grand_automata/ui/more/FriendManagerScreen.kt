@@ -319,7 +319,9 @@ private fun FriendListBody(
         appendLevels = ArrayList(it.appendLevels)
     }
     var draft by remember { mutableStateOf(filter) }
-    val detail = detailId?.let(roster.friends::get)
+    val detail = detailId?.let { id ->
+        roster.friends[id]?.takeIf { it.userId == id } ?: roster.friends.values.singleOrNull { it.userId == id }
+    }
     val listState = rememberSaveableStateHolder()
     if (detail != null) {
         FriendOverview(detail, names, filter, jp) { detailId = null }
