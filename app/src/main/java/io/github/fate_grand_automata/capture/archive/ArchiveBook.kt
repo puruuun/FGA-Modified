@@ -111,20 +111,33 @@ internal class ArchiveBook(
                         if (!budget.limited && detail != ArchiveDetail.Summary &&
                             (from == null || month >= from.take(7)) && (to == null || month <= to.take(7))
                         ) {
-                            val part = if (detail == ArchiveDetail.Bonds) "bonds" else "items"
-                            checkActive()
-                            val byDate = reader.all(part).associateBy { it.date }
-                            for (row in summaries.sortedByDescending { it.date }) {
-                                if (!includes(row.date)) continue
-                                val candidate = byDate[row.date]
-                                if (candidate == null || row.revision != candidate.revision ||
-                                    row.stamp != candidate.stamp
-                                ) {
-                                    damaged = true
-                                    continue
+                            val requested = summaries.filter { includes(it.date) }.sortedByDescending { it.date }
+                            fun merge(part: String) = safely {
+                                checkActive()
+                                val byDate = reader.all(part).associateBy { it.date }
+                                for (row in requested) {
+                                    val candidate = byDate[row.date]
+                                    if (candidate == null || row.revision != candidate.revision ||
+                                        row.stamp != candidate.stamp
+                                    ) {
+                                        damaged = true
+                                        continue
+                                    }
+                                    val current = found.getValue(row.date)
+                                    val day = checkNotNull(candidate.day)
+                                    found[row.date] = if (part == "items") {
+                                        current.copy(items = day.items, coins = day.coins).compactAmounts()
+                                    } else {
+                                        current.copy(bonds = day.bonds)
+                                    }
                                 }
-                                val values = checkNotNull(row.day).values
-                                found[row.date] = budget.retain(checkNotNull(candidate.day).copy(values = values))
+                            }
+                            if (requested.isNotEmpty()) {
+                                if (detail.hasItems) merge("items")
+                                if (detail.hasBonds) merge("bonds")
+                                for (row in requested) {
+                                    found[row.date] = budget.retain(found.getValue(row.date))
+                                }
                             }
                         }
                     }
@@ -141,9 +154,9 @@ internal class ArchiveBook(
                 if (day != null && record.updatesDay(found[day.date]?.savedAt)) {
                     val inRange = includes(day.date)
                     val projected = day.copy(
-                        items = day.items.takeIf { inRange && detail == ArchiveDetail.Items },
-                        coins = day.coins.takeIf { inRange && detail == ArchiveDetail.Items },
-                        bonds = day.bonds.takeIf { inRange && detail == ArchiveDetail.Bonds },
+                        items = day.items.takeIf { inRange && detail.hasItems },
+                        coins = day.coins.takeIf { inRange && detail.hasItems },
+                        bonds = day.bonds.takeIf { inRange && detail.hasBonds },
                     )
                     found[day.date] = if (inRange && detail != ArchiveDetail.Summary) {
                         budget.retain(projected)

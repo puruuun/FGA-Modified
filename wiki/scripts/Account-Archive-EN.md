@@ -12,10 +12,12 @@ In the account dashboard, tap the document with a bar chart just to the left of 
 
 ## Reading the report
 
-- In **Account history**, select an account metric, currency, bond or inventory entry. Landscape mode places the list beside the chart.
+- Choose **Account**, **Resources**, **Bond points** or **Items** and tap a row to see its chart. If the categories don’t all fit, swipe left or right along the row. In landscape, the list sits beside the chart.
 - The account section shows **Apple AP total**. Each golden fruit restores the recorded AP cap. Each silver fruit restores half the cap rounded up. Bronzed cobalt and bronze fruits add 40 and 10 AP respectively. See the currency list for individual counts.
-- Bond points and bond levels have separate totals. Expand a class to see individual servants. A historical level alone cannot tell you how many bond points you had.
-- In **Compare items**, search or filter and select up to three items. Tap a minimum or maximum date to jump to it.
+- Bond levels and points have separate totals. Tap a class and scroll through its servants. If an old record contains only levels, the chart leaves points blank for that day.
+- Under **Items**, open a group or tap the magnifying glass to search by name. Searching inside a group limits results to that group.
+- **Long press the first metric to compare.** Tap other rows to add or remove them. You can compare up to three metrics on one chart, even across categories. In portrait, tap **View chart** to return to the chart.
+- Tap a name above the chart to remove it. Remove the last metric or tap **End comparison** to return to a single metric. Red bars in **Change** show decreases. Tap a minimum or maximum date to jump to that day.
 
 [![Korean example comparing three items in landscape](../img/guide/account-archive-compare-KR.png)](../img/guide/account-archive-compare-KR.png)
 

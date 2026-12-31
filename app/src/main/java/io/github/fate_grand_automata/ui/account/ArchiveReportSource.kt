@@ -24,12 +24,12 @@ internal data class ArchiveSelection(
         if (old != null && old.savedAt > live.savedAt) return archive
         val same = old?.takeIf { it.savedAt == live.savedAt }
         val inside = (from == null || live.date >= from) && (to == null || live.date <= to)
-        val item = inside && detail == ArchiveDetail.Items
+        val item = inside && detail.hasItems
         val row = live.copy(
             values = if (same == null) live.values else same.values + live.values,
             items = if (item) live.items ?: same?.items else null,
             coins = if (item) live.coins ?: same?.coins else null,
-            bonds = if (inside && detail == ArchiveDetail.Bonds) live.bonds ?: same?.bonds else null,
+            bonds = if (inside && detail.hasBonds) live.bonds ?: same?.bonds else null,
         )
         return archive.toMutableList().apply {
             if (at < 0) add(-at - 1, row) else set(at, row)

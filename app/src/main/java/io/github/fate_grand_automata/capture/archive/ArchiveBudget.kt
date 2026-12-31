@@ -14,8 +14,13 @@ internal class ArchiveBudget(private var remaining: Long) {
             return row.copy(items = null, coins = null, bonds = null)
         }
         remaining -= cost
-        return row.copy(items = row.items?.let(::AccountAmounts), coins = row.coins?.let(::AccountAmounts))
+        return row.compactAmounts()
     }
+}
+
+internal fun ArchiveDay.compactAmounts(): ArchiveDay {
+    if ((items == null || items is AccountAmounts) && (coins == null || coins is AccountAmounts)) return this
+    return copy(items = items?.let(::AccountAmounts), coins = coins?.let(::AccountAmounts))
 }
 
 private class AccountAmounts(source: Map<Long, Long>) : AbstractMap<Long, Long>() {

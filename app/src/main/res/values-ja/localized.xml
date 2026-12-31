@@ -1834,8 +1834,8 @@ Shizukuアプリでサービスを開始してください。
     <string name="archive_storage">アーカイブ設定</string>
     <string name="archive_refresh">更新</string>
     <string name="archive_recorded">記録日数</string>
-    <string name="archive_overview">アカウント推移</string>
-    <string name="archive_compare">アイテム比較</string>
+    <string name="archive_start_comparison">長押しで比較</string>
+    <string name="archive_compare_count">比較中 %1$d/3</string>
     <string name="archive_bond">絆ポイント</string>
     <string name="archive_custom">期間指定</string>
     <string name="archive_day">日別</string>
@@ -1857,7 +1857,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="archive_total_points">絆ポイント合計</string>
     <string name="archive_total_rank">絆Lv合計</string>
     <string name="archive_all_servants">全サーヴァント %1$s騎</string>
-    <string name="archive_all_classes">全クラス</string>
+    <string name="archive_exit_comparison">比較終了</string>
     <string name="archive_level">レベル</string>
     <string name="archive_balance">所持数</string>
     <string name="archive_gain">回復量</string>
@@ -1874,9 +1874,10 @@ Shizukuアプリでサービスを開始してください。
     <string name="archive_gap">— 記録なし</string>
     <string name="archive_rule" formatted="false">金100% · 銀50%切り上げ · 青40 · 銅10 AP</string>
     <string name="archive_cap">最大%1$s AP · 果実%2$s個</string>
-    <string name="archive_pick">アイテム選択 (%1$d/3)</string>
-    <string name="archive_clear">選択解除</string>
-    <string name="archive_trend">アイテム推移</string>
+    <string name="archive_show_chart">グラフを見る</string>
+    <string name="archive_remove_metric">%1$s を比較から外す</string>
+    <string name="archive_trend">選択項目の比較</string>
+    <string name="archive_value">数値</string>
     <string name="archive_daily_gain">1日の最大増加</string>
     <string name="archive_before">区間前日比</string>
     <string name="archive_coin">%1$sのコイン</string>

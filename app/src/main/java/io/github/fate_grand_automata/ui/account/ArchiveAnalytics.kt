@@ -7,7 +7,6 @@ import io.github.fate_grand_automata.capture.archive.ArchiveBond
 import io.github.fate_grand_automata.capture.archive.ArchiveDay
 import io.github.fate_grand_automata.capture.inventoryGroup
 
-internal enum class ArchivePart { Summary, Items, Bonds }
 internal enum class Interval { Day, Week, Month }
 
 internal data class ArchiveSlot(val first: Long, val last: Long)

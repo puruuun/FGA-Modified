@@ -1992,8 +1992,8 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="archive_storage">아카이브 설정</string>
     <string name="archive_refresh">새로고침</string>
     <string name="archive_recorded">기록한 날</string>
-    <string name="archive_overview">계정 변동</string>
-    <string name="archive_compare">아이템 비교</string>
+    <string name="archive_start_comparison">길게 눌러 비교</string>
+    <string name="archive_compare_count">비교 중 %1$d/3</string>
     <string name="archive_bond">인연 포인트</string>
     <string name="archive_custom">기간 지정</string>
     <string name="archive_day">일별</string>
@@ -2015,7 +2015,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="archive_total_points">인연 포인트 합계</string>
     <string name="archive_total_rank">인연 레벨 합계</string>
     <string name="archive_all_servants">전체 서번트 %1$s기</string>
-    <string name="archive_all_classes">전체 클래스</string>
+    <string name="archive_exit_comparison">비교 종료</string>
     <string name="archive_level">레벨</string>
     <string name="archive_balance">보유량</string>
     <string name="archive_gain">회복량</string>
@@ -2032,9 +2032,10 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="archive_gap">— 미기록</string>
     <string name="archive_rule" formatted="false">금 100% · 은 50% 올림 · 청 40 · 동 10 AP</string>
     <string name="archive_cap">최대 %1$s AP · 사과 %2$s개</string>
-    <string name="archive_pick">아이템 선택 (%1$d/3)</string>
-    <string name="archive_clear">모두 해제</string>
-    <string name="archive_trend">아이템 추이</string>
+    <string name="archive_show_chart">차트 보기</string>
+    <string name="archive_remove_metric">%1$s 비교에서 빼기</string>
+    <string name="archive_trend">선택 항목 비교</string>
+    <string name="archive_value">수치</string>
     <string name="archive_daily_gain">하루 최대 증가</string>
     <string name="archive_before">구간 전날 대비 증감</string>
     <string name="archive_coin">%1$s 코인</string>

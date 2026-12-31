@@ -150,9 +150,7 @@ internal fun AccountArchiveScreen(
                                 val view = selection
                                 read = withContext(Dispatchers.Default) {
                                     val merged = view.overlay(archived.days, current.current)
-                                    val days = if (view.detail ==
-                                        ArchiveDetail.Bonds
-                                    ) {
+                                    val days = if (view.detail.hasBonds) {
                                         merged.map {
                                             ensureActive()
                                             it.resolveBonds(current.names)
@@ -185,11 +183,14 @@ internal fun AccountArchiveScreen(
                             onRefresh = { if (!importing) refresh() }, onSettings = { settings = true },
                             onBack = LocalNavigateBack.current ?: {},
                             onDetail = { part, from, to ->
-                                selection = when (part) {
-                                    ArchivePart.Summary -> ArchiveSelection()
-                                    ArchivePart.Bonds -> ArchiveSelection(ArchiveDetail.Bonds, from, to)
-                                    ArchivePart.Items -> ArchiveSelection(ArchiveDetail.Items, from, to)
-                                }
+                                selection =
+                                    if (part ==
+                                        ArchiveDetail.Summary
+                                    ) {
+                                        ArchiveSelection()
+                                    } else {
+                                        ArchiveSelection(part, from, to)
+                                    }
                             },
                             notice = message,
                         )

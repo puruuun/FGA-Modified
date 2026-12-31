@@ -2030,8 +2030,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="archive_storage">Archive settings</string>
     <string name="archive_refresh">Refresh</string>
     <string name="archive_recorded">Recorded days</string>
-    <string name="archive_overview">Account history</string>
-    <string name="archive_compare">Compare items</string>
+    <string name="archive_start_comparison">Long press to compare</string>
+    <string name="archive_compare_count">Comparing %1$d/3</string>
     <string name="archive_bond">Bond points</string>
     <string name="archive_custom">Custom</string>
     <string name="archive_day">Daily</string>
@@ -2053,7 +2053,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="archive_total_points">Total bond points</string>
     <string name="archive_total_rank">Total bond levels</string>
     <string name="archive_all_servants">All servants · %1$s</string>
-    <string name="archive_all_classes">All classes</string>
+    <string name="archive_exit_comparison">End comparison</string>
     <string name="archive_level">Level</string>
     <string name="archive_balance">Balance</string>
     <string name="archive_gain">Recovery</string>
@@ -2070,9 +2070,10 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="archive_gap">— Missing data</string>
     <string name="archive_rule" formatted="false">Gold 100% · Silver 50% rounded up · Bronze 40 · Copper 10 AP</string>
     <string name="archive_cap">Max %1$s AP · %2$s apples</string>
-    <string name="archive_pick">Select items (%1$d/3)</string>
-    <string name="archive_clear">Clear</string>
-    <string name="archive_trend">Item trends</string>
+    <string name="archive_show_chart">View chart</string>
+    <string name="archive_remove_metric">Remove %1$s from comparison</string>
+    <string name="archive_trend">Selected metrics</string>
+    <string name="archive_value">Value</string>
     <string name="archive_daily_gain">Best day</string>
     <string name="archive_before">vs. day before interval</string>
     <string name="archive_coin">%1$s coin</string>

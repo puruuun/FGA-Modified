@@ -2,6 +2,7 @@ package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,41 +13,41 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
@@ -56,16 +57,42 @@ import io.github.fate_grand_automata.ui.log.ResourceIcon
 import io.github.fate_grand_automata.ui.log.resourceName
 
 private val accountKeys = listOf("level", "fp", "exp", "ap", "recovery", "owned", "star5", "np")
-private val walletKeys = RESOURCE_ORDER + FRUIT_ORDER.map { it.toString() } + "apples"
+private val walletKeys = RESOURCE_ORDER + FRUIT_ORDER.map { it.toString() } + listOf("apples", "free", "paid")
 
-internal data class ArchiveItem(val key: String, val label: String, val group: InventoryGroup?)
+internal data class ArchiveItem(val key: String, val label: String, val group: InventoryGroup)
 
 private fun iconId(key: String): Long? = when {
     key.startsWith("c") -> key.drop(1).toLongOrNull()?.let { it * 100 + 1 }
     key.startsWith("i") -> key.drop(1).toLongOrNull()
-    key == "recovery" || key == "apples" -> 100L
-    key == "fp" -> 4L
+    key == "apples" -> 100L
+    key == "free" || key == "paid" -> 2L
     else -> key.toLongOrNull()
+}
+
+internal fun isBondMetric(key: String) = key == "bond" || key == "rankSum" || key.startsWith("b:") ||
+    (key.startsWith("s") && key.drop(1).toLongOrNull() != null)
+
+internal class ArchivePicks(val keys: List<String>, val comparing: Boolean, val select: (String, Boolean) -> Unit)
+
+@Composable private fun Modifier.metric(key: String, picks: ArchivePicks): Modifier {
+    val active = key in picks.keys
+    val canSelect = active || picks.keys.size < 3
+    val focus = LocalFocusManager.current
+    fun select(start: Boolean) {
+        focus.clearFocus()
+        picks.select(key, start)
+    }
+    return background(
+        if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        MaterialTheme.shapes.small,
+    ).testTag("archive-metric-$key").semantics {
+        selected = active
+    }.combinedClickable(
+        enabled = canSelect,
+        onLongClickLabel = if (picks.comparing) null else stringResource(R.string.archive_start_comparison),
+        onLongClick = if (picks.comparing) null else ({ select(true) }),
+        onClick = { select(false) },
+    )
 }
 
 private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
@@ -80,12 +107,9 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
 }
 
 @Composable internal fun archiveCatalog(data: ArchiveWindow, names: GameNameMap): List<ArchiveItem> {
-    val currency = (walletKeys.dropLast(1) + listOf("free", "paid")).map {
-        ArchiveItem(it, archiveLabel(it, names), null)
-    }
     val coin = stringResource(R.string.archive_coin)
-    return remember(data, coin, currency) {
-        currency + InventoryGroup.entries.flatMap { group ->
+    return remember(data, coin, names) {
+        InventoryGroup.entries.flatMap { group ->
             data.groups[group].orEmpty().map { key -> ArchiveItem(key, itemLabel(key, names, coin), group) }
         }
     }
@@ -125,7 +149,15 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
 }
 
 @Composable private fun ArchiveIcon(key: String, names: GameNameMap) {
-    val id = iconId(key)
+    val id = if (key == TEAPOT_ROW) {
+        remember(names) {
+            names.itemData.values.asSequence()
+                .filter { it.type == "friendshipUpItem" && !names.itemIcons[it.id].isNullOrBlank() }
+                .minOfOrNull { it.id }
+        }
+    } else {
+        iconId(key)
+    }
     if (id != null) {
         Box(Modifier.size(22.dp)) { ResourceIcon(2, id, names) }
     } else if (key.startsWith("s") && key.drop(1).toLongOrNull() != null) {
@@ -134,11 +166,12 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
     } else {
         val icon = when (key) {
             "level", "exp" -> Icons.Default.KeyboardDoubleArrowUp
+            "fp" -> Icons.Default.Groups
             "ap" -> Icons.Default.Schedule
+            "recovery" -> ImageVector.vectorResource(R.drawable.ic_apple)
             "owned", "mats" -> Icons.Default.Inventory2
             "star5", "np" -> Icons.Default.Layers
-            TEAPOT_ROW -> Icons.Default.LocalCafe
-            else -> Icons.Default.FavoriteBorder
+            else -> return
         }
         Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
     }
@@ -148,19 +181,13 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
     data: ArchiveWindow,
     names: GameNameMap,
     key: String,
-    metric: String,
-    onPick: (String) -> Unit,
+    picks: ArchivePicks,
     label: String = archiveLabel(key, names),
     note: String? = null,
 ) {
-    val active = key == metric
+    val active = key in picks.keys
     Row(
-        Modifier.fillMaxWidth()
-            .background(
-                if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                MaterialTheme.shapes.small,
-            )
-            .testTag("archive-metric-$key").semantics { selected = active }.clickable { onPick(key) }
+        Modifier.fillMaxWidth().padding(vertical = 1.dp).metric(key, picks)
             .heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -208,7 +235,7 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
     HorizontalDivider()
 }
 
-@Composable internal fun BondLedger(data: ArchiveWindow, metric: String, onPick: (String) -> Unit) {
+@Composable internal fun BondLedger(data: ArchiveWindow, picks: ArchivePicks) {
     ArchiveCaption(
         stringResource(R.string.archive_all_servants, data.end("owned").formatted()),
         Modifier.padding(vertical = 5.dp),
@@ -218,8 +245,7 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
     ) {
         listOf("rankSum", "bond").forEach { key ->
             Column(
-                Modifier.weight(if (key == "bond") 1.5f else 1f).testTag("archive-metric-$key")
-                    .semantics { selected = metric == key }.clickable { onPick(key) }.padding(8.dp),
+                Modifier.weight(if (key == "bond") 1.5f else 1f).metric(key, picks).padding(8.dp),
             ) {
                 ArchiveCaption(
                     stringResource(
@@ -252,14 +278,18 @@ internal fun LazyListScope.archiveRows(
     data: ArchiveWindow,
     names: GameNameMap,
     band: ArchiveBand,
-    metric: String,
+    picks: ArchivePicks,
+    expandedClass: String?,
     catalog: List<ArchiveItem>,
-    pick: (String) -> Unit,
+    folder: InventoryGroup?,
+    search: String?,
+    onFolder: (InventoryGroup?) -> Unit,
+    onSearch: (String?) -> Unit,
 ) {
     when (band) {
         ArchiveBand.Account, ArchiveBand.Wallet -> {
             item { ArchiveHeading(stringResource(band.label)) }
-            items(if (band == ArchiveBand.Account) accountKeys else walletKeys) { key ->
+            items(if (band == ArchiveBand.Account) accountKeys else walletKeys, key = { it }) { key ->
                 val note = if (key == "2") {
                     stringResource(
                         R.string.capture_stone_split,
@@ -269,252 +299,137 @@ internal fun LazyListScope.archiveRows(
                 } else {
                     null
                 }
-                ArchiveRow(data, names, key, metric, pick, note = note)
+                ArchiveRow(data, names, key, picks, note = note)
             }
         }
 
-        ArchiveBand.Bond -> item { BondRows(data, names, metric, pick) }
+        ArchiveBand.Bond -> {
+            item { ArchiveHeading(stringResource(R.string.archive_bond)) }
+            if (data.classes.isEmpty()) item { ArchiveCaption(stringResource(R.string.archive_gap)) }
+            data.classes.forEach { (cls, members) ->
+                item("b:$cls") {
+                    ArchiveRow(
+                        data,
+                        names,
+                        "b:$cls",
+                        picks,
+                        dashboardClass(cls),
+                        "Lv " + data.end("r:$cls").formatted() + "   " + mark(data.delta("r:$cls")),
+                    )
+                }
+                if (expandedClass == cls) {
+                    items(members, key = { "s$it" }) { id ->
+                        Box(Modifier.padding(start = 12.dp)) {
+                            ArchiveRow(data, names, "s$id", picks, note = rankLine(data, "l$id"))
+                        }
+                    }
+                }
+            }
+        }
 
-        ArchiveBand.Inventory -> item { InventoryRows(data, names, catalog, metric, pick) }
+        ArchiveBand.Inventory -> {
+            stickyHeader("inventory") {
+                Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { ArchiveRow(data, names, "mats", picks) }
+                        if (search == null) {
+                            IconButton({ onSearch("") }, Modifier.testTag("archive-search-open").size(40.dp)) {
+                                Icon(Icons.Default.Search, stringResource(R.string.dashboard_items_search_open))
+                            }
+                        }
+                    }
+                    if (folder != null) {
+                        Row(
+                            Modifier.fillMaxWidth().testTag("archive-folders").clickable { onFolder(null) }
+                                .heightIn(min = 40.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Default.ArrowBack,
+                                stringResource(R.string.navigate_back),
+                                Modifier.size(20.dp),
+                            )
+                            Text(
+                                stringResource(folder.label()),
+                                Modifier.padding(start = 6.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                    if (search != null) ArchiveSearch(search, onSearch)
+                }
+            }
+            val query = search.orEmpty().replace(" ", "")
+            if (folder == null && query.isBlank()) {
+                items(InventoryGroup.entries, key = { it.name }) { kind ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("archive-folder-" + kind.name)
+                            .clickable { onFolder(kind) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(kind.label()),
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        ArchiveCaption(data.groups[kind].orEmpty().size.toString())
+                    }
+                    HorizontalDivider()
+                }
+            } else {
+                val matches = catalog.filter {
+                    (folder == null || it.group == folder) && (
+                        query.isBlank() ||
+                            matchesItemQuery(it.label.replace(" ", ""), query) || iconId(it.key)?.toString() == query
+                        )
+                }
+                if (matches.isEmpty()) {
+                    item { ArchiveCaption(stringResource(R.string.dashboard_items_no_match)) }
+                } else {
+                    item { ArchiveHeading(stringResource(R.string.dashboard_nav_items)) }
+                    items(matches, key = { it.key }) {
+                        ArchiveRow(data, names, it.key, picks, it.label)
+                    }
+                }
+            }
+        }
     }
 }
 
-@Composable private fun BondRows(data: ArchiveWindow, names: GameNameMap, metric: String, pick: (String) -> Unit) {
-    var school by rememberSaveable {
-        val initial = when {
-            metric.startsWith("b:") -> metric.drop(2)
-            metric.startsWith("s") -> data.classes.entries.find { metric.drop(1).toLong() in it.value }?.key
-            else -> null
-        }
-        mutableStateOf(initial.orEmpty())
-    }
-    val active = school.takeIf { it in data.classes }.orEmpty()
-    val classes =
-        mapOf("" to stringResource(R.string.archive_all_classes)) + data.classes.keys.associateWith {
-            dashboardClass(it)
-        }
-    fun select(cls: String) {
-        school = cls
-        pick(if (cls.isEmpty()) "bond" else "b:$cls")
-    }
-    Column {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            if (active.isNotEmpty()) {
-                TextButton(onClick = { select("") }) { Text("‹ " + stringResource(R.string.archive_all_classes)) }
-            }
-            ArchiveMenu(active, classes, "classes", ::select)
-        }
-        ArchiveHeading(stringResource(R.string.archive_bond))
-        if (data.classes.isEmpty()) ArchiveCaption(stringResource(R.string.archive_gap))
-        val visible = if (active.isEmpty()) data.classes.keys.toList() else listOf(active)
-        ArchivePage(visible, active) { cls ->
-            ArchiveRow(
-                data,
-                names,
-                "b:$cls",
-                metric,
-                { if (active.isEmpty()) select(cls) else pick(it) },
-                if (active.isEmpty()) "› " + dashboardClass(cls) else archiveLabel("b:$cls", names),
-                "Lv " + data.end("r:$cls").formatted() + "   " + mark(data.delta("r:$cls")),
-            )
-        }
-        if (active.isNotEmpty()) {
-            ArchivePage(data.classes[active].orEmpty(), active) { id ->
-                ArchiveRow(data, names, "s$id", metric, pick, note = rankLine(data, "l$id"))
-            }
+@Composable private fun ArchiveSearch(query: String, onSearch: (String?) -> Unit) {
+    val requester = remember { FocusRequester() }
+    val focus = LocalFocusManager.current
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .background(colors.surfaceContainerHigh, MaterialTheme.shapes.small).padding(start = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Default.Search, null, Modifier.size(18.dp))
+        BasicTextField(
+            query, onSearch, Modifier.weight(1f).testTag("archive-search").focusRequester(requester),
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
+            cursorBrush = SolidColor(colors.primary),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            decorationBox = { input ->
+                Box {
+                    if (query.isEmpty()) ArchiveCaption(stringResource(R.string.dashboard_items_search_open))
+                    input()
+                }
+            },
+        )
+        IconButton({ onSearch(null) }, Modifier.testTag("archive-search-close").size(40.dp)) {
+            Icon(Icons.Default.Close, stringResource(R.string.home_items_close))
         }
     }
+    LaunchedEffect(Unit) { requester.requestFocus() }
 }
 
 internal fun rankLine(data: ArchiveWindow, key: String): String {
     val from = data.start(key)
     val to = data.end(key)
     return "Lv " + if (from == to) to.formatted() else from.formatted() + " → " + to.formatted()
-}
-
-@Composable private fun <T> ArchivePage(values: List<T>, filter: String, row: @Composable (T) -> Unit) {
-    var current by rememberSaveable(filter) { mutableStateOf(0) }
-    val last = ((values.size - 1) / 8).coerceAtLeast(0)
-    val page = current.coerceIn(0, last)
-    values.drop(page * 8).take(8).forEach { row(it) }
-    if (last >
-        0
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton({ current = page - 1 }, enabled = page > 0) { Text(stringResource(R.string.archive_previous)) }
-            Text("${page + 1} / ${last + 1}")
-            TextButton({ current = page + 1 }, enabled = page < last) { Text(stringResource(R.string.archive_next)) }
-        }
-    }
-}
-
-@Composable private fun InventoryRows(
-    data: ArchiveWindow,
-    names: GameNameMap,
-    catalog: List<ArchiveItem>,
-    metric: String,
-    pick: (String) -> Unit,
-) {
-    Column {
-        ArchiveRow(data, names, "mats", metric, pick)
-        ArchiveFilter(catalog.filter { it.group != null }, false) { items, filter ->
-            ArchiveHeading(stringResource(R.string.dashboard_nav_items))
-            ArchivePage(items, filter) { ArchiveRow(data, names, it.key, metric, pick, it.label) }
-        }
-    }
-}
-
-@Composable private fun ArchiveFilter(
-    items: List<ArchiveItem>,
-    wallet: Boolean,
-    content: @Composable (List<ArchiveItem>, String) -> Unit,
-) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var group by rememberSaveable { mutableStateOf("") }
-    val options = mapOf("" to stringResource(R.string.capture_class_all)) +
-        InventoryGroup.entries.associate { it.name to stringResource(it.label()) } +
-        if (wallet) mapOf("wallet" to stringResource(R.string.dashboard_overview_resources)) else emptyMap()
-    OutlinedTextField(
-        query,
-        { query = it },
-        Modifier.fillMaxWidth().testTag("archive-search"),
-        singleLine = true,
-        label = { Text(stringResource(R.string.dashboard_items_search_open)) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton({
-                    query = ""
-                }) { Icon(Icons.Default.Close, stringResource(R.string.dashboard_items_search_clear)) }
-            }
-        },
-    )
-    val matches = remember(items, query, group) {
-        items.filter {
-            (group.isEmpty() || (it.group?.name ?: "wallet") == group) &&
-                (
-                    matchesItemQuery(
-                        it.label.replace(" ", ""),
-                        query.replace(" ", ""),
-                    ) || iconId(it.key)?.toString() == query
-                    )
-        }
-    }
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ArchiveMenu(group, options, "group") { group = it }
-        ArchiveCaption(matches.size.toString())
-    }
-    if (!wallet && group.isEmpty() && query.isBlank()) {
-        InventoryGroup.entries.forEach { kind ->
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 42.dp).testTag("archive-folder-" + kind.name).clickable {
-                    group =
-                        kind.name
-                },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(kind.label()), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                ArchiveCaption(matches.count { it.group == kind }.toString() + "   ›")
-            }
-            HorizontalDivider()
-        }
-    } else {
-        if (matches.isEmpty()) ArchiveCaption(stringResource(R.string.dashboard_items_no_match))
-        content(matches, group + query)
-    }
-}
-
-@Composable internal fun ArchiveComparison(
-    data: ArchiveWindow,
-    names: GameNameMap,
-    catalog: List<ArchiveItem>,
-    selection: List<String>,
-    onPick: (List<String>) -> Unit,
-) {
-    var dialog by rememberSaveable { mutableStateOf(false) }
-    Column {
-        TextButton({
-            dialog = true
-        }, Modifier.testTag("archive-picker")) { Text(stringResource(R.string.archive_pick, selection.size)) }
-        selection.forEachIndexed { index, key ->
-            Column(Modifier.testTag("archive-picked-$key").fillMaxWidth().padding(vertical = 4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        symbol(index) + " " + archiveLabel(key, names),
-                        Modifier.weight(1f),
-                        color = seriesColor(index),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    ArchiveDelta(data.delta(key))
-                }
-                ArchiveCaption(data.start(key).formatted() + " → " + data.end(key).formatted())
-            }
-        }
-    }
-    if (dialog) {
-        var draft by rememberSaveable { mutableStateOf(selection) }
-        AlertDialog(
-            onDismissRequest = { dialog = false },
-            confirmButton = {
-                TextButton({
-                    onPick(draft)
-                    dialog = false
-                }, Modifier.testTag("archive-apply"), enabled = draft.isNotEmpty()) {
-                    Text(stringResource(R.string.capture_log_apply))
-                }
-            },
-            dismissButton = { TextButton({ dialog = false }) { Text(stringResource(android.R.string.cancel)) } },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.archive_pick, draft.size), Modifier.weight(1f))
-                        TextButton({
-                            draft = emptyList()
-                        }, Modifier.testTag("archive-clear")) { Text(stringResource(R.string.archive_clear)) }
-                    }
-                    draft.forEach { key ->
-                        Text(
-                            "×  " + archiveLabel(key, names),
-                            Modifier.fillMaxWidth().clickable {
-                                draft = draft - key
-                            }.padding(vertical = 5.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    ArchiveFilter(catalog, true) { filtered, filter ->
-                        ArchivePage(filtered, filter) { item ->
-                            val checked = item.key in draft
-                            val enabled = checked || draft.size < 3
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(
-                                    min = 40.dp,
-                                ).testTag("archive-choice-" + item.key).toggleable(
-                                    value = checked,
-                                    enabled = enabled,
-                                    role = Role.Checkbox,
-                                    onValueChange = { draft = if (it) draft + item.key else draft - item.key },
-                                ),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Checkbox(checked, null, enabled = enabled)
-                                Text(item.label, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
-                }
-            },
-        )
-    }
 }
