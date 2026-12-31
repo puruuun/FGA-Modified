@@ -14,10 +14,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.Locale
 import kotlin.test.assertEquals
-import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
@@ -71,17 +72,25 @@ class AppLanguageStoreTest {
     }
 
     @Test
-    fun `an existing AppCompat choice is migrated when the own store is empty`() {
-        Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
-        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ja"))
-        assertEquals(null, AppLanguageStore.stored())
-        assertEquals("アプリ言語", appLanguageLabel(context))
-        assertEquals("ja", AppLanguageStore.stored())
-        assertEquals("ja", LanguagePref().get())
+    fun `first start saves the device language and ignores later system changes`() {
+        RuntimeEnvironment.setQualifiers("zh-rCN")
+        AppLanguageStore.attach(context)
+        assertEquals("zh-CN", AppLanguageStore.stored())
+        RuntimeEnvironment.setQualifiers("ja-rJP")
+        AppLanguageStore.attach(context)
+        assertEquals("语言", appLanguageLabel(context))
+        LanguagePref().set("ko")
+        assertTrue(AppCompatDelegate.getApplicationLocales().isEmpty)
+        AppLanguageStore.attach(context)
+        assertEquals("언어 선택", appLanguageLabel(context))
     }
 
     @Test
-    fun `nothing stored and no AppCompat choice leaves the context unchanged`() {
-        assertSame(context, AppLanguageStore.wrap(context))
+    fun `unsupported first language stays English after a system switch`() {
+        RuntimeEnvironment.setQualifiers("fr-rFR")
+        AppLanguageStore.attach(context)
+        RuntimeEnvironment.setQualifiers("ko-rKR")
+        assertEquals("en", LanguagePref().get())
+        assertEquals("App Language", appLanguageLabel(context))
     }
 }

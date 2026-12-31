@@ -30,7 +30,7 @@ import io.github.fate_grand_automata.ui.skill_maker.special.SkillMakerChoice3
 @AndroidEntryPoint
 class SkillMakerActivity : AppCompatActivity() {
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(AppLanguageStore.wrap(newBase))
+        super.attachBaseContext(AppLanguageStore.forActivity(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

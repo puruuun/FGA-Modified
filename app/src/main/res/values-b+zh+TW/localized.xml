@@ -58,6 +58,7 @@
     <string name="ce_name_secret_mission">"秘密任務"</string>
     <string name="ce_name_wings_of_manuscript">"手稿之翼"</string>
     <string name="ces_dropped">"已掉落 %d 枚概念禮裝"</string>
+    <string name="chain_priority_hint">"點選以開啟或關閉 Chain，長按並拖曳以重新排序"</string>
     <string name="clear">"清除"</string>
     <string name="config_state_off">"關閉"</string>
     <string name="config_state_on">"開啟"</string>
@@ -243,6 +244,10 @@
     <string name="p_fine_tune_default_value">"預設值：%1$s"</string>
     <string name="p_fine_tune_min_similarity_hint">"所有影像比對使用的相似度門檻。非必要請勿更改。"</string>
     <string name="p_fine_tune_mlb_similarity_hint">"比對滿破星號時使用的相似度門檻。若無法偵測滿破禮裝，請稍微調低此值。"</string>
+    <string name="p_fine_tune_np_card_detection_similarity_hint">"辨識寶具卡上的從者頭像並將該寶具視為可用所需的最低相似度。偏好Chain目前會以此決定規劃 Chain 時要納入哪些自動施放的寶具。需搭配從者檢查使用。"</string>
+    <string name="p_fine_tune_np_card_type_similarity_hint">"偵測寶具卡類型（Buster、Arts、Quick）時使用的相似度門檻。僅在開啟偏好Chain時使用。"</string>
+    <string name="p_fine_tune_servant_details_wait">"從者詳細資料等待時間（ms）"</string>
+    <string name="p_fine_tune_servant_details_wait_hint">"點選從者詳細資料分頁後，讀取資料前的延遲。"</string>
     <string name="p_fine_tune_skill_delay_hint">"按下技能與點選目標從者之間的延遲。"</string>
     <string name="p_fine_tune_stage_counter_similarity_hint">"偵測波次切換的相似度門檻。若技能在錯誤的波次施放，調整此值可能有幫助。"</string>
     <string name="p_fine_tune_support_max_updates_hint">"支援畫面中更新列表的次數上限，超過後將使用設定的備用選取方式。"</string>
@@ -250,6 +255,7 @@
     <string name="p_fine_tune_swipe_duration_hint">"滑動所花費的時間。滑動越快捲動越多，越慢則捲動越少。"</string>
     <string name="p_fine_tune_swipe_multiplier_hint">"每次滑動的距離會乘以此值。可搭配滑動時間調整至符合需求。"</string>
     <string name="p_fine_tune_wait_after_clicking_hint">"每次點選後的延遲（連續點選時除外）。需要一些時間等待遊戲動畫結束。"</string>
+    <string name="p_fine_tune_wait_after_order_change_hint">"使用換人（Order Change）後，開始執行技能順序前的延遲。較慢的裝置可能需要較長的延遲。"</string>
     <string name="p_fine_tune_wait_after_swiping_hint">"每次滑動後的等待時間。需要一些時間等待遊戲動畫結束。"</string>
     <string name="p_fine_tune_wait_before_cards_hint">"按下 Attack 按鈕與點選指令卡／寶具之間的延遲。較慢的裝置可能需要較長的延遲。"</string>
     <string name="p_fine_tune_wait_before_turn_hint">"偵測到戰鬥畫面後，開始執行技能順序前的延遲。較慢的裝置可能需要較長的延遲。"</string>
@@ -261,8 +267,14 @@
     <string name="p_chain_priority">"偏好Chain"</string>
     <string name="p_brave_chains">"Brave Chain"</string>
     <string name="p_brave_chains_avoid">"避免Brave Chain"</string>
+    <string name="p_chain_type_quick">"Quick"</string>
+    <string name="p_chain_type_arts">"Arts"</string>
+    <string name="p_chain_type_buster">"Buster"</string>
+    <string name="p_chain_type_mighty">"Mighty"</string>
+    <string name="p_chain_type_avoid">"避免"</string>
     <string name="p_brave_chains_don_t_care">"無偏好"</string>
     <string name="p_brave_chains_with_np">"寶具施放後"</string>
+    <string name="p_brave_chains_always">"始终Brave Chain"</string>
     <string name="p_ces">"概念禮裝"</string>
     <string name="p_choose_folder_action">"選擇"</string>
     <string name="p_choose_folder_message">"選擇存放支援、掉落物圖片等的資料夾
@@ -283,6 +295,8 @@
     <string name="p_fine_tune_similarity">"影像比對"</string>
     <string name="p_fine_tune_skill_delay">"施放技能後等待時間（ms）"</string>
     <string name="p_fine_tune_stage_counter_similarity">"關卡計數相似度（%）"</string>
+    <string name="p_fine_tune_np_card_type_similarity">"Buster/Arts/Quick寶具施相似度（%）"</string>
+    <string name="p_fine_tune_np_card_detection_similarity">"寶具卡識別相似度（%）"</string>
     <string name="p_fine_tune_support">"支援從者列表"</string>
     <string name="p_fine_tune_support_max_updates">"支援列表更新次數限制"</string>
     <string name="p_fine_tune_support_swipes_per_update">"支援列表更新後滑動次數"</string>
@@ -294,6 +308,7 @@
     <string name="p_fine_tune_wait_after_swiping">"滑動後暫停（ms）"</string>
     <string name="p_fine_tune_wait_before_cards">"選擇指令卡前等待時間（ms）"</string>
     <string name="p_fine_tune_wait_before_turn">"回合間等待時間（ms）"</string>
+    <string name="p_fine_tune_wait_after_order_change">"换人（Order Change）后等待时间（ms）"</string>
     <string name="p_fine_tune_wait_multiplier">"等待時間加乘（%）"</string>
     <string name="p_folder">"更改存放支援圖片、掉落截圖等的資料夾位置"</string>
     <string name="p_game_area_custom">"自訂"</string>

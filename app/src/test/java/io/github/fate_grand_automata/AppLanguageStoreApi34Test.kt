@@ -6,8 +6,11 @@ import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Configuration
 import android.os.LocaleList
+import android.os.Looper
 import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
+import io.github.fate_grand_automata.capture.CaptureProxyService
+import io.github.fate_grand_automata.capture.CaptureVpnService
 import io.github.fate_grand_automata.runner.ScriptRunnerService
 import io.github.fate_grand_automata.ui.main.MainActivity
 import io.github.fate_grand_automata.ui.prefs.AppLanguageStore
@@ -20,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.Locale
 import kotlin.test.assertEquals
@@ -70,11 +74,49 @@ class AppLanguageStoreApi34Test {
     }
 
     @Test
-    fun `system per-app locale wins over the stored value and is saved`() {
+    fun `Chinese per-app locale cannot replace Korean when the screen is recreated`() {
+        RuntimeEnvironment.setQualifiers("zh-rCN")
         LanguagePref().set("ko")
-        setSystemPerAppLocale("ja")
-        assertEquals("アプリ言語", AppLanguageStore.wrap(context).getString(R.string.p_app_language))
-        assertEquals("ja", AppLanguageStore.stored())
+        setSystemPerAppLocale("zh-CN")
+        AppLanguageStore.attach(context)
+        val activity = Robolectric.buildActivity(MainActivity::class.java).get()
+        assertEquals("언어 선택", activity.getString(R.string.p_app_language))
+        assertEquals("ko", AppLanguageStore.stored())
+        assertEquals("ko", LanguagePref().get())
+    }
+
+    @Test
+    fun `a choice in FGA does not set an Android app language`() {
+        LanguagePref().set("ja")
+        assertTrue(context.getSystemService(LocaleManager::class.java).applicationLocales.isEmpty)
+        assertEquals("アプリ言語", context.getString(R.string.p_app_language))
+    }
+
+    @Test
+    fun `the open main screen switches language without an Android locale event`() {
+        LanguagePref().set("ja")
+        Robolectric.buildActivity(MainActivity::class.java).setup().use { screen ->
+            assertEquals("アプリ言語", screen.get().getString(R.string.p_app_language))
+            LanguagePref().set("ko")
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("언어 선택", screen.get().getString(R.string.p_app_language))
+        }
+    }
+
+    @Test
+    fun `attached services and the application pick up a language change without restarting`() {
+        LanguagePref().set("ja")
+        val service = Robolectric.buildService(ScriptRunnerService::class.java).get()
+        val proxy = Robolectric.buildService(CaptureProxyService::class.java).get()
+        val vpn = Robolectric.buildService(CaptureVpnService::class.java).get()
+        assertEquals("アプリ言語", service.getString(R.string.p_app_language))
+        assertEquals("ログ収集実行中", proxy.getString(R.string.capture_notification_title))
+        assertEquals("ログ収集実行中", vpn.getString(R.string.capture_notification_title))
+        LanguagePref().set("ko")
+        assertEquals("언어 선택", service.getString(R.string.p_app_language))
+        assertEquals("로그 수집 실행 중", proxy.getString(R.string.capture_notification_title))
+        assertEquals("로그 수집 실행 중", vpn.getString(R.string.capture_notification_title))
+        assertEquals("언어 선택", context.getString(R.string.p_app_language))
     }
 
     @Test

@@ -1238,10 +1238,6 @@ android {
         aidl = true
     }
 
-    androidResources {
-        generateLocaleConfig = true
-    }
-
     defaultConfig {
         applicationId = "io.github.fate_grand_automata"
         minSdk = 24

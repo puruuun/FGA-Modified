@@ -17,7 +17,6 @@ import io.github.fate_grand_automata.ui.main.MainTabLayout
 import io.github.fate_grand_automata.ui.main.TopLevelDestination
 import io.github.fate_grand_automata.ui.main.mainTabTag
 import io.github.fate_grand_automata.ui.prefs.LanguagePref
-import io.github.fate_grand_automata.ui.prefs.initializeApplicationLanguage
 import io.github.fate_grand_automata.ui.screenshotRules
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -63,7 +62,7 @@ class LogEntryTest {
     }
 
     @Test
-    fun advancedLanguageChoiceStillSetsApplicationLocale() {
+    fun advancedLanguageChoiceAppliesInsideFgaOnly() {
         val fixture = CappedScreenFixture(context)
         composeRule.setContent {
             FGATheme(darkTheme = false) { fixture.Render(CappedScreen.MoreOptions) }
@@ -77,9 +76,9 @@ class LogEntryTest {
         language.performClick()
         composeRule.onNodeWithText(context.getString(R.string.language_ko)).performClick()
         composeRule.runOnIdle {
-            assertEquals("ko", AppCompatDelegate.getApplicationLocales().toLanguageTags())
-            initializeApplicationLanguage()
+            assertTrue(AppCompatDelegate.getApplicationLocales().isEmpty)
             assertEquals("ko", LanguagePref().get())
+            assertEquals("언어 선택", context.getString(R.string.p_app_language))
         }
     }
 
