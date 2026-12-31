@@ -279,6 +279,7 @@ private fun FgaNavDisplay(
                     navigateToFriendManager = { backStack.add(Route.FriendManager()) },
                     navigateToSupportListFilter = { backStack.add(Route.SupportListFilter) },
                     navigateToScriptManagement = { backStack.add(Route.ScriptManagement) },
+                    navigateToArchive = { backStack.add(Route.AccountArchive()) },
                 )
             }
             entry<Route.ScriptManagement> {

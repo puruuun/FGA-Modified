@@ -132,7 +132,7 @@ class ArchiveStorageUiTest {
             reading = slow
             compose.onNodeWithContentDescription("새로고침").performClick()
             compose.waitUntil(10000) { started.count == 0L }
-            compose.onNodeWithContentDescription("아카이브 설정").performClick()
+            compose.onNodeWithContentDescription("성장 기록 설정").performClick()
             click("archive-logs")
             compose.onNodeWithTag("archive-reading").assertDoesNotExist()
             released.countDown()

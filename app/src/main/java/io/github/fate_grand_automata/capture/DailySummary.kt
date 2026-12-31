@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture
 
+import io.github.fate_grand_automata.capture.archive.ArchiveCounterCatalog
 import io.github.fate_grand_automata.capture.archive.ArchiveIntake
 import io.github.fate_grand_automata.prefs.core.RecentChangePrefsCore
 import io.github.fate_grand_automata.scripts.capture.AccountState
@@ -127,11 +128,16 @@ internal fun dailySummaryWriter(names: () -> GameNameMap): DailySummaryWriter = 
         if (state.lastUpdateTime > 0) DailySummaryStore.write(file, DailySummaryStore.row(state, names()))
     }
 
-    override fun writeFor(file: File, state: AccountState, id: String, server: String?) {
+    private var counters: ArchiveCounterCatalog? = null
+
+    override fun writeFor(file: File, state: AccountState, id: String, server: String?, saved: File) {
         if (state.lastUpdateTime <= 0) return
         val observation = DailyObservation(state, names())
         DailySummaryStore.write(file, observation.row())
-        ArchiveIntake.day(id, server, observation)
+        ArchiveIntake.day(id, server, observation) { region ->
+            val catalog = counters ?: ArchiveCounterCatalog(File(file.parentFile, "names")).also { counters = it }
+            catalog.get(region).read(state, saved)
+        }
     }
 }
 

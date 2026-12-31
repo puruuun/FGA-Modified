@@ -54,7 +54,7 @@ internal class AccountArchiveViewModel @Inject constructor(val battles: BattleLo
 
 @Composable
 internal fun AccountArchiveScreen(
-    userId: String,
+    userId: String?,
     prefs: PrefsCore,
     vm: AccountArchiveViewModel = hiltViewModel(),
     service: ArchiveService? = AccountArchive.service,
@@ -72,9 +72,17 @@ internal fun AccountArchiveScreen(
         }
     }
     WhileScreenVisible {
+        LaunchedEffect(app) { withContext(Dispatchers.IO) { CaptureTracker.initSummaries(app) } }
         val accounts by CaptureTracker.accounts.collectAsStateWithLifecycle()
         var id by rememberSaveable(userId) { mutableStateOf(userId) }
-        val account = accounts.firstOrNull { it.id == id }
+        val account = if (id != null) {
+            accounts.firstOrNull { it.id == id }
+        } else {
+            accounts.filter { ArchiveOwner.of(it.server, it.id) != null }.maxByOrNull { it.lastUpdateTime }
+        }
+        LaunchedEffect(account?.id) {
+            if (id == null && account != null) id = account.id
+        }
         val owner = remember(account?.server, account?.id) { ArchiveOwner.of(account?.server, account?.id) }
         if (owner == null || account == null || service == null) {
             Column(Modifier.fillMaxSize()) {
@@ -123,6 +131,7 @@ internal fun AccountArchiveScreen(
                     report.SaveableStateProvider("report") {
                         var profile by remember { mutableStateOf<ArchiveProfile?>(null) }
                         var read by remember { mutableStateOf(ArchiveRead(emptyList(), false)) }
+                        var needsBondDetails by remember { mutableStateOf(false) }
                         var loading by remember { mutableStateOf(true) }
                         fun refresh() {
                             profile = null
@@ -139,6 +148,8 @@ internal fun AccountArchiveScreen(
                                     }
                                 }
                                 val archived = service.days(owner, selection.detail, selection.from, selection.to)
+                                needsBondDetails = current.names.servantData.isNotEmpty() &&
+                                    archived.days.any { "bond" !in it.values }
                                 val preview =
                                     current.current?.let { live ->
                                         archived.days.none {
@@ -193,6 +204,7 @@ internal fun AccountArchiveScreen(
                                     }
                             },
                             notice = message,
+                            needsBondDetails = needsBondDetails,
                         )
                         if (settings) {
                             ArchiveSettings(

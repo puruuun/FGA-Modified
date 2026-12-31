@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.account
 
-import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,10 +28,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -40,11 +42,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -60,7 +62,7 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -71,6 +73,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.GameDate
@@ -80,10 +84,10 @@ import io.github.fate_grand_automata.capture.archive.ArchiveDay
 import io.github.fate_grand_automata.capture.archive.ArchiveDetail
 import io.github.fate_grand_automata.util.grouped
 import kotlinx.coroutines.launch
-import java.util.GregorianCalendar
+import kotlin.math.roundToInt
 
 internal enum class ArchiveBand(val label: Int, val initial: String) {
-    Account(R.string.dashboard_overview_account, "recovery"),
+    Account(R.string.dashboard_overview_account, "bond"),
     Wallet(R.string.dashboard_overview_resources, "2"),
     Bond(R.string.archive_bond, "bond"),
     Inventory(R.string.dashboard_nav_items, "mats"),
@@ -102,6 +106,7 @@ internal fun ArchiveContent(
     onBack: () -> Unit,
     onDetail: (ArchiveDetail, String?, String?) -> Unit,
     notice: String? = null,
+    needsBondDetails: Boolean = false,
 ) {
     key(account.server, account.id) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -124,7 +129,7 @@ internal fun ArchiveContent(
                         )
                     }
                 } else {
-                    ArchiveReport(wide, this@BoxWithConstraints.maxHeight, days, names, onDetail)
+                    ArchiveReport(wide, this@BoxWithConstraints.maxHeight, days, names, needsBondDetails, onDetail)
                 }
             }
         }
@@ -158,13 +163,7 @@ private fun ArchiveHeader(
         }
         val details: @Composable RowScope.() -> Unit = {
             ArchiveCaption(level, Modifier.padding(end = 8.dp))
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Text(
-                    account.server,
-                    Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
+            ArchiveCaption(account.server)
         }
         Box(Modifier.weight(1f).padding(end = 8.dp)) {
             val open = if (multi) Modifier.testTag("archive-account").clickable { expanded = true } else Modifier
@@ -236,7 +235,7 @@ private fun ArchiveHeader(
 private fun HeaderCount(label: String, value: String) {
     Column(horizontalAlignment = Alignment.End) {
         ArchiveCaption(label)
-        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Normal)
     }
 }
 
@@ -250,6 +249,7 @@ private fun ArchiveReport(
     height: Dp,
     days: List<ArchiveDay>,
     names: GameNameMap,
+    needsBondDetails: Boolean,
     onDetail: (ArchiveDetail, String?, String?) -> Unit,
 ) {
     var band by rememberSaveable { mutableStateOf(ArchiveBand.Account) }
@@ -269,7 +269,9 @@ private fun ArchiveReport(
         ArchiveWindow(days, from, custom.lastOrNull().takeIf { period == -1 }, names)
     }
     val needsItems = band == ArchiveBand.Inventory || chosen.any { it.startsWith("i") || it.startsWith("c") }
-    val needsBonds = band == ArchiveBand.Bond || chosen.any(::isBondMetric)
+    val needsBonds = band == ArchiveBand.Bond ||
+        (needsBondDetails && (band == ArchiveBand.Account || chosen.any(::isBondMetric))) ||
+        chosen.any { it != "bond" && it != "rankSum" && isBondMetric(it) }
     val part = when {
         needsItems && needsBonds -> ArchiveDetail.Both
         needsItems -> ArchiveDetail.Items
@@ -283,6 +285,7 @@ private fun ArchiveReport(
             if (period == 0) null else GameDate.ofEpochDay(data.to),
         )
     }
+    var expandedExtra by rememberSaveable { mutableStateOf<String?>(null) }
     var expandedClass by rememberSaveable { mutableStateOf<String?>(null) }
     var folder by rememberSaveable { mutableStateOf<InventoryGroup?>(null) }
     var search by rememberSaveable { mutableStateOf<String?>(null) }
@@ -297,12 +300,18 @@ private fun ArchiveReport(
         val isClass = value.startsWith("b:")
         if (isClass) {
             val name = value.drop(2)
-            expandedClass = if (!comparing && !start && expandedClass == name) null else name
+            if (name.startsWith("extra:")) {
+                expandedExtra = if (!comparing && !start && expandedExtra == name) null else name
+                expandedClass = null
+            } else {
+                expandedExtra = extraGroupOf(name)?.archiveKey
+                expandedClass = if (!comparing && !start && expandedClass == name) null else name
+            }
         }
         metric = value
         when {
             comparing && value in chosen -> chosen = chosen - value
-            comparing && chosen.size < 3 -> chosen = chosen + value
+            comparing -> chosen = chosen + value
             start && !comparing -> chosen = listOf(value)
             !wide && !isClass && !comparing -> top()
         }
@@ -327,6 +336,7 @@ private fun ArchiveReport(
                         band = b
                         metric = b.initial
                         expandedClass = null
+                        expandedExtra = null
                         folder = null
                         search = null
                         state.requestScrollToItem(0)
@@ -374,6 +384,7 @@ private fun ArchiveReport(
             }
             ArchiveChart(
                 data, names, selection, interval, changes, chartHeight,
+                showBondLedger = showBonds,
                 onRemove = if (comparing) { key -> chosen = chosen - key } else null,
                 onDaily = { interval = Interval.Day },
                 onChanges = { changes = it },
@@ -383,7 +394,7 @@ private fun ArchiveReport(
     val catalog = if (band == ArchiveBand.Inventory) archiveCatalog(data, names) else emptyList()
     val list: LazyListScope.() -> Unit = {
         archiveRows(
-            data, names, band, picks, expandedClass, catalog, folder, search,
+            data, names, band, picks, expandedClass, expandedExtra, catalog, folder, search,
             onFolder = {
                 folder = it
                 search = null
@@ -428,36 +439,28 @@ private fun ArchiveDates(
     onInterval: (Interval) -> Unit,
     onCustom: (String, String) -> Unit,
 ) {
-    val context = LocalContext.current
     val start = GameDate.ofEpochDay(data.from)
     val end = GameDate.ofEpochDay(data.to)
-    var pending by rememberSaveable { mutableStateOf<String?>(null) }
-    pending?.let { first ->
-        DisposableEffect(first, context) {
-            val initial = if (first.isEmpty()) start else maxOf(first, end)
-            val (y, m, d) = initial.split('-').map(String::toInt)
-            val dialog = DatePickerDialog(context, { _, year, month, day ->
-                val date = "$year-" + (month + 1).toString().padStart(2, '0') + "-" + day.toString().padStart(2, '0')
-                if (first.isEmpty()) {
-                    pending = date
-                } else {
-                    pending = null
-                    onCustom(first, date)
-                }
-            }, y, m - 1, d)
-            dialog.setTitle(if (first.isEmpty()) R.string.archive_start else R.string.archive_end)
-            dialog.setOnCancelListener { pending = null }
-            dialog.datePicker.minDate = localDate(first.ifEmpty { days.first().date })
-            dialog.datePicker.maxDate = localDate(days.last().date)
-            dialog.show()
-            onDispose { dialog.dismiss() }
-        }
-    }
+    var showPeriod by rememberSaveable { mutableStateOf(false) }
     val periods = listOf(7, 30, 90, 0, -1).associateWith {
         when (it) {
             -1 -> stringResource(R.string.archive_custom)
             0 -> stringResource(R.string.capture_class_all)
             else -> archiveDays(it.toLong())
+        }
+    }
+    if (showPeriod) {
+        ArchivePeriodDialog(
+            checkNotNull(GameDate.epochDay(days.first().date)),
+            checkNotNull(GameDate.epochDay(days.last().date)),
+            data.from,
+            data.to,
+            period,
+            periods,
+            onDismiss = { showPeriod = false },
+        ) { size, first, last ->
+            if (size < 0) onCustom(GameDate.ofEpochDay(first), GameDate.ofEpochDay(last)) else onPeriod(size)
+            showPeriod = false
         }
     }
     val intervals = mapOf(
@@ -466,12 +469,12 @@ private fun ArchiveDates(
         Interval.Month to stringResource(R.string.archive_month),
     )
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        ArchiveMenu(period, periods, "period") { if (it == -1) pending = "" else onPeriod(it) }
+        ArchiveMenu(period, periods, "period") { if (it == -1) showPeriod = true else onPeriod(it) }
         val finish = if (start.take(4) == end.take(4)) end.takeLast(5) else end
         Text(
             ("$start – $finish").replace('-', '.'),
-            Modifier.weight(1f).clickable {
-                pending = ""
+            Modifier.weight(1f).testTag("archive-range-open").clickable {
+                showPeriod = true
             },
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodySmall,
@@ -480,9 +483,168 @@ private fun ArchiveDates(
     }
 }
 
-private fun localDate(date: String): Long {
-    val (y, m, d) = date.split('-').map(String::toInt)
-    return GregorianCalendar(y, m - 1, d).timeInMillis
+@Composable
+private fun ArchivePeriodDialog(
+    minimum: Long,
+    maximum: Long,
+    first: Long,
+    last: Long,
+    period: Int,
+    options: Map<Int, String>,
+    onDismiss: () -> Unit,
+    onApply: (Int, Long, Long) -> Unit,
+) {
+    var from by rememberSaveable(minimum, maximum) { mutableStateOf(first) }
+    var to by rememberSaveable(minimum, maximum) { mutableStateOf(last) }
+    var preset by rememberSaveable(minimum, maximum) { mutableStateOf(period) }
+    val colors = MaterialTheme.colorScheme
+    fun day(epoch: Long) = GameDate.ofEpochDay(epoch).replace('-', '.')
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).widthIn(max = 500.dp).fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = colors.surface,
+        ) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.archive_custom),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        archiveDays(to - from + 1),
+                        color = colors.primary,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for ((length, text) in options) {
+                            if (length < 0) continue
+                            ArchiveButton(
+                                text,
+                                preset == length,
+                                "range-$length",
+                                Modifier,
+                                horizontalPadding = 14.dp,
+                            ) {
+                                preset = length
+                                to = maximum
+                                from = if (length == 0) minimum else maxOf(minimum, maximum - length + 1)
+                            }
+                        }
+                    }
+                    val start: @Composable () -> Unit = {
+                        ArchiveDayControl(
+                            stringResource(R.string.archive_start),
+                            "start",
+                            day(from),
+                            from > minimum,
+                            from < to,
+                        ) {
+                            from = (from + it).coerceIn(minimum, to)
+                            preset = -1
+                        }
+                    }
+                    val end: @Composable () -> Unit = {
+                        ArchiveDayControl(
+                            stringResource(R.string.archive_end),
+                            "end",
+                            day(to),
+                            to > from,
+                            to < maximum,
+                        ) {
+                            to = (to + it).coerceIn(from, maximum)
+                            preset = -1
+                        }
+                    }
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        if (maxWidth >= 388.dp && LocalDensity.current.fontScale <= 1.2f) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.weight(1f)) { start() }
+                                Box(Modifier.weight(1f)) { end() }
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                start()
+                                end()
+                            }
+                        }
+                    }
+                    if (maximum > minimum) {
+                        val span = (maximum - minimum).toInt()
+                        RangeSlider(
+                            value = (from - minimum).toFloat()..(to - minimum).toFloat(),
+                            onValueChange = { bounds ->
+                                from = (minimum + bounds.start.roundToInt()).coerceIn(minimum, maximum)
+                                to = (minimum + bounds.endInclusive.roundToInt()).coerceIn(from, maximum)
+                                preset = -1
+                            },
+                            valueRange = 0f..span.toFloat(),
+                            steps = if (span <= 31) span - 1 else 0,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("archive-range-slider"),
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            ArchiveCaption(day(minimum))
+                            ArchiveCaption(day(maximum))
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    TextButton(onClick = onDismiss, modifier = Modifier.testTag("archive-range-cancel")) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                    Button(onClick = {
+                        onApply(preset, from, to)
+                    }, modifier = Modifier.testTag("archive-range-apply")) {
+                        Text(stringResource(R.string.capture_log_apply))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArchiveDayControl(
+    title: String,
+    tag: String,
+    date: String,
+    previous: Boolean,
+    next: Boolean,
+    onStep: (Int) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ArchiveCaption(title)
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ onStep(-1) }, Modifier.size(40.dp).testTag("archive-$tag-back"), enabled = previous) {
+                    Icon(Icons.AutoMirrored.Default.KeyboardArrowLeft, title + " −1")
+                }
+                Text(
+                    date,
+                    Modifier.weight(1f).testTag("archive-$tag-date"),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                IconButton({ onStep(1) }, Modifier.size(40.dp).testTag("archive-$tag-forward"), enabled = next) {
+                    Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, title + " +1")
+                }
+            }
+        }
+    }
 }
 
 @Composable internal fun <T> ArchiveMenu(value: T, options: Map<T, String>, tag: String, onSelect: (T) -> Unit) {

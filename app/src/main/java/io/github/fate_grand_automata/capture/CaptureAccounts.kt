@@ -49,7 +49,7 @@ internal interface DiskRunner {
 
 internal fun interface DailySummaryWriter {
     fun write(file: File, state: AccountState)
-    fun writeFor(file: File, state: AccountState, id: String, server: String?) = write(file, state)
+    fun writeFor(file: File, state: AccountState, id: String, server: String?, saved: File) = write(file, state)
 }
 
 internal class CaptureAccounts(
@@ -619,7 +619,7 @@ internal class CaptureAccounts(
                     } finally {
                         release()
                     }
-                    writer.writeFor(file, state, id, server)
+                    writer.writeFor(file, state, id, server, saved)
                 }.onFailure { warn("writing the daily summary failed") }
             }
         } catch (failure: Throwable) {

@@ -177,7 +177,7 @@ Gains and uses appear as compact tiles grouped under **Gains (+)** and **Uses (â
 
 ## Account Dashboard
 
-Tap the report icon next to the settings gear to open the [account archive](Account-Archive-EN.md). Here you can manage local history, compare balances over time and review older battles.
+Tap the report icon next to the settings gear to open the [account growth history](Account-Archive-EN.md). Here you can manage local history, compare balances over time and review older battles.
 
 Tapping an account card on the main screen opens the Account dashboard **for that account**. The top-right **Settings icon** opens Log collection settings. The **Export icon** to its left exports a Chaldea file for the viewed account and shows the save dialog above (Android 10+). For accounts that have received a friend list, a **Friends icon** appears to the left of Settings (right of Export), opening Friend manager pre-selected to that account. You can also reach settings via **Tools â†’ Log collection**.
 

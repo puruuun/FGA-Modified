@@ -7,6 +7,10 @@ import io.github.fate_grand_automata.capture.archive.ArchiveBond
 import io.github.fate_grand_automata.capture.archive.ArchiveDay
 import io.github.fate_grand_automata.capture.inventoryGroup
 
+internal val ExtraGroup.archiveKey get() = "extra:$name"
+
+internal const val QUARTZ_PER_SUMMON = 3L
+
 internal enum class Interval { Day, Week, Month }
 
 internal data class ArchiveSlot(val first: Long, val last: Long)
@@ -70,6 +74,8 @@ internal class ArchiveWindow(
     }
     val classes by lazy { classById.keys.groupBy { classById.getValue(it) } }
 
+    val classGroups by lazy { classes.keys.groupBy(::extraGroupOf) }
+
     private val classTotals by lazy {
         val known = mutableSetOf<Long>()
         val sizes = mutableMapOf<String, Int>()
@@ -77,8 +83,13 @@ internal class ArchiveWindow(
             val totals = mutableMapOf<String, ClassTotal>()
             day.bonds?.forEach { (id, bond) ->
                 val cls = classById.getValue(id)
-                if (known.add(id)) sizes[cls] = (sizes[cls] ?: 0) + 1
-                totals.getOrPut(cls) { ClassTotal() }.add(bond)
+                val newMember = known.add(id)
+                fun addTo(group: String) {
+                    if (newMember) sizes[group] = (sizes[group] ?: 0) + 1
+                    totals.getOrPut(group) { ClassTotal() }.add(bond)
+                }
+                addTo(cls)
+                extraGroupOf(cls)?.let { addTo(it.archiveKey) }
             }
             totals.filter { (cls, total) -> total.count == sizes[cls] }
         }
@@ -86,6 +97,10 @@ internal class ArchiveWindow(
 
     fun value(day: Long, key: String): Long? {
         val row = rows[day] ?: return null
+        if (key == "quartzSpent") {
+            val count = row.values["otherSummons"] ?: return null
+            return count.takeIf { it in 0L..Long.MAX_VALUE / QUARTZ_PER_SUMMON }?.times(QUARTZ_PER_SUMMON)
+        }
         row.values[key]?.let { return it }
         if (key.startsWith("b:") || key.startsWith("r:")) {
             val total = classTotals[day]?.get(key.drop(2)) ?: return null

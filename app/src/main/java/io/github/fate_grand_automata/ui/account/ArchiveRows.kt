@@ -1,6 +1,7 @@
 package io.github.fate_grand_automata.ui.account
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,16 +14,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
@@ -35,8 +42,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -50,13 +59,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.InventoryGroup
 import io.github.fate_grand_automata.ui.log.ResourceIcon
 import io.github.fate_grand_automata.ui.log.resourceName
 
-private val accountKeys = listOf("level", "fp", "exp", "ap", "recovery", "owned", "star5", "np")
+private val accountKeys = listOf(
+    "bond", "level", "fp", "exp", "ap", "recovery", "questClears", "quartzSpent", "owned", "star5", "np",
+)
 private val walletKeys = RESOURCE_ORDER + FRUIT_ORDER.map { it.toString() } + listOf("apples", "free", "paid")
 
 internal data class ArchiveItem(val key: String, val label: String, val group: InventoryGroup)
@@ -74,9 +86,9 @@ internal fun isBondMetric(key: String) = key == "bond" || key == "rankSum" || ke
 
 internal class ArchivePicks(val keys: List<String>, val comparing: Boolean, val select: (String, Boolean) -> Unit)
 
-@Composable private fun Modifier.metric(key: String, picks: ArchivePicks): Modifier {
+@Composable
+private fun Modifier.metric(key: String, picks: ArchivePicks, tag: String = "archive-metric-$key"): Modifier {
     val active = key in picks.keys
-    val canSelect = active || picks.keys.size < 3
     val focus = LocalFocusManager.current
     fun select(start: Boolean) {
         focus.clearFocus()
@@ -85,10 +97,9 @@ internal class ArchivePicks(val keys: List<String>, val comparing: Boolean, val 
     return background(
         if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         MaterialTheme.shapes.small,
-    ).testTag("archive-metric-$key").semantics {
+    ).testTag(tag).semantics {
         selected = active
     }.combinedClickable(
-        enabled = canSelect,
         onLongClickLabel = if (picks.comparing) null else stringResource(R.string.archive_start_comparison),
         onLongClick = if (picks.comparing) null else ({ select(true) }),
         onClick = { select(false) },
@@ -115,18 +126,26 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
     }
 }
 
+@Composable private fun archiveClassName(cls: String): String = when (cls) {
+    ExtraGroup.I.archiveKey -> stringResource(R.string.archive_extra_one)
+    ExtraGroup.II.archiveKey -> stringResource(R.string.archive_extra_two)
+    else -> dashboardClass(cls)
+}
+
 @Composable internal fun archiveLabel(key: String, names: GameNameMap): String {
     val label = when (key) {
         "level" -> R.string.dashboard_level
         "fp" -> R.string.dashboard_friend_points
         "exp" -> R.string.archive_exp
+        "questClears" -> R.string.archive_quest_clears
+        "quartzSpent" -> R.string.archive_quartz_spent
         "ap" -> R.string.archive_ap
         "recovery" -> R.string.archive_recovery
         "owned" -> R.string.archive_owned
         "star5" -> R.string.archive_star5
         "np" -> R.string.archive_np
         "apples" -> R.string.archive_apples
-        "bond" -> R.string.archive_total_points
+        "bond" -> R.string.archive_bond_overall
         "rankSum" -> R.string.archive_total_rank
         "mats" -> R.string.archive_mats
         "free" -> R.string.archive_free
@@ -137,7 +156,7 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
     if (label != null) return stringResource(label)
     val id = key.drop(1).toLongOrNull()
     return when {
-        key.startsWith("b:") || key.startsWith("r:") -> dashboardClass(key.drop(2)) + " " +
+        key.startsWith("b:") || key.startsWith("r:") -> archiveClassName(key.drop(2)) + " " +
             stringResource(R.string.dashboard_total)
 
         key.startsWith("s") && id != null -> names.servants[id] ?: names.servantData[id]?.name ?: "#$id"
@@ -160,15 +179,20 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
     }
     if (id != null) {
         Box(Modifier.size(22.dp)) { ResourceIcon(2, id, names) }
+    } else if (key == "bond") {
+        Box(Modifier.size(20.dp).padding(2.dp).background(MaterialTheme.colorScheme.primary, CutCornerShape(50)))
     } else if (key.startsWith("s") && key.drop(1).toLongOrNull() != null) {
         val servant = key.drop(1).toLong()
-        AtlasIcon("servants", servant, names.servantData[servant]?.icon, 24.dp)
+        val icon = names.servantData[servant]?.icon
+        if (!icon.isNullOrBlank()) AtlasIcon("servants", servant, icon, 24.dp)
     } else {
         val icon = when (key) {
             "level", "exp" -> Icons.Default.KeyboardDoubleArrowUp
             "fp" -> Icons.Default.Groups
             "ap" -> Icons.Default.Schedule
             "recovery" -> ImageVector.vectorResource(R.drawable.ic_apple)
+            "questClears" -> Icons.Default.Flag
+            "quartzSpent" -> Icons.Default.AutoAwesome
             "owned", "mats" -> Icons.Default.Inventory2
             "star5", "np" -> Icons.Default.Layers
             else -> return
@@ -184,30 +208,48 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
     picks: ArchivePicks,
     label: String = archiveLabel(key, names),
     note: String? = null,
+    expanded: Boolean? = null,
+    showIcon: Boolean = true,
+    tag: String = "archive-metric-$key",
 ) {
     val active = key in picks.keys
+    val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 1.dp).metric(key, picks)
-            .heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 3.dp),
+        Modifier.fillMaxWidth().padding(vertical = 3.dp).metric(key, picks, tag)
+            .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ArchiveIcon(key, names)
-        Column(Modifier.weight(1.45f)) {
+        if (expanded != null) {
+            Icon(
+                if (expanded) Icons.Default.RemoveCircleOutline else Icons.Default.AddCircleOutline,
+                null,
+                Modifier.size(18.dp),
+                tint = if (expanded) colors.primary else colors.onSurfaceVariant,
+            )
+        } else if (showIcon) {
+            ArchiveIcon(key, names)
+        }
+        Column(Modifier.weight(1.40f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 label,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                fontWeight = if (active || expanded != null) FontWeight.Medium else FontWeight.Normal,
             )
             if (note != null) ArchiveCaption(note)
         }
         Text(
             data.end(key).formatted(),
-            Modifier.weight(1f),
+            Modifier.weight(1.04f),
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 8.sp,
+                maxFontSize = MaterialTheme.typography.bodySmall.fontSize,
+            ),
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.End,
         )
-        ArchiveDelta(data.delta(key), Modifier.weight(.95f))
+        ArchiveDelta(data.delta(key), Modifier.weight(1.12f))
     }
 }
 
@@ -217,7 +259,6 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
             label,
             Modifier.weight(1.6f),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
         )
         Text(
             stringResource(R.string.archive_end_value),
@@ -236,36 +277,39 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
 }
 
 @Composable internal fun BondLedger(data: ArchiveWindow, picks: ArchivePicks) {
+    val colors = MaterialTheme.colorScheme
     ArchiveCaption(
         stringResource(R.string.archive_all_servants, data.end("owned").formatted()),
-        Modifier.padding(vertical = 5.dp),
+        Modifier.padding(top = 4.dp, bottom = 8.dp),
     )
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium),
+        Modifier.fillMaxWidth().padding(bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         listOf("rankSum", "bond").forEach { key ->
+            val selected = key in picks.keys
+            val shape = MaterialTheme.shapes.small
             Column(
-                Modifier.weight(if (key == "bond") 1.5f else 1f).metric(key, picks).padding(8.dp),
+                Modifier.weight(if (key == "bond") 1.35f else 1f)
+                    .border(1.dp, if (selected) colors.primaryContainer else colors.outlineVariant, shape)
+                    .metric(key, picks).padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                ArchiveCaption(
-                    stringResource(
-                        if (key ==
-                            "bond"
-                        ) {
-                            R.string.archive_total_points
-                        } else {
-                            R.string.archive_total_rank
-                        },
-                    ),
+                Text(
+                    stringResource(if (key == "bond") R.string.archive_total_points else R.string.archive_total_rank),
+                    color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Normal,
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         data.end(key).formatted(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        color = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Normal,
                     )
                     ArchiveDelta(data.delta(key))
                 }
@@ -280,6 +324,7 @@ internal fun LazyListScope.archiveRows(
     band: ArchiveBand,
     picks: ArchivePicks,
     expandedClass: String?,
+    expandedExtra: String?,
     catalog: List<ArchiveItem>,
     folder: InventoryGroup?,
     search: String?,
@@ -305,25 +350,60 @@ internal fun LazyListScope.archiveRows(
 
         ArchiveBand.Bond -> {
             item { ArchiveHeading(stringResource(R.string.archive_bond)) }
+            item("all-bonds") {
+                ArchiveRow(
+                    data,
+                    names,
+                    "bond",
+                    picks,
+                    note = "Lv " + data.end("rankSum").formatted() + "   " + mark(data.delta("rankSum")),
+                    showIcon = false,
+                    tag = "archive-total-bond",
+                )
+                HorizontalDivider(Modifier.padding(vertical = 3.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            }
             if (data.classes.isEmpty()) item { ArchiveCaption(stringResource(R.string.archive_gap)) }
-            data.classes.forEach { (cls, members) ->
+            fun groupRow(cls: String, open: Boolean, depth: Int) {
                 item("b:$cls") {
-                    ArchiveRow(
-                        data,
-                        names,
-                        "b:$cls",
-                        picks,
-                        dashboardClass(cls),
-                        "Lv " + data.end("r:$cls").formatted() + "   " + mark(data.delta("r:$cls")),
-                    )
+                    Box(Modifier.padding(start = (depth * 18).dp)) {
+                        ArchiveRow(
+                            data,
+                            names,
+                            "b:$cls",
+                            picks,
+                            archiveClassName(cls),
+                            "Lv " + data.end("r:$cls").formatted() + "   " + mark(data.delta("r:$cls")),
+                            expanded = open,
+                        )
+                    }
                 }
+            }
+            fun classRows(cls: String, depth: Int) {
+                val members = data.classes.getValue(cls)
+                groupRow(cls, expandedClass == cls, depth)
                 if (expandedClass == cls) {
                     items(members, key = { "s$it" }) { id ->
-                        Box(Modifier.padding(start = 12.dp)) {
+                        val rail = MaterialTheme.colorScheme.primary.copy(alpha = .36f)
+                        val last = id == members.lastOrNull()
+                        Box(
+                            Modifier.fillMaxWidth().padding(start = (depth * 18).dp).drawBehind {
+                                val x = 17.dp.toPx()
+                                val y = size.height / 2
+                                drawLine(rail, Offset(x, 0f), Offset(x, if (last) y else size.height), 1.dp.toPx())
+                                drawLine(rail, Offset(x, y), Offset(28.dp.toPx(), y), 1.dp.toPx())
+                            }.padding(start = 30.dp),
+                        ) {
                             ArchiveRow(data, names, "s$id", picks, note = rankLine(data, "l$id"))
                         }
                     }
                 }
+            }
+            data.classGroups[null].orEmpty().forEach { classRows(it, 0) }
+            for (extra in ExtraGroup.entries) {
+                val classes = data.classGroups[extra] ?: continue
+                val open = expandedExtra == extra.archiveKey
+                groupRow(extra.archiveKey, open, 0)
+                if (open) classes.forEach { classRows(it, 1) }
             }
         }
 
@@ -363,7 +443,7 @@ internal fun LazyListScope.archiveRows(
             if (folder == null && query.isBlank()) {
                 items(InventoryGroup.entries, key = { it.name }) { kind ->
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("archive-folder-" + kind.name)
+                        Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("archive-folder-" + kind.name)
                             .clickable { onFolder(kind) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

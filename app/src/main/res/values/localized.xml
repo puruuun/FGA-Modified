@@ -2026,12 +2026,14 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="command_start_priority_title">Condition %1$d card priority</string>
     <string name="command_start_label_target">Target servant</string>
     <string name="command_start_label_cards">Cards</string>
-    <string name="archive_title">Account archive</string>
-    <string name="archive_storage">Archive settings</string>
+    <string name="archive_title">Account growth history</string>
+    <string name="archive_storage">Growth history settings</string>
     <string name="archive_refresh">Refresh</string>
     <string name="archive_recorded">Recorded days</string>
     <string name="archive_start_comparison">Long press to compare</string>
-    <string name="archive_compare_count">Comparing %1$d/3</string>
+    <string name="archive_compare_count">Comparing %1$d</string>
+    <string name="archive_extra_one">Extra I</string>
+    <string name="archive_extra_two">Extra II</string>
     <string name="archive_bond">Bond points</string>
     <string name="archive_custom">Custom</string>
     <string name="archive_day">Daily</string>
@@ -2039,7 +2041,10 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="archive_month">Monthly</string>
     <string name="archive_start">Start</string>
     <string name="archive_end">End</string>
-    <string name="archive_empty">No archive records for this account.</string>
+    <string name="archive_empty">No growth history for this account yet.</string>
+    <string name="archive_quartz_spent">Saint Quartz spent on summons</string>
+    <string name="archive_quartz_estimate">Summon records do not distinguish paid and free Saint Quartz. This estimate counts %1$d Saint Quartz per summon.</string>
+    <string name="archive_quest_clears">Quest clears</string>
     <string name="archive_exp">Master EXP</string>
     <string name="archive_ap">Recorded AP</string>
     <string name="archive_recovery">Apple AP total</string>
@@ -2050,6 +2055,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="archive_paid">Paid Quartz</string>
     <string name="archive_apples">Total apples</string>
     <string name="archive_mats">Total materials</string>
+    <string name="archive_bond_overall">Total bond</string>
     <string name="archive_total_points">Total bond points</string>
     <string name="archive_total_rank">Total bond levels</string>
     <string name="archive_all_servants">All servants · %1$s</string>
@@ -2083,8 +2089,8 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="archive_pick_folder">Choose a device folder</string>
     <string name="archive_default_folder">Use the FGA folder</string>
     <string name="archive_folder_help">Changing folders does not move saved files. Select the old folder again to view them.</string>
-    <string name="archive_local_required">Choose a folder on this device in archive settings.</string>
-    <string name="archive_unavailable">Cannot access the archive. Check folder access and free space.</string>
+    <string name="archive_local_required">Choose a folder on this device in growth history settings.</string>
+    <string name="archive_unavailable">Cannot access growth history. Check folder access and free space.</string>
     <string name="archive_pending">Waiting to save · %1$d</string>
     <string name="archive_overflow">Some entries could not be queued. Import the records still on this device.</string>
     <string name="archive_damaged">Some records could not be read. Unavailable values are shown as gaps.</string>
@@ -2094,7 +2100,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="archive_import_failed">Some entries could not be imported. Check the folder and retry.</string>
     <string name="archive_logs">Archived logs</string>
     <string name="archive_logs_empty">No archived logs for this account.</string>
-    <string name="archive_no_identity">This account is not available in the archive.</string>
+    <string name="archive_no_identity">No account is available to show growth history.</string>
     <string name="archive_disabled">Automatic saving is off. Showing saved history only.</string>
     <string name="archive_preview">Showing the latest account data. Import it in settings to keep it.</string>
     <string name="archive_log_date">Game day · %1$s</string>

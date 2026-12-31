@@ -1830,12 +1830,14 @@ Shizukuアプリでサービスを開始してください。
     <string name="command_start_join_and">" かつ "</string>
     <string name="command_start_join_or">" または "</string>
     <string name="command_start_targets_unavailable">"条件の対象位置にサーヴァントがいません。コマンド開始の待機を中止しました。"</string>
-    <string name="archive_title">アカウントアーカイブ</string>
-    <string name="archive_storage">アーカイブ設定</string>
+    <string name="archive_title">アカウント成長記録</string>
+    <string name="archive_storage">成長記録の設定</string>
     <string name="archive_refresh">更新</string>
     <string name="archive_recorded">記録日数</string>
     <string name="archive_start_comparison">長押しで比較</string>
-    <string name="archive_compare_count">比較中 %1$d/3</string>
+    <string name="archive_compare_count">比較中 %1$d件</string>
+    <string name="archive_extra_one">エクストラI</string>
+    <string name="archive_extra_two">エクストラII</string>
     <string name="archive_bond">絆ポイント</string>
     <string name="archive_custom">期間指定</string>
     <string name="archive_day">日別</string>
@@ -1844,6 +1846,9 @@ Shizukuアプリでサービスを開始してください。
     <string name="archive_start">開始日</string>
     <string name="archive_end">終了日</string>
     <string name="archive_empty">このアカウントの記録はまだありません。</string>
+    <string name="archive_quartz_spent">召喚で消費した聖晶石</string>
+    <string name="archive_quartz_estimate">召喚履歴では有償・無償の聖晶石を区別できないため、召喚1回につき聖晶石%1$d個として計算した推定値です。</string>
+    <string name="archive_quest_clears">クエストクリア回数</string>
     <string name="archive_exp">マスターEXP</string>
     <string name="archive_ap">記録時のAP</string>
     <string name="archive_recovery">果実の合計AP</string>
@@ -1854,6 +1859,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="archive_paid">有償聖晶石</string>
     <string name="archive_apples">果実の合計数</string>
     <string name="archive_mats">素材合計数</string>
+    <string name="archive_bond_overall">全体の絆合計</string>
     <string name="archive_total_points">絆ポイント合計</string>
     <string name="archive_total_rank">絆Lv合計</string>
     <string name="archive_all_servants">全サーヴァント %1$s騎</string>
@@ -1887,7 +1893,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="archive_pick_folder">端末のフォルダを選択</string>
     <string name="archive_default_folder">FGAフォルダを使う</string>
     <string name="archive_folder_help">保存先を変えても以前のファイルは移動しません。以前の記録を見るには元のフォルダを選び直してください。</string>
-    <string name="archive_local_required">アーカイブ設定でこの端末のフォルダを選択してください。</string>
+    <string name="archive_local_required">成長記録の設定でこの端末のフォルダを選択してください。</string>
     <string name="archive_unavailable">保存先の権限と空き容量を確認してください。</string>
     <string name="archive_pending">保存待ち %1$d件</string>
     <string name="archive_overflow">一部の記録を保存待ちにできませんでした。端末に残っている記録を取り込んでください。</string>
@@ -1898,7 +1904,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="archive_import_failed">一部の記録を取り込めませんでした。フォルダを確認してからやり直してください。</string>
     <string name="archive_logs">保存したログ</string>
     <string name="archive_logs_empty">このアカウントには保存したログがありません。</string>
-    <string name="archive_no_identity">アーカイブでこのアカウントを確認できません。</string>
+    <string name="archive_no_identity">成長記録を表示するアカウントが見つかりません。</string>
     <string name="archive_disabled">自動保存がオフです。保存済みの記録のみ表示します。</string>
     <string name="archive_preview">最新のアカウント情報も表示しています。保存するには設定から記録を取り込んでください。</string>
     <string name="archive_log_date">ゲーム内の日付 %1$s</string>

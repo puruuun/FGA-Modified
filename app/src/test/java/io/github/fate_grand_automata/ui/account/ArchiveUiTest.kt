@@ -7,7 +7,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
@@ -78,6 +77,8 @@ private class ReportFixture {
                     "level" to 154L,
                     "maxAp" to 143L,
                     "login" to 1250 + d,
+                    "questClears" to 7000 + d,
+                    "otherSummons" to 80 + d,
                     "100" to gold,
                     "recovery" to gold * 143 + (d + 5) * 122,
                     "apples" to gold + 3 * (d + 5),
@@ -119,7 +120,7 @@ private class ReportFixture {
         }
     }
 
-    @Composable fun Report(multi: Boolean = true, many: Boolean = false) {
+    @Composable fun Report(multi: Boolean = true, many: Boolean = false, missingBondTotal: Boolean = false) {
         base.Icons {
             ArchiveContent(
                 if (multi) listOf(account, other) else listOf(account),
@@ -135,6 +136,7 @@ private class ReportFixture {
                 {
                     selected.value = if (it == "b") other else account
                 }, {}, {}, {}, { part, a, b -> details.add(Triple(part, a, b)) },
+                needsBondDetails = missingBondTotal,
             )
         }
     }
@@ -167,7 +169,7 @@ class ArchiveUiTest {
         account.assertIsDisplayed().performClick().assertIsSelected()
     }
 
-    @Test fun longPressComparesAcrossCategoriesAndRestoresThreeDistinctMetrics() {
+    @Test fun longPressComparesAcrossCategoriesAndRestoresFourDistinctMetrics() {
         RuntimeEnvironment.setQualifiers("ko-w1024dp-h720dp-mdpi")
         val fixture = ReportFixture()
         val restore = StateRestorationTester(compose)
@@ -182,12 +184,12 @@ class ArchiveUiTest {
         click("archive-Wallet")
         click("archive-metric-2")
         click("archive-metric-teapots")
-        compose.onNodeWithTag("archive-metric-16").assertIsNotEnabled()
+        click("archive-metric-16")
+        compose.onNodeWithTag("archive-picked-16").assertIsDisplayed()
         restore.emulateSavedInstanceStateRestore()
-        listOf("s1", "2", "teapots").forEach { compose.onNodeWithTag("archive-picked-$it").assertExists() }
+        listOf("s1", "2", "teapots", "16").forEach { compose.onNodeWithTag("archive-picked-$it").assertExists() }
         click("archive-metric-2")
         compose.onNodeWithTag("archive-picked-2").assertDoesNotExist()
-        click("archive-metric-16")
         compose.onNodeWithTag("archive-picked-16").assertExists()
         click("archive-exit-comparison")
         compose.onNodeWithTag("archive-picked-teapots").assertDoesNotExist()
@@ -282,6 +284,7 @@ class ArchiveUiTest {
         compose.onNodeWithTag("archive-picked-c1").assertTextContains("41", substring = true)
         click("archive-picked-b:caster")
         click("archive-Account")
+        compose.onNodeWithTag("archive-list").performScrollToNode(hasTestTag("archive-metric-star5"))
         click("archive-metric-star5")
         click("archive-exit-comparison")
         compose.runOnIdle {
@@ -339,6 +342,94 @@ class ArchiveUiTest {
         compose.onNodeWithTag("archive-metric-16").assertIsSelected()
         compose.onNodeWithTag("archive-reading").assertTextContains("12.31", substring = true)
         tapStart()
+    }
+
+    @Test fun selectedPeriodAndQuartzEstimateReflectRealSeriesAndSurviveCancellation() {
+        RuntimeEnvironment.setQualifiers("ko-w1105dp-h640dp-mdpi")
+        val fixture = ReportFixture()
+        compose.setContent { FGATheme { fixture.Report() } }
+        compose.onNodeWithTag("archive-quartz-estimate").assertDoesNotExist()
+        compose.onNodeWithTag("archive-list").performScrollToNode(hasTestTag("archive-metric-quartzSpent"))
+        click("archive-metric-quartzSpent")
+        compose.onNodeWithTag("archive-quartz-estimate").assertTextContains("소환 1회당 성정석 3개", substring = true)
+        compose.onNodeWithTag("archive-reading").assertTextContains("333", substring = true)
+        click("archive-range-open")
+        click("archive-range-7")
+        click("archive-range-cancel")
+        click("archive-range-open")
+        compose.onNodeWithTag("archive-range-30").assertIsSelected()
+        click("archive-range-7")
+        click("archive-range-apply")
+        click("archive-range-open")
+        compose.onNodeWithTag("archive-range-7").assertIsSelected()
+        click("archive-range-cancel")
+        click("archive-metric-questClears")
+        compose.onNodeWithTag("archive-quartz-estimate").assertDoesNotExist()
+        compose.onNodeWithTag("archive-reading").assertTextContains("7,031", substring = true)
+    }
+
+    @Test fun extraClassTotalsFollowTheDashboardAndNeverFoldTheSameServantTwice() {
+        fun day(n: Int) = ArchiveDay(
+            "2026-12-0$n",
+            0L,
+            emptyMap(),
+            bonds = listOf(
+                "shielder", "ruler", "avenger", "moonCancer",
+                "alterEgo", "foreigner", "pretender", "beast", "saber",
+            )
+                .mapIndexed { i, name -> i + 1L to ArchiveBond((i + 1L) * n, 1, name) }.toMap(),
+        )
+        val window = ArchiveWindow(listOf(day(1), day(2)), null, null)
+        assertEquals(20L, window.end("b:extra:I"))
+        assertEquals(10L, window.delta("b:extra:I"))
+        assertEquals(52L, window.end("b:extra:II"))
+        assertEquals(4L, window.end("r:extra:II"))
+        assertEquals(18L, window.end("b:saber"))
+    }
+
+    @Test fun estimatedQuartzKeepsUnknownCountsAndOverflowOutOfChanges() {
+        fun day(n: Int, count: Long?) = ArchiveDay(
+            "2026-12-0$n",
+            0L,
+            count?.let { mapOf("otherSummons" to it) }.orEmpty(),
+        )
+        val window = ArchiveWindow(listOf(day(1, 0), day(2, 1), day(3, 11), day(4, 11)), "2026-12-02", null)
+        assertEquals(33L, window.delta("quartzSpent"))
+        assertEquals(listOf(3L, 30L, 0L), window.series("quartzSpent", Interval.Day, true))
+        for (bad in listOf(null, -1L, Long.MAX_VALUE)) {
+            val gap = ArchiveWindow(listOf(day(1, 3), day(2, bad)), null, null)
+            assertEquals(null, gap.end("quartzSpent"))
+            assertEquals(null, gap.delta("quartzSpent"))
+        }
+    }
+
+    @Test fun unresolvedBondTotalUsesOnlyTheSelectedPeriodAndReleasesOnWallet() {
+        RuntimeEnvironment.setQualifiers("ko-w1105dp-h640dp-mdpi")
+        val fixture = ReportFixture()
+        compose.setContent { FGATheme { fixture.Report(missingBondTotal = true) } }
+        click("archive-Wallet")
+        compose.runOnIdle {
+            assertEquals(
+                listOf(
+                    Triple(ArchiveDetail.Bonds, "2026-12-01", "2026-12-31"),
+                    Triple(ArchiveDetail.Summary, "2026-12-01", "2026-12-31"),
+                ),
+                fixture.details,
+            )
+        }
+    }
+
+    @Test fun firstAccountMetricUsesTheSameBondTotalAsTheBondTab() {
+        RuntimeEnvironment.setQualifiers("ko-w1105dp-h640dp-mdpi")
+        val fixture = ReportFixture()
+        compose.setContent { FGATheme { fixture.Report() } }
+        compose.onNodeWithText("계정 성장 기록").assertIsDisplayed()
+        compose.onNodeWithTag("archive-metric-bond").assertIsSelected()
+        compose.onNodeWithTag("archive-reading").assertTextContains("2,158,090 pt", substring = true)
+        assertEquals(listOf(ArchiveDetail.Summary), fixture.details.map { it.first })
+        click("archive-Bond")
+        compose.onNodeWithTag("archive-total-bond").assertIsSelected()
+        compose.onNodeWithTag("archive-reading").assertTextContains("2,158,090 pt", substring = true)
     }
 
     @Test fun dashboardOpensReport() {
