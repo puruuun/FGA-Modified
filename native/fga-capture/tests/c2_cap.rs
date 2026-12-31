@@ -232,7 +232,7 @@ mod checks {
             if i > 0 {
                 body.push(',');
             }
-            body.push_str(r#"{"svtId":1}"#);
+            body.push_str(r#"{"svtId":1,"classId":0}"#);
         }
         body.push_str(r#"]}]}]},"serverTime":5}}"#);
         body.into_bytes()

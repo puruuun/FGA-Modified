@@ -1,0 +1,1 @@
+{"updatedAt":5000,"friends":{"31":{"userId":"31","name":"Friend 31","lv":120,"friendCode":"1","mainDeckIds":[101,102,103],"eventDeckIds":[201,202,203],"lastLogin":1,"slots":[{"deckId":101,"classId":0,"svtId":500,"lv":90,"np":5,"skills":[10,9,8],"updatedAt":1}],"grandKnown":true,"boardScores":[2,null,null,null,null,null,null,null,0,null,null,null,null,null,null,null,null,1]}}}

@@ -44,6 +44,7 @@ fun FriendRoster.Companion.fromFriendTop(body: JsonObject, now: Long = 0): Frien
         val id = row.string("userId") ?: return@mapNotNull null
         if (id in requests) return@mapNotNull null
         val all = row.slotObjects("userSvtLeaderHash") + row.slotObjects("eventUserSvtLeaderHash")
+        val grand = row.grands()
         Friend(
             userId = id,
             name = row.string("userName").orEmpty(),
@@ -52,8 +53,10 @@ fun FriendRoster.Companion.fromFriendTop(body: JsonObject, now: Long = 0): Frien
             mainDeckIds = row.longs("mainSupportDeckIds"),
             eventDeckIds = row.longs("eventSupportDeckIds"),
             lastLogin = all.maxOfOrNull { it.long("updatedAt") ?: 0L }?.coerceAtLeast(0) ?: 0,
-            slots = all.mapNotNull(::slot).distinctBy { it.deckId to it.classId },
-            grandSlots = row.slotObjects("userSvtGrandHash").mapNotNull(::grandSlot).distinctBy { it.seat },
+            slots = all.mapNotNull(::leaderSlot).distinctBy { it.deckId to it.classId },
+            grandSlots = grand.slots,
+            grandKnown = grand.known,
+            boardScores = row.boards(),
         )
     }.associateBy { it.userId }
     return FriendRoster(cache.long("serverTime") ?: now, friends)
@@ -79,11 +82,13 @@ fun FriendRoster.Companion.mergeFollowers(
         info.long("userLv")?.let { friend = friend.copy(lv = it.toInt()) }
         info.string("friendCode")?.takeIf { it.isNotBlank() }?.let { friend = friend.copy(friendCode = it) }
         if ("userSvtGrandHash" in info) {
-            friend = friend.copy(
-                grandSlots = info.slotObjects("userSvtGrandHash").mapNotNull(::grandSlot).distinctBy {
-                    it.seat
-                },
-            )
+            val grand = info.grands()
+            friend = friend.copy(grandSlots = grand.slots, grandKnown = grand.known)
+        }
+        val boards = info.boards()
+        if (boards.isNotEmpty()) {
+            friend =
+                friend.copy(boardScores = boards.mapIndexed { i, score -> score ?: friend.boardScores.getOrNull(i) })
         }
         val mainObjects = info.slotObjects("userSvtLeaderHash")
         val eventObjects = info.slotObjects("eventUserSvtLeaderHash")
@@ -95,7 +100,7 @@ fun FriendRoster.Companion.mergeFollowers(
         for ((objects, listed) in listOf(mainObjects to mainIds, eventObjects to eventIds)) {
             if (objects.isEmpty()) continue
             val replaced = listed.toSet() + objects.mapNotNull { it.long("supportDeckId") }
-            val fresh = objects.mapNotNull(::slot)
+            val fresh = objects.mapNotNull(::leaderSlot)
             slots = slots.filterNot { it.deckId in replaced } + fresh
         }
         friends[id] = friend.copy(
@@ -107,6 +112,48 @@ fun FriendRoster.Companion.mergeFollowers(
         )
     }
     return roster.copy(friends = friends)
+}
+
+private fun leaderSlot(row: JsonObject): FriendSlot? {
+    val id = row.long("classId") ?: return null
+    if (id !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) return null
+    return FriendRoster.slot(row)
+}
+
+private data class Grands(val slots: List<FriendGrandSlot>, val known: Boolean)
+
+private fun JsonObject.grands(): Grands {
+    val rows = when (val hash = this["userSvtGrandHash"]) {
+        is JsonArray -> hash
+        is JsonObject -> hash.values
+        else -> return Grands(emptyList(), false)
+    }
+    val slots = rows.asSequence().mapNotNull {
+        val row = it as? JsonObject ?: return@mapNotNull null
+        val seat = row.long("grandGraphId") ?: return@mapNotNull null
+        if (seat !in 1L..11L && seat !in 10001L..10011L) return@mapNotNull null
+        FriendRoster.grandSlot(row)?.takeIf { slot -> slot.svtId > 0 }
+    }.distinctBy { it.seatNumber }.toList()
+    return Grands(slots, slots.size == rows.size)
+}
+
+private fun JsonObject.boards(): List<Int?> {
+    val rows = this["userClassBoardInfo"] as? JsonArray ?: return emptyList()
+    val scores = MutableList<Int?>(18) { null }
+    for (entry in rows) {
+        val row = entry as? JsonObject ?: continue
+        val id = row.long("classBoardBaseId") ?: continue
+        val index = when (id) {
+            in 1L..9L -> id.toInt() - 1
+            in 10001L..10009L -> id.toInt() - 10001 + 9
+            else -> continue
+        }
+        val ids = row["squareIds"] as? JsonArray ?: continue
+        val limit = if (index < 9) 62 else 16
+        if (ids.size > limit || ids.any { (it as? JsonPrimitive)?.longOrNull == null }) continue
+        scores[index] = maxOf(scores[index] ?: 0, ids.size)
+    }
+    return scores.takeIf { list -> list.any { it != null } }.orEmpty()
 }
 
 private fun JsonObject.slotObjects(key: String): List<JsonObject> = when (val value = this[key]) {

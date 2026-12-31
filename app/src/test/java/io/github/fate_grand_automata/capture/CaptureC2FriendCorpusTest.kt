@@ -644,6 +644,26 @@ internal object FriendCorpusCases {
         )
         add(
             FriendUpdateCase(
+                "top-board-scores",
+                "friend/top",
+                top(
+                    listOf(
+                        friendRow(
+                            "31",
+                            "1",
+                            listOf(slot(101, 0, 500, 1)),
+                            extra = ""","userSvtGrandHash":{},"userClassBoardInfo":[""" +
+                                """{"classBoardBaseId":1,"squareIds":[1,2]},{"classBoardBaseId":1,"squareIds":[1]},""" +
+                                """{"classBoardBaseId":9,"squareIds":[]},""" +
+                                """{"classBoardBaseId":10001,"squareIds":[null]},""" +
+                                """{"classBoardBaseId":10009,"squareIds":["1"]}]""",
+                        ),
+                    ),
+                ),
+            ),
+        )
+        add(
+            FriendUpdateCase(
                 "top-grand-slots",
                 "friend/top",
                 top(
@@ -1052,7 +1072,7 @@ internal object FriendCorpusCases {
                 "followers-same-values-are-no-change",
                 "follower/list",
                 followers(
-                    info(1, "12", listOf(slot(101, 3, 700, 900)), name = "Friend 12", lv = "120"),
+                    info(1, "12", listOf(slot(101, 3, 700, 900)), name = "Friend 12", lv = "120", grand = null),
                 ),
                 prev = two,
             ),

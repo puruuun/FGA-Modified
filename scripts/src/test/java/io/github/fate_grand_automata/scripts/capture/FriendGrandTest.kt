@@ -34,6 +34,19 @@ class FriendGrandTest {
             ) + """}]}]}}}""",
     )
 
+    @Test fun onlyValidGrandHashesConfirmVacancies() {
+        for (hash in listOf("[]", "{}", "[$grand]")) {
+            val roster = FriendRoster.fromFriendTop(top(hash))!!
+            assertTrue(roster.toJson().contains(""""grandKnown":true"""))
+            for (invalid in listOf("null", "1", "[null]", "[$grand,{}]")) {
+                val partial = FriendRoster.mergeFollowers(roster, follower(invalid))
+                assertFalse(partial.toJson().contains("grandKnown"))
+                val restored = FriendRoster.mergeFollowers(partial, follower(hash))
+                assertEquals(roster, restored)
+            }
+        }
+    }
+
     @Test fun arrayAndMapKeepEveryGrandFieldAndStreamingMatches() {
         for (hash in listOf("[$grand]", """{"seat":$grand}""")) {
             val body = top(hash)

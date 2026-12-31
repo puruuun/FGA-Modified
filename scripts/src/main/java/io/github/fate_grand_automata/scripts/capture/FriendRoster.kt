@@ -73,6 +73,8 @@ data class Friend(
     val lastLogin: Long = 0,
     val slots: List<FriendSlot> = emptyList(),
     val grandSlots: List<FriendGrandSlot> = emptyList(),
+    val grandKnown: Boolean = false,
+    val boardScores: List<Int?> = emptyList(),
 ) {
     fun isEvent(slot: FriendSlot) = slot.deckId in eventDeckIds && slot.deckId !in mainDeckIds
 }

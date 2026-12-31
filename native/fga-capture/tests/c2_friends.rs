@@ -195,7 +195,7 @@ mod checks {
         for d in &tally.differences {
             println!("difference: {d}");
         }
-        assert_eq!(tally.cases, 110);
+        assert_eq!(tally.cases, 111);
         assert!(tally.changed > 0 && tally.unchanged > 0 && tally.diagnostics > 0);
         assert_eq!(tally.differences, Vec::<String>::new());
     }

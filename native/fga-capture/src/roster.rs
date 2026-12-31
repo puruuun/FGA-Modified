@@ -19,6 +19,9 @@ pub const ROSTER_FILE: &str = "friends.json";
 
 pub type Str = Vec<u8>;
 
+type BoardScores = [Option<u8>; 18];
+const NO_BOARDS: BoardScores = [None; 18];
+
 const NO_APPENDS: [Option<i32>; 5] = [None; 5];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -90,6 +93,8 @@ pub struct Friend {
     pub last_login: i64,
     pub slots: Vec<FriendSlot>,
     pub grand_slots: Vec<FriendGrandSlot>,
+    pub grand_known: bool,
+    pub board_scores: BoardScores,
 }
 
 impl Friend {
@@ -104,6 +109,8 @@ impl Friend {
             last_login: 0,
             slots: Vec::new(),
             grand_slots: Vec::new(),
+            grand_known: false,
+            board_scores: NO_BOARDS,
         }
     }
 }
@@ -233,14 +240,15 @@ fn grand_tally(t: &mut Tally, g: &FriendGrandSlot) {
 }
 
 fn friend_tally(t: &mut Tally, f: &Friend) {
-    let literals = count(&[f.lv != 0, f.last_login != 0]);
+    let literals = count(&[f.lv != 0, f.last_login != 0, f.grand_known]);
     let main = !f.main_deck_ids.is_empty();
     let event = !f.event_deck_ids.is_empty();
     let slots = !f.slots.is_empty();
     let grand = !f.grand_slots.is_empty();
+    let boards = f.board_scores != NO_BOARDS;
     let strings = 1 + count(&[!f.name.is_empty(), f.friend_code.is_some()]);
     t.object(
-        strings + literals + count(&[main, event, slots, grand]),
+        strings + literals + count(&[main, event, slots, grand, boards]),
         literals,
     );
     if main {
@@ -252,6 +260,9 @@ fn friend_tally(t: &mut Tally, f: &Friend) {
     if slots {
         t.container(f.slots.len());
         f.slots.iter().for_each(|s| slot_tally(t, s));
+    }
+    if boards {
+        t.numbers(f.board_scores.len());
     }
     if grand {
         t.container(f.grand_slots.len());
@@ -474,6 +485,8 @@ pub struct FollowerInfo {
     lv: Option<i64>,
     friend_code: Option<Str>,
     grand: Option<Vec<FriendGrandSlot>>,
+    grand_known: bool,
+    board_scores: BoardScores,
     main_ids: Vec<i64>,
     event_ids: Vec<i64>,
     groups: [Option<Group>; 2],
@@ -720,7 +733,14 @@ fn slot_of(m: &mut Meter, tape: &[u8], f: &[Option<usize>; 18]) -> Metered<Optio
 }
 
 fn slot(m: &mut Meter, tape: &[u8], row: usize) -> Metered<Option<FriendSlot>> {
-    slot_of(m, tape, &gather_by(tape, row, slot_field))
+    let fields = gather_by(tape, row, slot_field);
+    if long(tape, fields[5])
+        .and_then(|id| i32::try_from(id).ok())
+        .is_none()
+    {
+        return Ok(None);
+    }
+    slot_of(m, tape, &fields)
 }
 
 fn grand_slot(m: &mut Meter, tape: &[u8], row: usize) -> Metered<Option<FriendGrandSlot>> {
@@ -744,11 +764,14 @@ fn grand_slot(m: &mut Meter, tape: &[u8], row: usize) -> Metered<Option<FriendGr
     let changed = object(tape, script)
         .and_then(|s| long(tape, field(tape, s, b"equipTarget2SkillChange")))
         == Some(1);
-    let Some(seat) = int(long(tape, seat)) else {
+    let Some(seat @ (1..=11 | 10001..=10011)) = long(tape, seat) else {
         return Ok(None);
     };
+    if support.svt_id < 0 {
+        return Ok(None);
+    }
     Ok(Some(FriendGrandSlot {
-        seat,
+        seat: seat as i32,
         svt_id: support.svt_id,
         lv: support.lv,
         np: support.np,
@@ -852,23 +875,74 @@ fn friend_copy(f: &Friend) -> Result<Friend, NoRoom> {
         last_login: f.last_login,
         slots,
         grand_slots: grands_copy(&f.grand_slots)?,
+        grand_known: f.grand_known,
+        board_scores: f.board_scores,
     })
 }
 
-fn grand_slots(m: &mut Meter, tape: &[u8], at: Option<usize>) -> Metered<Vec<FriendGrandSlot>> {
-    let mut seen: HashSet<i32> = HashSet::new();
+fn grand_slots(
+    m: &mut Meter,
+    tape: &[u8],
+    at: Option<usize>,
+) -> Metered<(Vec<FriendGrandSlot>, bool)> {
     let mut out = Vec::new();
-    for row in slot_objects(m, tape, at)? {
-        if let Some(g) = grand_slot(m, tape, row)?
-            && m.set_insert(&mut seen, g.seat)?
+    let mut known = true;
+    let mut add = |row| -> Metered<()> {
+        if tag(tape, row) == OBJ
+            && let Some(g) = grand_slot(m, tape, row)?
         {
-            m.push(&mut out, g)?;
+            if !out
+                .iter()
+                .any(|prev: &FriendGrandSlot| prev.seat % 10000 == g.seat % 10000)
+            {
+                m.push(&mut out, g)?;
+            } else {
+                known = false;
+            }
+        } else {
+            known = false;
         }
+        Ok(())
+    };
+    match at.map(|v| (tag(tape, v), v)) {
+        Some((ARR, a)) => items(tape, a).try_for_each(add)?,
+        Some((OBJ, o)) => live(tape, o).try_for_each(|e| add(e.value))?,
+        _ => known = false,
     }
-    Ok(out)
+    Ok((out, known))
 }
 
-const ROW_FIELDS: [&[u8]; 9] = [
+fn board_limit(index: usize) -> u8 {
+    if index < 9 { 62 } else { 16 }
+}
+
+fn board_scores(tape: &[u8], at: Option<usize>) -> BoardScores {
+    let mut scores = NO_BOARDS;
+    let Some(list) = array(tape, at) else {
+        return scores;
+    };
+    for row in objects_in(tape, list) {
+        let [base, squares] = gather(tape, row, &[b"classBoardBaseId", b"squareIds"]);
+        let index = match long(tape, base) {
+            Some(id @ 1..=9) => id - 1,
+            Some(id @ 10001..=10009) => id - 10001 + 9,
+            _ => continue,
+        } as usize;
+        let Some(ids) = array(tape, squares) else {
+            continue;
+        };
+        let count = items(tape, ids).try_fold(0u8, |count, id| {
+            long(tape, Some(id))?;
+            (count < board_limit(index)).then_some(count + 1)
+        });
+        if let Some(score) = scores.get_mut(index) {
+            *score = (*score).max(count);
+        }
+    }
+    scores
+}
+
+const ROW_FIELDS: [&[u8]; 10] = [
     b"userId",
     b"userName",
     b"userLv",
@@ -878,9 +952,10 @@ const ROW_FIELDS: [&[u8]; 9] = [
     b"userSvtLeaderHash",
     b"eventUserSvtLeaderHash",
     b"userSvtGrandHash",
+    b"userClassBoardInfo",
 ];
 
-fn top_friend(m: &mut Meter, tape: &[u8], id: &[u8], f: &[Option<usize>; 9]) -> Metered<Friend> {
+fn top_friend(m: &mut Meter, tape: &[u8], id: &[u8], f: &[Option<usize>; 10]) -> Metered<Friend> {
     let [
         _,
         name,
@@ -891,7 +966,9 @@ fn top_friend(m: &mut Meter, tape: &[u8], id: &[u8], f: &[Option<usize>; 9]) -> 
         leaders,
         event_leaders,
         grand,
+        boards,
     ] = *f;
+    let (grand_slots, grand_known) = grand_slots(m, tape, grand)?;
     let mut all = slot_objects(m, tape, leaders)?;
     for s in slot_objects(m, tape, event_leaders)? {
         m.push(&mut all, s)?;
@@ -924,7 +1001,9 @@ fn top_friend(m: &mut Meter, tape: &[u8], id: &[u8], f: &[Option<usize>; 9]) -> 
             .max()
             .map_or(0, |m| m.max(0)),
         slots,
-        grand_slots: grand_slots(m, tape, grand)?,
+        grand_slots,
+        grand_known,
+        board_scores: board_scores(tape, boards),
     })
 }
 
@@ -1061,7 +1140,9 @@ pub(crate) fn followers(
                 leaders,
                 event_leaders,
                 grand,
+                boards,
             ] = f;
+            let (grand_slots, grand_known) = grand_slots(m, tape, grand)?;
             let main_objects = slot_objects(m, tape, leaders)?;
             let event_objects = slot_objects(m, tape, event_leaders)?;
             let main_ids = metered_longs(m, tape, main)?;
@@ -1077,10 +1158,9 @@ pub(crate) fn followers(
                 name: optional_copy(m, string(tape, name))?,
                 lv: long(tape, lv),
                 friend_code: optional_copy(m, string(tape, code).filter(|c| !is_blank(c)))?,
-                grand: match grand {
-                    Some(g) => Some(grand_slots(m, tape, Some(g))?),
-                    None => None,
-                },
+                grand: grand.map(|_| grand_slots),
+                grand_known,
+                board_scores: board_scores(tape, boards),
                 groups: [
                     group(m, tape, &main_objects, &main_ids)?,
                     group(m, tape, &event_objects, &event_ids)?,
@@ -1220,6 +1300,12 @@ fn merge_followers(
         }
         if let Some(grand) = &info.grand {
             friend.grand_slots = grands_copy(grand)?;
+            friend.grand_known = info.grand_known;
+        }
+        for (current, score) in friend.board_scores.iter_mut().zip(info.board_scores) {
+            if score.is_some() {
+                *current = score;
+            }
         }
         if !info.main_ids.is_empty() {
             friend.main_deck_ids = fallible::copied(&info.main_ids)?;
@@ -1335,14 +1421,14 @@ fn numbers<S: Sink, T: Copy + Into<i64>>(values: &[T], sink: &mut S) {
     sink.put(b"]");
 }
 
-fn appends<S: Sink>(values: &[Option<i32>], sink: &mut S) {
+fn optional_numbers<S: Sink, T: Copy + Into<i64>>(values: &[Option<T>], sink: &mut S) {
     sink.put(b"[");
     for (i, v) in values.iter().enumerate() {
         if i > 0 {
             sink.put(b",");
         }
         match v {
-            Some(v) => integer(i64::from(*v), sink),
+            Some(v) => integer((*v).into(), sink),
             None => sink.put(b"null"),
         }
     }
@@ -1378,7 +1464,7 @@ fn write_slot<S: Sink>(s: &FriendSlot, sink: &mut S) {
         numbers(&s.skills, f.key(b"skills"));
     }
     if s.appends.as_slice() != NO_APPENDS {
-        appends(&s.appends, f.key(b"appends"));
+        optional_numbers(&s.appends, f.key(b"appends"));
     }
     if s.ce_id != 0 {
         f.number(b"ceId", s.ce_id);
@@ -1421,7 +1507,7 @@ fn write_grand<S: Sink>(g: &FriendGrandSlot, sink: &mut S) {
         numbers(&g.skills, f.key(b"skills"));
     }
     if g.appends.as_slice() != NO_APPENDS {
-        appends(&g.appends, f.key(b"appends"));
+        optional_numbers(&g.appends, f.key(b"appends"));
     }
     if g.ce1 != FriendCe::default() {
         write_ce(&g.ce1, f.key(b"ce1"));
@@ -1475,6 +1561,12 @@ fn write_friend<S: Sink>(friend: &Friend, sink: &mut S) {
     }
     if !friend.grand_slots.is_empty() {
         list(&friend.grand_slots, f.key(b"grandSlots"), write_grand);
+    }
+    if friend.grand_known {
+        f.key(b"grandKnown").put(b"true");
+    }
+    if friend.board_scores != NO_BOARDS {
+        optional_numbers(&friend.board_scores, f.key(b"boardScores"));
     }
     f.close();
 }
@@ -1792,6 +1884,26 @@ fn d_grand(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<FriendGrandSlot> {
     Ok(g)
 }
 
+fn d_boards(tape: &[u8], at: usize) -> BoardScores {
+    if tag(tape, at) != ARR {
+        return NO_BOARDS;
+    }
+    let mut values = items(tape, at);
+    let mut scores = NO_BOARDS;
+    for (i, score) in scores.iter_mut().enumerate() {
+        let Some(value) = values.next() else {
+            return NO_BOARDS;
+        };
+        *score = long(tape, Some(value))
+            .and_then(|count| u8::try_from(count).ok())
+            .filter(|&count| count <= board_limit(i));
+    }
+    if values.next().is_some() {
+        return NO_BOARDS;
+    }
+    scores
+}
+
 fn d_friend(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<Friend> {
     let mut user = None;
     let mut f = Friend::new(Vec::new());
@@ -1807,6 +1919,8 @@ fn d_friend(m: &mut Meter, tape: &[u8], at: usize) -> Decoded<Friend> {
             b"lastLogin" => f.last_login = d_long(m, tape, v)?,
             b"slots" => f.slots = d_list(m, tape, v, d_slot)?,
             b"grandSlots" => f.grand_slots = d_list(m, tape, v, d_grand)?,
+            b"grandKnown" => f.grand_known = d_bool(tape, v)?,
+            b"boardScores" => f.board_scores = d_boards(tape, v),
             _ => return Err(Bad::Malformed),
         }
     }
@@ -1847,6 +1961,153 @@ fn decode_roster(m: &mut Meter, tape: &[u8]) -> Decoded<FriendRoster> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn metadata(previous: Option<&FriendRoster>, fields: &str) -> Arc<FriendRoster> {
+        let (path, table) = if previous.is_some() {
+            (
+                "follower/list",
+                format!(
+                    r#""userFollower":[{{"followerInfo":[{{"type":1,"userId":"1",{fields}}}]}}]"#
+                ),
+            )
+        } else {
+            (
+                "friend/top",
+                format!(r#""otherUserGame":[{{"userId":"1",{fields}}}]"#),
+            )
+        };
+        let body = format!(r#"{{"cache":{{"updated":{{{table}}}}}}}"#);
+        let parsed = crate::parse_response(path, body.as_bytes(), None).unwrap();
+        match update(previous, &parsed, 0, true, 0) {
+            RosterUpdate::Changed(change) => change.roster,
+            _ => panic!(),
+        }
+    }
+
+    #[test]
+    fn board_counts_ignore_bad_entries_and_partial_refreshes_keep_other_boards() {
+        let fields = format!(
+            r#""userClassBoardInfo":[
+            {{"classBoardBaseId":1,"squareIds":[{}]}},
+            {{"classBoardBaseId":1,"squareIds":[1]}},
+            {{"classBoardBaseId":2,"squareIds":[{}]}},
+            {{"classBoardBaseId":3,"squareIds":[false]}},
+            {{"classBoardBaseId":4}},
+            {{"classBoardBaseId":9,"squareIds":[]}},
+            {{"classBoardBaseId":10001,"squareIds":[{}]}},
+            {{"classBoardBaseId":10002,"squareIds":[{}]}},
+            {{"classBoardBaseId":10009,"squareIds":["1"]}},
+            {{"classBoardBaseId":10010,"squareIds":[1]}}
+        ]"#,
+            "1,".repeat(61) + "1",
+            "1,".repeat(62) + "1",
+            "1,".repeat(15) + "1",
+            "1,".repeat(16) + "1"
+        );
+        let roster = metadata(None, &fields);
+        let json = String::from_utf8(roster.to_bytes().unwrap()).unwrap();
+        assert!(json.contains(r#""boardScores":[62,null,null,null,null,null,null,null,0,16,null,null,null,null,null,null,null,1]"#),"{json}");
+        let patch = metadata(
+            Some(&roster),
+            r#""userClassBoardInfo":[{"classBoardBaseId":1,"squareIds":[]},{"classBoardBaseId":2,"squareIds":[1,2]}]"#,
+        );
+        let named = metadata(Some(&patch), r#""userName":"B""#);
+        let json = String::from_utf8(named.to_bytes().unwrap()).unwrap();
+        assert!(json.contains(r#""boardScores":[0,2,null,null,null,null,null,null,0,16,null,null,null,null,null,null,null,1]"#));
+    }
+
+    #[test]
+    fn only_complete_grand_hashes_establish_vacancies() {
+        for hash in [
+            "[]",
+            "{}",
+            r#"[{"grandGraphId":1,"svtId":3},{"grandGraphId":10011,"svtId":4}]"#,
+        ] {
+            let roster = metadata(None, &format!(r#""userSvtGrandHash":{hash}"#));
+            let named = metadata(Some(&roster), r#""userName":"B""#);
+            let json = String::from_utf8(named.to_bytes().unwrap()).unwrap();
+            assert!(json.contains(r#""grandKnown":true"#), "{json}");
+            let cleared = metadata(Some(&named), r#""userSvtGrandHash":null"#);
+            let json = String::from_utf8(cleared.to_bytes().unwrap()).unwrap();
+            assert!(!json.contains("grandKnown") && !json.contains("grandSlots"));
+            let refreshed = metadata(Some(&cleared), r#""userSvtGrandHash":{}"#);
+            assert_eq!(
+                refreshed,
+                metadata(None, r#""userName":"B","userSvtGrandHash":[]"#)
+            );
+        }
+    }
+
+    #[test]
+    fn malformed_grand_hash_keeps_only_valid_distinct_seats_without_claiming_vacancies() {
+        let roster = metadata(
+            None,
+            r#""userSvtGrandHash":[null,{"grandGraphId":11,"svtId":5},{"grandGraphId":10011,"svtId":6},{"grandGraphId":12,"svtId":7},{"grandGraphId":4294967297,"svtId":8}]"#,
+        );
+        let friend = roster.get(b"1").unwrap();
+        assert_eq!(friend.grand_slots.len(), 1);
+        assert_eq!(friend.grand_slots.first().unwrap().svt_id, 5);
+        assert!(
+            !String::from_utf8(roster.to_bytes().unwrap())
+                .unwrap()
+                .contains("grandKnown")
+        );
+    }
+
+    #[test]
+    fn missing_class_does_not_replace_an_explicit_all_slot() {
+        let roster = metadata(
+            None,
+            r#""userSvtLeaderHash":[{"svtId":5},{"svtId":6,"classId":4294967296},{"svtId":7,"classId":0}]"#,
+        );
+        let friend = roster.get(b"1").unwrap();
+        assert_eq!(friend.slots.len(), 1);
+        assert_eq!(friend.slots.first().unwrap().svt_id, 7);
+    }
+
+    #[test]
+    fn malformed_board_cache_does_not_hide_the_roster() {
+        for scores in [
+            "[]",
+            "[1]",
+            "[1,2,3,4,5,6,7,8,9,1,2,3,4,5,6,7,8,9,1]",
+            "null",
+            "[1,63,-1,null,null,null,null,null,null,17,16,null,null,null,null,null,null,0]",
+        ] {
+            let json = format!(r#"{{"friends":{{"1":{{"userId":"1","boardScores":{scores}}}}}}}"#);
+            let ReadRoster::Loaded(roster) = read_friends(json.as_bytes()) else {
+                panic!("{scores}")
+            };
+            let friend = roster.get(b"1").unwrap();
+            if scores.contains("63") {
+                assert_eq!(
+                    friend.board_scores,
+                    [
+                        Some(1),
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        Some(16),
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        Some(0)
+                    ]
+                );
+            } else {
+                assert_eq!(friend.board_scores, NO_BOARDS);
+            }
+        }
+    }
 
     struct Spaces(usize);
 
@@ -2155,6 +2416,9 @@ mod tests {
             Kind::Bare => {}
             Kind::Grand => {
                 f.name = b"Grand".to_vec();
+                f.grand_known = true;
+                f.board_scores = [Some(16); 18];
+                f.board_scores[0] = None;
                 f.grand_slots = (1..=3).map(grand_slot).collect();
             }
             Kind::Odd => {
