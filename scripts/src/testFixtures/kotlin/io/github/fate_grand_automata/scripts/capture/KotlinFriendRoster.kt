@@ -53,7 +53,7 @@ fun FriendRoster.Companion.fromFriendTop(body: JsonObject, now: Long = 0): Frien
             mainDeckIds = row.longs("mainSupportDeckIds"),
             eventDeckIds = row.longs("eventSupportDeckIds"),
             lastLogin = all.maxOfOrNull { it.long("updatedAt") ?: 0L }?.coerceAtLeast(0) ?: 0,
-            slots = all.mapNotNull(::leaderSlot).distinctBy { it.deckId to it.classId },
+            slots = all.filter { it.hasLeaderClass() }.mapNotNull(::slot).distinctBy { it.deckId to it.classId },
             grandSlots = grand.slots,
             grandKnown = grand.known,
             boardScores = row.boards(),
@@ -99,8 +99,15 @@ fun FriendRoster.Companion.mergeFollowers(
         var slots = friend.slots
         for ((objects, listed) in listOf(mainObjects to mainIds, eventObjects to eventIds)) {
             if (objects.isEmpty()) continue
-            val replaced = listed.toSet() + objects.mapNotNull { it.long("supportDeckId") }
-            val fresh = objects.mapNotNull(::leaderSlot)
+            val replaced = listed.toMutableSet()
+            for (row in objects) {
+                if (!row.hasLeaderClass()) row.long("supportDeckId")?.let { replaced.remove(it) }
+            }
+            val fresh = objects.mapNotNull { row ->
+                if (!row.hasLeaderClass()) return@mapNotNull null
+                row.long("supportDeckId")?.let { replaced.add(it) }
+                slot(row)
+            }
             slots = slots.filterNot { it.deckId in replaced } + fresh
         }
         friends[id] = friend.copy(
@@ -114,10 +121,9 @@ fun FriendRoster.Companion.mergeFollowers(
     return roster.copy(friends = friends)
 }
 
-private fun leaderSlot(row: JsonObject): FriendSlot? {
-    val id = row.long("classId") ?: return null
-    if (id !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) return null
-    return FriendRoster.slot(row)
+private fun JsonObject.hasLeaderClass(): Boolean {
+    val id = long("classId") ?: return false
+    return id in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()
 }
 
 private data class Grands(val slots: List<FriendGrandSlot>, val known: Boolean)

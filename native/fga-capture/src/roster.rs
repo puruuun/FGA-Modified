@@ -732,12 +732,13 @@ fn slot_of(m: &mut Meter, tape: &[u8], f: &[Option<usize>; 18]) -> Metered<Optio
     }))
 }
 
+fn has_leader_class(tape: &[u8], class: Option<usize>) -> bool {
+    long(tape, class).is_some_and(|id| i32::try_from(id).is_ok())
+}
+
 fn slot(m: &mut Meter, tape: &[u8], row: usize) -> Metered<Option<FriendSlot>> {
     let fields = gather_by(tape, row, slot_field);
-    if long(tape, fields[5])
-        .and_then(|id| i32::try_from(id).ok())
-        .is_none()
-    {
+    if !has_leader_class(tape, fields[5]) {
         return Ok(None);
     }
     slot_of(m, tape, &fields)
@@ -1089,13 +1090,22 @@ fn group(m: &mut Meter, tape: &[u8], objects: &[usize], listed: &[i64]) -> Meter
         m.set_insert(&mut replaced, id)?;
     }
     for &o in objects {
-        if let Some(id) = long(tape, field(tape, o, b"supportDeckId")) {
-            m.set_insert(&mut replaced, id)?;
+        if !has_leader_class(tape, field(tape, o, b"classId"))
+            && let Some(id) = long(tape, field(tape, o, b"supportDeckId"))
+        {
+            replaced.remove(&id);
         }
     }
     let mut fresh = Vec::new();
     for &o in objects {
-        if let Some(slot) = slot(m, tape, o)? {
+        let fields = gather_by(tape, o, slot_field);
+        if !has_leader_class(tape, fields[5]) {
+            continue;
+        }
+        if let Some(id) = long(tape, fields[4]) {
+            m.set_insert(&mut replaced, id)?;
+        }
+        if let Some(slot) = slot_of(m, tape, &fields)? {
             m.push(&mut fresh, slot)?;
         }
     }
@@ -2106,6 +2116,47 @@ mod tests {
             } else {
                 assert_eq!(friend.board_scores, NO_BOARDS);
             }
+        }
+    }
+
+    #[test]
+    fn malformed_classes_alone_cannot_replace_follower_decks() {
+        let original = metadata(
+            None,
+            r#""userSvtLeaderHash":[{"supportDeckId":101,"classId":0,"svtId":1},{"supportDeckId":102,"classId":1,"svtId":2},{"supportDeckId":102,"classId":2,"svtId":3}],
+            "eventUserSvtLeaderHash":[{"supportDeckId":201,"classId":0,"svtId":4},{"supportDeckId":202,"classId":1,"svtId":5}]"#,
+        );
+        let ids = |roster: &FriendRoster| {
+            let mut ids = roster
+                .get(b"1")
+                .unwrap()
+                .slots
+                .iter()
+                .map(|slot| slot.svt_id)
+                .collect::<Vec<_>>();
+            ids.sort_unstable();
+            ids
+        };
+        for listed in [
+            "",
+            r#""mainSupportDeckIds":[101,102],"eventSupportDeckIds":[201,202],"#,
+        ] {
+            let patch = metadata(
+                Some(&original),
+                &format!(
+                    r#"{listed}
+                "userSvtLeaderHash":[{{"supportDeckId":101,"svtId":6}},{{"supportDeckId":102,"classId":1,"svtId":7}}],
+                "eventUserSvtLeaderHash":[{{"supportDeckId":201,"classId":4294967296,"svtId":8}},{{"supportDeckId":202,"classId":1,"svtId":0}}]"#
+                ),
+            );
+            assert_eq!(ids(&patch), [1, 4, 7]);
+            let fixed = metadata(
+                Some(&patch),
+                r#""mainSupportDeckIds":[101,102],"eventSupportDeckIds":[201,202],
+                "userSvtLeaderHash":[{"supportDeckId":101,"svtId":6},{"supportDeckId":101,"classId":0,"svtId":9}],
+                "eventUserSvtLeaderHash":[{"supportDeckId":201,"classId":0,"svtId":10},{"supportDeckId":201,"classId":4294967296,"svtId":8}]"#,
+            );
+            assert_eq!(ids(&fixed), [9, 10]);
         }
     }
 

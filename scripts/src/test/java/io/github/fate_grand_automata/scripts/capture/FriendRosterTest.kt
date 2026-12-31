@@ -262,6 +262,38 @@ class FriendRosterTest {
         assertSame(roster, merged)
     }
 
+    @Test fun malformedClassAloneCannotClearListedOrUnlistedFollowerDecks() {
+        val row = friendRow(
+            "11",
+            null,
+            listOf(slot(101, 0, 500, 1), slot(102, 1, 510, 1), slot(102, 2, 520, 1)),
+            listOf(slot(201, 0, 600, 1), slot(202, 1, 610, 1)),
+        )
+        val roster = FriendRoster.fromFriendTop(top(listOf(row)))!!
+        val missing = """{"supportDeckId":101,"svtId":5}"""
+        val overflow = """{"supportDeckId":201,"classId":4294967296,"svtId":6}"""
+        for ((mainIds, eventIds) in listOf("[101,102]" to "[201,202]", "[]" to "[]")) {
+            val patch = info(
+                1,
+                "11",
+                listOf(missing, slot(102, 1, 511, 2)),
+                listOf(overflow, slot(202, 1, 0, 2)),
+                mainIds = mainIds,
+                eventIds = eventIds,
+            )
+            val merged = FriendRoster.mergeFollowers(roster, followers(patch))
+            assertEquals(setOf(500L, 511L, 600L), merged.friends.getValue("11").slots.map { it.svtId }.toSet())
+            val fixed = info(
+                1,
+                "11",
+                listOf(missing, slot(101, 0, 501, 3)),
+                listOf(slot(201, 0, 601, 3), overflow),
+            )
+            val refreshed = FriendRoster.mergeFollowers(merged, followers(fixed))
+            assertEquals(setOf(501L, 601L), refreshed.friends.getValue("11").slots.map { it.svtId }.toSet())
+        }
+    }
+
     @Test fun followerUpdateChangesASlotAndRemovesAMissingOneOfTheSameMainDeck() {
         val roster = FriendRoster.fromFriendTop(
             top(
