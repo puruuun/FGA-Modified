@@ -15,24 +15,44 @@ internal fun <T> readGrowthPart(damaged: (() -> Unit)?, read: () -> T): T? = try
 internal class GrowthSources(root: ArchiveFolder, owner: ArchiveOwner, private val damaged: (() -> Unit)? = null) {
     private val account = root.folder(owner.server, false)?.folder(owner.code, false)
     private val layers by lazy {
-        val folders = if (account == null) {
+        if (account == null) {
             emptyList()
         } else {
-            listOf(account) + GrowthTransfer.received(account, owner, damaged).map { it.second }
+            listOf(GrowthLayer(account)) + GrowthTransfer.received(account, owner, damaged)
         }
-        folders.mapNotNull { dir ->
-            readGrowthPart(damaged) { dir to dir.names().filter(MONTH::matches) }
+    }
+    private val available by lazy {
+        layers.mapNotNull { layer ->
+            readGrowthPart(damaged) {
+                val months = layer.dir.names().filter(MONTH::matches)
+                if (layer.receipt != null && months.toSet() != layer.receipt.months.keys) damage()
+                layer to months
+            }
         }
     }
 
-    val months get() = layers.flatMap { it.second }.distinct().sorted()
+    private fun damage() = (damaged ?: error("Incomplete growth history")).invoke()
 
-    fun folders(month: String) = layers.mapNotNull { (dir, months) ->
-        if (month in months) readGrowthPart(damaged) { checkNotNull(dir.folder(month, false)) } else null
+    val months get() = available.flatMap { it.second }.distinct().sorted()
+
+    fun folders(month: String) = available.mapNotNull { (layer, months) ->
+        if (month !in months) return@mapNotNull null
+        readGrowthPart(damaged) {
+            val folder = checkNotNull(layer.dir.folder(month, false))
+            val receipt = layer.receipt
+            if (receipt != null && receipt.months[month] != GrowthTransfer.fingerprint(folder)) damage()
+            folder
+        }
+    }
+
+    fun verifyImports(active: () -> Unit) {
+        for ((dir, receipt) in layers) {
+            if (receipt != null) check(GrowthFile.verifyCopy(dir, receipt.report, active) == receipt)
+        }
     }
 
     companion object {
-        private val MONTH = Regex("[0-9]{4}-(0[1-9]|1[0-2])")
+        val MONTH = Regex("[0-9]{4}-(0[1-9]|1[0-2])")
     }
 }
 
@@ -64,6 +84,6 @@ internal class GrowthMonth(
     }.distinct().sorted()
 
     companion object {
-        private val FILE = Regex("(summary|items|bonds|(?:runs|outside)-[0-9]{2})-[0-9]{13}-[0-9a-f-]{36}[.]gz")
+        val FILE = Regex("(summary|items|bonds|(?:runs|outside)-[0-9]{2})-[0-9]{13}-[0-9a-f-]{36}[.]gz")
     }
 }

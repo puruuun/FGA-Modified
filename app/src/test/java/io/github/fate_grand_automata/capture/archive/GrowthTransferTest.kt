@@ -203,6 +203,67 @@ class GrowthTransferTest {
         }
     }
 
+    @Test fun anInterruptedCopyNeverPublishesEvenWhenItsFirstPartWasReadBack() {
+        sample()
+        val report = GrowthTransfer.inspect(backup)
+        val parts = mutableListOf<File>()
+        val interrupted = LocalArchiveFolder(target.root, onCreate = { file ->
+            parts.add(file)
+            if (parts.size == 4) check(parts.first().renameTo(File(tmp, "unavailable.gz")))
+        })
+        assertFails { GrowthTransfer.restore(backup, report, interrupted) }
+        assertTrue(GrowthTransfer.imported(target).isEmpty())
+        assertTrue(book.read(owner, target).days.isEmpty())
+        assertTrue(GrowthTransfer.restore(backup, report, target))
+        assertEquals(2, book.read(owner, target, ArchiveDetail.Both).days.size)
+    }
+
+    @Test fun missingRunIsReportedAndTheOriginalFileRepairsTheWholeAccount() {
+        sample()
+        val report = GrowthTransfer.inspect(backup)
+        assertTrue(GrowthTransfer.restore(backup, report, target))
+        val missing = target.root.walk().single { it.name.startsWith("runs-") }
+        check(missing.renameTo(File(tmp, "moved.gz")))
+        assertTrue(book.logs(owner, target, null) {}.damaged)
+        assertTrue(book.logs(owner, target, report.first) {}.damaged)
+        assertFails {
+            File(tmp, "missing-run.zip").outputStream().use { GrowthTransfer.export(target, owner, "test", it) }
+        }
+        assertTrue(GrowthTransfer.restore(backup, report, target))
+        val logs = book.logs(owner, target, report.first) {}
+        assertFalse(logs.damaged)
+        assertEquals(2, logs.records.size)
+        assertEquals(listOf(report), GrowthTransfer.imported(target))
+        assertFalse(GrowthTransfer.restore(backup, report, target))
+        val saved = File(tmp, "new.zip")
+        saved.outputStream().use { GrowthTransfer.export(target, owner, report.name, it) }
+        assertEquals(report, GrowthTransfer.inspect(saved))
+    }
+
+    @Test fun aCorruptedPartOrLostMonthCanBeRestoredWithoutChangingOtherAccounts() {
+        sample()
+        val report = GrowthTransfer.inspect(backup)
+        assertTrue(book.stage(jp, ArchiveRecord.day(day(1, 321))))
+        assertTrue(book.flush(target))
+        assertTrue(GrowthTransfer.restore(backup, report, target))
+        val base = target.root.resolve("KR").resolve(owner.code)
+        fun current() = base.listFiles()!!.filter { it.isDirectory }.maxBy { it.name }
+        val file = current().walk().first { it.name.startsWith("items-") }
+        file.writeBytes(byteArrayOf(1, 2, 3))
+        assertTrue(book.read(owner, target, ArchiveDetail.Both).damaged)
+        assertTrue(GrowthTransfer.restore(backup, report, target))
+        assertFalse(book.read(owner, target, ArchiveDetail.Both).damaged)
+        assertTrue(file.readBytes().contentEquals(byteArrayOf(1, 2, 3)))
+        check(current().resolve(report.last.take(7)).renameTo(File(tmp, "missing-month")))
+        assertTrue(book.read(owner, target).damaged)
+        assertFails {
+            File(tmp, "missing-month.zip").outputStream().use { GrowthTransfer.export(target, owner, "test", it) }
+        }
+        assertTrue(GrowthTransfer.restore(backup, report, target))
+        assertEquals(listOf(day(0, 100), day(32, 200)), book.read(owner, target, ArchiveDetail.Both).days)
+        assertEquals(listOf(day(1, 321)), book.read(jp, target, ArchiveDetail.Both).days)
+    }
+
     @Test fun failedReceiptAndDamagedLayerDoNotHideHealthyLocalDays() {
         sample()
         val report = GrowthTransfer.inspect(backup)

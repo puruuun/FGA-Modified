@@ -38,4 +38,4 @@ For notes on moving files exported here into the original FGA, see the last sect
 
 The ZIP includes the display name, server, account code, saved daily metrics, currencies, items, servant coins, bonds, farming logs and other archived logs. It excludes login credentials, raw account IDs, network responses, settings and scripts. **The file is unencrypted. Keep it private and import only your own files.**
 
-Importing the same file again does not duplicate records. For overlapping days the latest saved observation is shown. Local records win ties. Existing files remain intact. Keep the original until you check the new device.
+Importing the same file again does not duplicate records. If part of an imported history is missing or damaged, import the original ZIP again to recover it. For overlapping days the latest saved observation is shown. Local records win ties. Existing files remain intact. Keep the original until you check the new device.

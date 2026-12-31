@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.capture.archive
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -10,8 +11,13 @@ import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
+@Serializable
+internal data class GrowthReceipt(val report: GrowthReport, val months: Map<String, String>)
+
+internal data class GrowthLayer(val dir: ArchiveFolder, val receipt: GrowthReceipt? = null)
+
 internal object GrowthTransfer {
-    private val marker = Regex("received-([0-9a-f-]{36})-([0-9a-f]{64})[.]gz")
+    private val marker = Regex("received-([0-9a-f]{64})-([0-9]{8})-([0-9a-f]{64})[.]gz")
     private val code = Regex("[0-9a-f]{32}")
 
     fun export(root: ArchiveFolder, owner: ArchiveOwner, name: String, output: OutputStream, active: () -> Unit = {}) =
@@ -26,7 +32,7 @@ internal object GrowthTransfer {
                 active()
                 val report = readGrowthPart({}) {
                     val account = checkNotNull(server.folder(id, false))
-                    received(account, region, id, {}).map { it.first }.maxByOrNull { it.last }
+                    received(account, region, id, {}).mapNotNull { it.receipt?.report }.maxByOrNull { it.last }
                 }
                 if (report != null) add(report)
             }
@@ -37,21 +43,28 @@ internal object GrowthTransfer {
         received(folder, owner.server, owner.code, damaged)
 
     private fun received(folder: ArchiveFolder, region: String, id: String, damaged: (() -> Unit)?) =
-        folder.names().sorted().mapNotNull { name ->
-            val match = marker.matchEntire(name) ?: return@mapNotNull null
+        folder.names().mapNotNull(marker::matchEntire).groupBy { it.groupValues[1] }.values.mapNotNull { versions ->
+            val match = versions.maxBy { it.groupValues[2] }
             readGrowthPart(damaged) {
-                val raw = checkNotNull(folder.read(name)).use { it.shortFile() }
-                check(hash(raw) == match.groupValues[2])
+                val raw = checkNotNull(folder.read(match.value)).use { it.shortFile() }
+                check(hash(raw) == match.groupValues[3])
                 val contents = GZIPInputStream(raw.inputStream()).use { it.shortFile() }
-                val report = Json.decodeFromString(
-                    GrowthReport.serializer(),
+                val receipt = Json.decodeFromString(
+                    GrowthReceipt.serializer(),
                     contents.decodeToString(throwOnInvalidSequence = true),
                 )
-                require(report.owner.server == region && report.owner.code == id)
-                val layer = checkNotNull(folder.folder("received-" + match.groupValues[1], false))
-                report to layer
+                val report = receipt.report
+                require(
+                    report.owner.server == region && report.owner.code == id && report.digest == match.groupValues[1],
+                )
+                val layer = checkNotNull(folder.folder(match.value.substringBeforeLast('-'), false))
+                GrowthLayer(layer, receipt)
             }
         }
+
+    fun fingerprint(dir: ArchiveFolder) = hash(
+        dir.names().filter { it.endsWith(".gz") }.sorted().joinToString("\n").toByteArray(),
+    )
 
     private fun InputStream.shortFile(): ByteArray {
         val out = ByteArrayOutputStream()
@@ -59,7 +72,7 @@ internal object GrowthTransfer {
         while (true) {
             val n = read(buf)
             if (n < 0) return out.toByteArray()
-            require(n > 0 && out.size() + n <= 4096)
+            require(n > 0 && out.size() + n <= 256 * 1024)
             out.write(buf, 0, n)
         }
     }
@@ -73,8 +86,18 @@ internal object GrowthTransfer {
         require(inspect(file, active) == approved)
         val owner = approved.owner
         val account = checkNotNull(root.folder(owner.server, true)?.folder(owner.code, true))
-        if (received(account, owner, {}).any { it.first.digest == approved.digest }) return false
-        val key = "received-" + UUID.randomUUID()
+        val previous = received(account, owner, {}).firstOrNull { it.receipt?.report == approved }
+        if (previous != null &&
+            readGrowthPart({}) { GrowthFile.verifyCopy(previous.dir, approved, active) } == previous.receipt
+        ) {
+            return false
+        }
+        active()
+        val prefix = "received-${approved.digest}-"
+        val sequence = account.names().filter { it.startsWith(prefix) }
+            .mapNotNull { it.removePrefix(prefix).take(8).toIntOrNull() }.maxOrNull() ?: 0
+        require(sequence < 99_999_999)
+        val key = prefix + (sequence + 1).toString().padStart(8, '0')
         check(key !in account.names())
         val layer = checkNotNull(account.folder(key, true))
         val staged = mutableListOf<Pair<ArchiveFolder, String>>()
@@ -82,7 +105,7 @@ internal object GrowthTransfer {
             check(name !in dir.names())
             staged += dir to name
             dir.create(name, bytes)
-            check(ArchivePack.matches(checkNotNull(dir.read(name)), bytes))
+            if (dir === account) check(ArchivePack.matches(checkNotNull(dir.read(name)), bytes))
         }
 
         try {
@@ -100,9 +123,10 @@ internal object GrowthTransfer {
                 stage(destination, name, bytes)
             }
             require(actual == approved)
+            val verified = GrowthFile.verifyCopy(checkNotNull(account.folder(key, false)), actual, active)
             val receipt = ByteArrayOutputStream().also { out ->
                 GZIPOutputStream(out).use {
-                    it.write(Json.encodeToString(GrowthReport.serializer(), actual).toByteArray())
+                    it.write(Json.encodeToString(GrowthReceipt.serializer(), verified).toByteArray())
                 }
             }.toByteArray()
             val name = "$key-${hash(receipt)}.gz"

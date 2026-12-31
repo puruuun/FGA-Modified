@@ -116,6 +116,7 @@ internal object GrowthFile {
     ): GrowthReport {
         val audit = GrowthAudit(owner, name)
         val sources = GrowthSources(root, owner)
+        sources.verifyImports(active)
         ZipOutputStream(output.buffered()).use { zip ->
             fun write(path: String, bytes: ByteArray) {
                 val entry = ZipEntry(path)
@@ -143,6 +144,26 @@ internal object GrowthFile {
             write(MANIFEST, Json.encodeToString(GrowthReport.serializer(), report).toByteArray())
             return report
         }
+    }
+
+    fun verifyCopy(folder: ArchiveFolder, report: GrowthReport, active: () -> Unit): GrowthReceipt {
+        val audit = GrowthAudit(report.owner, report.name)
+        val months = linkedMapOf<String, String>()
+        for (month in folder.names().filter(GrowthSources.MONTH::matches).sorted()) {
+            active()
+            val dir = checkNotNull(folder.folder(month, false))
+            val files = dir.names().filter { it.endsWith(".gz") }.sorted()
+            require(files.isNotEmpty())
+            for (name in files) {
+                active()
+                val part = requireNotNull(GrowthMonth.FILE.matchEntire(name)).groupValues[1]
+                val bytes = ArchivePack.readRaw(checkNotNull(dir.read(name)))
+                audit.accept("$month/$part.gz", bytes, ArchivePack.decode(bytes.inputStream()))
+            }
+            months[month] = GrowthTransfer.fingerprint(dir)
+        }
+        require(audit.finish() == report)
+        return GrowthReceipt(report, months)
     }
 
     fun read(file: File, active: () -> Unit, accept: (ArchivePack, ByteArray) -> Unit = { _, _ -> }): GrowthReport {
