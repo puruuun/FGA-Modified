@@ -736,14 +736,6 @@ fn has_leader_class(tape: &[u8], class: Option<usize>) -> bool {
     long(tape, class).is_some_and(|id| i32::try_from(id).is_ok())
 }
 
-fn slot(m: &mut Meter, tape: &[u8], row: usize) -> Metered<Option<FriendSlot>> {
-    let fields = gather_by(tape, row, slot_field);
-    if !has_leader_class(tape, fields[5]) {
-        return Ok(None);
-    }
-    slot_of(m, tape, &fields)
-}
-
 fn grand_slot(m: &mut Meter, tape: &[u8], row: usize) -> Metered<Option<FriendGrandSlot>> {
     let f: [Option<usize>; 18] = gather_by(tape, row, slot_field);
     let Some(support) = slot_of(m, tape, &f)? else {
@@ -976,12 +968,22 @@ fn top_friend(m: &mut Meter, tape: &[u8], id: &[u8], f: &[Option<usize>; 10]) ->
     }
     let mut seen: HashSet<(i64, i32)> = HashSet::new();
     let mut slots = Vec::new();
+    let mut unplaced = None;
     for &s in &all {
-        if let Some(slot) = slot(m, tape, s)?
+        let fields = gather_by(tape, s, slot_field);
+        if fields[4].is_none() && fields[5].is_none() && unplaced.is_none() {
+            unplaced = slot_of(m, tape, &fields)?;
+        } else if has_leader_class(tape, fields[5])
+            && let Some(slot) = slot_of(m, tape, &fields)?
             && m.set_insert(&mut seen, (slot.deck_id, slot.class_id))?
         {
             m.push(&mut slots, slot)?;
         }
+    }
+    if !seen.contains(&(0, 0))
+        && let Some(slot) = unplaced
+    {
+        m.push(&mut slots, slot)?;
     }
     Ok(Friend {
         user_id: m.copy(id)?,

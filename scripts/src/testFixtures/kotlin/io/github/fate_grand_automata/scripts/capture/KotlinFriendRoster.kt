@@ -45,6 +45,10 @@ fun FriendRoster.Companion.fromFriendTop(body: JsonObject, now: Long = 0): Frien
         if (id in requests) return@mapNotNull null
         val all = row.slotObjects("userSvtLeaderHash") + row.slotObjects("eventUserSvtLeaderHash")
         val grand = row.grands()
+        val placed = all.filter { it.hasLeaderClass() }.mapNotNull(::slot)
+        val unplaced = all.firstNotNullOfOrNull { leader ->
+            if ("supportDeckId" in leader || "classId" in leader) null else slot(leader)
+        }
         Friend(
             userId = id,
             name = row.string("userName").orEmpty(),
@@ -53,7 +57,7 @@ fun FriendRoster.Companion.fromFriendTop(body: JsonObject, now: Long = 0): Frien
             mainDeckIds = row.longs("mainSupportDeckIds"),
             eventDeckIds = row.longs("eventSupportDeckIds"),
             lastLogin = all.maxOfOrNull { it.long("updatedAt") ?: 0L }?.coerceAtLeast(0) ?: 0,
-            slots = all.filter { it.hasLeaderClass() }.mapNotNull(::slot).distinctBy { it.deckId to it.classId },
+            slots = (placed + listOfNotNull(unplaced)).distinctBy { it.deckId to it.classId },
             grandSlots = grand.slots,
             grandKnown = grand.known,
             boardScores = row.boards(),
