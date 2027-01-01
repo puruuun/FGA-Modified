@@ -43,6 +43,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,10 +87,19 @@ internal fun SupportListLastResultLine(server: SupportFilterServer, modifier: Mo
         null -> return
 
         is SupportListLastResult.Result.Filtered -> result.counts.let {
-            stringResource(R.string.capture_support_filter_last, it.followersAfter, it.followersBefore)
+            val marker = "\uFFFC"
+            val template = stringResource(R.string.capture_support_filter_last, marker, it.followersBefore)
+            val start = template.indexOf(marker)
+            val shown = it.followersAfter.toString()
+            val highlight = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            buildAnnotatedString {
+                append(template.replace(marker, shown))
+                if (start >= 0) addStyle(highlight, start, start + shown.length)
+            }
         }
 
-        SupportListLastResult.Result.Unchanged -> stringResource(R.string.capture_support_filter_last_unchanged)
+        SupportListLastResult.Result.Unchanged ->
+            AnnotatedString(stringResource(R.string.capture_support_filter_last_unchanged))
     }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -99,7 +111,6 @@ internal fun SupportListLastResultLine(server: SupportFilterServer, modifier: Mo
         Text(
             text,
             style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
             textAlign = TextAlign.End,
         )
     }

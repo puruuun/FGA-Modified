@@ -1612,7 +1612,7 @@ Shizukuアプリでサービスを開始してください。
     <string name="p_open_source_notices">オープンソースライセンス</string>
     <string name="open_source_notices_summary">このアプリにはオープンソースのコンポーネントも含まれています。そのライセンスと著作権表示:</string>
     <string name="capture_support_filter_result_label">"フィルター結果"</string>
-    <string name="capture_support_filter_last">"%2$d人中%1$d人を表示"</string>
+    <string name="capture_support_filter_last">"%2$d人中%1$s人を表示"</string>
     <string name="capture_support_filter_last_unchanged">"変更なし"</string>
     <string name="support_list_filter">"サポート一覧フィルター"</string>
     <string name="support_list_filter_screen_only">"画面判定のみ"</string>

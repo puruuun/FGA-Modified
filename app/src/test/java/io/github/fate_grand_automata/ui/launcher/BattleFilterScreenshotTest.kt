@@ -5,8 +5,11 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.capture.CaptureLauncherFixture
 import io.github.fate_grand_automata.capture.CaptureTracker
+import io.github.fate_grand_automata.capture.SupportFilterSettings
+import io.github.fate_grand_automata.capture.SupportIdLookup
 import io.github.fate_grand_automata.capture.SupportListFilterState
 import io.github.fate_grand_automata.capture.SupportListLastResult
+import io.github.fate_grand_automata.capture.buildSupportFilter
 import io.github.fate_grand_automata.prefs.core.SupportFilterServer
 import io.github.fate_grand_automata.scripts.capture.SupportListCounts
 import io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum
@@ -21,6 +24,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import kotlin.test.assertNotNull
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -85,6 +90,13 @@ class BattleFilterScreenshotTest {
             friendsOnly.set(true)
         }
         prefs.addSupportFilterProfile("Event", "event")
+        val catalogs = File(context.cacheDir, "support-catalogs").apply { mkdirs() }
+        File(catalogs, "${server.name}-servant.json").writeText(
+            """[{"id":504500,"collectionNo":284,"name":"Caster","type":"normal","className":"caster","rarity":5}]""",
+        )
+        val settings = SupportFilterSettings.of(config.support)
+        val build = buildSupportFilter(settings, SupportIdLookup.load(context))
+        assertNotNull(build.applied, "Cannot render the sample filter for $server: ${build::class.simpleName}")
         compose.shoot("battle-filter", "launcher", width, height, locale = locale, dark = dark, beforeCapture = {
             val result = SupportListFilterState[server].result
             result.record(result.revision, SupportListLastResult.Result.Filtered(SupportListCounts(20, 1, 180, 1)))

@@ -41,6 +41,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
@@ -282,7 +283,10 @@ class SupportListFilterUiTest {
         compose.setContent { FGATheme { SupportListLastResultLine(SupportFilterServer.KR) } }
         compose.onNodeWithText(lastText).assertExists()
         compose.onNodeWithText("필터 결과").assertExists()
-        compose.onNodeWithText(context.getString(R.string.capture_support_filter_last, 12, 20)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.capture_support_filter_last, "12", 20)).assertExists()
+        val label = compose.onNodeWithText(lastText).fetchSemanticsNode().config[SemanticsProperties.Text].single()
+        val emphasis = label.spanStyles.filter { it.item.fontWeight == FontWeight.Bold }
+        assertEquals(listOf("12"), emphasis.map { label.text.substring(it.start, it.end) })
     }
 
     @Test fun aListKeptWithOneFollowerWithoutServantsStillShowsZero() {

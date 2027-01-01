@@ -1807,7 +1807,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="dashboard_col_codes">Codes</string>
     <string name="dashboard_col_card_boost">Card boost</string>
     <string name="capture_support_filter_result_label">"Filter result"</string>
-    <string name="capture_support_filter_last">"%1$d of %2$d shown"</string>
+    <string name="capture_support_filter_last">"%1$s of %2$d shown"</string>
     <string name="capture_support_filter_last_unchanged">"not changed"</string>
     <string name="support_list_filter">"Support list filter"</string>
     <string name="support_list_filter_screen_only">"Screen reading only"</string>

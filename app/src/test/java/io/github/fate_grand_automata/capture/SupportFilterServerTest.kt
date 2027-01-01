@@ -71,9 +71,10 @@ class SupportFilterServerTest {
         event.support.displayedAscensions.set(setOf("s1|Arcueid"))
         event.support.grandBondTotalMin.set(200)
         val id = "farming"
-        prefs.battleConfigList.set(setOf(id))
+        prefs.battleConfigList.set(setOf(id, "twin"))
         val source = prefs.forBattleConfig(id)
         source.name.set("Farming")
+        prefs.forBattleConfig("twin").name.set("Farming")
         source.support.preferredServants.set(setOf("Arcueid"))
         prefs.prepareSupportFilters()
         assertTrue(prefs.loadSupportFilter(event, kr, id))
@@ -82,6 +83,10 @@ class SupportFilterServerTest {
         val loaded = reopen().apply { prepareSupportFilters() }
         val active = loaded.supportFilter(kr)
         assertEquals("Manual", active.sourceName.get())
+        loaded.applyBattleFilter(kr, "twin")
+        assertEquals(SupportFilterSource.Config, active.source.get())
+        assertEquals("Farming", active.sourceName.get())
+        loaded.forBattleConfig(id).name.set("Renamed")
         loaded.applyBattleFilter(kr, id)
         assertEquals("Event", active.sourceName.get())
         assertEquals(setOf("s1|Arcueid"), active.conditions.displayedAscensions.get())

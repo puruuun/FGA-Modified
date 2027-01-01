@@ -380,8 +380,8 @@ fun battleLauncher(
                     Text(
                         stringResource(R.string.p_refill),
                         modifier = Modifier.weight(1f).padding(start = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
                     BattleStepper(
@@ -448,8 +448,8 @@ fun battleLauncher(
                 item {
                     Text(
                         stringResource(R.string.p_quest_item_usage),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 8.dp),
                     )
                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -483,8 +483,8 @@ fun battleLauncher(
                 if (prefs.bondTrackingFeatureEnabled && bond != null) {
                     Text(
                         stringResource(R.string.p_bond),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 8.dp),
                     )
                     if (!captureRunningAtOpen) {
@@ -553,8 +553,8 @@ fun battleLauncher(
                     ) {
                         Text(
                             text = stringResource(R.string.p_limit).uppercase(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(start = 8.dp),
@@ -874,6 +874,7 @@ internal fun QuestItemCheckbox(
     modifier: Modifier = Modifier.fillMaxWidth(),
     maxLines: Int = Int.MAX_VALUE,
     checkboxModifier: Modifier = Modifier,
+    fontWeight: FontWeight? = null,
     onChange: (Boolean) -> Unit,
 ) {
     Row(
@@ -889,6 +890,7 @@ internal fun QuestItemCheckbox(
         Text(
             text,
             style = MaterialTheme.typography.bodyMedium,
+            fontWeight = fontWeight,
             modifier = Modifier.alpha(if (enabled) 1f else 0.5f),
             maxLines = maxLines,
             overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,

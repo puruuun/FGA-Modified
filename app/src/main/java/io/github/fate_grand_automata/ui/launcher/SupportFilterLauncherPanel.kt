@@ -106,6 +106,7 @@ internal fun SupportFilterLauncherPanel(
             text = stringResource(R.string.support_filter_panel_server, server.name),
             modifier = Modifier.fillMaxWidth(),
             checkboxModifier = Modifier.testTag(SUPPORT_FILTER_TOGGLE_TAG),
+            fontWeight = FontWeight.Medium,
             onChange = setOn,
         )
         val sourceValue = sourceLabel(source, sourceName)
@@ -114,9 +115,7 @@ internal fun SupportFilterLauncherPanel(
             buildAnnotatedString {
                 append(sourceText)
                 val start = sourceText.indexOf(sourceValue)
-                if (start >=
-                    0
-                ) {
+                if (start >= 0) {
                     addStyle(
                         SpanStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium),
                         start,
@@ -295,8 +294,7 @@ private fun SupportFilterDetails(settings: SupportFilterSettings) {
     if (servants) {
         if (settings.maxAscended) basic += stringResource(R.string.support_list_filter_part_final) to null
         if (settings.skills.any { it }) {
-            basic +=
-                stringResource(R.string.dashboard_col_skills) to levels(settings.skills)
+            basic += stringResource(R.string.dashboard_col_skills) to levels(settings.skills)
         }
         if (settings.appendCheck && settings.appends.any { it }) {
             basic += stringResource(R.string.dashboard_col_appends) to levels(settings.appends)

@@ -1779,7 +1779,7 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="dashboard_col_card_boost">카드 강화</string>
     <string name="clear_all">"모두 해제"</string>
     <string name="capture_support_filter_result_label">"필터 결과"</string>
-    <string name="capture_support_filter_last">"%2$d명 중 %1$d명 표시"</string>
+    <string name="capture_support_filter_last">"%2$d명 중 %1$s명 표시"</string>
     <string name="capture_support_filter_last_unchanged">"바꾸지 않음"</string>
     <string name="support_list_filter">"서포트 목록 필터"</string>
     <string name="support_list_filter_screen_only">"화면 판독만"</string>
