@@ -134,7 +134,7 @@ class ArchiveStorageUiTest {
             reading = slow
             compose.onNodeWithContentDescription("새로고침").performClick()
             compose.waitUntil(10000) { started.count == 0L }
-            compose.onNodeWithContentDescription("성장 기록 설정").performClick()
+            compose.onNodeWithContentDescription("변동 기록 설정").performClick()
             click("archive-logs")
             compose.onNodeWithTag("archive-reading").assertDoesNotExist()
             released.countDown()
@@ -208,7 +208,7 @@ class ArchiveStorageUiTest {
             ready()
             assertTrue(CaptureTracker.accounts.value.isEmpty())
             compose.onNodeWithTag("archive-account").assertDoesNotExist()
-            compose.onNodeWithContentDescription("성장 기록 설정").performClick()
+            compose.onNodeWithContentDescription("변동 기록 설정").performClick()
             compose.onNodeWithTag("archive-import").assertDoesNotExist()
             compose.onNodeWithTag("archive-logs").performClick()
             visible(record.date)

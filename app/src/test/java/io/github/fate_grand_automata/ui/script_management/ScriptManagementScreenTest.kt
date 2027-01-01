@@ -178,7 +178,7 @@ class ScriptManagementScreenTest {
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("일별 기록 730일 · 주회 65건 · 주회 외 19건", substring = true).assertExists()
         assertThat(pending.isCompleted).isEqualTo(false)
-        composeRule.onNode(hasClickAction() and hasText("성장 기록 불러오기")).assertIsDisplayed().performClick()
+        composeRule.onNode(hasClickAction() and hasText("변동 기록 불러오기")).assertIsDisplayed().performClick()
         assertThat(pending.isCompleted).isEqualTo(true)
         assertThat(runBlocking { pending.await() }).isEqualTo(true)
     }

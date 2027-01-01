@@ -423,7 +423,7 @@ class ArchiveUiTest {
         RuntimeEnvironment.setQualifiers("ko-w1105dp-h640dp-mdpi")
         val fixture = ReportFixture()
         compose.setContent { FGATheme { fixture.Report() } }
-        compose.onNodeWithText("계정 성장 기록").assertIsDisplayed()
+        compose.onNodeWithText("계정 변동 기록").assertIsDisplayed()
         compose.onNodeWithTag("archive-metric-bond").assertIsSelected()
         compose.onNodeWithTag("archive-reading").assertTextContains("2,158,090 pt", substring = true)
         assertEquals(listOf(ArchiveDetail.Summary), fixture.details.map { it.first })
