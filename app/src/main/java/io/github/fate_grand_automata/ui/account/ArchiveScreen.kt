@@ -105,7 +105,7 @@ internal fun ArchiveContent(
     onBack: () -> Unit,
     onDetail: (ArchiveDetail, String?, String?) -> Unit,
     notice: String? = null,
-    needsBondDetails: Boolean = false,
+    missingBondDates: List<String> = emptyList(),
 ) {
     key(account.key) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -128,7 +128,7 @@ internal fun ArchiveContent(
                         )
                     }
                 } else {
-                    ArchiveReport(wide, this@BoxWithConstraints.maxHeight, days, names, needsBondDetails, onDetail)
+                    ArchiveReport(wide, this@BoxWithConstraints.maxHeight, days, names, missingBondDates, onDetail)
                 }
             }
         }
@@ -253,7 +253,7 @@ private fun ArchiveReport(
     height: Dp,
     days: List<ArchiveDay>,
     names: GameNameMap,
-    needsBondDetails: Boolean,
+    missingBondDates: List<String>,
     onDetail: (ArchiveDetail, String?, String?) -> Unit,
 ) {
     var band by rememberSaveable { mutableStateOf(ArchiveBand.Account) }
@@ -273,6 +273,10 @@ private fun ArchiveReport(
         ArchiveWindow(days, from, custom.lastOrNull().takeIf { period == -1 }, names)
     }
     val needsItems = band == ArchiveBand.Inventory || chosen.any { it.startsWith("i") || it.startsWith("c") }
+    val needsBondDetails = remember(data, missingBondDates) {
+        val end = GameDate.ofEpochDay(data.to)
+        missingBondDates.any { it in data.baseline..end }
+    }
     val needsBonds = band == ArchiveBand.Bond ||
         (needsBondDetails && (band == ArchiveBand.Account || chosen.any(::isBondMetric))) ||
         chosen.any { it != "bond" && it != "rankSum" && isBondMetric(it) }

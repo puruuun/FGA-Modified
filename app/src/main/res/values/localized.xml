@@ -2127,7 +2127,7 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="archive_minimum">Low</string>
     <string name="archive_maximum">High</string>
     <string name="archive_end_value">End value</string>
-    <string name="archive_delta_days">%1$d-day change</string>
+    <string name="archive_delta_days">%1$d-day net</string>
     <string name="archive_delta_all">Total change</string>
     <string name="archive_actual_dates">Change from %1$s to %2$s</string>
     <string name="archive_delta">Net change</string>

@@ -137,7 +137,7 @@ internal fun AccountArchiveScreen(
                     report.SaveableStateProvider("report") {
                         var profile by remember { mutableStateOf<ArchiveProfile?>(null) }
                         var read by remember { mutableStateOf(ArchiveRead(emptyList(), false)) }
-                        var needsBondDetails by remember { mutableStateOf(false) }
+                        var missingBondDates by remember { mutableStateOf(emptyList<String>()) }
                         var loading by remember { mutableStateOf(true) }
                         fun refresh() {
                             profile = null
@@ -155,10 +155,8 @@ internal fun AccountArchiveScreen(
                                 }
                                 val view = selection
                                 val archived = service.days(owner, view.detail, view.from, view.to)
-                                needsBondDetails = archived.days.any {
-                                    (view.from == null || it.date >= view.from) &&
-                                        (view.to == null || it.date <= view.to) &&
-                                        ("bond" !in it.values || "rankSum" !in it.values)
+                                missingBondDates = archived.days.mapNotNull { day ->
+                                    day.date.takeIf { "bond" !in day.values || "rankSum" !in day.values }
                                 }
                                 val preview =
                                     current.current?.let { live ->
@@ -213,7 +211,7 @@ internal fun AccountArchiveScreen(
                                     }
                             },
                             notice = message,
-                            needsBondDetails = needsBondDetails,
+                            missingBondDates = missingBondDates,
                         )
                         if (settings) {
                             fun importRecent() {

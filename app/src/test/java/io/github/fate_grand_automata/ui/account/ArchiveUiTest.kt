@@ -136,7 +136,7 @@ private class ReportFixture {
                 {
                     selected.value = if (it == GrowthAccount.live(other)?.key) other else account
                 }, {}, {}, {}, { part, a, b -> details.add(Triple(part, a, b)) },
-                needsBondDetails = missingBondTotal,
+                missingBondDates = if (missingBondTotal) listOf("2026-12-02") else emptyList(),
             )
         }
     }
@@ -415,6 +415,24 @@ class ArchiveUiTest {
                     Triple(ArchiveDetail.Summary, "2026-12-01", "2026-12-31"),
                 ),
                 fixture.details,
+            )
+        }
+    }
+
+    @Test fun olderMissingTotalsDoNotKeepReloadingTheRecentPeriod() {
+        RuntimeEnvironment.setQualifiers("ko-w1105dp-h640dp-mdpi")
+        val fixture = ReportFixture()
+        compose.setContent { FGATheme { fixture.Report(missingBondTotal = true) } }
+        click("archive-period")
+        click("archive-period-7")
+        click("archive-period")
+        click("archive-period-0")
+        compose.runOnIdle {
+            assertEquals(
+                listOf(ArchiveDetail.Bonds, ArchiveDetail.Summary, ArchiveDetail.Bonds),
+                fixture.details.map {
+                    it.first
+                },
             )
         }
     }
