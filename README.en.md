@@ -17,8 +17,8 @@ FGA(mod) runs on ARM devices with Android 7 or later and supports in-app updates
 ## Download and updates
 
 - [Latest APK](https://github.com/puruuun/FGA-Modified/releases/latest)
-- [Release notes (Korean)](wiki/releases/1.8.7-KR.md)
-- Synced with [FGA v3094](https://github.com/Fate-Grand-Automata/FGA/commit/972ff4c3469a2122da49054bb7210c29f15aa994).
+- [Release notes (Korean)](wiki/releases/1.8.8-KR.md)
+- Synced with [FGA v3107](https://github.com/Fate-Grand-Automata/FGA/commit/653df9378302273c1d4eaffc65ac4d8a1001e97c).
 - [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522io.github.fate_grand_automata.cardcount%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fpuruuun%252FFGA-Modified%2522%252C%2522author%2522%253A%2522puruuun%2522%252C%2522name%2522%253A%2522FGA%2528mod%2529%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522includePrereleases%255C%2522%253Afalse%252C%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522%255EFGA-mod-.%252A-arm%255C%255C%255C%255C.apk%2524%255C%2522%257D%2522%257D)
 
 ## Support

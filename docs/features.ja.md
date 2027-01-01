@@ -6,11 +6,12 @@
 
 | 機能 | 説明 |
 |---|---|
-| [アプリ内アップデート](https://puruuun.github.io/FGA-Modified/ja/scripts/Modified-Features-JA/#_22) | 新しい正式リリースをアプリ内でダウンロードし、SHA-256・パッケージ・バージョン・署名を確認してからインストールします（Android 9+）。自動アップデートは FGA・スクリプト・ログ収集・ゲームを使っていないときだけインストールします。設定はオプション → その他 → アップデート設定にあります。 |
+| [アプリ内アップデート](https://puruuun.github.io/FGA-Modified/ja/scripts/Modified-Features-JA/#_24) | 新しい正式リリースをアプリ内でダウンロードし、SHA-256・パッケージ・バージョン・署名を確認してからインストールします（Android 9+）。自動アップデートは FGA・スクリプト・ログ収集・ゲームを使っていないときだけインストールします。設定はオプション → その他 → アップデート設定にあります。 更新設定から手動で更新を確認できます。 |
+| [Shizuku とルートモード](https://puruuun.github.io/FGA-Modified/ja/scripts/Shizuku-JA/) | ホームで接続状態を確認できます。タップや画面取得に対応し、Shizuku でも週間ミッションのマップをピンチ操作できます。 |
 | [ウォークスルー](https://puruuun.github.io/FGA-Modified/ja/scripts/Event-Progress-JA/) | 開催中のイベントのミッションの順番と周回数、ポイントの進み具合を表示します。ルーレットは現在の箱、残りの景品、手持ちのコインで届く合計の進みを表示します。ゲームは操作しません。 |
 | [ホーム画面ウィジェット](https://puruuun.github.io/FGA-Modified/ja/scripts/Widgets-JA/) | サービス開始・停止ウィジェットとアカウントごとの AP ウィジェットを置けます。初期設定ではシステムのテーマに従います。 |
 | [バトル設定フォルダー](https://puruuun.github.io/FGA-Modified/ja/scripts/Battle-Config-Folders-JA/) | バトル設定をフォルダー枠にまとめて、一覧やランチャーで開閉できます。 |
-| [FGAスクリプト管理](https://puruuun.github.io/FGA-Modified/ja/scripts/Script-Management-JA/) | バトルの設定のスクリプトとサポート画像の取り込みと、選んだスクリプトの書き出しを1つの画面で行います。 |
+| [FGAデータ管理](https://puruuun.github.io/FGA-Modified/ja/scripts/Script-Management-JA/) | スクリプトやサポート画像の入出力に加え、機種変更時にアカウント成長記録を別途移行できます。 |
 | [オリジナルFGAのデータを取り込む](https://puruuun.github.io/FGA-Modified/ja/scripts/Original-FGA-Import-JA/) | オリジナルFGAのスクリプトとサポート画像を取り込みます。 |
 | [Chaldeaリンクからコマンド入力](https://puruuun.github.io/FGA-Modified/ja/scripts/Chaldea-Import-JA/) | 共有リンクの戦闘行動をコマンドに変換し、クエストのウェーブ数に応じてウェーブとターンを分割します。<br>[Unic31/fgo-converter](https://github.com/Unic31/fgo-converter)（コミット `c4b6571`）の変換ロジックを参考に Kotlin で実装しました。 |
 | [サーヴァント図鑑番号での画像作成](https://puruuun.github.io/FGA-Modified/ja/scripts/Servant-Number-Portraits-JA/) | 図鑑番号・名前からサポート画像を作成して保存し、選択するサーヴァント・礼装の選択画面から直接取得でき、長押しで保存した画像を削除できます。 |
@@ -37,7 +38,7 @@
 | [連続出撃前のミッションポップアップ消去](https://puruuun.github.io/FGA-Modified/ja/scripts/Mission-Popup-Clear-JA/) | 溜まったミッションポップアップがウェーブ・ターン表示を隠さないよう先に消します。 |
 | [ティーポット・ストームポッド](https://puruuun.github.io/FGA-Modified/ja/scripts/Quest-Items-JA/) | クエスト開始前にON/OFFを設定します。 |
 | [ターン制限撤退](https://puruuun.github.io/FGA-Modified/ja/scripts/Turn-Limit-Retreat-JA/) | 全滅するかNターン目に到達すると撤退してやり直し、設定した連続撤退回数に達すると停止します。 |
-| [絆ポイント集計・MAX停止](https://puruuun.github.io/FGA-Modified/ja/scripts/Bond-Tracking-JA/) | 獲得した絆ポイントを合算し、絆MAXになると停止します。 |
+| [絆ポイント集計・MAX停止](https://puruuun.github.io/FGA-Modified/ja/scripts/Bond-Tracking-JA/) | 絆ポイント集計、MAX 停止、除外する枠を実行画面でサーバー別に設定します。同じサーバーの全クエストに適用します。 |
 | [クエスト後のフレンド申請](https://puruuun.github.io/FGA-Modified/ja/scripts/Modified-Features-JA/#auto-friend-request) | フレンド以外のサポートを使用した後、フレンド申請を送ります。 |
 | [概念礼装の自動強化](https://puruuun.github.io/FGA-Modified/ja/scripts/CE-Auto-Enhance-JA/) | おすすめ選択フィルターで自動セットを有効にし、強化を繰り返します。 |
 | [スキル・アペンドスキル自動強化](https://puruuun.github.io/FGA-Modified/ja/scripts/Auto-Skill-Level-JA/) | 強化パネルと確認ダイアログのレベルを照合しながら、各枠で設定した目標レベルまで強化します。 |
@@ -49,9 +50,10 @@
 |---|---|
 | [ログ収集](https://puruuun.github.io/FGA-Modified/ja/scripts/Gains-Tracker-JA/) | ゲームサーバーの応答から、スクリプトごとの獲得量とスクリプト外の変化を記録します（Android 10+、KR・JP）。接続方式は FGA VPN・外部アプリのプロキシ・ルートから選びます。アカウント状態の計算はエンジンが行い、エンジンがない・止まっているときは理由を表示します。 |
 | [アカウントダッシュボード](https://puruuun.github.io/FGA-Modified/ja/scripts/Gains-Tracker-JA/#_9) | ホームのアカウントカードから AP・通貨・サーヴァント・アイテム・編成・クエスト記録・ショップ・過去のイベントをセクションごとに確認します。サーヴァント一覧は絆レベルとレベル内のポイント（上限なら MAX）、クラスごとの絆合計を表示します。ホームには開催中のイベントと最近の変化も表示します。 |
+| [アカウント成長記録](https://puruuun.github.io/FGA-Modified/ja/scripts/Account-Archive-JA/) | 期間を指定してアイテムの所持数や絆の変化を同じグラフで比較できます。 |
 | [戦闘記録ログ](https://puruuun.github.io/FGA-Modified/ja/scripts/Battle-Log-JA/) | 完了した戦闘とスクリプト外の変化を種類ごとに最大200件保存し、日付・入手元・資源で絞り込め、ゲーム日付ごとにまとめて見ることもできます。 |
-| [フレンド管理](https://puruuun.github.io/FGA-Modified/ja/scripts/Friend-Manager-JA/) | フレンドの編成サーヴァント・礼装をまとめて表示し、条件で絞り込みます。 |
-| [サポート一覧フィルター](https://puruuun.github.io/FGA-Modified/ja/scripts/Support-List-Filter-JA/) | ログ収集中、ゲームが受け取るサポート一覧から、条件（サーヴァントと霊基・霊衣、礼装・+62・グランド・グランド +16・グランドクラス絆合計 など）に合わないサポートを除いて表示します。 |
+| [フレンド管理](https://puruuun.github.io/FGA-Modified/ja/scripts/Friend-Manager-JA/) | 通常・イベント・グランドの全編成を表示し、重複を除いた通常・イベント編成が6組未満のフレンドやクラス別の空き枠を検索できます。 |
+| [サポート一覧フィルター](https://puruuun.github.io/FGA-Modified/ja/scripts/Support-List-Filter-JA/) | ログ収集中、ゲームが受け取るサポート一覧から、条件（サーヴァントと霊基・霊衣、礼装・+62・グランド・グランド +16・グランドクラス絆合計 など）に合わないサポートを除いて表示します。 選択したスクリプトまたは紐付けたプロファイルの条件を自動で読み込みます。日本版と韓国版の設定は別々です。 |
 | [Chaldea 自動反映](https://puruuun.github.io/FGA-Modified/ja/scripts/Chaldea-Sync-JA/) | 収集したアカウントデータを Shizuku・root で Chaldea に自動で書き込みます。 |
 
 [← README](../README.ja.md)
