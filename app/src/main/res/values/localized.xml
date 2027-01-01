@@ -1806,8 +1806,9 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="dashboard_servant_card_boost">Card boost +%1$s (%2$d cards)</string>
     <string name="dashboard_col_codes">Codes</string>
     <string name="dashboard_col_card_boost">Card boost</string>
-    <string name="capture_support_filter_last">"Filter result: %1$d of %2$d shown"</string>
-    <string name="capture_support_filter_last_unchanged">"Filter result: not changed"</string>
+    <string name="capture_support_filter_result_label">"Filter result"</string>
+    <string name="capture_support_filter_last">"%1$d of %2$d shown"</string>
+    <string name="capture_support_filter_last_unchanged">"not changed"</string>
     <string name="support_list_filter">"Support list filter"</string>
     <string name="support_list_filter_screen_only">"Screen reading only"</string>
     <string name="support_list_filter_capture_off">"Log collection is off, so the filter does nothing. Turn on log collection under Tools."</string>
@@ -1871,8 +1872,10 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="support_filter_take_from">"Take from"</string>
     <string name="support_filter_take_script">"Script"</string>
     <string name="support_filter_take_profile">"Profile"</string>
-    <string name="support_filter_line_servants">"Servants: %1$s"</string>
-    <string name="support_filter_line_ces">"CEs: %1$s"</string>
+    <string name="support_filter_line_servants">"Servants"</string>
+    <string name="support_filter_line_ces">"CEs"</string>
+    <string name="support_filter_grand_score">"Grand score"</string>
+    <string name="support_filter_bond_ce">"Bond CE"</string>
     <string name="dashboard_nav_event_missions">Walkthrough</string>
     <string name="event_missions_none">No event is running.</string>
     <string name="event_missions_loading">Loading event data…</string>

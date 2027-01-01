@@ -12,19 +12,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -43,11 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -55,10 +59,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fate_grand_automata.R
+import io.github.fate_grand_automata.prefs.core.SupportFilterServer
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
@@ -70,7 +78,6 @@ import io.github.fate_grand_automata.ui.battle_config_list.FolderItem
 import io.github.fate_grand_automata.ui.scrollbar
 import io.github.fate_grand_automata.util.stringRes
 
-/** The battle configs usable on the current game server, in the order the launcher lists them. */
 fun eligibleBattleConfigs(prefs: IPreferences): List<IBattleConfig> = prefs.battleConfigs
     .filter {
         when (it.server) {
@@ -92,15 +99,11 @@ fun battleLauncher(
     modifier: Modifier = Modifier,
     prefsCore: io.github.fate_grand_automata.prefs.core.PrefsCore,
     showLimits: Boolean = true,
-    /** Told the selected config's id, for the support list filter's "take from the selected config" (#695). */
-    onSelectedConfig: (String?) -> Unit = {},
-    /** A third column after the options, as wide as the config list; it gets its width modifier. */
-    sidePanel: (@Composable (Modifier) -> Unit)? = null,
+    filterServer: SupportFilterServer? = null,
+    sidePanel: (@Composable (Modifier, String?) -> Unit)? = null,
 ): ScriptLauncherResponseBuilder {
     val captureRunningAtOpen = remember { io.github.fate_grand_automata.capture.CaptureTracker.running.value }
     val configs = remember { eligibleBattleConfigs(prefs) }
-    // Each config's name lives in its own SharedPreferences file, so reading it per row would mean
-    // a locked SharedPreferences access for every item scrolled into view. Snapshot them once.
     val configNames = remember(configs) { configs.map { it.name } }
 
     val configFolders = remember(configs) { configs.map { prefsCore.forBattleConfig(it.id).folder.get() } }
@@ -111,8 +114,10 @@ fun battleLauncher(
     var selectedConfigId by remember {
         mutableStateOf(prefs.selectedBattleConfig.id.takeIf { id -> configs.any { it.id == id } })
     }
-    LaunchedEffect(selectedConfigId) { onSelectedConfig(selectedConfigId) }
-    // Every folder starts collapsed except the one that holds the selected config.
+    fun follow(id: String?) {
+        if (filterServer != null && id != null) prefsCore.applyBattleFilter(filterServer, id)
+    }
+    LaunchedEffect(filterServer) { follow(selectedConfigId) }
     var expandedFolders by remember {
         mutableStateOf(
             folderEntries.filterIsInstance<ConfigEntry.Folder>()
@@ -266,8 +271,8 @@ fun battleLauncher(
                 }
             }
 
-            val folderBoxBgColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            val folderBoxBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+            val folderBoxBgColor = MaterialTheme.colorScheme.surface
+            val folderBoxBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
@@ -279,7 +284,6 @@ fun battleLauncher(
                         thickness = LauncherScrollbarThickness,
                         knobColor = MaterialTheme.colorScheme.secondary,
                     ),
-                // Reserve the scrollbar track plus a small gap so folder borders and rows stay uncovered
                 contentPadding = PaddingValues(end = LauncherScrollbarThickness + LauncherScrollbarGap),
                 state = configListState,
             ) {
@@ -316,7 +320,12 @@ fun battleLauncher(
                         is LauncherRow.Config -> BattleConfigItem(
                             name = row.item.name,
                             isSelected = selectedConfigId == row.item.id,
-                            onSelected = { selectedConfigId = row.item.id },
+                            onSelected = {
+                                if (selectedConfigId != row.item.id) {
+                                    selectedConfigId = row.item.id
+                                    follow(row.item.id)
+                                }
+                            },
                             modifier = if (row.folderKey != null) {
                                 Modifier
                                     .testTag("$LAUNCHER_FOLDER_BOX_ITEM_TAG_PREFIX${row.folderKey}")
@@ -369,12 +378,13 @@ fun battleLauncher(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "${stringResource(R.string.p_refill)}:",
+                        stringResource(R.string.p_refill),
+                        modifier = Modifier.weight(1f).padding(start = 8.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.secondary,
                     )
 
-                    Stepper(
+                    BattleStepper(
                         value = refillCount.value,
                         onValueChange = { value ->
                             when {
@@ -431,7 +441,7 @@ fun battleLauncher(
                     )
                 }
 
-                HorizontalDivider(modifier = Modifier.padding(top = 10.dp, bottom = 16.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
             }
 
             if (!ignoreQuestItemUsage) {
@@ -458,7 +468,6 @@ fun battleLauncher(
                             maxLines = 2,
                         ) { useTeapot = it }
                     }
-                    // Only the unsupported-server notice remains; the checkboxes explain themselves (owner, #708).
                     if (!questItemsSupported) {
                         Text(
                             stringResource(R.string.p_quest_item_usage_servers),
@@ -466,7 +475,7 @@ fun battleLauncher(
                             modifier = Modifier.padding(start = 8.dp, end = 8.dp),
                         )
                     }
-                    HorizontalDivider(modifier = Modifier.padding(top = 10.dp, bottom = 16.dp))
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
                 }
             }
 
@@ -495,8 +504,6 @@ fun battleLauncher(
                         )
                         Row(Modifier.padding(top = 8.dp)) {
                             for (slot in 1..5) {
-                                // The label and the box toggle together so the box sits right under the label (owner,
-                                // 2026-11-22); the column keeps the 48dp touch target.
                                 androidx.compose.foundation.layout.Column(
                                     Modifier
                                         .weight(1f)
@@ -525,7 +532,6 @@ fun battleLauncher(
                                         stringResource(R.string.p_bond_position, slot),
                                         style = MaterialTheme.typography.bodySmall,
                                     )
-                                    // Without its own click the checkbox takes no 48dp area of its own.
                                     Checkbox(
                                         checked = slot in bond.ignored,
                                         onCheckedChange = null,
@@ -535,7 +541,7 @@ fun battleLauncher(
                             }
                         }
                     }
-                    HorizontalDivider(modifier = Modifier.padding(top = 10.dp, bottom = 16.dp))
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
                 }
             }
 
@@ -614,8 +620,7 @@ fun battleLauncher(
 
         if (sidePanel != null) {
             LauncherColumnDivider()
-            // The same weight as the config list, so the panel is exactly as wide as the list (owner, #695).
-            sidePanel(Modifier.weight(1f))
+            sidePanel(Modifier.weight(1f), selectedConfigId)
         }
     }
 
@@ -640,16 +645,12 @@ private fun LauncherColumnDivider() {
     Box(
         modifier = Modifier
             .fillMaxHeight()
-            .padding(5.dp, 2.dp)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+            .padding(horizontal = 5.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
             .width(1.dp),
     ) { }
 }
 
-/**
- * The size of the launcher's small buttons ("모두 초기화", the support filter panel's import buttons). The text stays
- * labelSmall; only the button shrinks. The 48dp touch target is kept, as the button keeps its minimum interactive size.
- */
 internal val LauncherCompactButtonHeight = 32.dp
 internal val LauncherCompactButtonPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
 
@@ -688,10 +689,6 @@ private sealed class LauncherRow(val key: String) {
         LauncherRow(item.id)
 }
 
-/**
- * Draws one contiguous vertical slice of a folder box across a LazyColumn row so adjacent
- * rows join without seams while preserving per-row item keys for scroll-to-selected.
- */
 private fun Modifier.folderBoxSegment(isTop: Boolean, isBottom: Boolean, bgColor: Color, borderColor: Color): Modifier =
     this
         .fillMaxWidth()
@@ -849,14 +846,22 @@ private fun LauncherFolderRow(
         Icon(
             if (expanded) Icons.Default.FolderOpen else Icons.Default.Folder,
             contentDescription = null,
-            modifier = Modifier.padding(end = 6.dp),
+            modifier = Modifier.padding(end = 8.dp).size(18.dp),
+            tint = MaterialTheme.colorScheme.secondary,
         )
         Text(
             if (selectedName != null) "$name · $selectedName" else name,
             style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f),
             color = if (selectedName != null) MaterialTheme.colorScheme.primary else Color.Unspecified,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+        Icon(
+            if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.secondary,
         )
     }
 }
@@ -892,6 +897,31 @@ internal fun QuestItemCheckbox(
 }
 
 @Composable
+private fun BattleStepper(value: Int, onValueChange: (Int) -> Unit, valueRange: IntRange, enabled: Boolean) {
+    val outline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (enabled) 1f else 0.55f)
+    Box(
+        Modifier.drawBehind {
+            val inset = 1.dp.toPx()
+            val top = minOf(7.dp.toPx(), size.height * 0.15f)
+            drawRoundRect(
+                color = outline,
+                topLeft = Offset(inset, top),
+                size = Size((size.width - 2 * inset).coerceAtLeast(0f), size.height - 2 * top),
+                cornerRadius = CornerRadius(size.height / 2),
+                style = Stroke(1.dp.toPx()),
+            )
+        },
+    ) {
+        Stepper(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            enabled = enabled,
+        )
+    }
+}
+
+@Composable
 fun LimitItem(
     shouldLimit: Boolean,
     onShouldLimitChange: (Boolean) -> Unit,
@@ -909,6 +939,7 @@ fun LimitItem(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
+                .weight(1f)
                 .clickable { onShouldLimitChange(!shouldLimit) },
         ) {
             Checkbox(
@@ -919,12 +950,12 @@ fun LimitItem(
             )
 
             Text(
-                "$text:",
+                text,
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
 
-        Stepper(
+        BattleStepper(
             value = count,
             onValueChange = onCountChange,
             valueRange = valueRange,
@@ -935,21 +966,35 @@ fun LimitItem(
 
 @Composable
 fun BattleConfigItem(name: String, isSelected: Boolean, onSelected: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(8.dp)
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier = modifier
             .padding(3.dp)
-            .background(
-                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                shape = MaterialTheme.shapes.medium,
+            .clip(shape)
+            .then(
+                if (isSelected) {
+                    Modifier.background(colors.secondaryContainer)
+                        .border(1.dp, colors.primary.copy(alpha = 0.28f), shape)
+                } else {
+                    Modifier
+                },
             )
+            .semantics { selected = isSelected }
             .clickable(onClick = onSelected)
             .padding(11.dp, 3.dp)
             .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             name,
-            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else Color.Unspecified,
+            modifier = Modifier.weight(1f),
+            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+            color = if (isSelected) colors.onSecondaryContainer else colors.onSurface,
         )
+        if (isSelected) {
+            Icon(Icons.Default.Check, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
@@ -963,8 +1008,9 @@ fun RefillResourceEnum.RefillResource(isSelected: Boolean, toggle: () -> Unit) {
             .border(
                 width = 1.dp,
                 brush = SolidColor(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
+                shape = CircleShape,
             )
+            .clip(CircleShape)
             .clickable(onClick = toggle)
             .padding(5.dp, 3.dp),
     ) {

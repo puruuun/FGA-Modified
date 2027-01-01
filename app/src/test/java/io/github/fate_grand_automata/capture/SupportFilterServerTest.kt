@@ -36,9 +36,82 @@ class SupportFilterServerTest {
             "support_list_filter_KR",
             "support_list_filter_JP",
             "support_filter_profile_old",
+            "support_filter_links",
         )) {
             file(name).edit().clear().commit()
         }
+    }
+
+    @Test fun anUnreadyFilterDoesNotChangeSourceOrBindAProfile() {
+        val prefs = reopen()
+        prefs.battleConfigList.set(setOf("daily"))
+        val profile = prefs.addSupportFilterProfile("Event", "event")
+        val accepted = prefs.loadSupportFilter(profile, kr, "daily")
+        prefs.applyBattleFilter(jp, "daily")
+        assertEquals(false to SupportFilterSource.None, accepted to prefs.supportFilter(jp).source.get())
+        assertEquals(SupportFilterSource.None, prefs.supportFilter(kr).source.get())
+        prefs.prepareSupportFilters()
+        prefs.applyBattleFilter(kr, "daily")
+        assertEquals(SupportFilterSource.Config, prefs.supportFilter(kr).source.get())
+    }
+
+    @Test fun aRemovedScriptCannotTakeOverEitherServer() {
+        val prefs = reopen().apply { prepareSupportFilters() }
+        val profile = prefs.addSupportFilterProfile("Event", "event")
+        val accepted = prefs.loadSupportFilter(profile, kr, "missing")
+        prefs.applyBattleFilter(jp, "missing")
+        assertEquals(false to SupportFilterSource.None, accepted to prefs.supportFilter(jp).source.get())
+        assertEquals(SupportFilterSource.None, prefs.supportFilter(kr).source.get())
+    }
+
+    @Test fun toolsDoNotRebindScriptsAndRemovalClearsBothServers() {
+        val prefs = reopen()
+        val event = prefs.addSupportFilterProfile("Event", "event")
+        val manual = prefs.addSupportFilterProfile("Manual", "manual")
+        event.support.displayedAscensions.set(setOf("s1|Arcueid"))
+        event.support.grandBondTotalMin.set(200)
+        val id = "farming"
+        prefs.battleConfigList.set(setOf(id))
+        val source = prefs.forBattleConfig(id)
+        source.name.set("Farming")
+        source.support.preferredServants.set(setOf("Arcueid"))
+        prefs.prepareSupportFilters()
+        assertTrue(prefs.loadSupportFilter(event, kr, id))
+        assertTrue(prefs.loadSupportFilter(event, jp, id))
+        assertTrue(prefs.loadSupportFilter(manual, kr))
+        val loaded = reopen().apply { prepareSupportFilters() }
+        val active = loaded.supportFilter(kr)
+        assertEquals("Manual", active.sourceName.get())
+        loaded.applyBattleFilter(kr, id)
+        assertEquals("Event", active.sourceName.get())
+        assertEquals(setOf("s1|Arcueid"), active.conditions.displayedAscensions.get())
+        assertEquals(200, active.conditions.grandBondTotalMin.get())
+        loaded.removeBattleConfig(id)
+        loaded.forBattleConfig(id).name.set("New")
+        for (server in listOf(kr, jp)) {
+            loaded.applyBattleFilter(server, id)
+            val current = loaded.supportFilter(server)
+            assertEquals("New", current.sourceName.get())
+            assertEquals(SupportFilterSource.Config, current.source.get())
+            assertEquals(emptySet(), current.conditions.displayedAscensions.get())
+            assertEquals(0, current.conditions.grandBondTotalMin.get())
+        }
+    }
+
+    @Test fun aMissingFileOrBlankProfileDoesNotReplaceTheSelectedScript() {
+        val prefs = reopen().apply { prepareSupportFilters() }
+        val id = "daily"
+        prefs.battleConfigList.set(setOf(id))
+        prefs.forBattleConfig(id).name.set("Daily")
+        val profile = prefs.addSupportFilterProfile("Shared", "old")
+        assertTrue(prefs.loadSupportFilter(profile, kr, id))
+        profile.name.set(" ")
+        assertFalse(prefs.loadSupportFilter(profile, kr, id))
+        prefs.applyBattleFilter(kr, id)
+        assertEquals("Daily", prefs.supportFilter(kr).sourceName.get())
+        profile.name.set("Changed")
+        prefs.applyBattleFilter(kr, id)
+        assertEquals("Daily", prefs.supportFilter(kr).sourceName.get())
     }
 
     @Test fun existingProfileAndCopiedConditionsSurviveAnInterruptedUpgrade() {

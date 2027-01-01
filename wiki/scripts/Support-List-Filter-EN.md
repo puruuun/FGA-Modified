@@ -2,7 +2,7 @@
 
 With log collection on, narrow the support list the game displays. The script still reads the screen and selects supports as usual.
 
-KR and official JP each remember the filter switch, copied conditions and source.
+KR and official JP remember the switch and each script’s profile separately. With log collection enabled, opening the battle launcher or selecting another script loads that script’s conditions even when the panel is closed. The switch keeps its current setting.
 
 <div class="manual-example" markdown="1">
 
@@ -13,8 +13,8 @@ KR and official JP each remember the filter switch, copied conditions and source
 **Example · Use Farming on KR only**
 
 1. Open **Tools → Support list filter → Add profile**, name it Farming and select **Korea** at the top of the editor.
-2. Save your criteria and tap **Use as active filter**. Only KR receives the copy. JP keeps its current filter.
-3. Enable log collection. In the play menu, open **Support filter**, check KR and the switch, then refresh any open support list.
+2. Save your conditions. Enable log collection and select the script on the left of the play menu.
+3. Open **Support filter**, check that it says KR and choose **Take from → Profile → Farming**. Turn on **Support list filter** and refresh any support list already open in the game.
 
 </div>
 
@@ -30,29 +30,31 @@ KR and official JP each remember the filter switch, copied conditions and source
 **Show all** changes the management view. **All servers** lets either server load that profile. Challenge has no server badge and works on both.
 
 !!! tip "After editing a profile"
-    Save → copy to the target server again → check its filter switch → refresh the list in the game. Editing a profile leaves the previous copy intact.
+    Select the script again or reopen the launcher to load the updated profile. Check **Conditions from** and the filter switch, then refresh the support list in the game.
 
 ## Turning it on
 
-The requesting server’s filter applies during manual play too. Starting or stopping a script leaves it unchanged. Players with no matches are normally omitted, and nonmatching slots appear empty. See the exceptions below for followed players and lists with no matches.
+The requesting server’s filter applies during manual play too. Selecting a script changes the conditions immediately. Closing the menu with **Cancel** keeps that selection. Players with no matches are normally omitted, and nonmatching slots appear empty. See the exceptions below for followed players and lists with no matches.
 
-Turn on log collection, open **Support filter** in the play menu and check **Support list filter**. Both filters start off on a new installation. On upgrade, both servers start with your previous switch and active conditions.
+Turn on log collection, open **Support filter** in the play menu and check **Support list filter**. Both switches start off on a new installation. An update keeps the current switch for each server.
 
 - With log collection off, the battle menu shows no support filter and nothing is filtered. The support list reaches the game as received.
 - With log collection on, the button row at the bottom of the battle menu (the play button menu where you pick a battle config and start a battle) gets a **Support filter · On/Off** button. The same goes for that menu when it is opened from the support selection screen (the one that also shows the support image maker button): it is the same battle config list menu, and the button does not depend on the weekly mission button being shown. The menus of the other scripts (FP gacha, lottery, gift box and so on) show neither the button nor the panel and look as they did before the filter existed.
 
 ## Using it from the play button menu
 
-**Support filter** opens the filter panel on the right. It shares that place with the weekly mission panel, so only one of them is open at a time. The filter panel is as wide as the battle config list on the left. It comes back open the next time the menu opens if it was open when it last closed (opening the weekly mission panel counts as closing it). The **Weekly mission clear** and **Support filter** buttons at the bottom look the same, and the button of the open panel is highlighted. While it is open, the run limits (runs, materials, CEs) stay visible in the middle. With the weekly mission panel open the limits are hidden as before, because the weekly route does not use them. The button is only in the battle menu, and the panel shows:
+[![Korean example showing the selected 90++ script and its support filter on the right](../img/guide/launcher-filter-KR.png){ width="720" }](../img/guide/launcher-filter-KR.png)
+
+The selected script on the left has a check mark and a tinted background. Thin dividers separate AP recovery, items, bond and limits in the middle. **Support filter** opens the conditions and latest result on the right. Only one side panel can open at a time. Opening weekly missions hides the limits until you close that panel.
 
 - **The Support list filter checkbox**: the same kind of checkbox as the options in the middle column; the whole row is tappable. Checked, the filter applies from that moment; unchecked, it stops at once. The state survives an app restart.
 - **Conditions from**: where the current conditions came from (a battle config name or a profile name).
-- **Every active condition**: servants (with the chosen ascension looks), CEs and MLB, skills, appends, NP level, final ascension, class score +62, the grand conditions (grand servant, grand score +16, grand class bond total, bond CE effect, both CE slots match), friends only. Each condition is one line, shown only when it is set.
-- **Script** button in the **Take from** row: copies the support conditions of the battle config selected in the list on the left, whatever its support selection mode. Not available when no config is selected. A displayed ascension stored in the config is not copied, and the grand class bond total becomes **Off** (a battle config has no such item).
-- **Profile** under **Take from** lists **All servers** profiles and profiles assigned to the current server. Choosing one copies its conditions, including ascension looks, to the current server only.
+- **Conditions** show your servants and ascension looks, CEs and MLB, skills, appends, NP, class score and Grand criteria. Scroll vertically for longer lists.
+- **Take from → Script** clears the selected script’s profile on the current server and uses its own support conditions regardless of its support selection mode. Ascension looks are profile only. This button is disabled when no script is selected.
+- **Take from → Profile** links an **All servers** profile or one for the current server to the selected script. Returning to the script restores its linked profile. With no script selected, the profile applies to the current server without creating a link.
 - **Filter result** shows the last result for the current server. Changing the conditions or switching the filter off clears that server's result.
 
-**Script** and **Profile** both **copy** the conditions. Changing that battle config or profile later does not change the active filter: take or load it again. Conditions are not edited in the play button menu; that happens on the profile screen.
+A script without a linked profile uses its own conditions. Empty conditions clear the previous script’s restrictions and show the entire list. Deleting a profile or changing its scope to exclude this server restores the script’s conditions on the next selection. Renaming it preserves the link.
 
 ### Refresh the support list after switching
 
@@ -60,12 +62,12 @@ The game asks the server for the support list only when it does not hold one yet
 
 ## Profiles
 
-Under **Profiles** in **Tools → Support list filter** you can keep sets of conditions. Profiles are stored apart from battle configs and are not part of a battle config export (.fga).
+Create and edit profiles in **Tools → Support list filter**. Profiles and links stay on this device and are excluded from battle config exports (.fga).
 
 - **Show all** lists every profile. **Korea** and **Japan** show only profiles assigned to that server. Changing tabs leaves both active filters unchanged.
 - Choose **Add profile** and enter a name. At the top of the editor, set **Server** to **All servers**, **Korea** or **Japan**. Existing and new profiles default to **All servers**.
 - Tapping a profile opens its editor: the same items as a battle config's preferred support screen, without the items only a script uses (NP images, friend names, friend requests). The grand items (grand servant, grand score +16, bond CE effect preference, both normal and bonus-up CE slots match) are applied by the filter, so a profile has them too. **Grand class bond total** is used by the filter only, so it is in a profile's editor only. **Import conditions from a battle config** copies a battle config's conditions into the profile.
-- **Use as active filter** copies the conditions only to the assigned server. For an **All servers** profile, choose the destination. This keeps the profile assignment and filter switch unchanged.
+- **Use as active filter** copies the conditions once to the assigned server. For an **All servers** profile, choose the destination. This preserves your script links. The next time you open the launcher it loads the selected script’s conditions again.
 - The menu on the right has **Rename** and **Delete**. Deleting a profile leaves the conditions already copied into the active filter.
 
 A battle config's preferred support screen is the same as before the filter existed (no filter notes, no **Filtered** marks, no **Displayed ascension** item). **Displayed ascension** is chosen only in a profile's editor, which also marks each condition **Filtered** or **Screen reading only**. So conditions taken with **Script** carry no displayed ascension; it can only come from a **Profile**.
@@ -111,7 +113,7 @@ Some grand class skills scale with the support owner's total bond level in a cla
 
 A person with a grand servant that matches stays, and **that person's other grand servants that do not match are not shown**. Someone with a grand servant in every class keeps only the matching ones, so the other class tabs do not show that person's other grand servants. The same holds without any grand condition: with only a preferred servant, for example, the grand servants of the people who stay that are not that servant are not shown. Grand servant slots are never emptied; a grand servant that does not match is left out of the list. One exception: a grand servant that the same person also shows in a normal support slot that matches stays in the grand list. With grand servant on, normal support slots do not match, so the normal servant slots of the people who stay become empty; the script does not pick a row without the grand label either.
 
-**KR has no grand servants yet.** The KR support list carries no grand slots, so with grand servant on nobody matches on KR. The first person in the list is then kept without servants, as described below, because the game stops responding to an empty list. When grand servants come to KR, the same rules apply.
+On both KR and official JP, if the list contains no Grand Servants, no one can match the **Grand Servant** requirement. The fallback below applies.
 
 ### When nobody matches
 

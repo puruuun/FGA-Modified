@@ -43,6 +43,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -52,7 +54,6 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.SupportFilterSettings
 import io.github.fate_grand_automata.capture.SupportListFilterState
 import io.github.fate_grand_automata.capture.SupportListLastResult
-import io.github.fate_grand_automata.capture.loadSupportFilter
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.SupportFilterProfileCore
 import io.github.fate_grand_automata.prefs.core.SupportFilterScope
@@ -88,7 +89,20 @@ internal fun SupportListLastResultLine(server: SupportFilterServer, modifier: Mo
 
         SupportListLastResult.Result.Unchanged -> stringResource(R.string.capture_support_filter_last_unchanged)
     }
-    Text(text, modifier, style = MaterialTheme.typography.bodySmall)
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.capture_support_filter_result_label),
+            modifier = Modifier.weight(1f).padding(end = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End,
+        )
+    }
 }
 
 @Composable

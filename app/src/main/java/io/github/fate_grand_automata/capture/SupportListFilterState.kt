@@ -5,10 +5,8 @@ import androidx.core.content.edit
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.prefs.core.ActiveSupportFilter
 import io.github.fate_grand_automata.prefs.core.PrefsCore
-import io.github.fate_grand_automata.prefs.core.SupportFilterProfileCore
 import io.github.fate_grand_automata.prefs.core.SupportFilterServer
 import io.github.fate_grand_automata.prefs.core.SupportFilterSource
-import io.github.fate_grand_automata.prefs.core.SupportFilterStatus
 import io.github.fate_grand_automata.prefs.core.SupportPrefsCore
 import io.github.fate_grand_automata.scripts.capture.SupportListCriteria
 import kotlinx.coroutines.CoroutineScope
@@ -140,16 +138,6 @@ object SupportListFilterController {
         Timber.w(e, "Support list filter: criteria not built")
         SupportFilterBuild.Off
     }
-}
-
-fun PrefsCore.loadSupportFilter(profile: SupportFilterProfileCore, server: SupportFilterServer): Boolean {
-    if (supportFilterStatus.value != SupportFilterStatus.Ready || profile.id !in supportFilterProfiles.get() ||
-        !profile.scope.get().allows(server)
-    ) {
-        return false
-    }
-    supportFilter(server).load(profile.support, SupportFilterSource.Profile, profile.name.get())
-    return true
 }
 
 object SupportFilterMigration {

@@ -117,7 +117,7 @@ class SupportListFilterUiTest {
 
     @Before fun reset() = SupportListFilterState.clearResults()
 
-    private val lastText = "필터 결과: 20명 중 12명 표시"
+    private val lastText = "20명 중 12명 표시"
 
     @Test
     @Config(qualifiers = "ko-w840dp-h480dp-hdpi")
@@ -281,6 +281,7 @@ class SupportListFilterUiTest {
         result.record(result.revision, SupportListLastResult.Result.Filtered(SupportListCounts(20, 12, 498, 15)))
         compose.setContent { FGATheme { SupportListLastResultLine(SupportFilterServer.KR) } }
         compose.onNodeWithText(lastText).assertExists()
+        compose.onNodeWithText("필터 결과").assertExists()
         compose.onNodeWithText(context.getString(R.string.capture_support_filter_last, 12, 20)).assertExists()
     }
 
@@ -290,14 +291,14 @@ class SupportListFilterUiTest {
             SupportListLastResult.Result.Filtered(SupportListCounts(20, 0, 40, 0, placeholderKept = true)),
         )
         compose.setContent { FGATheme { SupportListLastResultLine(SupportFilterServer.KR) } }
-        compose.onNodeWithText("필터 결과: 20명 중 0명 표시").assertExists()
+        compose.onNodeWithText("20명 중 0명 표시").assertExists()
     }
 
     @Test fun showsNotChangedAfterAPassThrough() {
         result.record(result.revision, SupportListLastResult.Result.Filtered(SupportListCounts(20, 12, 498, 15)))
         result.record(result.revision, SupportListLastResult.Result.Unchanged)
         compose.setContent { FGATheme { SupportListLastResultLine(SupportFilterServer.KR) } }
-        compose.onNodeWithText("필터 결과: 바꾸지 않음").assertExists()
+        compose.onNodeWithText("바꾸지 않음").assertExists()
     }
 
     private fun prefs(): PrefsCore {
@@ -447,7 +448,7 @@ class SupportListFilterUiTest {
             SupportFilterServer.KR,
         ).conditions.displayedAscensions.set(setOf("c10|#800100", "c7|#800100", "c1|#800100"))
         panel(prefs)
-        compose.onNodeWithText("서번트: #800100 (영의 1, 팔라딘, 한여름의 수영복 Ver.03)").assertExists()
+        compose.onNodeWithText("#800100 (영의 1, 팔라딘, 한여름의 수영복 Ver.03)").assertExists()
     }
 
     @Test fun aStoredLegacyFinalShowsStageThreeOnAndTurningItOffRemovesBoth() {
@@ -625,10 +626,11 @@ class SupportListFilterUiTest {
             context,
             "Arcueid",
         )
-        compose.onNodeWithText("서번트: $arcueid (3단계)").assertExists()
+        compose.onNodeWithText("$arcueid (3단계)").assertExists()
     }
 
     private fun panel(prefs: PrefsCore, selected: String? = null, build: SupportFilterBuild? = SupportFilterBuild.Off) {
+        if (selected != null) prefs.battleConfigList.set(prefs.battleConfigList.get() + selected)
         compose.setContent {
             FGATheme {
                 Surface(Modifier.fillMaxSize()) {
@@ -662,9 +664,17 @@ class SupportListFilterUiTest {
             "Arcueid",
         )
         val grail = io.github.fate_grand_automata.util.SupportNameResources.getLocalizedCEName(context, "Black Grail")
-        compose.onNodeWithText("서번트: $arcueid (1단계, 3단계, 영의 2), No.2 Somebody").assertExists()
-        compose.onNodeWithText("예장: $grail · 풀돌").assertExists()
-        for (line in listOf("최종재림", "스킬 10/x/x", "어펜드 x/10/x/x/x", "보구 3+", "클래스 스코어 +62", "친구만")) {
+        compose.onNodeWithText("서번트").assertExists()
+        compose.onNodeWithText("$arcueid (1단계, 3단계, 영의 2)").assertExists()
+        compose.onNodeWithText("No.2 Somebody").assertExists()
+        compose.onNodeWithText("예장").assertExists()
+        compose.onNodeWithText(grail).assertExists()
+        compose.onNodeWithText("풀돌").assertExists()
+        val details = listOf(
+            "최종재림", "스킬", "10 / × / ×", "어펜드", "× / 10 / × / × / ×",
+            "보구", "3+", "클래스 스코어", "+62", "친구만",
+        )
+        for (line in details) {
             compose.onNodeWithText(line).assertExists()
         }
         compose.onNodeWithText("조건 출처: 프로필 주회용").assertExists()
@@ -681,20 +691,22 @@ class SupportListFilterUiTest {
         active.bondCEEffect.set(io.github.fate_grand_automata.scripts.enums.BondCEEffectEnum.NP)
         active.requireBothNormalAndRewardMatch.set(true)
         panel(prefs)
-        val lines = listOf("관위 서번트", "그랜드 스코어 +16", "인연예장: NP 충전", "일반·보상 예장 모두 일치")
+        val lines = listOf("관위 서번트", "그랜드 스코어", "+16", "인연예장", "NP 충전", "일반·보상 예장 모두 일치")
         for (line in lines) compose.onNodeWithText(line).assertExists()
         compose.runOnIdle { active.preferredServants.set(emptySet()) }
         compose.waitForIdle()
         for (line in lines) compose.onNodeWithText(line).assertExists()
         compose.runOnIdle { active.grandServant.set(false) }
         compose.waitForIdle()
-        compose.onNodeWithText("그랜드 스코어 +16").assertDoesNotExist()
+        compose.onNodeWithText("그랜드 스코어").assertDoesNotExist()
+        compose.onNodeWithText("+16").assertDoesNotExist()
         compose.runOnIdle { active.grandServant.set(true) }
         compose.waitForIdle()
         compose.runOnIdle { active.preferredCEs.set(emptySet()) }
         compose.waitForIdle()
         compose.onNodeWithText("관위 서번트").assertExists()
-        compose.onNodeWithText("인연예장: NP 충전").assertDoesNotExist()
+        compose.onNodeWithText("인연예장").assertDoesNotExist()
+        compose.onNodeWithText("NP 충전").assertDoesNotExist()
         compose.onNodeWithText("일반·보상 예장 모두 일치").assertDoesNotExist()
     }
 

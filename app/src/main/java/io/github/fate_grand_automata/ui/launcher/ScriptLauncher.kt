@@ -79,7 +79,7 @@ fun ScriptLauncher(
     } else {
         false
     }
-    var selectedConfigId by remember { mutableStateOf<String?>(null) }
+    val filterServer = server.takeIf { filterOffered }
     // #695
     val panel = if (openPanel == LauncherPanel.SupportFilter && !filterOffered) LauncherPanel.None else openPanel
     fun toggle(target: LauncherPanel) {
@@ -88,8 +88,10 @@ fun ScriptLauncher(
         if (filterOffered) prefsCore.supportFilterPanelOpen.set(openPanel == LauncherPanel.SupportFilter)
     }
     LaunchedEffect(server, status) { if (panel != LauncherPanel.None) onSidePanelExpanded(panel.widen) }
-    val filterPanel: (@Composable (Modifier) -> Unit)? = if (panel == LauncherPanel.SupportFilter && server != null) {
-        { width -> key(server) { SupportFilterLauncherPanel(prefsCore, selectedConfigId, server, width) } }
+    val filterPanel: (@Composable (Modifier, String?) -> Unit)? = if (panel == LauncherPanel.SupportFilter &&
+        filterServer != null
+    ) {
+        { width, id -> key(filterServer) { SupportFilterLauncherPanel(prefsCore, id, filterServer, width) } }
     } else {
         null
     }
@@ -101,16 +103,22 @@ fun ScriptLauncher(
             lateinit var responseBuilder: ScriptLauncherResponseBuilder
             Row(Modifier.weight(1f)) {
                 val modifier = Modifier.weight(1f).fillMaxHeight()
-                val select = { id: String? -> selectedConfigId = id }
 
                 responseBuilder = when (shownMode) {
                     ScriptModeEnum.Battle -> expandedBattleLauncher(
-                        prefs, prefsCore, panel == LauncherPanel.Weekly, weekly, prepareWeekly, prepareProbe, select,
-                        filterPanel, modifier,
+                        prefs,
+                        prefsCore,
+                        panel == LauncherPanel.Weekly,
+                        weekly,
+                        prepareWeekly,
+                        prepareProbe,
+                        filterServer,
+                        filterPanel,
+                        modifier,
                     )
 
                     ScriptModeEnum.SupportImageMaker ->
-                        battleLauncher(prefs, modifier, prefsCore, onSelectedConfig = select, sidePanel = filterPanel)
+                        battleLauncher(prefs, modifier, prefsCore, filterServer = filterServer, sidePanel = filterPanel)
 
                     ScriptModeEnum.FP -> fpLauncher(prefs, modifier)
 
@@ -127,7 +135,7 @@ fun ScriptLauncher(
                     ScriptModeEnum.AppendLevel -> skillLevelLauncher(prefs, SkillLevelMode.Append, modifier)
 
                     ScriptModeEnum.WeeklyRoute ->
-                        battleLauncher(prefs, modifier, prefsCore, onSelectedConfig = select, sidePanel = filterPanel)
+                        battleLauncher(prefs, modifier, prefsCore, filterServer = filterServer, sidePanel = filterPanel)
                 }
             }
 
@@ -235,8 +243,8 @@ private fun expandedBattleLauncher(
     weekly: WeeklyPanelState,
     prepare: (AtlasRouteRepository.Dataset, List<RouteItem>, List<String>) -> Unit,
     prepareProbe: (AtlasRouteRepository.Dataset, List<RouteItem>, Boolean) -> Unit,
-    onSelectedConfig: (String?) -> Unit,
-    filterPanel: (@Composable (Modifier) -> Unit)?,
+    filterServer: SupportFilterServer?,
+    filterPanel: (@Composable (Modifier, String?) -> Unit)?,
     modifier: Modifier,
 ): ScriptLauncherResponseBuilder {
     val context = LocalContext.current
@@ -248,7 +256,7 @@ private fun expandedBattleLauncher(
             core,
             showLimits =
             !open,
-            onSelectedConfig = onSelectedConfig,
+            filterServer = filterServer,
             sidePanel = filterPanel,
         )
         if (open) {

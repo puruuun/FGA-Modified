@@ -272,7 +272,10 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     }
 
     @Synchronized
-    fun removeBattleConfig(id: String) = battleConfigMap.remove(id)
+    fun removeBattleConfig(id: String) {
+        battleConfigMap.remove(id)
+        filterLinks.edit { SupportFilterServer.entries.forEach { remove(linkKey(it, id)) } }
+    }
 
     private val perServerConfigPrefsMap = mutableMapOf<String, PerServerConfigPrefsCore>()
 
@@ -324,6 +327,9 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     @Synchronized
     fun removeSupportFilterProfile(id: String) {
         supportFilterProfiles.set(supportFilterProfiles.get() - id)
+        filterLinks.edit {
+            filterLinks.all.forEach { (key, value) -> if (value == id) remove(key) }
+        }
         commitMainFile()
         forSupportFilterProfile(id).sharedPrefs.edit(commit = true) { clear() }
         supportFilterProfileMap.remove(id)
@@ -340,6 +346,46 @@ class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext 
     }
 
     fun supportFilter(server: SupportFilterServer) = filters.getValue(server)
+
+    private val filterLinks by lazy { context.getSharedPreferences("support_filter_links", Context.MODE_PRIVATE) }
+
+    private fun linkKey(server: SupportFilterServer, configId: String) = "$server:$configId"
+
+    @Synchronized
+    fun loadSupportFilter(
+        profile: SupportFilterProfileCore,
+        server: SupportFilterServer,
+        configId: String? = null,
+    ): Boolean {
+        if (filterStatus.value != SupportFilterStatus.Ready ||
+            profile.id !in supportFilterProfiles.get() ||
+            !profile.scope.get().allows(server) ||
+            profile.name.get().isBlank() ||
+            (configId != null && configId !in battleConfigList.get())
+        ) {
+            return false
+        }
+        supportFilter(server).load(profile.support, SupportFilterSource.Profile, profile.name.get())
+        if (configId != null) filterLinks.edit { putString(linkKey(server, configId), profile.id) }
+        return true
+    }
+
+    @Synchronized
+    fun applyBattleFilter(server: SupportFilterServer, configId: String, useScript: Boolean = false) {
+        if (filterStatus.value != SupportFilterStatus.Ready || configId !in battleConfigList.get()) return
+        val key = linkKey(server, configId)
+        val profileId = filterLinks.getString(key, null)
+        if (profileId != null) {
+            if (!useScript && profileId in supportFilterProfiles.get() &&
+                loadSupportFilter(forSupportFilterProfile(profileId), server)
+            ) {
+                return
+            }
+            filterLinks.edit { remove(key) }
+        }
+        val config = forBattleConfig(configId)
+        supportFilter(server).load(config.support, SupportFilterSource.Config, config.name.get())
+    }
 
     private val filterStatus = MutableStateFlow(SupportFilterStatus.Loading)
     val supportFilterStatus = filterStatus.asStateFlow()

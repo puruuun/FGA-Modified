@@ -1611,8 +1611,9 @@ Shizukuアプリでサービスを開始してください。
     <string name="clear_all">"すべて解除"</string>
     <string name="p_open_source_notices">オープンソースライセンス</string>
     <string name="open_source_notices_summary">このアプリにはオープンソースのコンポーネントも含まれています。そのライセンスと著作権表示:</string>
-    <string name="capture_support_filter_last">"フィルター結果: %2$d人中%1$d人を表示"</string>
-    <string name="capture_support_filter_last_unchanged">"フィルター結果: 変更なし"</string>
+    <string name="capture_support_filter_result_label">"フィルター結果"</string>
+    <string name="capture_support_filter_last">"%2$d人中%1$d人を表示"</string>
+    <string name="capture_support_filter_last_unchanged">"変更なし"</string>
     <string name="support_list_filter">"サポート一覧フィルター"</string>
     <string name="support_list_filter_screen_only">"画面判定のみ"</string>
     <string name="support_list_filter_capture_off">"ログ収集がオフのため、フィルターは動作しません。ツールでログ収集をオンにしてください。"</string>
@@ -1676,8 +1677,10 @@ Shizukuアプリでサービスを開始してください。
     <string name="support_filter_take_from">"取り込み"</string>
     <string name="support_filter_take_script">"スクリプト"</string>
     <string name="support_filter_take_profile">"プロファイル"</string>
-    <string name="support_filter_line_servants">"サーヴァント: %1$s"</string>
-    <string name="support_filter_line_ces">"礼装: %1$s"</string>
+    <string name="support_filter_line_servants">"サーヴァント"</string>
+    <string name="support_filter_line_ces">"礼装"</string>
+    <string name="support_filter_grand_score">"グランドスコア"</string>
+    <string name="support_filter_bond_ce">"絆礼装"</string>
     <string name="dashboard_nav_event_missions">ウォークスルー</string>
     <string name="event_missions_none">開催中のイベントはありません。</string>
     <string name="event_missions_loading">イベントデータを読み込み中…</string>

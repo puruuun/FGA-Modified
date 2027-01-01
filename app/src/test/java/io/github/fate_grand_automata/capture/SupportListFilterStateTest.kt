@@ -374,6 +374,29 @@ class SupportListFilterStateTest {
         assertEquals(counts, japan.result.last.value)
     }
 
+    @Test fun rapidScriptChangesReplaceTheAppliedCriteriaAndClearThePreviousResult() {
+        val prefs = prefsSwitchedOn()
+        val server = SupportFilterServer.KR
+        val (_, high, last) = configs(prefs, "empty", "high", "last")
+        high.support.npLevelCheck.set(true)
+        high.support.minimumNpLevel.set(5)
+        last.support.npLevelCheck.set(true)
+        last.support.minimumNpLevel.set(2)
+        SupportListFilterController.init(context, prefs)
+        assertTrue(waitFor(10_000) { kr.criteria() == SupportListCriteria(friendsOnly = true) })
+        val counts = SupportListLastResult.Result.Filtered(SupportListCounts(10, 3))
+        assertTrue(kr.result.record(kr.result.revision, counts))
+        prefs.applyBattleFilter(server, "high")
+        prefs.applyBattleFilter(server, "empty")
+        prefs.applyBattleFilter(server, "last")
+        assertNull(kr.result.last.value)
+        assertTrue(waitFor(10_000) { kr.criteria() == SupportListCriteria(minimumNpLevel = 2) })
+        prefs.applyBattleFilter(server, "empty")
+        settle()
+        assertNull(kr.criteria())
+        assertTrue(prefs.supportFilter(server).enabled.get())
+    }
+
     @Test fun initTwiceLeavesOneWatcherAndOneChangeRebuildsOnce() {
         val prefs = prefs()
         SupportListFilterController.init(context, prefs)

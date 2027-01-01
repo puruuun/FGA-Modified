@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.ui.launcher
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,17 +8,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,6 +37,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,7 +47,6 @@ import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.SupportFilterBuild
 import io.github.fate_grand_automata.capture.SupportFilterSettings
 import io.github.fate_grand_automata.capture.SupportListFilterState
-import io.github.fate_grand_automata.capture.loadSupportFilter
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.SupportFilterServer
 import io.github.fate_grand_automata.prefs.core.SupportFilterSource
@@ -86,7 +97,7 @@ internal fun SupportFilterLauncherPanel(
         modifier
             .testTag(SUPPORT_FILTER_PANEL_TAG)
             .fillMaxHeight()
-            .padding(start = 4.dp, end = 4.dp, top = 5.dp),
+            .padding(start = 7.dp, end = 7.dp, top = 5.dp),
     ) {
         // #708
         QuestItemCheckbox(
@@ -97,22 +108,35 @@ internal fun SupportFilterLauncherPanel(
             checkboxModifier = Modifier.testTag(SUPPORT_FILTER_TOGGLE_TAG),
             onChange = setOn,
         )
+        val sourceValue = sourceLabel(source, sourceName)
+        val sourceText = stringResource(R.string.support_filter_from, sourceValue)
         Text(
-            stringResource(R.string.support_filter_from, sourceLabel(source, sourceName)),
+            buildAnnotatedString {
+                append(sourceText)
+                val start = sourceText.indexOf(sourceValue)
+                if (start >=
+                    0
+                ) {
+                    addStyle(
+                        SpanStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium),
+                        start,
+                        start + sourceValue.length,
+                    )
+                }
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.secondary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .padding(start = 8.dp)
-                .testTag(SUPPORT_FILTER_SOURCE_TAG),
+            modifier = Modifier.padding(start = 6.dp, bottom = 5.dp).testTag(SUPPORT_FILTER_SOURCE_TAG),
         )
+        HorizontalDivider()
         Column(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
+                .verticalScroll(key(server, selectedConfigId, source, sourceName) { rememberScrollState() })
+                .padding(horizontal = 3.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (reason != null) {
@@ -123,18 +147,16 @@ internal fun SupportFilterLauncherPanel(
                     modifier = Modifier.testTag(SUPPORT_FILTER_REASON_TAG),
                 )
             }
-            for (line in supportFilterLines(settings)) {
-                Text(line, style = MaterialTheme.typography.bodyMedium)
-            }
+            SupportFilterDetails(settings)
         }
-        SupportListLastResultLine(server)
+        HorizontalDivider()
+        SupportListLastResultLine(server, Modifier.padding(start = 3.dp, end = 3.dp, top = 6.dp))
         Text(
             stringResource(R.string.support_filter_take_from),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+            modifier = Modifier.padding(start = 3.dp, top = 6.dp),
         )
-        val configName = remember(selectedConfigId) { selectedConfigId?.let { prefs.forBattleConfig(it).name.get() } }
         val takeConfigDescription = stringResource(R.string.support_filter_take_config)
         val loadProfileDescription = stringResource(R.string.support_filter_load_profile)
         // #719
@@ -142,7 +164,7 @@ internal fun SupportFilterLauncherPanel(
             OutlinedButton(
                 onClick = {
                     val id = selectedConfigId ?: return@OutlinedButton
-                    filter.load(prefs.forBattleConfig(id).support, SupportFilterSource.Config, configName.orEmpty())
+                    prefs.applyBattleFilter(server, id, useScript = true)
                 },
                 enabled = selectedConfigId != null,
                 contentPadding = LauncherCompactButtonPadding,
@@ -158,7 +180,7 @@ internal fun SupportFilterLauncherPanel(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            LoadProfileButton(prefs, server, profileIds, loadProfileDescription)
+            LoadProfileButton(prefs, server, selectedConfigId, profileIds, loadProfileDescription)
         }
     }
 }
@@ -167,10 +189,11 @@ internal fun SupportFilterLauncherPanel(
 private fun LoadProfileButton(
     prefs: PrefsCore,
     server: SupportFilterServer,
+    selectedConfigId: String?,
     profileIds: Set<String>,
     description: String,
 ) {
-    var open by remember { mutableStateOf(false) }
+    var open by remember(server, selectedConfigId) { mutableStateOf(false) }
     val profiles = remember(profileIds) { prefs.supportFilterProfilesToShow(profileIds) }
         .matchingProfiles { it.allows(server) }
     Box {
@@ -192,11 +215,11 @@ private fun LoadProfileButton(
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (profile in profiles) {
-                val name by androidx.compose.runtime.key(profile.id) { profile.name.remember() }
+                val name by key(profile.id) { profile.name.remember() }
                 DropdownMenuItem(
                     text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     onClick = {
-                        prefs.loadSupportFilter(profile, server)
+                        prefs.loadSupportFilter(profile, server, selectedConfigId)
                         open = false
                     },
                     modifier = Modifier.testTag("$SUPPORT_FILTER_PROFILE_ITEM_TAG${profile.id}"),
@@ -214,49 +237,121 @@ private fun sourceLabel(source: SupportFilterSource, name: String): String = whe
 }
 
 @Composable
-internal fun supportFilterLines(settings: SupportFilterSettings): List<String> {
+private fun SupportFilterDetails(settings: SupportFilterSettings) {
     val context = LocalContext.current
-    val lines = mutableListOf<String>()
-    val hasServants = settings.servants.isNotEmpty()
-    fun maxed(levels: List<Boolean>) = levels.joinToString("/") { if (it) "10" else "x" }
-    if (hasServants) {
+    val servants = settings.servants.isNotEmpty()
+    val ces = settings.ces.isNotEmpty()
+    val colors = MaterialTheme.colorScheme
+    val styles = MaterialTheme.typography
+    if (servants) {
         val looks = settings.displayedAscensions.mapNotNull(DisplayedAscension::parse)
             .groupBy({ it.second }, { if (it.first == DisplayedAscension.LEGACY_FINAL) "s3" else it.first })
         val order = DisplayedAscension.ORDER
-        val servants = settings.servants.sorted().map { servant ->
+        Text(
+            stringResource(R.string.support_filter_line_servants),
+            style = styles.labelMedium,
+            color = colors.secondary,
+        )
+        for (servant in settings.servants.sorted()) {
             val name = getLocalizedServantName(context, servant)
             val chosen = looks[servant].orEmpty().distinct().sortedBy(order::indexOf)
-            if (chosen.isEmpty()) name else "$name (${chosen.map { ascensionLabel(it) }.joinToString(", ")})"
+            Text(
+                if (chosen.isEmpty()) name else "$name (${chosen.map { ascensionLabel(it) }.joinToString(", ")})",
+                style = styles.titleSmall,
+            )
         }
-        lines += stringResource(R.string.support_filter_line_servants, servants.joinToString(", "))
     }
-    if (settings.ces.isNotEmpty()) {
-        val ces = settings.ces.sorted().joinToString(", ") {
-            getLocalizedCEName(context, ServantPortraitFolder.displayName(it))
+    if (ces) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = if (servants) 5.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.support_filter_line_ces),
+                modifier = Modifier.weight(1f),
+                style = styles.labelMedium,
+                color = colors.secondary,
+            )
+            if (settings.mlb) {
+                Text(
+                    stringResource(R.string.support_list_filter_part_mlb),
+                    style = styles.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.border(
+                        1.dp,
+                        colors.outlineVariant,
+                        CircleShape,
+                    ).padding(horizontal = 6.dp, vertical = 1.dp),
+                )
+            }
         }
-        lines += stringResource(R.string.support_filter_line_ces, ces) +
-            if (settings.mlb) " · " + stringResource(R.string.support_list_filter_part_mlb) else ""
+        for (ce in settings.ces.sorted()) {
+            Text(getLocalizedCEName(context, ServantPortraitFolder.displayName(ce)), style = styles.bodySmall)
+        }
     }
-    if (hasServants) {
-        if (settings.maxAscended) lines += stringResource(R.string.support_list_filter_part_final)
+
+    val basic = mutableListOf<Pair<String, String?>>()
+    fun levels(maxed: List<Boolean>) = maxed.joinToString(" / ") { if (it) "10" else "×" }
+    if (servants) {
+        if (settings.maxAscended) basic += stringResource(R.string.support_list_filter_part_final) to null
         if (settings.skills.any { it }) {
-            lines +=
-                stringResource(R.string.support_list_filter_part_skills, maxed(settings.skills))
+            basic +=
+                stringResource(R.string.dashboard_col_skills) to levels(settings.skills)
         }
         if (settings.appendCheck && settings.appends.any { it }) {
-            lines += stringResource(R.string.support_list_filter_part_appends, maxed(settings.appends))
+            basic += stringResource(R.string.dashboard_col_appends) to levels(settings.appends)
         }
     }
-    if (settings.npCheck &&
-        settings.minimumNp > 1
-    ) {
-        lines += stringResource(R.string.support_list_filter_part_np, settings.minimumNp)
+    if (settings.npCheck && settings.minimumNp > 1) {
+        basic += stringResource(R.string.dashboard_col_np) to "${settings.minimumNp}+"
     }
-    if (settings.score62) lines += stringResource(R.string.support_list_filter_part_score)
-    lines += grandParts(settings)
-    if (settings.friendsOnly) lines += stringResource(R.string.support_list_filter_part_friends)
-    if (lines.isEmpty()) lines += stringResource(R.string.support_list_filter_none)
-    return lines
+    if (settings.score62) basic += stringResource(R.string.dashboard_class_score) to "+62"
+    val extra = mutableListOf<Pair<String, String?>>()
+    if (settings.grandServant) {
+        extra += stringResource(R.string.p_battle_config_support_grand_servant) to null
+        if (settings.grandScore16) extra += stringResource(R.string.support_filter_grand_score) to "+16"
+        if (settings.grandBondTotalMin > 0) {
+            extra += stringResource(R.string.support_list_filter_part_grand_bond, settings.grandBondTotalMin) to null
+        }
+        if (ces) {
+            if (settings.bondCeEffect != BondCEEffectEnum.Ignore) {
+                extra +=
+                    stringResource(R.string.support_filter_bond_ce) to stringResource(settings.bondCeEffect.stringRes)
+            }
+            if (settings.bothCeSlots) extra += stringResource(R.string.support_list_filter_part_both_ces) to null
+        }
+    }
+    if (settings.friendsOnly) extra += stringResource(R.string.support_list_filter_part_friends) to null
+    var hasDetails = servants || ces
+    for (group in listOf(basic, extra)) {
+        if (group.isEmpty()) continue
+        if (hasDetails) HorizontalDivider(Modifier.padding(vertical = 5.dp))
+        hasDetails = true
+        for ((name, value) in group) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 22.dp).semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    name,
+                    modifier = Modifier.weight(1f).padding(end = 4.dp),
+                    style = styles.bodySmall,
+                    color = if (value == null) colors.onSurface else colors.secondary,
+                )
+                if (value == null) {
+                    Icon(
+                        Icons.Default.Check,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(15.dp),
+                    )
+                } else {
+                    Text(value, style = styles.labelLarge, textAlign = TextAlign.End)
+                }
+            }
+        }
+    }
+    if (!hasDetails) Text(stringResource(R.string.support_list_filter_none), style = styles.bodyMedium)
 }
 
 // #704

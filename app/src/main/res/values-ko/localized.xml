@@ -1778,8 +1778,9 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="dashboard_col_codes">코드</string>
     <string name="dashboard_col_card_boost">카드 강화</string>
     <string name="clear_all">"모두 해제"</string>
-    <string name="capture_support_filter_last">"필터 결과: %2$d명 중 %1$d명 표시"</string>
-    <string name="capture_support_filter_last_unchanged">"필터 결과: 바꾸지 않음"</string>
+    <string name="capture_support_filter_result_label">"필터 결과"</string>
+    <string name="capture_support_filter_last">"%2$d명 중 %1$d명 표시"</string>
+    <string name="capture_support_filter_last_unchanged">"바꾸지 않음"</string>
     <string name="support_list_filter">"서포트 목록 필터"</string>
     <string name="support_list_filter_screen_only">"화면 판독만"</string>
     <string name="support_list_filter_capture_off">"로그 수집이 꺼져 있어 필터가 동작하지 않습니다. 도구에서 로그 수집을 켜 주세요."</string>
@@ -1843,8 +1844,10 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="support_filter_take_from">"가져오기"</string>
     <string name="support_filter_take_script">"스크립트"</string>
     <string name="support_filter_take_profile">"프로필"</string>
-    <string name="support_filter_line_servants">"서번트: %1$s"</string>
-    <string name="support_filter_line_ces">"예장: %1$s"</string>
+    <string name="support_filter_line_servants">"서번트"</string>
+    <string name="support_filter_line_ces">"예장"</string>
+    <string name="support_filter_grand_score">"그랜드 스코어"</string>
+    <string name="support_filter_bond_ce">"인연예장"</string>
     <string name="dashboard_nav_event_missions">워크스루</string>
     <string name="event_missions_none">진행 중인 이벤트가 없습니다.</string>
     <string name="event_missions_loading">이벤트 데이터를 불러오는 중…</string>
