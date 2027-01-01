@@ -55,26 +55,62 @@ internal fun archiveDay(
     counters: ArchiveCounterIndex = ArchiveCounterIndex.from(names.gachas.values),
 ) = archiveDay(DailyObservation(state, names), counters.read(state))
 
+private fun MutableMap<String, Long>.bondTotals(known: Collection<ArchiveBond>?) {
+    remove("bond")
+    remove("rankSum")
+    known ?: return
+    known.map { it.points }.totalOrNull()?.let { put("bond", it) }
+    known.map { it.level }.totalOrNull()?.let { put("rankSum", it) }
+}
+
 internal fun ArchiveDay.resolveBonds(names: GameNameMap): ArchiveDay {
     val raw = bonds ?: return this
-    if (raw.values.all { it.className != null }) return this
-    var unknown = false
+    if ("bond" in values && "rankSum" in values && raw.values.all { it.className != null }) return this
     val selected = buildMap {
         for ((id, entry) in raw) {
             val atlas = names.servantData[id]
             when {
                 entry.className != null -> put(id, entry)
-                atlas == null -> unknown = true
-                atlas.type in PLAYABLE_SERVANT_TYPES -> put(id, entry.copy(className = atlas.className))
+
+                atlas != null && atlas.type in PLAYABLE_SERVANT_TYPES -> put(
+                    id,
+                    entry.copy(className = atlas.className),
+                )
             }
         }
     }
     val totals = values.toMutableMap()
-    if (!unknown) {
-        selected.values.map { it.points }.totalOrNull()?.let { totals["bond"] = it }
-        selected.values.map { it.level }.totalOrNull()?.let { totals["rankSum"] = it }
-    }
+    if (selected.isNotEmpty() || raw.isEmpty()) totals.bondTotals(selected.values)
     return copy(bonds = selected, values = totals)
+}
+
+private const val EXCEED_PREFIX = "bondExceed:"
+
+internal fun ArchiveDay.bondExceeds(): Map<Long, Long> = buildMap {
+    for ((key, count) in this@bondExceeds.values) {
+        if (count < 0 || !key.startsWith(EXCEED_PREFIX)) continue
+        for (id in key.removePrefix(EXCEED_PREFIX).split(',')) {
+            id.toLongOrNull()?.let { put(it, count) }
+        }
+    }
+}
+
+internal fun MutableMap<String, Long>.storeBondExceeds(exceeds: Map<Long, Long>) {
+    for ((count, ids) in exceeds.keys.groupBy { exceeds.getValue(it) }) {
+        val key = StringBuilder(EXCEED_PREFIX)
+        for (id in ids) {
+            val text = id.toString()
+            if (key.length + 1 + text.length > GrowthFile.MAX_KEY_LENGTH) {
+                if (size >= GrowthFile.MAX_VALUES) return
+                put(key.toString(), count)
+                key.setLength(EXCEED_PREFIX.length)
+            }
+            if (key.length > EXCEED_PREFIX.length) key.append(',')
+            key.append(text)
+        }
+        if (size >= GrowthFile.MAX_VALUES) return
+        put(key.toString(), count)
+    }
 }
 
 internal fun archiveDay(observation: DailyObservation, counters: Map<String, Long> = emptyMap()): ArchiveDay =
@@ -118,7 +154,7 @@ internal fun archiveDay(observation: DailyObservation, counters: Map<String, Lon
             val id = coin.number("svtId") ?: return@mapNotNull null
             coin.number("num")?.let { id to it }
         }?.toMap()
-        var unknown = false
+        val exceeds = mutableMapOf<Long, Long>()
         val bonds = tables.rows("userSvtCollection")?.let { rows ->
             buildMap {
                 for (row in rows) {
@@ -130,13 +166,15 @@ internal fun archiveDay(observation: DailyObservation, counters: Map<String, Lon
                     val level = row.number("friendshipRank")
                     if (atlas == null) {
                         if (points == null && level == null) continue
-                        unknown = true
+                    } else {
+                        row.number("friendshipExceedCount")?.takeIf { it >= 0 }?.let { exceeds[id] = it }
                     }
                     put(id, ArchiveBond(points, level, atlas?.className))
                 }
             }
         }
-        set("bond", bonds?.takeUnless { unknown }?.values?.map { it.points }?.totalOrNull())
-        set("rankSum", bonds?.takeUnless { unknown }?.values?.map { it.level }?.totalOrNull())
+        val known = bonds?.filterKeys { names.servantData[it]?.type in PLAYABLE_SERVANT_TYPES }
+        values.bondTotals(known?.values?.takeUnless { it.isEmpty() && bonds.isNotEmpty() })
+        values.storeBondExceeds(exceeds)
         return ArchiveDay(row.date, row.savedAt, values, inventory(items, names), coins, bonds)
     }

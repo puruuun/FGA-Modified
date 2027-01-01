@@ -5,6 +5,7 @@ import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.InventoryGroup
 import io.github.fate_grand_automata.capture.archive.ArchiveBond
 import io.github.fate_grand_automata.capture.archive.ArchiveDay
+import io.github.fate_grand_automata.capture.archive.bondExceeds
 import io.github.fate_grand_automata.capture.inventoryGroup
 
 internal val ExtraGroup.archiveKey get() = "extra:$name"
@@ -115,9 +116,26 @@ internal class ArchiveWindow(
             else -> null
         }
     }
+    private val ranges = mutableMapOf<String, LongRange?>()
+    private val dates by lazy { rows.keys.filter { it in from..to } }
+    private val exceeds by lazy { rows[to]?.bondExceeds().orEmpty() }
+
+    fun levelAtEnd(id: Long) = rows[to]?.bonds?.get(id)?.level
+    fun exceedAtEnd(id: Long) = exceeds[id]
+
+    fun range(key: String): LongRange? {
+        if (key in ranges) return ranges[key]
+        val last = if (value(to, key) != null) to else dates.lastOrNull { value(it, key) != null }
+        val first = if (value(reference, key) != null) reference else dates.firstOrNull { value(it, key) != null }
+        val result = if (first == null || last == null) null else first..last
+        ranges[key] = result
+        return result
+    }
+
+    fun adjusted(range: LongRange) = range.first != reference || range.last != to
     fun end(key: String) = value(to, key)
-    fun start(key: String) = value(reference, key)
-    fun delta(key: String) = change(key, reference, to)
+    fun start(key: String) = range(key)?.let { value(it.first, key) }
+    fun delta(key: String) = range(key)?.let { change(key, it.first, it.last) }
     fun change(key: String, before: Long, after: Long): Long? {
         if (after <= before) return null
         return (value(after, key) ?: return null) - (value(before, key) ?: return null)

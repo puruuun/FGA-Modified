@@ -125,6 +125,7 @@ internal fun symbol(index: Int) = seriesSymbols[index % seriesSymbols.size]
     val multi = keys.size > 1
     val comparing = onRemove != null
     val bond = isBondMetric(metric)
+    val rank = metric == "rankSum" || metric.startsWith("r:")
     val slots = remember(data, interval) { data.slots(interval) }
     val lines = remember(data, keys, interval, changes) { keys.map { data.series(it, interval, changes) } }
     var day by rememberSaveable(keys, data.from, data.to) { mutableStateOf(data.to) }
@@ -132,7 +133,7 @@ internal fun symbol(index: Int) = seriesSymbols[index % seriesSymbols.size]
     val slot = slots[index]
     val balance = when {
         multi -> R.string.archive_value
-        metric == "rankSum" -> R.string.dashboard_total
+        rank -> R.string.dashboard_total
         metric == "level" -> R.string.archive_level
         metric == "recovery" -> R.string.archive_gain
         bond || metric == "exp" || metric == "questClears" || metric == "quartzSpent" -> R.string.archive_cumulative
@@ -140,7 +141,7 @@ internal fun symbol(index: Int) = seriesSymbols[index % seriesSymbols.size]
     }
     val unit = when {
         metric == "ap" || metric == "recovery" -> " AP"
-        bond && metric != "rankSum" -> " pt"
+        bond && !rank -> " pt"
         else -> ""
     }
     Row(
@@ -159,7 +160,7 @@ internal fun symbol(index: Int) = seriesSymbols[index % seriesSymbols.size]
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleSmall,
             )
-            if (!comparing && (!showBondLedger || (metric != "bond" && metric != "rankSum"))) {
+            if (!comparing && !showBondLedger) {
                 ArchiveDelta(data.delta(metric))
             }
         }
@@ -280,7 +281,7 @@ internal fun symbol(index: Int) = seriesSymbols[index % seriesSymbols.size]
         changes -> stringResource(R.string.archive_before)
         multi -> null
         metric == "recovery" -> stringResource(R.string.archive_rule)
-        bond && metric.startsWith("s") -> rankLine(data, "l" + metric.drop(1))
+        bond && metric.startsWith("s") -> rankLine(data, metric.drop(1).toLong())
         else -> null
     }
     ArchiveCaption(
@@ -351,14 +352,24 @@ internal fun symbol(index: Int) = seriesSymbols[index % seriesSymbols.size]
             null
         }
     }
+    val range = data.range(key)
+    if (range != null && range.first < range.last && data.adjusted(range)) {
+        ArchiveCaption(stringResource(R.string.archive_actual_dates, data.label(range.first), data.label(range.last)))
+    }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Statistic(
             R.string.archive_baseline,
             data.start(key),
-            data.baseline.takeLast(if (data.acrossYears) 10 else 5).replace('-', '.'),
+            range?.let { data.label(it.first) },
         )
         if (showDailyGain) {
-            Statistic(R.string.archive_end_value, data.end(key), data.label(data.to))
+            Statistic(
+                R.string.archive_end_value,
+                range?.let {
+                    data.value(it.last, key)
+                },
+                range?.let { data.label(it.last) },
+            )
             Statistic(
                 R.string.archive_daily_gain,
                 best?.second,

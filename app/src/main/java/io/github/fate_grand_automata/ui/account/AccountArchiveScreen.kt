@@ -153,9 +153,13 @@ internal fun AccountArchiveScreen(
                                         cachedNames = it.names
                                     }
                                 }
-                                val archived = service.days(owner, selection.detail, selection.from, selection.to)
-                                needsBondDetails = current.names.servantData.isNotEmpty() &&
-                                    archived.days.any { "bond" !in it.values }
+                                val view = selection
+                                val archived = service.days(owner, view.detail, view.from, view.to)
+                                needsBondDetails = archived.days.any {
+                                    (view.from == null || it.date >= view.from) &&
+                                        (view.to == null || it.date <= view.to) &&
+                                        ("bond" !in it.values || "rankSum" !in it.values)
+                                }
                                 val preview =
                                     current.current?.let { live ->
                                         archived.days.none {
@@ -164,7 +168,6 @@ internal fun AccountArchiveScreen(
                                         }
                                     } ==
                                         true
-                                val view = selection
                                 read = withContext(Dispatchers.Default) {
                                     val merged = view.overlay(archived.days, current.current)
                                     val days = if (view.detail.hasBonds) {

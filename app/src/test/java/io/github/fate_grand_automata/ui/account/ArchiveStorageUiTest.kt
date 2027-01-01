@@ -21,6 +21,7 @@ import io.github.fate_grand_automata.capture.CaptureAccount
 import io.github.fate_grand_automata.capture.CaptureTracker
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.KotlinParserFixture
+import io.github.fate_grand_automata.capture.archive.ArchiveBond
 import io.github.fate_grand_automata.capture.archive.ArchiveBook
 import io.github.fate_grand_automata.capture.archive.ArchiveDay
 import io.github.fate_grand_automata.capture.archive.ArchiveOwner
@@ -176,8 +177,9 @@ class ArchiveStorageUiTest {
         val data = ArchiveDay(
             "2026-12-14",
             1_797_192_000L,
-            mapOf("level" to 144L, "bond" to 77889L),
+            mapOf("level" to 144L),
             coins = mapOf(1L to 19L),
+            bonds = mapOf(1L to ArchiveBond(77889, 7, "saber"), 2L to ArchiveBond(0, 0)),
         )
         assertTrue(book.stage(owner, record))
         assertTrue(book.stage(owner, ArchiveRecord.day(data)))
@@ -230,7 +232,11 @@ class ArchiveStorageUiTest {
             visible("새 이름")
             ready()
             compose.onNodeWithTag("archive-account").assertDoesNotExist()
-            val updated = data.copy(savedAt = data.savedAt + 1, values = mapOf("bond" to 88123L))
+            val updated = data.copy(
+                savedAt = data.savedAt + 1,
+                values = mapOf("bond" to 88123L, "rankSum" to 7L),
+                bonds = null,
+            )
             assertTrue(book.stage(owner, ArchiveRecord.day(updated)))
             assertTrue(book.flush(target))
             compose.onNodeWithContentDescription("새로고침").performClick()

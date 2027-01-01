@@ -432,6 +432,27 @@ class ArchiveUiTest {
         compose.onNodeWithTag("archive-reading").assertTextContains("2,158,090 pt", substring = true)
     }
 
+    @Test fun bondButtonsFollowSelectionAndDatePreset() {
+        RuntimeEnvironment.setQualifiers("ko-w1024dp-h720dp-mdpi")
+        val fixture = ReportFixture()
+        compose.setContent { FGATheme { fixture.Report() } }
+        click("archive-ledger-rankSum")
+        compose.onNodeWithTag("archive-ledger-rankSum").assertIsSelected()
+        click("archive-metric-level")
+        compose.onNodeWithTag("archive-ledger-rankSum").assertDoesNotExist()
+        click("archive-Bond")
+        click("archive-metric-b:caster")
+        click("archive-ledger-r:caster")
+        compose.onNodeWithTag("archive-ledger-r:caster").assertIsSelected()
+        click("archive-ledger-b:caster")
+        click("archive-metric-s1")
+        compose.onNodeWithTag("archive-ledger-r:caster").assertDoesNotExist()
+        compose.onNodeWithTag("archive-ledger-rankSum").assertDoesNotExist()
+        click("archive-period")
+        click("archive-period-7")
+        compose.onNodeWithText("7일 증감").assertExists()
+    }
+
     @Test fun dashboardOpensReport() {
         var count = 0
         val base = DashboardUiFixture()
@@ -503,6 +524,12 @@ class ArchiveScreenshotTest {
                     if (w < h) tap("show-chart")
                 }
 
+                "class" -> {
+                    tap("Bond")
+                    tap("metric-b:caster")
+                    tap("ledger-r:caster")
+                }
+
                 "loss" -> {
                     tap("Wallet")
                     tap("metric-16")
@@ -515,6 +542,8 @@ class ArchiveScreenshotTest {
             }
         }) { fixture.Report(w > 360) }
     }
+
+    @Test fun wideClass() = shot(1260, 540, false, "class", "ja")
 
     @Test fun compare() = shot(1024, 640, false, "compare")
 

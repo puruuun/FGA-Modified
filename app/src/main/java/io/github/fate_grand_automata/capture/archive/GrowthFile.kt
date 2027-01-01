@@ -85,7 +85,10 @@ private class GrowthAudit(private val owner: ArchiveOwner, private val name: Str
             if (first.isEmpty() || row.date < first) first = row.date
             if (row.date > last) last = row.date
             row.day?.let { day ->
-                require(day.values.size <= 256 && day.values.keys.all { it.length in 1..80 })
+                require(
+                    day.values.size <= GrowthFile.MAX_VALUES &&
+                        day.values.keys.all { it.length in 1..GrowthFile.MAX_KEY_LENGTH },
+                )
             }
             row.run?.let { require(row.date == GameDate.of(it.startedAt / 1000)) }
             row.outside?.let { require(row.date == GameDate.of(it.startedAt / 1000)) }
@@ -105,6 +108,8 @@ private class GrowthAudit(private val owner: ArchiveOwner, private val name: Str
 internal object GrowthFile {
     const val MAX_FILE_BYTES = 1024L * 1024 * 1024
     const val MAX_PARTS = 16384
+    const val MAX_VALUES = 256
+    const val MAX_KEY_LENGTH = 80
     private const val MANIFEST = "growth-history.json"
 
     fun export(

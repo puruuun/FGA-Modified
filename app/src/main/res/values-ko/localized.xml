@@ -2090,6 +2090,9 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="archive_minimum">최저</string>
     <string name="archive_maximum">최고</string>
     <string name="archive_end_value">종료일 값</string>
+    <string name="archive_delta_days">%1$d일 증감</string>
+    <string name="archive_delta_all">전체 증감</string>
+    <string name="archive_actual_dates">증감 기준  %1$s – %2$s</string>
     <string name="archive_delta">기간 증감</string>
     <string name="archive_coverage">%1$s/%2$s일 기록</string>
     <string name="archive_gap">— 미기록</string>

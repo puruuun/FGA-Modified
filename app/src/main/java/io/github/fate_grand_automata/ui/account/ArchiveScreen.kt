@@ -372,8 +372,19 @@ private fun ArchiveReport(
                 custom = listOf(a, b)
                 period = -1
             }
-            val showBonds = band == ArchiveBand.Bond
-            if (showBonds) BondLedger(data, picks)
+            val showBonds =
+                !comparing &&
+                    (metric == "bond" || metric == "rankSum" || metric.startsWith("b:") || metric.startsWith("r:"))
+            if (showBonds) {
+                BondLedger(
+                    data,
+                    ArchivePicks(selection, false) { key, start ->
+                        metric = key
+                        if (start) chosen = listOf(key)
+                    },
+                    metric,
+                )
+            }
             val chartHeight = if (wide) {
                 val controls = when {
                     showBonds -> 380.dp
@@ -398,7 +409,7 @@ private fun ArchiveReport(
     val catalog = if (band == ArchiveBand.Inventory) archiveCatalog(data, names) else emptyList()
     val list: LazyListScope.() -> Unit = {
         archiveRows(
-            data, names, band, picks, expandedClass, expandedExtra, catalog, folder, search,
+            data, names, band, period, picks, expandedClass, expandedExtra, catalog, folder, search,
             onFolder = {
                 folder = it
                 search = null

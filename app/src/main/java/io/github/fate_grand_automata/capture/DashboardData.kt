@@ -94,6 +94,9 @@ internal fun inventoryGroup(id: Long, type: String?, name: String? = null): Inve
 data class DashboardServantCodes(val filled: Int, val unlocked: Int)
 data class DashboardCardBoost(val sum: Long, val cards: Int)
 
+internal fun isBondCapped(id: Long, level: Long, exceed: Long): Boolean =
+    level - (if (id == MASH_SVT_ID) 5L else 10L) >= exceed
+
 data class DashboardServant(
     val id: Long,
     val atlas: AtlasBasic?,
@@ -112,7 +115,7 @@ data class DashboardServant(
         get() {
             val level = bond ?: return false
             val exceed = bondExceed ?: return false
-            return level >= (if (id == MASH_SVT_ID) 5L else 10L) + exceed
+            return isBondCapped(id, level, exceed)
         }
     val name get() = atlas?.name ?: "#$id"
     val cost: Int? get() = if (id == 800100L) {

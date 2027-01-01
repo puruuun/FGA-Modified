@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.InventoryGroup
+import io.github.fate_grand_automata.capture.isBondCapped
 import io.github.fate_grand_automata.ui.log.ResourceIcon
 import io.github.fate_grand_automata.ui.log.resourceName
 
@@ -81,14 +82,19 @@ private fun iconId(key: String): Long? = when {
     else -> key.toLongOrNull()
 }
 
-internal fun isBondMetric(key: String) = key == "bond" || key == "rankSum" || key.startsWith("b:") ||
-    (key.startsWith("s") && key.drop(1).toLongOrNull() != null)
+internal fun isBondMetric(key: String) =
+    key == "bond" || key == "rankSum" || key.startsWith("b:") || key.startsWith("r:") ||
+        (key.startsWith("s") && key.drop(1).toLongOrNull() != null)
 
 internal class ArchivePicks(val keys: List<String>, val comparing: Boolean, val select: (String, Boolean) -> Unit)
 
 @Composable
-private fun Modifier.metric(key: String, picks: ArchivePicks, tag: String = "archive-metric-$key"): Modifier {
-    val active = key in picks.keys
+private fun Modifier.metric(
+    key: String,
+    picks: ArchivePicks,
+    tag: String,
+    active: Boolean = key in picks.keys,
+): Modifier {
     val focus = LocalFocusManager.current
     fun select(start: Boolean) {
         focus.clearFocus()
@@ -156,7 +162,9 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
     if (label != null) return stringResource(label)
     val id = key.drop(1).toLongOrNull()
     return when {
-        key.startsWith("b:") || key.startsWith("r:") -> archiveClassName(key.drop(2)) + " " +
+        key.startsWith("r:") -> archiveClassName(key.drop(2)) + " " + stringResource(R.string.archive_total_rank)
+
+        key.startsWith("b:") -> archiveClassName(key.drop(2)) + " " +
             stringResource(R.string.dashboard_total)
 
         key.startsWith("s") && id != null -> names.servants[id] ?: names.servantData[id]?.name ?: "#$id"
@@ -212,10 +220,16 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
     showIcon: Boolean = true,
     tag: String = "archive-metric-$key",
 ) {
-    val active = key in picks.keys
+    val active = when {
+        key in picks.keys -> true
+        picks.comparing -> false
+        key == "bond" -> "rankSum" in picks.keys
+        key.startsWith("b:") -> "r:" + key.drop(2) in picks.keys
+        else -> false
+    }
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 3.dp).metric(key, picks, tag)
+        Modifier.fillMaxWidth().padding(vertical = 3.dp).metric(key, picks, tag, active)
             .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -253,7 +267,7 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
     }
 }
 
-@Composable private fun ArchiveHeading(label: String) {
+@Composable private fun ArchiveHeading(label: String, period: Int) {
     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
         Text(
             label,
@@ -267,7 +281,11 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
             textAlign = TextAlign.End,
         )
         Text(
-            stringResource(R.string.archive_delta),
+            when (period) {
+                0 -> stringResource(R.string.archive_delta_all)
+                -1 -> stringResource(R.string.archive_delta)
+                else -> stringResource(R.string.archive_delta_days, period)
+            },
             Modifier.weight(1f),
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.End,
@@ -276,27 +294,37 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
     HorizontalDivider()
 }
 
-@Composable internal fun BondLedger(data: ArchiveWindow, picks: ArchivePicks) {
+@Composable internal fun BondLedger(data: ArchiveWindow, picks: ArchivePicks, metric: String) {
+    val group = metric.substringAfter(':', "")
+    val rankKey = if (group.isEmpty()) "rankSum" else "r:$group"
+    val pointKey = if (group.isEmpty()) "bond" else "b:$group"
     val colors = MaterialTheme.colorScheme
     ArchiveCaption(
-        stringResource(R.string.archive_all_servants, data.end("owned").formatted()),
+        if (group.isEmpty()) {
+            stringResource(
+                R.string.archive_all_servants,
+                data.end("owned").formatted(),
+            )
+        } else {
+            archiveClassName(group)
+        },
         Modifier.padding(top = 4.dp, bottom = 8.dp),
     )
     Row(
         Modifier.fillMaxWidth().padding(bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        listOf("rankSum", "bond").forEach { key ->
+        listOf(rankKey, pointKey).forEach { key ->
             val selected = key in picks.keys
             val shape = MaterialTheme.shapes.small
             Column(
-                Modifier.weight(if (key == "bond") 1.35f else 1f)
+                Modifier.weight(if (key == pointKey) 1.35f else 1f)
                     .border(1.dp, if (selected) colors.primaryContainer else colors.outlineVariant, shape)
-                    .metric(key, picks).padding(horizontal = 12.dp, vertical = 9.dp),
+                    .metric(key, picks, "archive-ledger-$key").padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    stringResource(if (key == "bond") R.string.archive_total_points else R.string.archive_total_rank),
+                    stringResource(if (key == pointKey) R.string.archive_total_points else R.string.archive_total_rank),
                     color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Normal,
@@ -322,6 +350,7 @@ internal fun LazyListScope.archiveRows(
     data: ArchiveWindow,
     names: GameNameMap,
     band: ArchiveBand,
+    period: Int,
     picks: ArchivePicks,
     expandedClass: String?,
     expandedExtra: String?,
@@ -333,7 +362,7 @@ internal fun LazyListScope.archiveRows(
 ) {
     when (band) {
         ArchiveBand.Account, ArchiveBand.Wallet -> {
-            item { ArchiveHeading(stringResource(band.label)) }
+            item { ArchiveHeading(stringResource(band.label), period) }
             items(if (band == ArchiveBand.Account) accountKeys else walletKeys, key = { it }) { key ->
                 val note = if (key == "2") {
                     stringResource(
@@ -349,7 +378,7 @@ internal fun LazyListScope.archiveRows(
         }
 
         ArchiveBand.Bond -> {
-            item { ArchiveHeading(stringResource(R.string.archive_bond)) }
+            item { ArchiveHeading(stringResource(R.string.archive_bond), period) }
             item("all-bonds") {
                 ArchiveRow(
                     data,
@@ -393,7 +422,7 @@ internal fun LazyListScope.archiveRows(
                                 drawLine(rail, Offset(x, y), Offset(28.dp.toPx(), y), 1.dp.toPx())
                             }.padding(start = 30.dp),
                         ) {
-                            ArchiveRow(data, names, "s$id", picks, note = rankLine(data, "l$id"))
+                            ArchiveRow(data, names, "s$id", picks, note = rankLine(data, id))
                         }
                     }
                 }
@@ -410,6 +439,7 @@ internal fun LazyListScope.archiveRows(
         ArchiveBand.Inventory -> {
             stickyHeader("inventory") {
                 Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    ArchiveHeading(stringResource(R.string.dashboard_nav_items), period)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { ArchiveRow(data, names, "mats", picks) }
                         if (search == null) {
@@ -466,7 +496,6 @@ internal fun LazyListScope.archiveRows(
                 if (matches.isEmpty()) {
                     item { ArchiveCaption(stringResource(R.string.dashboard_items_no_match)) }
                 } else {
-                    item { ArchiveHeading(stringResource(R.string.dashboard_nav_items)) }
                     items(matches, key = { it.key }) {
                         ArchiveRow(data, names, it.key, picks, it.label)
                     }
@@ -508,8 +537,8 @@ internal fun LazyListScope.archiveRows(
     LaunchedEffect(Unit) { requester.requestFocus() }
 }
 
-internal fun rankLine(data: ArchiveWindow, key: String): String {
-    val from = data.start(key)
-    val to = data.end(key)
-    return "Lv " + if (from == to) to.formatted() else from.formatted() + " → " + to.formatted()
+internal fun rankLine(data: ArchiveWindow, id: Long): String {
+    val level = data.levelAtEnd(id)?.takeIf { it >= 0 } ?: return "Lv —"
+    val exceed = data.exceedAtEnd(id) ?: return "Lv $level"
+    return if (isBondCapped(id, level, exceed)) "Lv $level MAX" else "Lv $level → ${level + 1}"
 }

@@ -41,6 +41,35 @@ class ArchiveObservationTest {
         names,
     )
 
+    @Test fun unknownCollectionEntriesDoNotHideKnownServantTotals() {
+        val input = tables + ("userSvtCollection" to tables.getValue("userSvtCollection").replace("102", "999"))
+        val result = day(input)
+        assertEquals(650L, result.values["bond"])
+        assertEquals(8L, result.values["rankSum"])
+        val restored = result.copy(values = emptyMap()).resolveBonds(names)
+        assertEquals(650L, restored.values["bond"])
+        assertEquals(8L, restored.values["rankSum"])
+        assertEquals(setOf(100L, 101L), restored.bonds?.keys)
+        val updated = names.copy(
+            servantData =
+            names.servantData + (999L to AtlasBasic(999, "シールダー", "heroine", "shielder")),
+        )
+        assertEquals(700L, result.resolveBonds(updated).values["bond"])
+    }
+
+    @Test fun bondCapsSurviveTheExistingPackAndUnknownCapsStayUnknown() {
+        val source = tables.getValue(
+            "userSvtCollection",
+        ).replace("""{"status":2,"svtId":100""", """{"status":2,"svtId":100,"friendshipExceedCount":0""")
+        val result = day(tables + ("userSvtCollection" to source))
+        val owner = checkNotNull(ArchiveOwner.of("KR", "test"))
+        val row = ArchiveRecord.day(result).project("summary")
+        val pack = ArchivePack(1, owner, row.date.take(7), "summary", listOf(row))
+        val read = checkNotNull(ArchivePack.decode(pack.bytes().inputStream()).rows.single().day)
+        assertEquals(mapOf(100L to 0L), read.bondExceeds())
+        assertEquals(emptyMap(), day().bondExceeds())
+    }
+
     @Test fun missingNpLeavesOnlyAffectedTotalsUnknown() {
         val missing = day(tables - "userSvt")
         assertEquals(2L, missing.values["owned"])

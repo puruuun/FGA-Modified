@@ -111,6 +111,23 @@ class GrowthTransferTest {
         }
     }
 
+    @Test fun existingAndExtendedBondDetailsRoundTripTogether() {
+        val old = day(0, 90)
+        val counts = (100000L..100599L).associateWith { it % 12 }
+        val current = day(1, 100).copy(
+            values = old.values.toMutableMap().apply { storeBondExceeds(counts) },
+            bonds = counts.keys.associateWith { ArchiveBond(123, 10, "caster") },
+        )
+        for (row in listOf(old, current)) assertTrue(book.stage(jp, ArchiveRecord.day(row)))
+        assertTrue(book.flush(source))
+        val report = backup.outputStream().use { GrowthTransfer.export(source, jp, "マスター", it) }
+        assertTrue(GrowthTransfer.restore(backup, report, target))
+        val days = book.read(jp, target, ArchiveDetail.Bonds).days
+        assertTrue(days.first().bondExceeds().isEmpty())
+        assertEquals(counts, days.last().bondExceeds())
+        assertEquals(current.bonds, days.last().bonds)
+    }
+
     @Test fun preservesBothSidesOfTheGameDayBoundary() {
         val early = day(0, 90, -3601)
         val current = day(0, 120, -3600)

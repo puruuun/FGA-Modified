@@ -6,6 +6,7 @@ import io.github.fate_grand_automata.capture.InventoryGroup
 import io.github.fate_grand_automata.capture.archive.ArchiveBond
 import io.github.fate_grand_automata.capture.archive.ArchiveDay
 import io.github.fate_grand_automata.capture.archive.fruitRecovery
+import io.github.fate_grand_automata.capture.archive.storeBondExceeds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -59,8 +60,42 @@ class ArchiveAnalyticsTest {
         val stock = window.series("i99", Interval.Day, false)
         assertEquals(listOf(0L, null, 7L, 7L, null), stock)
         assertEquals(listOf(-6L, null, null, 0L, null), window.series("i99", Interval.Day, true))
-        assertNull(window.delta("i99"))
+        assertEquals(1L, window.delta("i99"))
         assertEquals("2024-02-28", window.baseline)
+    }
+
+    @Test fun missingStartUsesFirstReadingInsideTheWindowOnly() {
+        val data = ArchiveWindow(days, "2024-03-02", null)
+        assertEquals(0L, data.delta("i99"))
+        assertEquals(0L, ArchiveWindow(days, "2024-03-03", null).delta("i99"))
+        assertNull(ArchiveWindow(days, "2024-03-02", "2024-03-02").delta("i99"))
+        assertNull(ArchiveWindow(days, "2024-03-04", null).delta("i99"))
+    }
+
+    @Test fun actualDatesNeverFabricateDailyChangesOrFillOutsideTheSelection() {
+        val range = checkNotNull(window.range("i99"))
+        assertEquals("02.28", window.label(range.first))
+        assertEquals("03.03", window.label(range.last))
+        assertEquals(6L, window.start("i99"))
+        assertNull(window.end("i99"))
+        assertNull(window.range("s999"))
+        assertEquals(1L, window.delta("i99"))
+    }
+
+    @Test fun rankUsesEndDayUnlocksForRegularAndMashWithoutGuessingEarlierLimits() {
+        fun text(id: Long, level: Long, exceed: Long?): String {
+            val summary = mutableMapOf<String, Long>()
+            if (exceed != null) summary.storeBondExceeds(mapOf(id to exceed))
+            val last = days.last().copy(values = summary, bonds = mapOf(id to ArchiveBond(123, level, "saber")))
+            return rankLine(ArchiveWindow(listOf(days.first(), last), null, null), id)
+        }
+        assertEquals("Lv 10 MAX", text(100L, 10, 0))
+        assertEquals("Lv 10 → 11", text(100L, 10, 1))
+        assertEquals("Lv 14 → 15", text(100L, 14, 5))
+        assertEquals("Lv 15 MAX", text(100L, 15, 5))
+        assertEquals("Lv 15 → 16", text(800100L, 15, 11))
+        assertEquals("Lv 16 MAX", text(800100L, 16, 11))
+        assertEquals("Lv 15", text(800100L, 15, null))
     }
 
     @Test fun calendarGroupsEndSundayOrMonthEndAndUsePriorDay() {
