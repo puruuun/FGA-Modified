@@ -122,7 +122,20 @@ After explicit owner approval and full recorded-frame QA, when promoting to stab
      GitHub Release text) that this release has no Rust reader.
 6. Keep the engine libraries (see "Kept engine libraries" below). Verify with `apksigner` / `aapt2`, install onto BlueStacks, record
    `docs/releases/<version>-validation.md` (with the `apk_check.py` output), and publish the
-   GitHub Release `v<version>`.
+   GitHub Release `v<version>` with [generated notes](#github-release-notes).
+
+## GitHub release notes
+
+Check the [PR labels](../development.md#delivery) before release. [GitHub's configuration](../../../.github/release.yml) excludes `skip-changelog` and groups the remaining PRs under Changes. Use the previous **stable** tag as the start, even if a beta tag is newer.
+
+For a new stable release, set `previous` to that tag and `sha` to the verified commit. With `version` and `apk` from step 5, create the draft in the fork.
+
+```bash
+gh release create "v$version" --repo puruuun/FGA-Modified --target "$sha" --draft \
+  --title "FGA(mod) $version" --generate-notes --notes-start-tag "$previous" "$apk"
+```
+
+Review the generated list, contributor credits, comparison range and signed asset before publishing. If labels need correction, regenerate with GitHub's Generate release notes action. Preserve any mandatory warning from step 5. The KR, EN and JA manual pages and the validation record remain separate.
 
 ## Kept engine libraries
 

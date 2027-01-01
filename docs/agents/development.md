@@ -33,6 +33,7 @@ Use JDK 21 and the installed Android SDK via `ANDROID_HOME` or `local.properties
 
 ## Delivery
 
+- GitHub uses PR titles in [release notes](../../.github/release.yml). Describe the shipped change in English. Add `skip-changelog` to internal-only PRs on either branch, including version bumps, CI, agent guidance, validation records, branch maintenance and duplicate promotions. Keep features, fixes, performance improvements and upstream changes visible.
 - Fetch the target, create a dedicated worktree and short branch. Rebase onto the latest base before the first push. After publication merge the base into that branch instead. Preserve published authorship. Report unsafe conflicts or rejected pushes.
 - Never stash, reset, switch over or stage other work. Stage your own paths only. Inspect `git diff --check`, the full PR diff and `git show --stat HEAD` before pushing.
 - Never commit account data, raw captures, `build/` or `target/`. The [repository guard](../../tools/ci/run_repo_guard.sh) checks each commit and the overall diff. Keep models and dumps local. For an approved exception or a file over 5 MiB, check the [guard rules](../../tools/ci/repo_guard.py) and the exact allowed path. Stop if the required approval or entry is missing.

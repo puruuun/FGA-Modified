@@ -39,7 +39,8 @@ Choose the next target version (`X.Y.Z`) according to the scope of the change:
 
 - Confirm explicit owner approval, owner test results, required independent verdicts and full recorded-frame QA before promotion. Set `stable.versionName` and increment `stable.versionCode` by one from the last stable.
 - Require a passing `full` [Main CI run](reference/android-build.md#main-ci-plans) including Native CI for the exact release commit. Record its link. A newer commit requires fresh verification.
-- Follow the [manual guide](docs-site.md) for release notes and the three READMEs. Build `:app:assembleCi -Pfga.native=true` from `main` after promotion PR and CI.
+- Keep the [localized manual notes and three READMEs](docs-site.md). Generate the GitHub Release body from merged PRs since the previous stable tag using the [release procedure](reference/release-procedure.md#github-release-notes).
+- Build `:app:assembleCi -Pfga.native=true` from `main` after promotion PR and CI.
 - Record the artifact and install result in `docs/releases/<version>-validation.md`. Match the tag to the tested commit and verify `v<version>` publication and Pages.
 
 ## Final checks before installation, handoff or publication
