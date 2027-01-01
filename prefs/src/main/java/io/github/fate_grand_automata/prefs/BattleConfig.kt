@@ -1,13 +1,18 @@
 package io.github.fate_grand_automata.prefs
 
 import io.github.fate_grand_automata.prefs.core.BattleConfigCore
+import io.github.fate_grand_automata.prefs.core.BondPrefsCore
 import io.github.fate_grand_automata.prefs.core.Pref
 import io.github.fate_grand_automata.prefs.core.PrefsCore
 import io.github.fate_grand_automata.prefs.core.map
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.fate_grand_automata.scripts.prefs.IExecutionProfile
 
-internal class BattleConfig(override val id: String, prefsCore: PrefsCore) : IBattleConfig {
+internal class BattleConfig(
+    override val id: String,
+    prefsCore: PrefsCore,
+    private val serverBond: () -> BondPrefsCore,
+) : IBattleConfig {
     val prefs = prefsCore.forBattleConfig(id)
 
     override var name by prefs.name
@@ -48,9 +53,9 @@ internal class BattleConfig(override val id: String, prefsCore: PrefsCore) : IBa
     override val party by prefs.party
     override val materials by prefs.materials
 
-    override val trackBond by prefs.bond.track
-    override val stopOnBondMax by prefs.bond.stopOnMax
-    override val bondMaxIgnoredCharacters by prefs.bond.ignoredCharacters
+    override val trackBond get() = serverBond().track.get()
+    override val stopOnBondMax get() = serverBond().stopOnMax.get()
+    override val bondMaxIgnoredCharacters get() = serverBond().ignoredCharacters.get()
 
     override val shuffleCards by prefs.shuffleCards
     override val shuffleCardsWave by prefs.shuffleCardsWave

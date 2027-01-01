@@ -149,10 +149,7 @@ class PreferencesImpl @Inject constructor(
 
     @Synchronized
     override fun forBattleConfig(id: String): IBattleConfig = autoSkillMap.getOrPut(id) {
-        BattleConfig(
-            id,
-            prefs,
-        )
+        BattleConfig(id, prefs) { prefs.forPerServerConfigPrefs(gameServer).bond }
     }
 
     @Synchronized

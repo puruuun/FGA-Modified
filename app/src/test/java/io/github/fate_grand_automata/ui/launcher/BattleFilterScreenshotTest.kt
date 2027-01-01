@@ -61,7 +61,7 @@ class BattleFilterScreenshotTest {
         val config = prefs.forBattleConfig("capture-launcher")
         config.name.set("90++")
         config.folder.set("Grand")
-        config.bond.ignoredCharacters.set(emptySet())
+        fixture.bond.ignoredCharacters.set(emptySet())
         listOf("90", "90+", "90★★", "QP", "Raid").forEach {
             val id = "script-$it"
             prefs.battleConfigList.set(prefs.battleConfigList.get() + id)

@@ -153,6 +153,14 @@ class ArchiveUiTest {
 
     private fun hold(tag: String) = compose.onNodeWithTag(tag).performTouchInput { longClick() }
 
+    @Test fun oldRecordedApIsHiddenButAppleRecoveryIsAvailable() {
+        RuntimeEnvironment.setQualifiers("ko-w1105dp-h640dp-mdpi")
+        val fixture = ReportFixture()
+        compose.setContent { FGATheme { fixture.Report() } }
+        compose.onNodeWithTag("archive-metric-recovery").assertExists()
+        compose.onNodeWithTag("archive-metric-ap").assertDoesNotExist()
+    }
+
     @Test fun categoryButtonsFitTheirOwnLabelsAndScrollBothWaysOnSmallScreens() {
         RuntimeEnvironment.setQualifiers("en-w320dp-h740dp-mdpi")
         val fixture = ReportFixture()

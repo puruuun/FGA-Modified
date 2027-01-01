@@ -2065,7 +2065,6 @@ Shizuku 앱에서 서비스를 시작하세요.
     <string name="archive_quartz_estimate">소환 기록에서 유료·무료 성정석을 구분할 수 없어 소환 1회당 성정석 %1$d개로 계산한 추정치입니다.</string>
     <string name="archive_quest_clears">퀘스트 클리어 횟수</string>
     <string name="archive_exp">마스터 EXP</string>
-    <string name="archive_ap">기록 시점 AP</string>
     <string name="archive_recovery">사과 AP 총합</string>
     <string name="archive_owned">보유 서번트</string>
     <string name="archive_star5">★5 보구 합계</string>

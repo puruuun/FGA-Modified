@@ -1,6 +1,5 @@
 package io.github.fate_grand_automata.ui.launcher
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -276,11 +274,6 @@ private fun SupportFilterDetails(settings: SupportFilterSettings) {
                     stringResource(R.string.support_list_filter_part_mlb),
                     style = styles.labelSmall,
                     color = colors.onSurfaceVariant,
-                    modifier = Modifier.border(
-                        1.dp,
-                        colors.outlineVariant,
-                        CircleShape,
-                    ).padding(horizontal = 6.dp, vertical = 1.dp),
                 )
             }
         }

@@ -4,7 +4,6 @@ import io.github.fate_grand_automata.capture.DailyObservation
 import io.github.fate_grand_automata.capture.DailySummaryRow
 import io.github.fate_grand_automata.capture.GameNameMap
 import io.github.fate_grand_automata.capture.PLAYABLE_SERVANT_TYPES
-import io.github.fate_grand_automata.capture.dashboardAp
 import io.github.fate_grand_automata.capture.number
 import io.github.fate_grand_automata.capture.stockItemTotal
 import io.github.fate_grand_automata.scripts.capture.AccountState
@@ -134,7 +133,6 @@ internal fun archiveDay(observation: DailyObservation, counters: Map<String, Lon
         set("exp", game?.number("exp"))
         set("fp", tables.rows("tblUserGame")?.firstOrNull()?.number("friendPoint"))
         set("login", tables.rows("userLogin")?.firstOrNull()?.number("totalLoginCount"))
-        set("ap", dashboardAp(game, row.savedAt)?.current)
         val max = game?.number("actMax")?.takeIf { it > 0 }
         set("maxAp", max)
         set("1", game?.number("qp"))

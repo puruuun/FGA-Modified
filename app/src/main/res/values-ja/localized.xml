@@ -1906,7 +1906,6 @@ Shizukuアプリでサービスを開始してください。
     <string name="archive_quartz_estimate">召喚履歴では有償・無償の聖晶石を区別できないため、召喚1回につき聖晶石%1$d個として計算した推定値です。</string>
     <string name="archive_quest_clears">クエストクリア回数</string>
     <string name="archive_exp">マスターEXP</string>
-    <string name="archive_ap">記録時のAP</string>
     <string name="archive_recovery">果実の合計AP</string>
     <string name="archive_owned">所持サーヴァント</string>
     <string name="archive_star5">★5宝具合計</string>

@@ -1,6 +1,6 @@
 # Bond Point Tracking & MAX Stop
 
-**Options → Battle → Enable bond tracking** defaults to ON. Turning it off hides the **Bond points** block in the battle launcher and skips tracking and MAX stops. Saved per-config values are preserved and restored when turned back on.
+**Options → Battle → Enable bond tracking** defaults to ON. Turning it off hides the **Bond points** block in the battle launcher and skips tracking and MAX stops. Saved per-server values are preserved and restored when turned back on.
 
 <div class="manual-example guide-wide" markdown="1">
 
@@ -18,17 +18,17 @@ Checking slot 2 ignores its MAX. With only the stop option on, FGA does not read
 
 </div>
 
-Configure it under **Play button → Battle launcher → Bond points** (below **Item auto-use**). Select a battle config on the left, choose tracking, MAX stop, and any character slots to ignore, then tap **OK** to save to that battle config. Tapping **Cancel** discards changes to bond settings. Supports KR and JP servers, preserving existing storage keys, values, copying, exporting, and importing. Tracking and MAX stop default to OFF.
+Open **Play button → Battle launcher → Bond points** below **Item auto-use**. Tracking, MAX stop and ignored slots apply to **all scripts on the same server**. Switching scripts keeps your choices. Tap **OK** to save or **Cancel** to discard changes. KR and JP save separate settings. Old script preferences do not apply. Tracking and MAX stop start off.
 
 - **Track bond point gains**: Sums base and bonus gains from left to right for **Character 1, 2, 3, 4, 5** on the post-quest bond result screen. `+4,748(+2,660)` adds `7,408`.
 - **Stop when bond MAX is confirmed**: When MAX is confirmed for an unchecked character slot, stops on that quest's bond result screen without starting the next quest.
-- **Ignore MAX for checked characters**: Check boxes below the horizontal row of character slots (**Character 1–5**). **Checking Character 2 ignores Character 2's MAX and keeps farming.** All slots default to unchecked for new configs. This option does not turn off point tracking.
+- **Ignore MAX for checked characters**: Check boxes below the horizontal row of character slots (**Character 1–5**). **Checking Character 2 ignores Character 2's MAX and keeps farming.** All slots are initially unchecked. This option does not turn off point tracking.
 
 **It does not read the pre-battle party screen or link slots to support positions.** Numbers refer to the five result-screen slots, not original party slots 1–6. Even if started from a quest start screen, mid-battle, or results screen, no prior party check is required. You are responsible for keeping party/result-screen order consistent. If you swap Servants mid-run, gains continue summing into the same result slot; stop and start a new run to track separately.
 
-## Bond Stop During KR Log Collection
+## Bond Stop During Log Collection
 
-When starting a battle script on **the KR server while log collection is running**, that run gets bond **numbers** (points gained) from the log-collection responses. If log collection is auto-starting at script start, it waits up to 3 seconds and decides once for the run; toggling collection mid-run does not change this choice.
+When starting a battle script on **the KR or official JP server while log collection is running**, that run gets bond **numbers** (points gained) from the log-collection responses. If log collection is auto-starting at script start, it waits up to 3 seconds and decides once for the run; toggling collection mid-run does not change this choice.
 
 **Stop when bond MAX is confirmed** and level 10+ bond level-up stops still use **screen reading (OCR)** even during log collection, exactly the same as when log collection is off. Per-character MAX labels are confirmed on two consecutive frames, and the 1.2-second wait and result-advancing speed are unchanged. Slots checked in **Ignore MAX for checked characters** are excluded. Log-collection responses are not used for stop decisions. In this mode, bond point numbers are not read from the screen, and per-character bond totals are not shown on the exit screen; check per-Servant bond gains under **Log → Gains (log collection)**. The Screenshot Bond setting still applies as usual.
 

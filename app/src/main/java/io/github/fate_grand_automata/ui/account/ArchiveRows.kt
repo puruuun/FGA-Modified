@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.RemoveCircleOutline
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -68,7 +67,7 @@ import io.github.fate_grand_automata.ui.log.ResourceIcon
 import io.github.fate_grand_automata.ui.log.resourceName
 
 private val accountKeys = listOf(
-    "bond", "level", "fp", "exp", "ap", "recovery", "questClears", "quartzSpent", "owned", "star5", "np",
+    "bond", "level", "fp", "exp", "recovery", "questClears", "quartzSpent", "owned", "star5", "np",
 )
 private val walletKeys = RESOURCE_ORDER + FRUIT_ORDER.map { it.toString() } + listOf("apples", "free", "paid")
 
@@ -145,7 +144,6 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
         "exp" -> R.string.archive_exp
         "questClears" -> R.string.archive_quest_clears
         "quartzSpent" -> R.string.archive_quartz_spent
-        "ap" -> R.string.archive_ap
         "recovery" -> R.string.archive_recovery
         "owned" -> R.string.archive_owned
         "star5" -> R.string.archive_star5
@@ -197,7 +195,6 @@ private fun itemLabel(key: String, names: GameNameMap, coin: String): String {
         val icon = when (key) {
             "level", "exp" -> Icons.Default.KeyboardDoubleArrowUp
             "fp" -> Icons.Default.Groups
-            "ap" -> Icons.Default.Schedule
             "recovery" -> ImageVector.vectorResource(R.drawable.ic_apple)
             "questClears" -> Icons.Default.Flag
             "quartzSpent" -> Icons.Default.AutoAwesome

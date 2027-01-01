@@ -140,7 +140,7 @@ internal fun symbol(index: Int) = seriesSymbols[index % seriesSymbols.size]
         else -> R.string.archive_balance
     }
     val unit = when {
-        metric == "ap" || metric == "recovery" -> " AP"
+        metric == "recovery" -> " AP"
         bond && !rank -> " pt"
         else -> ""
     }

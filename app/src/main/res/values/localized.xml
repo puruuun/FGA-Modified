@@ -2102,7 +2102,6 @@ If your FGO version isn't recognized or runs inside an app cloner, select your s
     <string name="archive_quartz_estimate">Summon records do not distinguish paid and free Saint Quartz. This estimate counts %1$d Saint Quartz per summon.</string>
     <string name="archive_quest_clears">Quest clears</string>
     <string name="archive_exp">Master EXP</string>
-    <string name="archive_ap">Recorded AP</string>
     <string name="archive_recovery">Apple AP total</string>
     <string name="archive_owned">Servants owned</string>
     <string name="archive_star5">★5 NP total</string>

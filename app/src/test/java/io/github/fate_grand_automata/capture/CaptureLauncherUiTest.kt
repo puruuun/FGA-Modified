@@ -57,6 +57,65 @@ class CaptureLauncherUiTest {
 
     @Test fun stoppedShowsGainOptionOnOfficialJp() = checkRule(false, GameServer.Jp.Original)
 
+    @Test fun cancellingOnJpLeavesServerChoicesIntactAndIgnoresLegacyScriptValues() {
+        val fixture = CaptureLauncherFixture(context, GameServer.Jp.Original)
+        val old = fixture.core.forBattleConfig("capture-launcher").bond
+        old.track.set(false)
+        old.stopOnMax.set(false)
+        old.ignoredCharacters.set(setOf(5))
+        val open = mutableStateOf(true)
+        compose.setContent {
+            FGATheme {
+                if (open.value) battleLauncher(fixture.prefs, prefsCore = fixture.core)
+            }
+        }
+        compose.onNodeWithText(context.getString(R.string.p_bond_stop)).performScrollTo().performClick()
+        compose.runOnIdle { open.value = false }
+        compose.waitForIdle()
+        val config = fixture.prefs.selectedBattleConfig
+        assertTrue(config.stopOnBondMax)
+        assertTrue(config.trackBond)
+        assertEquals(setOf(2), config.bondMaxIgnoredCharacters)
+        assertEquals(false, old.stopOnMax.get())
+        assertEquals(setOf(5), old.ignoredCharacters.get())
+    }
+
+    @Test fun switchingScriptsKeepsOneDraftAndOnlyConfirmSavesForThisServer() {
+        val fixture = CaptureLauncherFixture(context, GameServer.Kr)
+        val prefs = fixture.prefs
+        val other = prefs.addBattleConfig("other")
+        other.name = "Second"
+        lateinit var response: ScriptLauncherResponseBuilder
+        compose.setContent {
+            FGATheme {
+                Surface(Modifier.fillMaxSize()) {
+                    response = battleLauncher(prefs, prefsCore = fixture.core)
+                }
+            }
+        }
+        compose.onNodeWithText(context.getString(R.string.p_bond_track)).performScrollTo().performClick()
+        val slot = compose.onNodeWithTag("${LAUNCHER_BOND_IGNORE_TAG_PREFIX}1")
+        slot.performScrollTo().performClick()
+        compose.onNodeWithText("Second").performClick()
+        compose.onNodeWithTag("${LAUNCHER_BOND_IGNORE_TAG_PREFIX}1").performScrollTo().assertIsOn()
+        compose.runOnIdle {
+            assertTrue(prefs.selectedBattleConfig.trackBond)
+            assertEquals(setOf(2), other.bondMaxIgnoredCharacters)
+            response.build()
+            assertEquals("other", prefs.selectedBattleConfig.id)
+            for (config in prefs.battleConfigs) {
+                assertEquals(false, config.trackBond)
+                assertTrue(config.stopOnBondMax)
+                assertEquals(setOf(1, 2), config.bondMaxIgnoredCharacters)
+            }
+            prefs.gameServer = GameServer.Jp.Original
+            assertEquals(false, other.stopOnBondMax)
+            assertEquals(emptySet<Int>(), other.bondMaxIgnoredCharacters)
+            prefs.gameServer = GameServer.Kr
+            assertTrue(other.stopOnBondMax)
+        }
+    }
+
     @Test fun ignoreCharactersSitUnderTheirTitleWithTheBoxRightUnderEachLabel() {
         val fixture = CaptureLauncherFixture(context, GameServer.Kr)
         lateinit var response: ScriptLauncherResponseBuilder

@@ -208,16 +208,10 @@ fun battleLauncher(
     val questItemsEnabled = !ignoreQuestItemUsage && questItemsSupported
 
     data class BondDraft(val track: Boolean, val stop: Boolean, val ignored: Set<Int>)
-    val bondDrafts = remember { androidx.compose.runtime.mutableStateMapOf<String, BondDraft>() }
     val selected = configs.firstOrNull { it.id == selectedConfigId }
-    val bondCore = remember(selected?.id) { selected?.let { prefsCore.forBattleConfig(it.id).bond } }
-    val bond = selected?.let { config ->
-        bondDrafts[config.id] ?: bondCore!!.let {
-            BondDraft(it.track.get(), it.stopOnMax.get(), it.ignoredCharacters.get())
-        }
-    }
-    fun changeBond(value: BondDraft) {
-        selected?.let { bondDrafts[it.id] = value }
+    val bondCore = prefsCore.forPerServerConfigPrefs(perServerConfigPref.server).bond
+    var bond by remember(bondCore) {
+        mutableStateOf(BondDraft(bondCore.track.get(), bondCore.stopOnMax.get(), bondCore.ignoredCharacters.get()))
     }
 
     var resetAllButton by remember { mutableStateOf(false) }
@@ -480,7 +474,7 @@ fun battleLauncher(
             }
 
             item {
-                if (prefs.bondTrackingFeatureEnabled && bond != null) {
+                if (prefs.bondTrackingFeatureEnabled && selected != null) {
                     Text(
                         stringResource(R.string.p_bond),
                         style = MaterialTheme.typography.titleSmall,
@@ -489,11 +483,11 @@ fun battleLauncher(
                     )
                     if (!captureRunningAtOpen) {
                         QuestItemCheckbox(bond.track, true, stringResource(R.string.p_bond_track)) {
-                            changeBond(bond.copy(track = it))
+                            bond = bond.copy(track = it)
                         }
                     }
                     QuestItemCheckbox(bond.stop, true, stringResource(R.string.p_bond_stop)) {
-                        changeBond(bond.copy(stop = it))
+                        bond = bond.copy(stop = it)
                     }
                     if (bond.stop) {
                         Text(
@@ -512,16 +506,8 @@ fun battleLauncher(
                                             value = slot in bond.ignored,
                                             role = Role.Checkbox,
                                             onValueChange = { checked ->
-                                                changeBond(
-                                                    bond.copy(
-                                                        ignored = if (checked) {
-                                                            bond.ignored + slot
-                                                        } else {
-                                                            bond.ignored -
-                                                                slot
-                                                        },
-                                                    ),
-                                                )
+                                                val slots = bond.ignored
+                                                bond = bond.copy(ignored = if (checked) slots + slot else slots - slot)
                                             },
                                         )
                                         .testTag("$LAUNCHER_BOND_IGNORE_TAG_PREFIX$slot"),
@@ -628,10 +614,10 @@ fun battleLauncher(
         canBuild = { selectedConfigId != null },
         build = {
             selected?.let { prefs.selectedBattleConfig = it }
-            bond?.let { draft ->
-                bondCore!!.track.set(draft.track)
-                bondCore.stopOnMax.set(draft.stop)
-                bondCore.ignoredCharacters.set(draft.ignored)
+            if (prefs.bondTrackingFeatureEnabled) {
+                if (!captureRunningAtOpen) bondCore.track.set(bond.track)
+                bondCore.stopOnMax.set(bond.stop)
+                bondCore.ignoredCharacters.set(bond.ignored)
             }
             perServerConfigPref.useStormPod = useStormPod
             perServerConfigPref.useTeapot = useTeapot

@@ -102,10 +102,11 @@ class ArchiveObservationTest {
         assertEquals(setOf(100L, 101L), result.bonds?.keys)
         val wanted = mapOf(
             "level" to 154L, "fp" to 180L, "exp" to 500L, "maxAp" to 143L,
-            "ap" to 133L, "recovery" to 479L, "owned" to 2L, "star5" to 2L, "np" to 3L, "free" to 18L,
+            "recovery" to 479L, "owned" to 2L, "star5" to 2L, "np" to 3L, "free" to 18L,
             "paid" to 7L, "apples" to 10L, "bond" to 650L, "rankSum" to 8L, "mats" to 10L, "login" to 1001L,
             "2" to 25L, "1" to 101L, "teapots" to 13L, "100" to 1L, "101" to 3L, "104" to 2L, "102" to 4L,
         )
+        assertNull(result.values["ap"])
         for ((key, value) in wanted) assertEquals(value, result.values[key], key)
     }
 
