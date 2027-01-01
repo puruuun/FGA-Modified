@@ -4,7 +4,6 @@ class BondPrefsCore(maker: PrefMaker) {
     val track = maker.bool("bond_result_track")
     val stopOnMax = maker.bool("bond_result_stop_on_max")
 
-    // Retain the 0.9.0 storage format (watched characters) and expose its complement.
     val ignoredCharacters = maker.string("bond_result_stop_characters", "1,2,3,4,5").map(
         defaultValue = emptySet<Int>(),
         convert = { raw ->
