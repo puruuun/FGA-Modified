@@ -34,6 +34,7 @@ import io.github.fate_grand_automata.capture.archive.ArchiveDocuments
 import io.github.fate_grand_automata.capture.archive.ArchiveRead
 import io.github.fate_grand_automata.capture.archive.ArchiveService
 import io.github.fate_grand_automata.capture.archive.GrowthReport
+import io.github.fate_grand_automata.capture.archive.needsBondResolution
 import io.github.fate_grand_automata.capture.archive.resolveBonds
 import io.github.fate_grand_automata.capture.archive.retainedHistory
 import io.github.fate_grand_automata.prefs.core.PrefsCore
@@ -156,7 +157,7 @@ internal fun AccountArchiveScreen(
                                 val view = selection
                                 val archived = service.days(owner, view.detail, view.from, view.to)
                                 missingBondDates = archived.days.mapNotNull { day ->
-                                    day.date.takeIf { "bond" !in day.values || "rankSum" !in day.values }
+                                    day.date.takeIf { day.needsBondResolution }
                                 }
                                 val preview =
                                     current.current?.let { live ->

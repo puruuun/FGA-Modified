@@ -42,8 +42,11 @@ class ArchiveObservationTest {
     )
 
     @Test fun unknownCollectionEntriesDoNotHideKnownServantTotals() {
-        val input = tables + ("userSvtCollection" to tables.getValue("userSvtCollection").replace("102", "999"))
+        val entries = tables.getValue("userSvtCollection").replace("102", """999,"friendshipExceedCount":4""")
+        val input = tables + ("userSvtCollection" to entries)
         val result = day(input)
+        assertEquals(true, result.needsBondResolution)
+        assertEquals(4L, result.bondExceeds()[999L])
         assertEquals(650L, result.values["bond"])
         assertEquals(8L, result.values["rankSum"])
         val restored = result.copy(values = emptyMap()).resolveBonds(names)
@@ -55,6 +58,15 @@ class ArchiveObservationTest {
             names.servantData + (999L to AtlasBasic(999, "シールダー", "heroine", "shielder")),
         )
         assertEquals(700L, result.resolveBonds(updated).values["bond"])
+    }
+
+    @Test fun zeroOnlyUnknownRowsDoNotRequireUnnecessaryDetailReads() {
+        val input = """[{"status":2,"svtId":100,"friendship":10,"friendshipRank":2},
+            {"status":2,"svtId":999,"friendship":0,"friendshipRank":0}]"""
+        val record = day(tables + ("userSvtCollection" to input))
+        assertEquals(false, record.needsBondResolution)
+        assertEquals(10L, record.values["bond"])
+        assertEquals(2L, record.values["rankSum"])
     }
 
     @Test fun bondCapsSurviveTheExistingPackAndUnknownCapsStayUnknown() {

@@ -63,6 +63,9 @@ private fun MutableMap<String, Long>.bondTotals(known: Collection<ArchiveBond>?)
     known.map { it.level }.totalOrNull()?.let { put("rankSum", it) }
 }
 
+internal val ArchiveDay.needsBondResolution: Boolean
+    get() = "bond" !in values || "rankSum" !in values || "pendingBond" in values
+
 internal fun ArchiveDay.resolveBonds(names: GameNameMap): ArchiveDay {
     val raw = bonds ?: return this
     if ("bond" in values && "rankSum" in values && raw.values.all { it.className != null }) return this
@@ -155,6 +158,7 @@ internal fun archiveDay(observation: DailyObservation, counters: Map<String, Lon
             coin.number("num")?.let { id to it }
         }?.toMap()
         val exceeds = mutableMapOf<Long, Long>()
+        val pendingExceeds = mutableMapOf<Long, Long>()
         val bonds = tables.rows("userSvtCollection")?.let { rows ->
             buildMap {
                 for (row in rows) {
@@ -164,10 +168,11 @@ internal fun archiveDay(observation: DailyObservation, counters: Map<String, Lon
                     if (atlas != null && atlas.type !in PLAYABLE_SERVANT_TYPES) continue
                     val points = row.number("friendship")
                     val level = row.number("friendshipRank")
-                    if (atlas == null) {
-                        if (points == null && level == null) continue
-                    } else {
-                        row.number("friendshipExceedCount")?.takeIf { it >= 0 }?.let { exceeds[id] = it }
+                    if (atlas == null && points == null && level == null) continue
+                    if (atlas == null && (points != 0L || level != 0L)) values["pendingBond"] = 1L
+                    val exceed = row.number("friendshipExceedCount")
+                    if (exceed != null && exceed >= 0) {
+                        if (atlas != null) exceeds[id] = exceed else pendingExceeds[id] = exceed
                     }
                     put(id, ArchiveBond(points, level, atlas?.className))
                 }
@@ -176,5 +181,6 @@ internal fun archiveDay(observation: DailyObservation, counters: Map<String, Lon
         val known = bonds?.filterKeys { names.servantData[it]?.type in PLAYABLE_SERVANT_TYPES }
         values.bondTotals(known?.values?.takeUnless { it.isEmpty() && bonds.isNotEmpty() })
         values.storeBondExceeds(exceeds)
+        values.storeBondExceeds(pendingExceeds)
         return ArchiveDay(row.date, row.savedAt, values, inventory(items, names), coins, bonds)
     }
