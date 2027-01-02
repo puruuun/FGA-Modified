@@ -55,6 +55,19 @@ class AppLanguageStoreApi34Test {
     }
 
     @Test
+    fun manifestReceiversKeepAndroidBaseAcrossLanguageChanges() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val receiverBase = Class.forName("android.app.ContextImpl")
+        RuntimeEnvironment.setQualifiers("zh-rCN")
+        for ((language, label) in listOf("ko" to "언어 선택", "ja" to "アプリ言語")) {
+            LanguagePref().set(language)
+            assertTrue(receiverBase.isInstance(app.baseContext), app.baseContext.javaClass.name)
+            assertEquals(label, app.getString(R.string.p_app_language))
+            assertTrue(app.assets === app.resources.assets)
+        }
+    }
+
+    @Test
     fun `empty per-app locale and stored Korean give Korean on application service and activity contexts`() {
         LanguagePref().set("ko")
         setSystemPerAppLocale("")

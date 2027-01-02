@@ -2,6 +2,8 @@ package io.github.fate_grand_automata.util
 
 import android.app.Application
 import android.content.Context
+import android.content.res.AssetManager
+import android.content.res.Resources
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import dagger.hilt.android.HiltAndroidApp
@@ -30,11 +32,17 @@ class AutomataApplication : Application() {
 
     @Inject lateinit var updateCoordinator: UpdateCoordinator
     internal val appThemeObserver = AppThemeObserver()
+    private lateinit var localized: Context
 
     override fun attachBaseContext(base: Context) {
         AppLanguageStore.attach(base)
-        super.attachBaseContext(AppLanguageStore.wrap(base))
+        localized = AppLanguageStore.wrap(base)
+        super.attachBaseContext(base)
     }
+
+    override fun getResources(): Resources = localized.resources
+
+    override fun getAssets(): AssetManager = localized.assets
 
     override fun onCreate() {
         super.onCreate()
