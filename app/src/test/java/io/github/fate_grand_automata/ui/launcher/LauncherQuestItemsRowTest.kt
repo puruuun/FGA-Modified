@@ -28,6 +28,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.fate_grand_automata.R
 import io.github.fate_grand_automata.capture.CaptureLauncherFixture
 import io.github.fate_grand_automata.scripts.enums.GameServer
+import io.github.fate_grand_automata.ui.prefs.LanguagePref
 import io.github.fate_grand_automata.ui.screenshotRules
 import io.github.fate_grand_automata.ui.shoot
 import org.junit.Assert.assertEquals
@@ -50,10 +51,16 @@ class LauncherQuestItemsRowTest(private val widthDp: Int, private val heightDp: 
     @get:Rule val rules = screenshotRules(compose)
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
+    private fun koreanLauncherFixture(): CaptureLauncherFixture {
+        RuntimeEnvironment.setQualifiers("ko-w${widthDp}dp-h${heightDp}dp-hdpi")
+        LanguagePref().set("ko")
+        assertEquals("ko", context.resources.configuration.locales[0].language)
+        return CaptureLauncherFixture(context, server)
+    }
+
     @Test
     fun equalHalvesStayOnOneLineAndSaveIndependentSelections() {
-        RuntimeEnvironment.setQualifiers("ko-w${widthDp}dp-h${heightDp}dp-hdpi")
-        val fixture = CaptureLauncherFixture(context, server)
+        val fixture = koreanLauncherFixture()
         val perServer = fixture.prefs.getPerServerConfigPref(server).apply {
             useStormPod = false
             useTeapot = false
@@ -115,8 +122,7 @@ class LauncherQuestItemsRowTest(private val widthDp: Int, private val heightDp: 
 
     @Test
     fun disablingTheFeatureKeepsSelectionsAndHidesTheBlock() {
-        RuntimeEnvironment.setQualifiers("ko-w${widthDp}dp-h${heightDp}dp-hdpi")
-        val fixture = CaptureLauncherFixture(context, server)
+        val fixture = koreanLauncherFixture()
         fixture.core.questItemControl.ignore.set(true)
         val perServer = fixture.prefs.getPerServerConfigPref(server).apply {
             useStormPod = true
